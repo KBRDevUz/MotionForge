@@ -27,40 +27,48 @@ function asset_load(fn = "")
 		return false
 	
 	var ext = string_lower(filename_ext(fn));
-	// Prisma3D preflight must precede the generic ZIP importer.
+	// Prisma3D preflight must precede the generic ZIP importer
 	if (ext = ".prisma" || ext = ".proj" || ext = ".pobject" || ext = ".pclip" || ext = ".zip")
 	{
 		var report = motionforge_prisma_inspect(fn);
 		if (report != "")
 		{
 			message_set_caption("MotionForge - Prisma3D")
-			if ((ext = ".prisma" || ext = ".zip") && string_pos("Prisma3D native format analysis", report) = 1)
+			if (string_pos("Prisma3D native format analysis", report) = 1)
 			{
-				if (question(report + "\n\nImport an editable static model? Bone weights and animation will not be applied. The original archive entries and a conversion report will be preserved."))
+				var importprompt = report + "\n\nImport an editable scene with supported geometry, hierarchy, animation, skinning, cameras, lights and audio? Source files and a detailed conversion report will be preserved.";
+				if (ext = ".pclip")
+					importprompt += "\n\nThis standalone clip creates editable target folders. It will not automatically bind to an existing model."
+				if (question(importprompt))
 				{
-					var modelpath = motionforge_prisma_convert(fn);
-					if (modelpath != "")
+					var scenepath = motionforge_prisma_convert(fn, app.project_tempo);
+					if (scenepath = "")
+						return false
+					if (!file_exists_lib(scenepath))
 					{
-						if (file_exists_lib(modelpath) && string_lower(filename_ext(modelpath)) = ".mimodel")
-						{
-							action_res_model_load(modelpath)
-							log("Partial Prisma3D static conversion passed to model loader", modelpath)
-						}
-						else
-							show_message(modelpath)
+						show_message(scenepath)
+						return false
+					}
+					// Continue through the regular asset and history path using the prepared scene
+					fn = scenepath
+					ext = string_lower(filename_ext(fn))
+				}
+				else
+				{
+					if ((ext = ".prisma" || ext = ".zip") && question("Extract the original files and conversion manifest without conversion?"))
+					{
+						var result = motionforge_prisma_extract(fn);
+						if (result != "")
+							show_message(result)
 					}
 					return false
 				}
-				if (question("Extract the original files and conversion manifest without conversion?"))
-				{
-					var result = motionforge_prisma_extract(fn);
-					if (result != "")
-						show_message(result)
-				}
 			}
 			else
+			{
 				show_message(report)
-			return false
+				return false
+			}
 		}
 	}
 	if (ext = ".zip")

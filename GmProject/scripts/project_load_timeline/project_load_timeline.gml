@@ -472,6 +472,7 @@ function project_load_timeline(map)
 			alpha_mode = value_get_real(map[?"alpha_mode"], alpha_mode)
 
 		scale_resize = value_get_real(map[?"scale_resize"], scale_resize)
+		scale_local = value_get_real(map[?"scale_local"], scale_local)
 		
 		var pathmap = map[?"path"];
 		if (ds_map_valid(pathmap))

@@ -120,7 +120,7 @@ function model_file_load_part(map, root, res, model)
 		color_alpha = value_get_real(map[?"color_alpha"], 1)
 		
 		// Legacy 'brightness' support
-		if (is_real("color_emissive"))
+		if (is_real(map[?"color_emissive"]))
 			color_emissive = value_get_real(map[?"color_emissive"], 0)
 		else
 			color_emissive = value_get_real(map[?"color_brightness"], 0)

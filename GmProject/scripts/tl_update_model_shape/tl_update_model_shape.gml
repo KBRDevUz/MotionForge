@@ -4,6 +4,11 @@ function tl_update_model_shape(clear = true)
 {
 	model_part_shape_render_matrix_part = null
 	model_part_shape_data_update = true
+	model_skin_pose = []
+	model_skin_enabled = false
+	model_skin_bones = []
+	model_skin_root = null
+	model_skin_part_count = 0
 
 	// Clear old alpha arrays
 	if (model_shape_alpha_map != null)
@@ -15,7 +20,7 @@ function tl_update_model_shape(clear = true)
 		var key = ds_map_find_first(model_shape_vbuffer_map);
 		while (!is_undefined(key))
 		{
-			if (instance_exists(key) && key.vbuffer_default != model_shape_vbuffer_map[?key]) // Don't clear default buffers
+			if (!instance_exists(key) || key.vbuffer_default != model_shape_vbuffer_map[?key]) // Don't clear live default buffers
 				vbuffer_destroy(model_shape_vbuffer_map[?key])
 			
 			key = ds_map_find_next(model_shape_vbuffer_map, key)
@@ -51,4 +56,14 @@ function tl_update_model_shape(clear = true)
 	
 	model_part_fill_shape_alpha_map(model_part, model_shape_alpha_map, res, temp.model_texture_name_map, temp.model_shape_texture_name_map)
 	model_part_fill_shape_vbuffer_map(model_part, model_shape_vbuffer_map, model_shape_alpha_map, bend_rot_last)
+	if (model_part.shape_list != null)
+		for (var s = 0; s < ds_list_size(model_part.shape_list); s++)
+		{
+			var shape = model_part.shape_list[|s];
+			if (shape.type = "motionforge_mesh" && array_length(shape.mesh_skin_bones) > 0)
+			{
+				model_skin_enabled = true
+				break
+			}
+		}
 }

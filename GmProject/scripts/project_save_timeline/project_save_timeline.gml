@@ -14,6 +14,8 @@ function project_save_timeline()
 		json_save_var_save_id("temp", temp)
 		json_save_var_bool("has_temp", has_temp)
 		json_save_var_bool("animated", animated)
+		json_save_var_bool("scale_resize", scale_resize)
+		json_save_var_bool("scale_local", scale_local)
 		json_save_var_nullable("color_tag", color_tag)
 		json_save_var_bool("hide", hide)
 		json_save_var_bool("lock", lock)
@@ -294,7 +296,6 @@ function project_save_timeline()
 			
 			json_save_var("blend_mode", blend_mode)
 			json_save_var("alpha_mode", alpha_mode)
-			json_save_var_bool("scale_resize", scale_resize)
 			
 			json_save_var("mode_visible", mode_visible)
 		}

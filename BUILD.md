@@ -181,6 +181,52 @@ To change the third-party source code location, set the `DEV_DIR` environment va
 5. Generate Release build in `install/`
     * Run `./Setup.sh Release x86_64`
 
+## Prisma import verification
+
+The importer can be verified without building the complete renderer. From the repository root on a Linux system with a C++17 compiler, Qt 5 development packages, libzip development packages, and `pkg-config`:
+
+```bash
+mkdir -p build/prisma-tests
+for suite in document geometry animation skin; do
+    g++ -std=c++17 -Wall -Wextra -Werror "tools/prisma/test_${suite}.cpp" -o "build/prisma-tests/${suite}"
+    "build/prisma-tests/${suite}"
+done
+
+g++ -std=c++17 -fPIC -Wall -Wextra -Werror \
+    tools/prisma/test_scene.cpp CppProject/Prisma/PrismaModel.cpp \
+    $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o build/prisma-tests/scene
+build/prisma-tests/scene
+
+g++ -std=c++17 -fPIC -Wall -Wextra -Werror \
+    tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp \
+    $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip) -o build/prisma-tests/archive
+build/prisma-tests/archive
+```
+
+The suites exercise decoder bounds, malformed input, polygon triangulation, curve interpolation, FPS conversion, basis/TRS conversion, material alpha/UVs, per-corner normals and skinning, scene serialization, archive safety, and rollback. They use synthetic fixtures; users' private scenes are not part of the repository.
+
+The same converter has a command-line entry point:
+
+```bash
+g++ -std=c++17 -fPIC -Wall -Wextra -Werror \
+    tools/prisma/prisma_convert.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp \
+    $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip) -o build/prisma-tests/prisma-convert
+
+build/prisma-tests/prisma-convert input.prisma output-directory 30
+```
+
+The optional final argument is the destination timeline tempo; omitting it uses source FPS. The command writes a unique bundle and prints a JSON conversion report with `scenePath`. Opening that `.miobject` in MotionForge performs editor insertion. A successful conversion does not establish GPU rendering or playback parity. See [Prisma import](docs/prisma-import.md) for the support matrix and bundle lifecycle.
+
+GML changes also need clean translation through CppGen:
+
+```bash
+cmake -S CppGen -B build/cppgen -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cppgen --parallel 2
+build/cppgen/CppGen "$PWD" "$PWD/CppGen/gml.json" --clean
+```
+
+The Prisma GitHub Actions workflow runs all six native suites, builds the conversion CLI, and translates the complete GML project without a cache. Translation checks script syntax and resolution; it is not a complete native application build. Before release, build the native target and verify import, scrubbing, render output, audio, undo/redo, duplicate instances, and save/reopen on the supported desktop platforms.
+
 ## Guide coverage
 This guide has been tested on the following systems. If you run into troubles or errors, please [open a Github issue](https://github.com/KBRDevUz/MotionForge/issues) with details.
 * Windows 11 25H2 64-bit

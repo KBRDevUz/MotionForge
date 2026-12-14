@@ -74,6 +74,11 @@ function tl_event_create()
 	model_part_shape_data_update = true
 	model_part_shape_vbuffer = []
 	model_part_shape_hidden = []
+	model_skin_pose = []
+	model_skin_enabled = false
+	model_skin_bones = []
+	model_skin_root = null
+	model_skin_part_count = 0
 	
 	model_use_blend_color = false
 	model_blend_color = c_white
@@ -204,6 +209,7 @@ function tl_event_create()
 	blend_mode = "normal"
 	alpha_mode = e_alpha_mode.DEFAULT
 	scale_resize = true
+	scale_local = false
 	
 	render_depth = 0
 	render_depth_custom = false
@@ -252,6 +258,7 @@ function tl_event_create()
 	modifier_shake_update = false
 	
 	transform_local_cache_valid = false
+	transform_local_scale_mode = false
 	transform_local_pos = vec3(0)
 	transform_local_rot = vec3(0)
 	transform_local_scale = vec3(1)

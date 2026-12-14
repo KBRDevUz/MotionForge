@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QSet>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -13,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <memory>
+#include <cmath>
 
 #define ZIP_STATIC
 #include <zip.h>
@@ -28,7 +30,7 @@ namespace MotionForge::Prisma
         struct EntryCloser { void operator()(zip_file_t* f) const { if (f) zip_fclose(f); } };
         using ArchivePtr = std::unique_ptr<zip_t, ArchiveCloser>;
         using EntryPtr = std::unique_ptr<zip_file_t, EntryCloser>;
-        struct Entry { zip_uint64_t index; QString name; quint64 size; };
+        struct Entry { zip_uint64_t index; QString name; quint64 size; bool directory=false; };
         struct Scan
         {
             int projects=0, objects=0, clips=0, videos=0, audio=0, images=0, fonts=0;
@@ -90,9 +92,10 @@ namespace MotionForge::Prisma
             for (const auto& part: parts)
             {
                 require(!part.isEmpty() && part!="." && part!=".." && part.size()<256 && !part.endsWith('.') && !part.endsWith(' '),"Unsafe archive path component");
-                for (const auto c:part) require(c.unicode()>=32 && !QString("<>\"|?*").contains(c),"Unsafe filename character");
-                auto stem=part.section('.',0,0).toUpper();
-                require(!QStringList{"CON","PRN","AUX","NUL","COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9","LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"}.contains(stem),"Reserved filename");
+                for (const auto c:part) require(c.unicode()>=32 && c.unicode()!=127 && !QString("<>\"|?*").contains(c),"Unsafe filename character");
+                auto stem=part.section('.',0,0).trimmed().toUpper();
+                stem.replace(QChar(0x00b9),'1').replace(QChar(0x00b2),'2').replace(QChar(0x00b3),'3');
+                require(!QStringList{"CON","PRN","AUX","NUL","CONIN$","CONOUT$","COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9","LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"}.contains(stem),"Reserved filename");
             }
             return name;
         }
@@ -123,14 +126,14 @@ namespace MotionForge::Prisma
             require(bool(result),"Invalid or encrypted ZIP");
             return result;
         }
-        bool hasProject(zip_t* z)
+        bool hasNativeDocument(zip_t* z)
         {
             const auto count=zip_get_num_entries(z,0);
             require(count>=0 && static_cast<quint64>(count)<=MaxEntries,"Archive entry count limit");
             for (zip_int64_t i=0;i<count;++i)
             {
                 const char* name=zip_get_name(z,i,ZIP_FL_ENC_GUESS);
-                if (name && ext(QString::fromUtf8(name))=="proj") return true;
+                if (name && documentType(ext(QString::fromUtf8(name)))) return true;
             }
             return false;
         }
@@ -138,23 +141,63 @@ namespace MotionForge::Prisma
         {
             const auto count=zip_get_num_entries(z,0);
             require(count>=0 && static_cast<quint64>(count)<=MaxEntries,"Archive entry count limit");
-            QSet<QString> names;
+            QSet<QString> explicitNames;
+            QHash<QString,QString> pathSpelling;
+            QHash<QString,bool> pathDirectory;
             std::vector<Entry> entries;
             quint64 total=0;
             for (zip_int64_t i=0;i<count;++i)
             {
                 zip_stat_t stat; zip_stat_init(&stat);
                 require(zip_stat_index(z,i,0,&stat)==0 && (stat.valid&ZIP_STAT_NAME) && (stat.valid&ZIP_STAT_SIZE),"Invalid ZIP metadata");
-                QString raw=QString::fromUtf8(stat.name);
+                const QByteArray encodedName(stat.name);
+                QString raw=QString::fromUtf8(encodedName);
+                require(raw.toUtf8()==encodedName,"Invalid UTF-8 archive path");
                 QString name=safeName(raw);
-                if (raw.endsWith('/')) continue;
-                const auto folded=name.toCaseFolded();
-                require(!names.contains(folded),"Duplicate archive paths");
-                names.insert(folded);
+                const bool directory=raw.endsWith('/');
+                zip_uint8_t operatingSystem=0;
+                zip_uint32_t attributes=0;
+                require(zip_file_get_external_attributes(z,i,0,&operatingSystem,&attributes)==0,"Cannot inspect archive entry attributes");
+                if(operatingSystem==ZIP_OPSYS_UNIX || operatingSystem==ZIP_OPSYS_OS_X)
+                {
+                    const auto fileType=(attributes>>16)&0170000u;
+                    require(fileType==0 || fileType==0100000u || fileType==0040000u,"Symbolic links and special archive entries are unsupported");
+                    require(fileType!=0040000u || directory,"Archive directory attribute mismatch");
+                    require(fileType!=0100000u || !directory,"Archive file attribute mismatch");
+                }
+                if(operatingSystem==ZIP_OPSYS_DOS || operatingSystem==ZIP_OPSYS_WINDOWS_NTFS)
+                {
+                    require((attributes&0x400u)==0,"Archive reparse points are unsupported");
+                    require((attributes&0x10u)==0 || directory,"Archive directory attribute mismatch");
+                }
+                require(!(stat.valid&ZIP_STAT_ENCRYPTION_METHOD) || stat.encryption_method==ZIP_EM_NONE,"Encrypted archive entries are unsupported");
+                require(!directory || stat.size==0,"Directory entry contains data");
+                const auto folded=name.normalized(QString::NormalizationForm_C).toCaseFolded();
+                require(!explicitNames.contains(folded),"Duplicate or case-colliding archive paths");
+                explicitNames.insert(folded);
+                const auto components=name.split('/');
+                QString prefix;
+                for(int part=0;part<components.size();++part)
+                {
+                    if(!prefix.isEmpty()) prefix+='/';
+                    prefix+=components[part];
+                    const auto canonical=prefix.normalized(QString::NormalizationForm_C).toCaseFolded();
+                    const bool isDirectory=part+1<components.size() || directory;
+                    if(pathSpelling.contains(canonical))
+                    {
+                        require(pathSpelling.value(canonical)==prefix,"Case or Unicode normalization collision in archive paths");
+                        require(pathDirectory.value(canonical)==isDirectory,"Archive file/directory path collision");
+                    }
+                    else
+                    {
+                        pathSpelling.insert(canonical,prefix);
+                        pathDirectory.insert(canonical,isDirectory);
+                    }
+                }
                 require(stat.size<=MaxArchive-total,"Archive expansion limit");
                 total+=stat.size;
                 if (documentType(ext(name))) require(stat.size<=MaxDocument,"Document expansion limit");
-                entries.push_back({static_cast<zip_uint64_t>(i),name,stat.size});
+                entries.push_back({static_cast<zip_uint64_t>(i),name,stat.size,directory});
             }
             return entries;
         }
@@ -185,6 +228,7 @@ namespace MotionForge::Prisma
             Scan scan;
             for (const auto& e: entries)
             {
+                if(e.directory) continue;
                 auto suffix=ext(e.name);
                 if (documentType(suffix)) addDocument(scan,e.name,transfer(z,e,nullptr));
                 else
@@ -195,15 +239,36 @@ namespace MotionForge::Prisma
                     scan.assets.append(QJsonObject{{"path",e.name},{"type",type},{"bytes",static_cast<double>(e.size)}});
                 }
             }
-            require(scan.projects>0,"Archive has no supported Prisma3D project");
+            require(scan.projects+scan.objects+scan.clips>0,"Archive has no supported Prisma3D document");
             return scan;
         }
         QString report(const Scan& s)
         {
-            return QString("Prisma3D native format analysis\nVersion: %1\nProject files: %2\nObject files: %3\nAnimation clip files: %4\nObject records (including shared objects): %5\nMesh records: %6\nMaterial records: %7\nImages: %8 | Audio: %9 | Fonts: %10 | Videos: %11\n\nStatic polygon conversion is available for supported project archives. Skin deformation, animation and video playback are not imported.")
+            return QString("Prisma3D native format analysis\nVersion: %1\nProject files: %2\nObject files: %3\nAnimation clip files: %4\nObject records (including shared objects): %5\nMesh records: %6\nMaterial records: %7\nImages: %8 | Audio: %9 | Fonts: %10 | Videos: %11\n\nScene conversion supports polygon geometry, hierarchy and bone data, sampled animation, cameras/lights, basic and animated materials, and linked audio where the source data is understood. Unsupported features and uncertain clip modifiers are recorded in the conversion report. Video files are preserved; video-texture playback is not converted. Standalone clips need their matching scene for complete reconstruction.")
                 .arg(s.modern && s.legacy ? "mixed" : s.modern ? "modern" : "legacy")
                 .arg(s.projects).arg(s.objects).arg(s.clips).arg(s.nodes).arg(s.meshes).arg(s.materials)
                 .arg(s.images).arg(s.audio).arg(s.fonts).arg(s.videos);
+        }
+        void validateTargetFps(double fps)
+        {
+            require(std::isfinite(fps) && fps>=0 && fps<=1000,"Invalid target frame rate");
+        }
+        void manifest(const QString& output,const Scan& scan,const QString& source,const QString& converted)
+        {
+            if(!converted.isEmpty())
+            {
+                const auto root=QDir(output).canonicalPath();
+                const QFileInfo result(converted);
+                require(result.isFile() && result.canonicalFilePath().startsWith(root+"/"),"Converted scene is outside its output directory");
+            }
+            QFile file(QDir(output).filePath("motionforge-prisma-manifest.json"));
+            require(file.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot create manifest");
+            const auto data=QJsonDocument(QJsonObject{{"schema",2},{"sceneImported",false},
+                {"conversionPrepared",!converted.isEmpty()},{"conversionMode",converted.isEmpty()?"extraction_only":"scene"},
+                {"preparedFile",converted.isEmpty()?QString():QDir(output).relativeFilePath(converted)},
+                {"sourceFile",QFileInfo(source).fileName()},{"documents",scan.documents},{"assets",scan.assets},
+                {"contentRoot","content"}}).toJson(QJsonDocument::Indented);
+            require(file.write(data)==data.size() && file.flush(),"Cannot write manifest");
         }
     }
     QString inspectFile(const QString& filename)
@@ -216,11 +281,11 @@ namespace MotionForge::Prisma
                 QFile file(filename);
                 require(file.open(QIODevice::ReadOnly) && file.size()<=static_cast<qint64>(MaxDocument),"Cannot read native document");
                 Scan s; addDocument(s,QFileInfo(filename).fileName(),file.readAll());
-                return report(s)+"\nExternal assets are not included in this standalone document.";
+                return report(s)+"\nReferenced dependencies are resolved from the document's directory when available.";
             }
             QTemporaryFile normalized;
             auto z=openArchive(filename,normalized);
-            if (suffix=="zip" && !hasProject(z.get())) return {};
+            if (suffix=="zip" && !hasNativeDocument(z.get())) return {};
             return report(scanArchive(z.get(),inventory(z.get())));
         }
         catch (const std::exception& e)
@@ -228,10 +293,11 @@ namespace MotionForge::Prisma
             return QString("Prisma3D import blocked: ")+QString::fromUtf8(e.what())+"\nThe original file and current scene are unchanged.";
         }
     }
-    QString extractFile(const QString& filename,const QString& parent,bool convertStatic)
+    QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps)
     {
         try
         {
+            validateTargetFps(targetFps);
             QTemporaryFile normalized;
             auto z=openArchive(filename,normalized);
             const auto entries=inventory(z.get());
@@ -241,30 +307,61 @@ namespace MotionForge::Prisma
             for (const auto& entry:entries)
             {
                 const auto path=QDir(output.path()).filePath("content/"+entry.name);
+                if(entry.directory)
+                {
+                    require(QDir().mkpath(path),"Cannot create archive directory");
+                    continue;
+                }
                 require(QDir().mkpath(QFileInfo(path).absolutePath()),"Cannot create entry directory");
                 QFile out(path);
                 require(out.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot create entry file");
                 transfer(z.get(),entry,&out);
                 require(out.flush(),"Cannot flush entry");
             }
-            QFile manifest(QDir(output.path()).filePath("motionforge-prisma-manifest.json"));
-            require(manifest.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot create manifest");
-            const auto data=QJsonDocument(QJsonObject{{"schema",1},{"sceneImported",false},
-                {"documents",scan.documents},{"assets",scan.assets},{"contentRoot","content"}}).toJson(QJsonDocument::Indented);
-            require(manifest.write(data)==data.size() && manifest.flush(),"Cannot write manifest");
-            manifest.close();
-            if (convertStatic)
+            if (convertScene)
             {
-                const auto model=prepareStaticModel(QDir(output.path()).filePath("content"),output.path());
+                const auto model=prepareScene(QDir(output.path()).filePath("content"),output.path(),targetFps);
+                manifest(output.path(),scan,filename,model);
                 output.setAutoRemove(false);
                 return model;
             }
+            manifest(output.path(),scan,filename,{});
             output.setAutoRemove(false);
-            return "Prisma3D files extracted without conversion:\n"+output.path()+"\nAll archive entries, including embedded video, are preserved. Scene conversion and video playback are not implemented.";
+            return "Prisma3D files extracted without conversion:\n"+output.path()+"\nAll archive entries, including embedded video, are preserved. No objects have been added to the current scene.";
         }
         catch (const std::exception& e)
         {
             return QString("Prisma3D extraction blocked: ")+QString::fromUtf8(e.what())+"\nThe original archive is unchanged.";
+        }
+    }
+    QString convertFile(const QString& filename,const QString& parent,double targetFps)
+    {
+        if(!documentType(ext(filename))) return extractFile(filename,parent,true,targetFps);
+        try
+        {
+            validateTargetFps(targetFps);
+            QFile source(filename);
+            require(source.open(QIODevice::ReadOnly) && source.size()<=static_cast<qint64>(MaxDocument),"Cannot read native document");
+            const auto bytes=source.readAll();
+            require(source.error()==QFile::NoError,"Cannot snapshot native document");
+            Scan scan;addDocument(scan,QFileInfo(filename).fileName(),bytes);
+            QTemporaryDir output(QDir(parent).filePath("MotionForge-Prisma-XXXXXX"));
+            require(output.isValid(),"Cannot create conversion directory");
+            require(QDir().mkpath(QDir(output.path()).filePath("content")),"Cannot create source snapshot directory");
+            const auto name=safeName(QFileInfo(filename).fileName());
+            QFile copy(QDir(output.path()).filePath("content/"+name));
+            require(copy.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot create source snapshot");
+            require(copy.write(bytes)==bytes.size() && copy.flush(),"Cannot preserve source snapshot");
+            copy.close();
+            // The converter resolves adjacent dependencies before copying the used assets
+            const auto converted=prepareScene(QFileInfo(filename).absoluteFilePath(),output.path(),targetFps);
+            manifest(output.path(),scan,filename,converted);
+            output.setAutoRemove(false);
+            return converted;
+        }
+        catch(const std::exception& e)
+        {
+            return QString("Prisma3D conversion blocked: ")+QString::fromUtf8(e.what())+"\nThe original document and current scene are unchanged.";
         }
     }
 }

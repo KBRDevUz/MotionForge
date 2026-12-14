@@ -8,9 +8,50 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <array>
 #include <cassert>
 #include <iostream>
+#include <limits>
+#include <vector>
 #include <zip.h>
+
+namespace
+{
+    struct ArchiveEntry
+    {
+        QByteArray name,bytes;
+        bool directory=false;
+        zip_uint8_t system=ZIP_OPSYS_UNIX;
+        zip_uint32_t attributes=0100644u<<16;
+        bool encrypted=false;
+    };
+    void archive(const QString& filename,const std::vector<ArchiveEntry>& entries)
+    {
+        int error=0;
+        zip_t* value=zip_open(filename.toUtf8().constData(),ZIP_CREATE|ZIP_TRUNCATE,&error);
+        assert(value);
+        for(const auto& entry:entries)
+        {
+            zip_int64_t index;
+            if(entry.directory) index=zip_dir_add(value,entry.name.constData(),ZIP_FL_ENC_UTF_8);
+            else
+            {
+                auto source=zip_source_buffer(value,entry.bytes.constData(),static_cast<zip_uint64_t>(entry.bytes.size()),0);
+                assert(source);
+                index=zip_file_add(value,entry.name.constData(),source,ZIP_FL_ENC_UTF_8);
+            }
+            assert(index>=0);
+            assert(zip_file_set_external_attributes(value,static_cast<zip_uint64_t>(index),0,entry.system,entry.attributes)==0);
+            if(entry.encrypted) assert(zip_file_set_encryption(value,static_cast<zip_uint64_t>(index),ZIP_EM_TRAD_PKWARE,"test-only-password")==0);
+        }
+        assert(zip_close(value)==0);
+    }
+    QJsonObject json(const QString& path)
+    {
+        QFile file(path);assert(file.open(QIODevice::ReadOnly));
+        return QJsonDocument::fromJson(file.readAll()).object();
+    }
+}
 
 int main(int argc,char** argv)
 {
@@ -47,6 +88,65 @@ int main(int argc,char** argv)
     assert(zip_close(z)==0);
     assert(MotionForge::Prisma::extractFile(malicious,tmp.path()).startsWith("Prisma3D extraction blocked"));
     assert(!QFile::exists(QDir(tmp.path()).filePath("escape.mp4")));
+    const QByteArray nativeProject(reinterpret_cast<const char*>(document),sizeof(document));
+    const ArchiveEntry primary{"project.proj",nativeProject};
+    const auto assertBlocked=[&](const std::vector<ArchiveEntry>& extras)
+    {
+        auto entries=extras;
+        entries.insert(entries.begin(),primary);
+        archive(malicious,entries);
+        const auto before=QDir(tmp.path()).entryList(QStringList{"MotionForge-Prisma-*"},QDir::Dirs);
+        assert(MotionForge::Prisma::inspectFile(malicious).startsWith("Prisma3D import blocked"));
+        assert(MotionForge::Prisma::extractFile(malicious,tmp.path()).startsWith("Prisma3D extraction blocked"));
+        assert(QDir(tmp.path()).entryList(QStringList{"MotionForge-Prisma-*"},QDir::Dirs)==before);
+    };
+    assertBlocked({{"same.png","a"},{"SAME.png","b"}});
+    assertBlocked({{"folder","a"},{"folder/image.png","b"}});
+    assertBlocked({{"folder/image.png","b"},{"folder","a"}});
+    assertBlocked({{"Folder/image.png","a"},{"folder/other.png","b"}});
+    assertBlocked({{"Folder/",{},true,ZIP_OPSYS_UNIX,0040755u<<16},{"folder/",{},true,ZIP_OPSYS_UNIX,0040755u<<16}});
+    assertBlocked({{"linked.png","../outside",false,ZIP_OPSYS_UNIX,0120777u<<16}});
+    assertBlocked({{"linked.png","../outside",false,ZIP_OPSYS_OS_X,0120777u<<16}});
+    assertBlocked({{"pipe","",false,ZIP_OPSYS_UNIX,0010644u<<16}});
+    assertBlocked({{"reparse","target",false,ZIP_OPSYS_WINDOWS_NTFS,0x400u}});
+    assertBlocked({{"secret.png","bytes",false,ZIP_OPSYS_UNIX,0100644u<<16,true}});
+    assertBlocked({{"../escape.mp4","a"}});
+    assertBlocked({{"C:/escape.mp4","a"}});
+    assertBlocked({{"dir\\escape.mp4","a"}});
+    assertBlocked({{"con.png","a"}});
+    assertBlocked({{"CONIN$","a"}});
+    assertBlocked({{"nul .png","a"}});
+    assertBlocked({{QString::fromUtf8("COM\xc2\xb9.png").toUtf8(),"a"}});
+    assertBlocked({{"trailing. ","a"}});
+    assertBlocked({{QString::fromUtf8("\xc3\xa9.png").toUtf8(),"a"},{QString::fromUtf8("e\xcc\x81.png").toUtf8(),"b"}});
+
+    // Ordinary ZIP import remains available, while object-only and clip-only native ZIPs are recognized
+    const auto ordinary=QDir(tmp.path()).filePath("ordinary.zip");
+    archive(ordinary,{{"notes.txt","ordinary asset archive"}});
+    assert(MotionForge::Prisma::inspectFile(ordinary).isEmpty());
+    const unsigned char objectBytes[]={0x14,0xd3,0x82,0x18,0x93,0xa1,'a',0x90,0x90};
+    const unsigned char clipBytes[]={0x14,0xd3,0x82,0x18,0x99,0xa1,'c',0xa1,'n',0x80,0,0xc0,0xc2,0x90,0,0xc0};
+    const auto objects=QDir(tmp.path()).filePath("objects.zip");
+    archive(objects,{{"object.pobject",QByteArray(reinterpret_cast<const char*>(objectBytes),sizeof(objectBytes))},
+        {"empty/",{},true,ZIP_OPSYS_UNIX,0040755u<<16}});
+    assert(MotionForge::Prisma::inspectFile(objects).contains("Object files: 1"));
+    const auto objectExtraction=MotionForge::Prisma::extractFile(objects,tmp.path());
+    assert(objectExtraction.startsWith("Prisma3D files extracted"));
+    const auto objectDirectory=objectExtraction.split('\n').at(1);
+    assert(QFileInfo(QDir(objectDirectory).filePath("content/empty")).isDir());
+    const auto objectManifest=json(QDir(objectDirectory).filePath("motionforge-prisma-manifest.json"));
+    assert(!objectManifest.value("conversionPrepared").toBool() && !objectManifest.value("sceneImported").toBool());
+    const auto clips=QDir(tmp.path()).filePath("clips.zip");
+    archive(clips,{{"animation.pclip",QByteArray(reinterpret_cast<const char*>(clipBytes),sizeof(clipBytes))}});
+    assert(MotionForge::Prisma::inspectFile(clips).contains("Animation clip files: 1"));
+
+    // A document that passes preflight but has invalid mesh records must roll back its extracted directory
+    const unsigned char brokenMesh[]={0x14,0xd3,0x82,0x18,0x93,0xa1,'a',0x90,0x91,0};
+    archive(objects,{{"object.pobject",QByteArray(reinterpret_cast<const char*>(brokenMesh),sizeof(brokenMesh))}});
+    const auto beforeFailure=QDir(tmp.path()).entryList(QStringList{"MotionForge-Prisma-*"},QDir::Dirs);
+    assert(MotionForge::Prisma::convertFile(objects,tmp.path()).startsWith("Prisma3D extraction blocked"));
+    assert(QDir(tmp.path()).entryList(QStringList{"MotionForge-Prisma-*"},QDir::Dirs)==beforeFailure);
+    assert(MotionForge::Prisma::convertFile(path,tmp.path(),std::numeric_limits<double>::quiet_NaN()).startsWith("Prisma3D extraction blocked"));
     // A minimal visible mesh exercises the complete static-model conversion.
     QByteArray source;
     auto byte=[&](int n){source.append(static_cast<char>(n));};
@@ -75,8 +175,21 @@ int main(int argc,char** argv)
     const auto shapes=parts.at(0).toObject().value("shapes").toArray();
     assert(shapes.size()==1 && shapes.at(0).toObject().value("type").toString()=="motionforge_mesh");
     const auto vertices=shapes.at(0).toObject().value("vertices").toArray();
-    assert(vertices.size()==3 && vertices.at(1).toArray().at(0).toDouble()==16);
+    assert(vertices.size()==3);
+    const std::array<std::array<double,3>,3> expected{{{{0,0,0}},{{0,0,16}},{{16,0,0}}}};
+    for(int i=0;i<3;++i)
+        for(int axis=0;axis<3;++axis)
+            assert(vertices.at(i).toArray().at(axis).toDouble()==expected[i][axis]);
     assert(project.open(QIODevice::ReadOnly) && project.readAll()==source);
     assert(QFileInfo::exists(QDir(output).filePath(data.value("texture").toString())));
-    std::cout<<"Prisma archive and static conversion tests passed\n";
+    const auto scene=MotionForge::Prisma::convertFile(project.fileName(),tmp.path(),30);
+    assert(scene.endsWith(".miobject") && QFileInfo::exists(scene));
+    const auto sceneDirectory=QFileInfo(scene).absolutePath();
+    const auto sceneManifest=json(QDir(sceneDirectory).filePath("motionforge-prisma-manifest.json"));
+    assert(sceneManifest.value("conversionPrepared").toBool() && !sceneManifest.value("sceneImported").toBool());
+    assert(sceneManifest.value("preparedFile").toString()==QFileInfo(scene).fileName());
+    QFile snapshot(QDir(sceneDirectory).filePath("content/triangle.proj"));
+    assert(snapshot.open(QIODevice::ReadOnly) && snapshot.readAll()==source);
+    QFile original(project.fileName());assert(original.open(QIODevice::ReadOnly) && original.readAll()==source);
+    std::cout<<"Prisma archive safety, rollback and conversion tests passed\n";
 }

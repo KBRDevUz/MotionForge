@@ -3,7 +3,11 @@
 
 namespace MotionForge::Prisma
 {
-    // Convert a preserved archive into a native editable static model.
-    // The caller must label the result as bind-pose/partial, not animated import.
+    // Compatibility entry point for a posed static model
     QString prepareStaticModel(const QString& contentRoot,const QString& output);
+
+    // Convert an extracted bundle or a standalone native document to an editable
+    // scene. targetFps is the current editor timeline tempo; zero uses source FPS
+    // The returned .miobject is prepared, not inserted into the current scene
+    QString prepareScene(const QString& input,const QString& output,double targetFps=0);
 }

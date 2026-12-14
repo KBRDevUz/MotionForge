@@ -1,7 +1,94 @@
-# Prisma3D import: native document + static geometry stage
+# Prisma3D import
 
-Import Asset and drag/drop recognize .prisma, .proj, .pobject, .pclip and legacy ZIP projects. A Prisma archive is preflighted before the generic ZIP import. Lossless extraction remains available. In supported project archives, the optional static conversion reads the polygon index and corner UV tables of legacy (9-field) and modern (11-field) meshes, attaches shared modern .pobject content to live project roots, converts the coordinate basis (Y up to Z up, 16 engine units per source unit), groups triangles by material slot, preserves textures and basic color/alpha, and creates a native .mimodel with editable hierarchy. MotionForge's model loader has a bounded motionforge_mesh triangle extension. Existing action_res_model_load handles native insertion and undo/redo. A unique source bundle and conversion report are kept alongside the native model.
+MotionForge prepares supported Prisma3D content as a native `.miobject` scene with a `.mimodel` mesh resource, editable timelines, and retained source data. Import Asset and drag/drop recognize `.prisma`, `.proj`, `.pobject`, `.pclip`, and ZIP bundles containing native documents. Native ZIP detection runs before the generic ZIP importer; an ordinary ZIP without Prisma documents continues through the existing ZIP workflow.
 
-This is **not a full Prisma3D import**: bind-pose geometry only; bone weights and bind matrices are preserved in the original documents but skin deformation is not applied. Concave polygons use approximate fan triangulation, generated primitives are not converted, missing textures fall back to white, and rotations/nonuniform parent scaling need visual parity verification. Hidden subtrees are preserved in source but not instantiated. Camera, light, clip/keyframe, video-texture playback, audio timing and full material parity remain incomplete. Standalone .proj/.pobject/.pclip preflight is supported but full model conversion currently requires a project archive. Embedded media is never discarded.
+The implementation reads both observed Prisma3D generations. It is a compatibility importer based on supplied files, not a complete specification of every Prisma3D release. Decoder, converter, curve, and skin-matrix tests establish structural and numerical behavior. Full application playback, GPU shading, camera framing, and visual parity with Prisma3D still require native renderer QA.
 
-Limits: 128 MiB document, 16 GiB archive/expansion, 20,000 ZIP entries, 10,000 scene nodes, 250,000 converted triangles, bounded hierarchy depth, validated indices and finite numeric values, bounded texture dimensions, path validation. Unknown data and private source fixtures are not committed. The CI suite tests document and geometry decoders and safe archive extraction; the full renderer/application requires native build and visual QA.
+## Import a project or object
+
+1. Use **Import Asset**, or drop the source file into MotionForge.
+2. Review the native-format analysis, then choose scene import.
+3. Choose a parent directory for the generated bundle. MotionForge creates a unique `MotionForge-Prisma-*` directory there.
+4. The prepared `.miobject` continues through the normal asset insertion and history path. Inspect the resulting hierarchy, scrub the animation, and review `motionforge-conversion-report.json` for approximations or unresolved content.
+
+An archive should contain one `.proj`, or, when no project exists, one `.pobject` or one `.pclip`. Ambiguous bundles are rejected rather than selecting an arbitrary document. For a standalone `.proj` or `.pobject`, keep the original referenced assets and subdirectories next to the document. Dependency resolution remains inside that document's directory. A standalone object does not contain the owning project's complete material table, so unavailable material definitions use reported fallbacks.
+
+If scene conversion is declined, archive import offers extraction without conversion. This preserves every supported archive entry, including video and fonts, and writes an inventory manifest. Extraction does not insert scene objects.
+
+A standalone `.pclip` creates animation target folders identified by source IDs. It does not contain the original meshes, materials, or complete hierarchy, and it does not automatically bind to a previously imported rig. Use the matching project for reconstruction of the original scene; the clip's unresolved paths remain available for inspection.
+
+## What the scene importer handles
+
+| Source feature | Native result and practical boundary |
+| --- | --- |
+| Scene nodes and hierarchy | Source IDs, names, parent relationships, local transforms, visibility, and hidden nodes are retained. A modern shared object is merged by ID; live project-root properties take precedence over asset defaults. Cycles and ambiguous duplicate IDs are rejected. |
+| Polygon geometry | Legacy nine-field and modern eleven-field meshes, indexed positions, per-corner UVs, material slots, and polygon normals. Concave polygons use bounded ear-clipping triangulation. Degenerate or self-intersecting faces are skipped and counted; nonplanar faces are diagnosed. UV seams retain their original position index for skinning. |
+| Coordinate conversion | Source Y-up coordinates become native Z-up coordinates: `(x, y, z) -> 16 * (x, z, y)`. The reflected basis reverses triangle winding. Local scale, rotation, and inverse bind matrices use the matching basis conversion. |
+| Bones and skinning | `PBone` hierarchy, four influences per source position, ordered `skinBones` references, and inverse bind matrices become native mesh skin data. The renderer's `isSkinned` flag controls each instance; a shared mesh containing bind data can still be used statically. The runtime resolves enabled joint parts and updates deformation from their timeline transforms. Missing or incompatible enabled joints produce a diagnostic and retain source geometry. Renderer parity remains unverified. |
+| Transform animation | Legacy embedded property curves and modern referenced `.pclip` tracks for position, Euler rotation, and scale. Hermite tangents, constant/step tangents, and clamp/loop/ping-pong evaluation are implemented. Curves are sampled at the destination project's tempo. |
+| Materials | Per-material mesh children preserve diffuse texture, UVs, color, alpha, available normal map, roughness/glossiness, metallic value, unlit/emissive approximation, filtering, and culling. Supported color, alpha, roughness/glossiness, and metallic animation becomes editable material timelines. Shader equivalence is not claimed. |
+| Cameras | Perspective cameras, field of view, source output size, transform animation, and camera metadata. Orthographic settings are retained and explicitly reported as unsupported projection metadata by the converter. |
+| Lights | Point and spot lights, color, intensity, range, angle, and supported curves. Directional sources currently become broad-range editable point lights with an approximation warning. |
+| Audio | A resolved `PAudioClipTag` produces a sound resource and native audio timeline with volume and the understood start/trim data. Unassociated audio files are preserved without inventing an association. Complex clip placement and synchronization need visual/audio QA. |
+| Text and primitives | Serialized text meshes import as geometry. The observed procedural plane creates a unit XZ plane using its segment counts; its original dimensions are inferred and a warning is written. Other procedural generators and editable text/font behavior are retained as metadata. |
+| Sky, other components, video | Original files and component properties remain available. Sky/environment equivalence, unknown behaviors, and video-texture playback are not implemented. Video is preserved as an asset. |
+
+The material converter clamps native color/alpha ranges and maps glossiness to roughness. HDR colors, Prisma-specific shaders, specular-map packing, transparency ordering, and lighting can therefore differ. Missing or undecodable textures use a white fallback; an unavailable optional normal map is omitted. These conditions are reported, and the original available asset is preserved.
+
+Native skinning uses an immutable rest buffer and a separate buffer/cache for each instance. It transforms per-corner normals with the weighted inverse transpose, falls back to a deformed face normal for singular cases, and refreshes tangents, bounds, and picking structures. Imported timelines set `scale_local: true` for local `T * R * S` order and `scale_resize: false` to retain inherited nonuniform scale/shear. Those flags survive save/load and history operations. Their mathematical behavior is covered by focused tests; editor rendering and duplicated-instance playback still need application QA.
+
+## Animation timing and fidelity
+
+Legacy curve times are source frames and are divided by the source FPS. Their tangents are converted to value per second. Modern clip times are already seconds. The editor passes `app.project_tempo` as the destination FPS, so changing the destination tempo changes sampling density without intentionally changing source duration. The native conversion API uses the source FPS when its destination argument is zero.
+
+The importer evaluates source curves and writes native keys at destination frame boundaries, omitting redundant constant samples. Source Hermite/step values are reproduced at those samples; native interpolation between sampled frames is linear and can differ at subframe times. A small tolerance aligns float32 source key times with their intended integer frame boundaries.
+
+All observed placed clips are considered. The supplied modern references use global source key times. Offset, speed, repetition, root-motion/path, and blending fields are not fully established: their complete records are retained, and unverified modifiers are diagnosed instead of being applied as guessed offsets. Multiple clips targeting the same property are not a full Prisma3D animation mixer. Nonzero weighted-key extensions are evaluated using an inferred Unity layout and receive a diagnostic; the supplied files only establish mode-zero behavior.
+
+## Bundle and diagnostics
+
+The generated directory contains the prepared `.miobject`, any `.mimodel` and decoded textures it references, and these records:
+
+| File | Purpose |
+| --- | --- |
+| `content/` | Archive contents, or a snapshot of the selected standalone document plus dependencies used by conversion. Source files are not modified. |
+| `motionforge-prisma-manifest.json` | Archive/document inventory, source filename, prepared filename, and conversion state. |
+| `motionforge-conversion-report.json` | Node/triangle/keyframe/skin/media counts, timing, missing resources, skipped faces, and coded warnings. |
+| `motionforge-source-metadata.json` | Source node IDs, settings, material/component properties, and clip-reference/path metadata for follow-up compatibility work. Complete original records remain in `content/`. |
+
+`conversionPrepared: true` means native files were written successfully. `sceneImported: false` is deliberately written by the conversion phase: the bundle is not proof that the editor loaded, rendered, or saved the scene. The existing asset loader performs insertion afterward. Preserve the whole generated bundle while its external resources are referenced.
+
+Open the generated **`.miobject`** to import the complete scene. Its dependent `.mimodel` has neutral part transforms because source poses and joint animation live in the `.miobject` timelines. Opening that mesh resource by itself produces unposed geometry and is not an equivalent scene import.
+
+Saving a native `.miproject` preserves native timelines and their linked mesh/skin resources. Custom `prisma_*` annotations are not generally reserialized by the existing project saver. Keep `motionforge-source-metadata.json` and `content/` as the authoritative source-ID, unknown-component, and original-settings records; do not assume those records are embedded in every later native project save. Runtime skin caches are rebuilt from the linked model resource when a scene is loaded.
+
+Unsafe or malformed archives fail before extraction. A later conversion failure removes the newly created output directory. Errors leave the source intact. The native inspector is an inventory and syntax check; it does not guarantee that every mesh, dependency, or animation property will convert.
+
+## Verified preparation results
+
+The supplied modern and legacy projects both prepare native scenes successfully at 30 FPS. These counts describe decoded and written data; they are not a GPU playback or visual-parity score.
+
+| Result | Modern project | Legacy project |
+| --- | ---: | ---: |
+| Merged scene nodes | 356 | 638 |
+| Converted triangles | 11,256 | 15,390 |
+| Mapped animation properties | 83 | 115 |
+| Source keys | 3,044 | 2,264 |
+| Written native keyframes | 1,415 | 3,799 |
+| Runtime skin instances / requested skin instances | 12 / 12 | 62 / 68 |
+| Cameras / lights / associated audio tracks | 1 / 0 / 1 | 1 / 1 / 0 |
+| Degenerate / rejected polygon faces | 8 / 0 | 16 / 17 |
+
+The modern triangle count includes 24 triangles from three inferred procedural planes; the other 11,232 come from serialized geometry. Two text roots use their valid shared-object mesh when the live project mesh reference is unavailable, with an explicit fallback diagnostic. Six legacy renderers request skinning but provide no bone mapping, so their geometry is retained statically with warnings. Disabled skin instances are kept static even when their shared mesh resource contains bind data. Each project also reports one unavailable/default material reference and uses the material fallback.
+
+The legacy orthographic camera and directional light, modern sky, uncertain clip-placement modifier, procedural dimensions, and nonplanar polygons remain explicit approximation/compatibility issues in the reports. Both conversion outputs retain their source data for further work.
+
+## Resource limits and verification
+
+Current guards include 128 MiB per native document; 16 GiB compressed archive and total declared expansion; 20,000 archive entries; 10,000 merged scene nodes; 250,000 converted triangles; hierarchy and MessagePack depth 96; 36,000 destination frames; and 500,000 generated keyframes. Scene conversion accepts a destination tempo from 1 through 240 FPS. Textures must be at most 8,192 pixels on either axis and 16,777,216 pixels in total. Geometry and curve readers impose additional per-record, numeric, and work budgets documented in [prisma-format.md](prisma-format.md).
+
+Archive validation rejects traversal, rooted or platform-unsafe names, duplicate/case/Unicode collisions, file/directory conflicts, symbolic links, special files, reparse points, encrypted entries, oversized expansion, and invalid native documents. Extraction uses newly created files and verifies entry length and CRC.
+
+The focused C++ suites cover MessagePack decoding/preservation, malformed geometry, triangulation, skin matrix behavior, curve interpolation and timing, archive paths/attributes/encryption, rollback, and prepared native outputs. Private source fixtures and assets are not committed. Passing these suites does not replace a full native build, round-trip save/reload, animated viewport/render inspection, and audio playback checks.
+
+Implementation entry points are `PrismaArchive` for inspection/extraction/conversion, `PrismaDocument` for bounded MessagePack access, `PrismaGeometry` for geometry/components, `PrismaAnimation` for curves and clip references, and `PrismaModel` for native serialization. `prepareStaticModel` remains available as a compatibility API for callers that only need a static `.mimodel`.

@@ -1,6 +1,7 @@
 /// @desc Adds a shape from the given map (JSON object).
 /// @arg map
 /// @arg resource
+/// CppGen matrix bindmat
 
 function model_file_load_shape(map, res)
 {
@@ -32,11 +33,107 @@ function model_file_load_shape(map, res)
 		log("Missing array \"uv\"")
 		return null
 	}
+
+	// Validate native polygon and skin data before creating an object or GPU buffer
+	var vertices, normals, count, skinbones, skinbind, skinweights;
+	vertices = null
+	normals = null
+	count = 0
+	skinbones = []
+	skinbind = []
+	skinweights = []
+	if (map[?"type"] = "motionforge_mesh")
+	{
+		vertices = map[?"vertices"]
+		if (!ds_list_valid(vertices))
+			return null
+		count = ds_list_size(vertices)
+		if (count < 3 || count > 750000 || count mod 3 != 0)
+			return null
+		for (var i = 0; i < count; i++)
+		{
+			var vert = vertices[|i];
+			if (!ds_list_valid(vert) || ds_list_size(vert) != 5)
+				return null
+			for (var j = 0; j < 5; j++)
+				if (!is_real(vert[|j]) || !(abs(vert[|j]) <= 16000000))
+					return null
+		}
+		if (!is_undefined(map[?"normals"]))
+		{
+			normals = map[?"normals"]
+			if (!ds_list_valid(normals) || ds_list_size(normals) != count)
+				return null
+			for (var i = 0; i < count; i++)
+			{
+				var normalrow = normals[|i];
+				if (!ds_list_valid(normalrow) || ds_list_size(normalrow) != 3)
+					return null
+				for (var j = 0; j < 3; j++)
+					if (!is_real(normalrow[|j]) || !(abs(normalrow[|j]) <= 1000000))
+						return null
+			}
+		}
+
+		var skin = map[?"skin"];
+		if (!is_undefined(skin))
+		{
+			if (!ds_map_valid(skin))
+				return null
+			var bones, bind, weights, bonecount;
+			bones = skin[?"bones"]
+			bind = skin[?"bind_matrices"]
+			weights = skin[?"weights"]
+			if (!ds_list_valid(bones) || !ds_list_valid(bind) || !ds_list_valid(weights))
+				return null
+			bonecount = ds_list_size(bones)
+			if (bonecount < 1 || bonecount > 4096 || ds_list_size(bind) != bonecount || ds_list_size(weights) != count)
+				return null
+			for (var i = 0; i < bonecount; i++)
+			{
+				if (!is_string(bones[|i]) || bones[|i] = "")
+					return null
+				var bindrow = bind[|i];
+				if (!ds_list_valid(bindrow) || ds_list_size(bindrow) != 16)
+					return null
+				var bindmat = MAT_IDENTITY;
+				for (var j = 0; j < 16; j++)
+				{
+					if (!is_real(bindrow[|j]) || !(abs(bindrow[|j]) <= 16000000))
+						return null
+					bindmat[j] = bindrow[|j]
+				}
+				skinbones[i] = bones[|i]
+				skinbind[i] = bindmat
+			}
+			for (var i = 0; i < count; i++)
+			{
+				var row = weights[|i];
+				if (!ds_list_valid(row) || ds_list_size(row) > 8 || ds_list_size(row) mod 2 != 0)
+					return null
+				skinweights[i] = []
+				for (var j = 0; j < ds_list_size(row); j += 2)
+				{
+					var joint, weight;
+					joint = row[|j]
+					weight = row[|j+1]
+					if (!is_real(joint) || !(joint >= 0 && joint < bonecount) || floor(joint) != joint ||
+						!is_real(weight) || !(weight >= 0 && weight <= 1.00001))
+						return null
+					skinweights[i][j] = joint
+					skinweights[i][j+1] = weight
+				}
+			}
+		}
+	}
 	
 	with (new_obj(obj_model_shape))
 	{
 		// Type
 		type = map[?"type"]
+		mesh_skin_bones = skinbones
+		mesh_skin_bind = skinbind
+		mesh_skin_weights = skinweights
 		
 		// Description (optional)
 		description = value_get_string(map[?"description"], "")
@@ -109,7 +206,7 @@ function model_file_load_shape(map, res)
 		color_alpha = value_get_real(map[?"color_alpha"], 1)
 		
 		// Legacy 'brightness' support
-		if (is_real("color_emissive"))
+		if (is_real(map[?"color_emissive"]))
 			color_emissive = value_get_real(map[?"color_emissive"], 0)
 		else
 			color_emissive = value_get_real(map[?"color_brightness"], 0)
@@ -266,28 +363,32 @@ function model_file_load_shape(map, res)
 			vbuffer_default = model_shape_generate_plane(vec3(0), !has_vertex_offsets)
 		else if (type = "motionforge_mesh")
 		{
-			// Native polygon extension. All coordinates and UVs must be validated before allocation.
-			var vertices = map[?"vertices"];
-			if (!ds_list_valid(vertices))
-				return null
-			var count = ds_list_size(vertices);
-			if (count < 3 || count > 750000 || count mod 3 != 0)
-				return null
-			for (var i = 0; i < count; i++)
-			{
-				var vert = vertices[|i];
-				if (!ds_list_valid(vert) || ds_list_size(vert) != 5)
-					return null
-				for (var j = 0; j < 5; j++)
-					if (!is_real(vert[|j]) || abs(vert[|j]) > 16000000)
-						return null
-			}
-
 			bend_shape = false
 			has_vertex_offsets = false
 			vbuffer_start()
 			for (var i = 0; i < count; i += 3)
 			{
+				if (normals != null)
+				{
+					for (var corner = 0; corner < 3; corner++)
+					{
+						var vert, normalrow, nx, ny, nz, normallength;
+						vert = vertices[|i+corner]
+						normalrow = normals[|i+corner]
+						nx = (scale[X] != 0 ? normalrow[|0] / scale[X] : 0)
+						ny = (scale[Y] != 0 ? normalrow[|1] / scale[Y] : 0)
+						nz = (scale[Z] != 0 ? normalrow[|2] / scale[Z] : 0)
+						normallength = point_distance_3d(0, 0, 0, nx, ny, nz)
+						if (normallength > 0)
+						{
+							nx /= normallength
+							ny /= normallength
+							nz /= normallength
+						}
+						vertex_add_real(vert[|0]*scale[X], vert[|1]*scale[Y], vert[|2]*scale[Z], nx, ny, nz, vert[|3], vert[|4])
+					}
+					continue
+				}
 				var a, b, c;
 				a = vertices[|i]
 				b = vertices[|i+1]

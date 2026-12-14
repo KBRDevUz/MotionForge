@@ -3089,6 +3089,7 @@
     {"id":{"name":"tl_update_matrix","path":"scripts/tl_update_matrix/tl_update_matrix.yy",},},
     {"id":{"name":"tl_update_model_shape_bend","path":"scripts/tl_update_model_shape_bend/tl_update_model_shape_bend.yy",},},
     {"id":{"name":"tl_update_model_shape_render","path":"scripts/tl_update_model_shape_render/tl_update_model_shape_render.yy",},},
+    {"id":{"name":"tl_update_model_skin","path":"scripts/tl_update_model_skin/tl_update_model_skin.yy",},},
     {"id":{"name":"tl_update_model_shape","path":"scripts/tl_update_model_shape/tl_update_model_shape.yy",},},
     {"id":{"name":"tl_update_parent_is_selected","path":"scripts/tl_update_parent_is_selected/tl_update_parent_is_selected.yy",},},
     {"id":{"name":"tl_update_part_list","path":"scripts/tl_update_part_list/tl_update_part_list.yy",},},

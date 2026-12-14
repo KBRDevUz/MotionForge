@@ -67,6 +67,8 @@ function tl_copy(to)
 	to.blend_mode = blend_mode
 	to.alpha_mode = alpha_mode
 	to.scale_resize = scale_resize
+	to.scale_local = scale_local
+	to.transform_local_cache_valid = false
 	to.render_depth = render_depth
 	to.render_depth_custom = render_depth_custom
 	to.texture_blur = texture_blur

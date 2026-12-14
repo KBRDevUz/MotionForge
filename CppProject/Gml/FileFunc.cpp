@@ -16,11 +16,16 @@ namespace CppProject
 		return MotionForge::Prisma::inspectFile(filename.QStr());
 	}
 
-	StringType motionforge_prisma_convert(StringType filename)
+	StringType motionforge_prisma_convert(StringType filename, RealType targetFps)
 	{
-		const QString parent = QFileDialog::getExistingDirectory(nullptr, "Prepare static Prisma3D model");
-		if (parent.isEmpty()) return "";
-		return MotionForge::Prisma::extractFile(filename.QStr(), parent, true);
+		QFileDialog dialog;
+		dialog.setModal(true);
+		dialog.setWindowTitle("Import Prisma3D scene");
+		dialog.setFileMode(QFileDialog::Directory);
+		dialog.setOption(QFileDialog::ShowDirsOnly, true);
+		if (!App->ExecDialog(&dialog) || dialog.selectedFiles().isEmpty())
+			return "";
+		return MotionForge::Prisma::convertFile(filename.QStr(), dialog.selectedFiles().first(), targetFps);
 	}
 
 	StringType motionforge_prisma_extract(StringType filename)

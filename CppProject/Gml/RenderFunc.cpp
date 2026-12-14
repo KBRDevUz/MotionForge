@@ -9,6 +9,7 @@
 #include "Asset/VertexBuffer.hpp"
 #include "Render/GLWidget.hpp"
 #include "Render/GraphicsApiHandler.hpp"
+#include "Render/MeshSkin.hpp"
 #include "Render/PrimitiveRenderer.hpp"
 #include "Render/Raycast.hpp"
 #include "Render/VertexBufferRenderer.hpp"
@@ -579,6 +580,124 @@ namespace CppProject
 	{
 		if (VertexBuffer* vbuf = FindVertexBuffer(id))
 			delete vbuf;
+	}
+
+	IntType motionforge_mesh_skin(IntType buffer, IntType source, VarType weightsRef, VarType matricesRef)
+	{
+		using namespace MotionForge::MeshSkin;
+		VertexBuffer* original = FindVertexBuffer(source);
+		if (!original || !original->valid || !original->completed || buffer == source ||
+			original->numIndices < 3 || original->numIndices > 750000 || original->numIndices % 3 != 0 ||
+			original->vertexData.Size() < original->numVertices || original->indexData.Size() < original->numIndices ||
+			!weightsRef.IsArray() || !matricesRef.IsArray())
+			return -1;
+
+		const ArrType& weights = weightsRef.Arr();
+		const ArrType& matrixValues = matricesRef.Arr();
+		if (weights.Size() != original->numIndices || matrixValues.Size() < 1 || matrixValues.Size() > 4096)
+			return -1;
+
+		std::vector<MotionForge::MeshSkin::Matrix> matrices(matrixValues.Size());
+		std::vector<MotionForge::MeshSkin::Matrix> normalMatrices(matrixValues.Size());
+		std::vector<bool> normalValid(matrixValues.Size());
+		for (IntType b = 0; b < matrixValues.Size(); ++b)
+		{
+			const VarType& value = matrixValues.ValueRef(b);
+			if (value.IsMatrix())
+			{
+				for (IntType j = 0; j < 16; ++j)
+					matrices[b][j] = value.Mat().matrix.m[j];
+			}
+			else if (value.IsArray() && value.Arr().Size() == 16)
+			{
+				for (IntType j = 0; j < 16; ++j)
+				{
+					if (!value.Arr().ValueRef(j).IsAnyReal())
+						return -1;
+					matrices[b][j] = value.Arr().RealValue(j);
+				}
+			}
+			else
+				return -1;
+			if (!validMatrix(matrices[b]))
+				return -1;
+			normalValid[b] = normalMatrix(matrices[b], normalMatrices[b]);
+		}
+
+		// Validate and deform into a temporary result before modifying the visible buffer
+		std::vector<Vertex> vertices(original->numIndices);
+		std::vector<bool> normalFallback(original->numIndices);
+		for (IntType corner = 0; corner < original->numIndices; ++corner)
+		{
+			const VarType& value = weights.ValueRef(corner);
+			if (!value.IsArray() || value.Arr().Size() > 8 || value.Arr().Size() % 2 != 0)
+				return -1;
+			const ArrType& row = value.Arr();
+			std::array<Influence, 4> influences;
+			for (IntType i = 0; i < row.Size(); i += 2)
+			{
+				if (!row.ValueRef(i).IsAnyReal() || !row.ValueRef(i + 1).IsAnyReal())
+					return -1;
+				const double joint = row.RealValue(i), weight = row.RealValue(i + 1);
+				if (!std::isfinite(joint) || joint < 0 || joint >= matrices.size() || std::floor(joint) != joint)
+					return -1;
+				influences[i / 2] = { static_cast<std::size_t>(joint), weight };
+			}
+			const uint32_t index = original->indexData.Value(corner);
+			if (index >= original->numVertices)
+				return -1;
+			vertices[corner] = original->vertexData.Value(index);
+			Vertex& vertex = vertices[corner];
+			Point result;
+			if (!deformPosition({ vertex.x, vertex.y, vertex.z }, influences.data(), row.Size() / 2, matrices, result))
+				return -1;
+			vertex.x = result[0];
+			vertex.y = result[1];
+			vertex.z = result[2];
+			const Point sourceNormal = { (vertex.data1 & 255) / 127.0 - 1,
+				((vertex.data1 >> 8) & 255) / 127.0 - 1, ((vertex.data1 >> 16) & 255) / 127.0 - 1 };
+			normalFallback[corner] = !deformNormal(sourceNormal, influences.data(), row.Size() / 2,
+				normalMatrices, normalValid, result);
+			if (!normalFallback[corner])
+				vertex.SetNormal(result[0], result[1], result[2]);
+		}
+
+		for (IntType corner = 0; corner < original->numIndices; corner += 3)
+		{
+			Vertex& a = vertices[corner];
+			Vertex& b = vertices[corner + 1];
+			Vertex& c = vertices[corner + 2];
+			const Point p1 = { a.x, a.y, a.z }, p2 = { b.x, b.y, b.z }, p3 = { c.x, c.y, c.z };
+			const Point n = normal(p1, p2, p3);
+			const Point t = tangent(p1, p2, p3, a.u, a.v, b.u, b.v, c.u, c.v);
+			for (IntType i = corner; i < corner + 3; ++i)
+			{
+				if (normalFallback[i])
+					vertices[i].SetNormal(n[0], n[1], n[2]);
+				vertices[i].SetTangent(t[0], t[1], t[2]);
+			}
+		}
+
+		VertexBuffer* target = (buffer >= 0 ? FindVertexBuffer(buffer) : nullptr);
+		if (!target)
+			target = new VertexBuffer;
+		target->batching = original->batching;
+		target->numVertices = original->numIndices;
+		target->numIndices = original->numIndices;
+		if (target->vertexData.Size() != target->numVertices)
+			target->vertexData.FreeData();
+		if (target->indexData.Size() != target->numIndices)
+			target->indexData.FreeData();
+		target->vertexData.Alloc(target->numVertices, false);
+		target->indexData.Alloc(target->numIndices, false);
+		for (IntType i = 0; i < target->numIndices; ++i)
+		{
+			target->vertexData[i] = vertices[i];
+			target->indexData[i] = i;
+		}
+		// Also updates bounds and invalidates the renderer's batches and raycasting BVH
+		target->UpdateBuffers();
+		return target->id;
 	}
 
 	void vertex_end(IntType buffer)

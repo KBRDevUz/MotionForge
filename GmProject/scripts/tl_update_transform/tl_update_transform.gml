@@ -121,17 +121,24 @@ function tl_update_transform(usepaths, updatepose, hasik)
 	transformrot = vec3(value[e_value.ROT_X], value[e_value.ROT_Y], value[e_value.ROT_Z])
 	transformsca = vec3(value[e_value.SCA_X], value[e_value.SCA_Y], value[e_value.SCA_Z])
 	
-	var localchanged = !transform_local_cache_valid;
+	var localchanged = (!transform_local_cache_valid || transform_local_scale_mode != scale_local);
 	for (var j = X; j <= Z; j++)
 		if (transformpos[j] != transform_local_pos[j] || transformrot[j] != transform_local_rot[j] || transformsca[j] != transform_local_scale[j])
 			localchanged = true
 	
 	if (localchanged)
 	{
-		matrix_local = matrix_create(transformpos, transformrot, transformsca)
+		if (scale_local)
+		{
+			// Imported TRS scales in the object's local axes before rotation
+			matrix_local = matrix_multiply(matrix_create(vec3(0), vec3(0), transformsca), matrix_create(transformpos, transformrot, vec3(1)))
+		}
+		else
+			matrix_local = matrix_create(transformpos, transformrot, transformsca)
 		transform_local_pos = transformpos
 		transform_local_rot = transformrot
 		transform_local_scale = transformsca
+		transform_local_scale_mode = scale_local
 		transform_local_cache_valid = true
 	}
 	

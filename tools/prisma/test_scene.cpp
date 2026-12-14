@@ -1,0 +1,297 @@
+#include "../../CppProject/Prisma/PrismaModel.hpp"
+#include "../../CppProject/Prisma/PrismaTransform.hpp"
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <iostream>
+
+using namespace MotionForge::Prisma;
+
+namespace
+{
+    using A=QJsonArray;
+    using O=QJsonObject;
+    bool close(double a,double b) { return std::abs(a-b)<1e-8; }
+    void encode(QByteArray& bytes,const QJsonValue& value)
+    {
+        const auto byte=[&](unsigned n){bytes.append(static_cast<char>(n));};
+        const auto word=[&](unsigned n){byte(n>>8);byte(n);};
+        if(value.isNull() || value.isUndefined()) byte(0xc0);
+        else if(value.isBool()) byte(value.toBool()?0xc3:0xc2);
+        else if(value.isDouble())
+        {
+            const double n=value.toDouble();
+            if(n==std::floor(n) && n>=-2147483648. && n<=2147483647.)
+            {
+                if(n>=0 && n<128) byte(static_cast<unsigned>(n));
+                else if(n>=-32 && n<0) byte(static_cast<unsigned>(static_cast<int>(n)));
+                else
+                {
+                    byte(0xd2);const auto bits=static_cast<std::uint32_t>(static_cast<int>(n));
+                    for(int shift=24;shift>=0;shift-=8) byte(bits>>shift);
+                }
+            }
+            else
+            {
+                byte(0xcb);std::uint64_t bits;std::memcpy(&bits,&n,sizeof(bits));
+                for(int shift=56;shift>=0;shift-=8) byte(static_cast<unsigned>(bits>>shift));
+            }
+        }
+        else if(value.isString())
+        {
+            const auto s=value.toString().toUtf8();assert(s.size()<65536);
+            if(s.size()<32) byte(0xa0+static_cast<unsigned>(s.size()));
+            else {byte(0xda);word(static_cast<unsigned>(s.size()));}
+            bytes.append(s);
+        }
+        else if(value.isArray())
+        {
+            const auto list=value.toArray();assert(list.size()<65536);
+            if(list.size()<16) byte(0x90+static_cast<unsigned>(list.size()));
+            else {byte(0xdc);word(static_cast<unsigned>(list.size()));}
+            for(const auto& child:list) encode(bytes,child);
+        }
+        else
+        {
+            const auto map=value.toObject();assert(map.size()<16);byte(0x80+static_cast<unsigned>(map.size()));
+            for(auto i=map.begin();i!=map.end();++i) {encode(bytes,i.key());encode(bytes,i.value());}
+        }
+    }
+    QByteArray document(const QJsonValue& value,bool modern=false)
+    {
+        QByteArray bytes=modern?QByteArray::fromHex("14d38218"):QByteArray::fromHex("25200000");
+        encode(bytes,value);return bytes;
+    }
+    void write(const QString& path,const QByteArray& bytes)
+    {
+        QFile file(path);assert(file.open(QIODevice::WriteOnly));assert(file.write(bytes)==bytes.size());
+    }
+    QByteArray read(const QString& path)
+    {
+        QFile file(path);assert(file.open(QIODevice::ReadOnly));return file.readAll();
+    }
+    O json(const QString& path) {const auto parsed=QJsonDocument::fromJson(read(path));assert(parsed.isObject());return parsed.object();}
+    A prop(const QString& name,const QString& value,const QJsonValue& curves=QJsonValue::Null) {return {name,value,curves};}
+    QString vec(double x,double y,double z) {return QString::fromUtf8(QJsonDocument(O{{"x",x},{"y",y},{"z",z}}).toJson(QJsonDocument::Compact));}
+    A curve(double start,double end,double frames=30,bool modern=false)
+    {
+        const double slope=(end-start)/frames;
+        A first{0,start,slope,slope},last{frames,end,slope,slope};
+        if(modern) {for(auto* key:{&first,&last}) {key->append(0);key->append(0);key->append(0);}}
+        return {A{first,last},8,8};
+    }
+    A curves(const A& list,bool modern=false)
+    {
+        A out{list};if(modern) out.append(QJsonValue::Null);return out;
+    }
+    A node(const QString& id,const A& components,const QString& parent="-1",bool visible=true)
+    {return {id,id,components,parent,visible};}
+    A identity(double tx=0,double ty=0,double tz=0)
+    {return {1,0,0,0,0,1,0,0,0,0,1,0,tx,ty,tz,1};}
+    A mesh(bool modern=false,const QString& id="mesh")
+    {
+        A result{id,A{0,1},A{3,3},A{A{0,0,1},A{0,0,1}},A{0,1,2,0,2,3},
+            A{A{0,0},A{1,0},A{1,1},A{0,0},A{1,1},A{0,1}}};
+        if(modern) {result.append(A{});result.append(A{});}
+        result.append(A{A{0,0,0},A{1,0,0},A{1,1,0},A{0,1,0}});
+        result.append(A{A{0,-1,-1,-1,1,0,0,0},A{1,-1,-1,-1,1,0,0,0},
+            A{0,1,-1,-1,.25,.75,0,0},A{1,-1,-1,-1,1,0,0,0}});
+        result.append(A{identity(.5,1,2),identity()});return result;
+    }
+    O findTimeline(const O& scene,const QString& source)
+    {
+        for(const auto& item:scene.value("timelines").toArray())
+            if(item.toObject().value("prisma_source_id").toString()==source) return item.toObject();
+        assert(false);return {};
+    }
+    O findType(const O& scene,const QString& type)
+    {
+        for(const auto& item:scene.value("timelines").toArray())
+            if(item.toObject().value("type").toString()==type) return item.toObject();
+        assert(false);return {};
+    }
+    O findPart(const A& parts,const QString& name)
+    {
+        for(const auto& item:parts)
+        {
+            const auto part=item.toObject();
+            if(part.value("name").toString()==name) return part;
+            const auto child=findPart(part.value("parts").toArray(),name);
+            if(!child.isEmpty()) return child;
+        }
+        return {};
+    }
+    bool warning(const O& report,const QString& code)
+    {
+        for(const auto& item:report.value("warnings").toArray())
+            if(item.toObject().value("code").toString()==code) return true;
+        return false;
+    }
+    O frame(const O& timeline,const char* key) {return timeline.value("keyframes").toObject().value(key).toObject();}
+    TransformMatrix multiply(const TransformMatrix& a,const TransformMatrix& b)
+    {
+        TransformMatrix result{};
+        for(unsigned c=0;c<4;++c) for(unsigned r=0;r<4;++r)
+            for(unsigned k=0;k<4;++k) result[c*4+r]+=a[k*4+r]*b[c*4+k];
+        return result;
+    }
+    TransformMatrix rotation(unsigned axis,double degrees)
+    {
+        TransformMatrix out{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+        const double rad=degrees*std::acos(-1.)/180.,c=std::cos(rad),s=std::sin(rad);
+        const unsigned u=(axis+1)%3,v=(axis+2)%3;
+        out[u*4+u]=c;out[v*4+v]=c;out[u*4+v]=s;out[v*4+u]=-s;return out;
+    }
+    void testTransform()
+    {
+        // Check the complete basis change with nonuniform/negative scale and compound rotations
+        for(int sample=0;sample<24;++sample)
+        {
+            const std::array<double,3> p{double(sample)-3,2,-5},e{17.+sample,41.-sample*2,-33.+sample*3},s{2.,-.5,3.};
+            auto source=multiply(multiply(rotation(1,e[1]),rotation(0,e[0])),rotation(2,e[2]));
+            for(unsigned col=0;col<3;++col) for(unsigned row=0;row<3;++row) source[col*4+row]*=s[col];
+            for(unsigned i=0;i<3;++i) source[12+i]=p[i];
+            const auto ne=nativeEuler(e),ns=nativeScale(s),np=nativePosition(p);
+            auto native=multiply(multiply(rotation(2,-ne[2]),rotation(0,-ne[0])),rotation(1,-ne[1]));
+            for(unsigned col=0;col<3;++col) for(unsigned row=0;row<3;++row) native[col*4+row]*=ns[col];
+            for(unsigned i=0;i<3;++i) native[12+i]=np[i];
+            const auto changed=nativeBindMatrix(source);
+            for(unsigned i=0;i<16;++i) assert(close(changed[i],native[i]));
+        }
+    }
+}
+
+int main(int argc,char** argv)
+{
+    QCoreApplication application(argc,argv);testTransform();
+    QTemporaryDir tmp;assert(tmp.isValid());
+    const QDir directory(tmp.path());
+    QImage texture(2,1,QImage::Format_ARGB32);texture.fill(Qt::red);assert(texture.save(directory.filePath("wide.png")));
+    const A transform{prop("localPosition",vec(1,2,3),curves(A{curve(1,3),curve(2,2),curve(3,3)})),
+        prop("localEulerAnglesHint",vec(20,30,40)),prop("localScale",vec(2,3,4))};
+    const A renderer{prop("pMesh","{\"id\":\"mesh\"}"),prop("materials","{\"ids\":[\"matA\",\"matB\"]}"),
+        prop("skinBones","{\"ids\":[\"jointA\",\"jointB\"]}")};
+    const A nodes{
+        node("rig",A{A{"PTransform",transform}}),
+        node("jointA",A{A{"PTransform",A{prop("localPosition",vec(0,0,0))}},A{"PBone",A{}}},"rig"),
+        node("jointB",A{A{"PTransform",A{prop("localPosition",vec(0,1,0))}},A{"PBone",A{}}},"rig"),
+        node("hidden",A{A{"PMeshRenderer",renderer}},"rig",false),
+        node("static",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),prop("isSkinned","False"),prop("skinBones","")}}},"rig"),
+        node("unbound",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),prop("isSkinned","True"),prop("skinBones","")}}},"rig"),
+        node("camera",A{A{"PCamera",A{prop("orthographic","True"),prop("orthographicSize","5",curves(A{curve(5,10)})),
+            prop("fieldOfView","60",curves(A{curve(60,90)}))}}},"rig"),
+        node("light",A{A{"PLight",A{prop("lightType","Point"),prop("range","3",curves(A{curve(3,7)}))}}},"rig"),
+        node("plane",A{A{"Primitives.PrimitivePlane",A{prop("Segments","{\"x\":1,\"y\":1}")}}},"rig")};
+    const A materials{A{"matA","Tint",A{prop("texture","wide.png"),prop("color","{\"r\":0.25,\"g\":0.5,\"b\":1,\"a\":0.5}"),
+        prop("alpha","0",curves(A{curve(0,1)}))}},A{"matB","Other",A{prop("color","{\"r\":1,\"g\":0,\"b\":0,\"a\":1}")}}};
+    const auto source=document(A{A{1280,720,30,0,30},nodes,materials,A{mesh()}});
+    const auto sourcePath=directory.filePath("test.proj");write(sourcePath,source);
+    const auto output=directory.filePath("converted");const auto scenePath=prepareScene(sourcePath,output,60);
+    const auto scene=json(scenePath),report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+    assert(scenePath.endsWith(".miobject") && scene.value("format").toInt()==36);
+    assert(report.value("destinationEndFrame").toInt()==60 && report.value("sourceFps").toInt()==30 && report.value("destinationFps").toInt()==60);
+    assert(report.value("skinnedMeshNodes").toInt()==2 && report.value("runtimeSkinNodes").toInt()==1 && report.value("triangles").toInt()==8);
+    int unresolved=0;
+    for(const auto& diagnostic:report.value("warnings").toArray())
+        if(diagnostic.toObject().value("code").toString()=="unresolved_skin")
+        {
+            ++unresolved;assert(diagnostic.toObject().value("detail").toString().startsWith("unbound:"));
+        }
+    assert(unresolved==1);
+    assert(report.value("mappedAnimationChannels").toInt()==4 && report.value("unmappedAnimationChannels").toInt()==1);
+    assert(report.value("animationPrepared").toBool() && !report.value("sceneImported").toBool());
+    assert(warning(report,"orthographic_camera") && warning(report,"unmapped_animation"));
+    const auto rig=findTimeline(scene,"rig"),hidden=findTimeline(scene,"hidden");
+    assert(hidden.value("parent")==rig.value("id"));
+    assert(!hidden.value("default_values").toObject().value("VISIBLE").toBool());
+    assert(rig.value("scale_local").toBool() && !rig.value("scale_resize").toBool());
+    assert(close(frame(rig,"30").value("POS_X").toDouble(),32));
+    assert(close(frame(rig,"60").value("POS_X").toDouble(),48));
+    assert(close(frame(rig,"30").value("POS_Y").toDouble(),48) && close(frame(rig,"30").value("POS_Z").toDouble(),32));
+    assert(close(frame(rig,"30").value("ROT_X").toDouble(),20) && close(frame(rig,"30").value("ROT_Y").toDouble(),40));
+    assert(close(frame(rig,"30").value("ROT_Z").toDouble(),30) && close(frame(rig,"30").value("SCA_Y").toDouble(),4));
+    assert(frame(rig,"30").value("TRANSITION").toString()=="linear");
+    assert(close(frame(findType(scene,"camera"),"60").value("CAM_FOV").toDouble(),90));
+    assert(close(frame(findType(scene,"point_light"),"60").value("LIGHT_RANGE").toDouble(),112));
+    const auto nativeTemplate=scene.value("templates").toArray().at(0).toObject();
+    assert(nativeTemplate.value("model_tex").isNull() && nativeTemplate.value("model_tex_normal").isNull());
+    QString modelName;
+    for(const auto& resource:scene.value("resources").toArray())
+        if(resource.toObject().value("type").toString()=="model") modelName=resource.toObject().value("filename").toString();
+    const auto model=json(QDir(output).filePath(modelName));
+    const auto hiddenPart=findPart(model.value("parts").toArray(),hidden.value("model_part_name").toString());
+    assert(hiddenPart.value("parts").toArray().size()==2);
+    const auto materialPart=hiddenPart.value("parts").toArray().at(0).toObject();
+    const auto shape=materialPart.value("shapes").toArray().at(0).toObject();
+    assert(shape.value("color_blend").toString()=="#ffffff" && shape.value("color_alpha").toDouble()==1);
+    const auto vertices=shape.value("vertices").toArray();
+    assert(vertices.at(0).toArray()==A({0,0,0,0,.5}));
+    assert(vertices.at(1).toArray()==A({16,0,16,1,0}));
+    assert(vertices.at(2).toArray()==A({16,0,0,1,.5}));
+    assert(shape.value("normals").toArray().at(0).toArray()==A({0,1,0}));
+    const auto skin=shape.value("skin").toObject();
+    assert(skin.value("bones").toArray().at(0)==findTimeline(scene,"jointA").value("model_part_name"));
+    assert(skin.value("bind_matrices").toArray().at(0).toArray()==identity(8,32,16));
+    assert(skin.value("weights").toArray().at(1).toArray()==A({0,.25,1,.75}));
+    assert(skin.value("weights").toArray().at(2).toArray()==A({1,1}));
+    bool materialChecked=false;
+    for(const auto& item:scene.value("timelines").toArray())
+    {
+        const auto timeline=item.toObject();
+        if(timeline.value("model_part_name")!=materialPart.value("name")) continue;
+        assert(close(frame(timeline,"0").value("ALPHA").toDouble(),0));
+        assert(close(frame(timeline,"60").value("ALPHA").toDouble(),.5));
+        assert(frame(timeline,"60").value("RGB_MUL").toString()=="#4080ff");
+        materialChecked=true;
+    }
+    assert(materialChecked);
+    const auto plane=findPart(model.value("parts").toArray(),findTimeline(scene,"plane").value("model_part_name").toString());
+    const auto planeShape=plane.value("parts").toArray().at(0).toObject().value("shapes").toArray().at(0).toObject();
+    for(const auto& n:planeShape.value("normals").toArray()) assert(n.toArray()==A({0,0,1}));
+    assert(read(sourcePath)==source);
+
+    // Project overrides win, while stale mesh references and omitted TRS use the matching object asset
+    const auto modernRoot=directory.filePath("modern");assert(QDir().mkpath(modernRoot));
+    const A live{prop("pMesh","{\"id\":\"stale\"}")};
+    write(QDir(modernRoot).filePath("project.proj"),document(A{A{1280,720,30,0,0},
+        A{node("object",A{A{"PTransform",A{prop("localPosition",vec(5,6,7))}},A{"PMeshRenderer",live}})},A{},A{},QJsonValue::Null},true));
+    const A assetProps{prop("pMesh","{\"id\":\"asset\"}")};
+    auto unskinned=mesh(true,"asset");unskinned[9]=A{};unskinned[10]=A{};
+    write(QDir(modernRoot).filePath("object.pobject"),document(A{"object",A{node("object",A{
+        A{"PTransform",A{prop("localPosition",vec(1,2,3)),prop("localScale",vec(2,3,4))}},A{"PMeshRenderer",assetProps}})},A{unskinned}},true));
+    const auto modernOutput=directory.filePath("modern-output");
+    const auto modernScene=json(prepareScene(QDir(modernRoot).filePath("project.proj"),modernOutput));
+    const auto modernReport=json(QDir(modernOutput).filePath("motionforge-conversion-report.json"));
+    assert(modernReport.value("triangles").toInt()==2 && modernReport.value("missingAssets").toInt()==0);
+    assert(warning(modernReport,"asset_mesh_fallback"));
+    const auto defaults=findTimeline(modernScene,"object").value("default_values").toObject();
+    assert(defaults.value("POS_X").toInt()==80 && defaults.value("SCA_Y").toInt()==4);
+
+    // A standalone clip creates editable source-ID folders; it never guesses a rig to attach to
+    const auto clipPath=directory.filePath("animation.pclip");
+    const O channels{{"joint/transform.localPosition",curves(A{curve(0,2,1,true)},true)}};
+    const auto clip=document(A{"clip","Standalone",channels,1,"",false,A{},999999,QJsonValue::Null},true);write(clipPath,clip);
+    const auto clipScene=json(prepareScene(clipPath,directory.filePath("clip-output"),60));
+    const auto target=findTimeline(clipScene,"joint");
+    assert(target.value("type").toString()=="folder" && !target.value("has_temp").toBool());
+    assert(frame(target,"30").value("POS_X").toDouble()==16 && frame(target,"60").value("POS_X").toDouble()==32);
+    assert(clipScene.value("templates").toArray().isEmpty() && read(clipPath)==clip);
+    write(clipPath,document(A{"clip","Unmapped",O{{"joint/custom.value",curves(A{curve(0,2,1,true)},true)}},1,"",false,A{},999999,QJsonValue::Null},true));
+    const auto unsupported=directory.filePath("unmapped-output");prepareScene(clipPath,unsupported,30);
+    const auto unsupportedReport=json(QDir(unsupported).filePath("motionforge-conversion-report.json"));
+    assert(!unsupportedReport.value("animationPrepared").toBool() && !unsupportedReport.value("animationImported").toBool());
+    assert(unsupportedReport.value("destinationKeyframes").toInt()==0);
+    std::cout<<"Prisma scene hierarchy, TRS, resampling, material, UV, normals, skin bindings, cameras, asset fallback and standalone clip tests passed\n";
+}

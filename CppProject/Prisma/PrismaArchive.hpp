@@ -4,9 +4,12 @@
 
 namespace MotionForge::Prisma
 {
-    // Empty result for an ordinary ZIP, otherwise a user-facing diagnostic.
+    // Empty result for an ordinary ZIP, otherwise a user-facing diagnostic
     QString inspectFile(const QString& filename);
-    // Extract a validated project archive to a new unique subdirectory.
-    // No source archive or current Mine-imator scene is modified.
-    QString extractFile(const QString& filename, const QString& parent, bool convertStatic = false);
+    // Extract a validated native archive to a new unique subdirectory
+    // Conversion prepares a scene file; insertion into the editor is a separate operation
+    QString extractFile(const QString& filename, const QString& parent, bool convertScene = false, double targetFps = 0);
+    // Convert either a native archive or a standalone .proj/.pobject/.pclip
+    // The original source is preserved and failed conversions roll back their output directory
+    QString convertFile(const QString& filename, const QString& parent, double targetFps = 0);
 }

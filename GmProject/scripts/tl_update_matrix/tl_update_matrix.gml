@@ -582,4 +582,17 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 		
 		app.project_inherit_pose_array = []
 	}
+
+	// Skins depend on joints anywhere in the model, including later siblings and IK updates
+	var skinchanged = false;
+	for (var i = 0; i < tlamount; i++)
+	{
+		var curtl = app.project_timeline_list[|i];
+		if (curtl.model_skin_enabled)
+			with (curtl)
+				if (tl_update_model_skin())
+					skinchanged = true
+	}
+	if (skinchanged)
+		render_world_changed()
 }
