@@ -394,6 +394,7 @@
         "file_exists": { "return": "bool", "args": [ "string" ] },
         "motionforge_prisma_inspect": { "return": "string", "args": [ "string" ] },
         "motionforge_prisma_extract": { "return": "string", "args": [ "string" ] },
+        "motionforge_prisma_convert": { "return": "string", "args": [ "string" ] },
         "file_find_close": { "return": "void", "args": [] },
         "file_find_first": { "return": "string", "args": [ "string", "int" ] },
         "file_find_next": { "return": "string", "args": [] },

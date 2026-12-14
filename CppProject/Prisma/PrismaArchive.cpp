@@ -1,5 +1,6 @@
 #include "PrismaArchive.hpp"
 #include "PrismaDocument.hpp"
+#include "PrismaModel.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -199,7 +200,7 @@ namespace MotionForge::Prisma
         }
         QString report(const Scan& s)
         {
-            return QString("Prisma3D native format analysis\nVersion: %1\nProject files: %2\nObject files: %3\nAnimation clip files: %4\nObject records (including shared objects): %5\nMesh records: %6\nMaterial records: %7\nImages: %8 | Audio: %9 | Fonts: %10 | Videos: %11\n\nScene conversion is not implemented yet. No rig, animation or video playback has been imported.")
+            return QString("Prisma3D native format analysis\nVersion: %1\nProject files: %2\nObject files: %3\nAnimation clip files: %4\nObject records (including shared objects): %5\nMesh records: %6\nMaterial records: %7\nImages: %8 | Audio: %9 | Fonts: %10 | Videos: %11\n\nStatic polygon conversion is available for supported project archives. Skin deformation, animation and video playback are not imported.")
                 .arg(s.modern && s.legacy ? "mixed" : s.modern ? "modern" : "legacy")
                 .arg(s.projects).arg(s.objects).arg(s.clips).arg(s.nodes).arg(s.meshes).arg(s.materials)
                 .arg(s.images).arg(s.audio).arg(s.fonts).arg(s.videos);
@@ -227,7 +228,7 @@ namespace MotionForge::Prisma
             return QString("Prisma3D import blocked: ")+QString::fromUtf8(e.what())+"\nThe original file and current scene are unchanged.";
         }
     }
-    QString extractFile(const QString& filename,const QString& parent)
+    QString extractFile(const QString& filename,const QString& parent,bool convertStatic)
     {
         try
         {
@@ -252,6 +253,12 @@ namespace MotionForge::Prisma
                 {"documents",scan.documents},{"assets",scan.assets},{"contentRoot","content"}}).toJson(QJsonDocument::Indented);
             require(manifest.write(data)==data.size() && manifest.flush(),"Cannot write manifest");
             manifest.close();
+            if (convertStatic)
+            {
+                const auto model=prepareStaticModel(QDir(output.path()).filePath("content"),output.path());
+                output.setAutoRemove(false);
+                return model;
+            }
             output.setAutoRemove(false);
             return "Prisma3D files extracted without conversion:\n"+output.path()+"\nAll archive entries, including embedded video, are preserved. Scene conversion and video playback are not implemented.";
         }

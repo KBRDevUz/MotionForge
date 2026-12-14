@@ -16,6 +16,13 @@ namespace CppProject
 		return MotionForge::Prisma::inspectFile(filename.QStr());
 	}
 
+	StringType motionforge_prisma_convert(StringType filename)
+	{
+		const QString parent = QFileDialog::getExistingDirectory(nullptr, "Prepare static Prisma3D model");
+		if (parent.isEmpty()) return "";
+		return MotionForge::Prisma::extractFile(filename.QStr(), parent, true);
+	}
+
 	StringType motionforge_prisma_extract(StringType filename)
 	{
 		const QString parent = QFileDialog::getExistingDirectory(nullptr, "Extract Prisma3D files");

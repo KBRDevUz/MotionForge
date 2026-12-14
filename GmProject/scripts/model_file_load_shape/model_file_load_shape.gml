@@ -264,6 +264,42 @@ function model_file_load_shape(map, res)
 		}
 		else if (type = "plane")
 			vbuffer_default = model_shape_generate_plane(vec3(0), !has_vertex_offsets)
+		else if (type = "motionforge_mesh")
+		{
+			// Native polygon extension. All coordinates and UVs must be validated before allocation.
+			var vertices = map[?"vertices"];
+			if (!ds_list_valid(vertices))
+				return null
+			var count = ds_list_size(vertices);
+			if (count < 3 || count > 750000 || count mod 3 != 0)
+				return null
+			for (var i = 0; i < count; i++)
+			{
+				var vert = vertices[|i];
+				if (!ds_list_valid(vert) || ds_list_size(vert) != 5)
+					return null
+				for (var j = 0; j < 5; j++)
+					if (!is_real(vert[|j]) || abs(vert[|j]) > 16000000)
+						return null
+			}
+
+			bend_shape = false
+			has_vertex_offsets = false
+			vbuffer_start()
+			for (var i = 0; i < count; i += 3)
+			{
+				var a, b, c;
+				a = vertices[|i]
+				b = vertices[|i+1]
+				c = vertices[|i+2]
+				vbuffer_add_triangle_real(
+					a[|0]*scale[X], a[|1]*scale[Y], a[|2]*scale[Z],
+					b[|0]*scale[X], b[|1]*scale[Y], b[|2]*scale[Z],
+					c[|0]*scale[X], c[|1]*scale[Y], c[|2]*scale[Z],
+					a[|3], a[|4], b[|3], b[|4], c[|3], c[|4])
+			}
+			vbuffer_default = vbuffer_done()
+		}
 		else
 		{
 			vbuffer_default = null

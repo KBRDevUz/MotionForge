@@ -36,7 +36,22 @@ function asset_load(fn = "")
 			message_set_caption("MotionForge - Prisma3D")
 			if ((ext = ".prisma" || ext = ".zip") && string_pos("Prisma3D native format analysis", report) = 1)
 			{
-				if (question(report + "\n\nExtract the original files and conversion manifest to a new folder?"))
+				if (question(report + "\n\nImport an editable static model? Bone weights and animation will not be applied. The original archive entries and a conversion report will be preserved."))
+				{
+					var modelpath = motionforge_prisma_convert(fn);
+					if (modelpath != "")
+					{
+						if (file_exists_lib(modelpath) && string_lower(filename_ext(modelpath)) = ".mimodel")
+						{
+							action_res_model_load(modelpath)
+							log("Partial Prisma3D static model imported", modelpath)
+						}
+						else
+							show_message(modelpath)
+					}
+					return false
+				}
+				if (question("Extract the original files and conversion manifest without conversion?"))
 				{
 					var result = motionforge_prisma_extract(fn);
 					if (result != "")

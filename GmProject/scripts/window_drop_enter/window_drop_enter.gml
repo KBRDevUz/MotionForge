@@ -6,7 +6,7 @@ function window_drop_enter(files)
 		return false
 	
 	for (var i = 0; i < array_length(files); i++)
-		if (!string_contains(asset_exts, "*" + string_lower(filename_ext(files[i])) + ";"))
+		if (!string_contains(asset_exts + ";*.prisma;*.proj;*.pobject;*.pclip;", "*" + string_lower(filename_ext(files[i])) + ";"))
 			return false
 	
 	return true

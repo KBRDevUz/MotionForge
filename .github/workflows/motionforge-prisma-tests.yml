@@ -23,7 +23,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror tools/prisma/test_document.cpp -o /tmp/prisma-document-test
           /tmp/prisma-document-test
+      - name: Build and run polygon geometry tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror tools/prisma/test_geometry.cpp -o /tmp/prisma-geometry-test
+          /tmp/prisma-geometry-test
       - name: Build and run archive tests
         run: |
-          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/prisma-archive-test
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip) -o /tmp/prisma-archive-test
           /tmp/prisma-archive-test

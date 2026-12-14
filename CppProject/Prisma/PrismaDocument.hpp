@@ -7,6 +7,8 @@
 #include <vector>
 #include <limits>
 #include <utility>
+#include <cstring>
+#include <cmath>
 
 namespace MotionForge::Prisma
 {
@@ -124,6 +126,37 @@ namespace MotionForge::Prisma
             if (pos != t.end) throw std::runtime_error("Array size mismatch");
             pos = old;
             return result;
+        }
+        double numeric(const Token& t) const
+        {
+            if (t.type == Token::Integer)
+            {
+                if (t.signedInteger && (t.integer >> 63))
+                    return -static_cast<double>(~t.integer + 1);
+                return static_cast<double>(t.integer);
+            }
+            const auto tag=bytes.at(t.start);
+            double value=0;
+            if (tag==0xca)
+            {
+                std::uint32_t bits=0;
+                for (std::size_t i=1;i<=4;++i) bits=(bits<<8)|bytes.at(t.start+i);
+                float f; std::memcpy(&f,&bits,sizeof(f)); value=f;
+            }
+            else if (tag==0xcb)
+            {
+                std::uint64_t bits=0;
+                for (std::size_t i=1;i<=8;++i) bits=(bits<<8)|bytes.at(t.start+i);
+                std::memcpy(&value,&bits,sizeof(value));
+            }
+            else throw std::runtime_error("Expected numeric value");
+            if (!std::isfinite(value)) throw std::runtime_error("Non-finite geometry value");
+            return value;
+        }
+        bool boolean(const Token& t, bool fallback=true) const
+        {
+            const auto tag=bytes.at(t.start);
+            return tag==0xc2 ? false : tag==0xc3 ? true : fallback;
         }
         std::string value(const Token& t) const
         {
