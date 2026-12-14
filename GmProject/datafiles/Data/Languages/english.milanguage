@@ -4537,6 +4537,13 @@
 			"the_nether": "The Nether",
 			"the_end": "The End"
 		},
+		"weather": "Weather",
+		"weather/": {
+			"clear": "Clear",
+			"rain": "Rain",
+			"snow": "Snow"
+		},
+		"weather_tip": "Animated screen-space precipitation in the viewport and opaque exports. No world collisions, occlusion or weather keyframes yet.",
 		"biome": "Biome",
 		"custom_biome": "Custom biome",
 		"biome_variant": "Variant",

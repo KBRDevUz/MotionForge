@@ -27,6 +27,14 @@ function tab_properties_environment()
 	draw_togglebutton("environment/dimension", dx, dy)
 	tab_next()
 	
+	// Project-scoped screen-space precipitation
+	tab_control_togglebutton()
+	togglebutton_add("environment/weather/clear", null, "clear", env_weather = "clear", action_env_weather)
+	togglebutton_add("environment/weather/rain", null, "rain", env_weather = "rain", action_env_weather)
+	togglebutton_add("environment/weather/snow", null, "snow", env_weather = "snow", action_env_weather)
+	draw_togglebutton("environment/weather", dx, dy, true, true, "environment/weather_tip")
+	tab_next()
+	
 	// Biome
 	tab_control_menu()
 	draw_button_menu("environment/biome", e_menu.BIOME, dx, dy, dw, 24, env_biome, minecraft_asset_get_name("biome", env_biome), action_env_biome)

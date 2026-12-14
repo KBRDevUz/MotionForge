@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_env_weather",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_env_weather",
+  "parent":{"name":"Environment","path":"folders/Scripts/App/Actions/Environment.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -5,6 +5,9 @@ function project_load_environment(map)
 	
 	env_loaded = true
 	env_dimension = value_get_string(map[?"dimension"], "overworld")
+	env_weather = value_get_string(map[?"motionforge_weather"], "clear")
+	if (env_weather != "rain" && env_weather != "snow")
+		env_weather = "clear"
 	
 	env_background_image_show = value_get_real(map[?"image_show"], env_background_image_show)
 	env_background_image = value_get_save_id(map[?"image"], env_background_image)

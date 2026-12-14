@@ -293,6 +293,9 @@ function render_high()
 		finalsurf = render_target
 	}
 	
+	// Overlay once on the composed frame, never inside sample accumulation
+	render_weather()
+	
 	// Reset progressive AA matrix
 	aa_matrix = MAT_IDENTITY
 	

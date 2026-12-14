@@ -13,6 +13,7 @@ function render_start(target, camera, owner, wid = null, hei = null)
 
 	render_target = target
 	render_camera = camera
+	render_weather_enabled = (owner = view_main || owner = view_second || owner = "image" || owner = "movie")
 	render_camera_effects = null
 	render_camera_effect_enabled = null
 	render_camera_aperture = null
