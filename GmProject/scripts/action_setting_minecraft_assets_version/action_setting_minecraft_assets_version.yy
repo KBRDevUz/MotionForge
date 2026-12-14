@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_setting_minecraft_assets_version",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_setting_minecraft_assets_version",
+  "parent":{
+    "name":"Program",
+    "path":"folders/Scripts/App/Actions/Settings/Program.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

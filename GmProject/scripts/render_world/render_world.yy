@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"render_world",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"render_world",
+  "parent":{
+    "name":"World",
+    "path":"folders/Scripts/Render/World.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"camera_control_pan",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"camera_control_pan",
+  "parent":{
+    "name":"Camera",
+    "path":"folders/Scripts/App/Camera.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

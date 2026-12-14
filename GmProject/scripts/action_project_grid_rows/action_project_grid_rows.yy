@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_project_grid_rows",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_project_grid_rows",
+  "parent":{
+    "name":"Project",
+    "path":"folders/Scripts/App/Actions/Project.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

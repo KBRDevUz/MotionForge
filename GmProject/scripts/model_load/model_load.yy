@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"model_load",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"model_load",
+  "parent":{
+    "name":"Load",
+    "path":"folders/Scripts/Minecraft/Models/Load.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

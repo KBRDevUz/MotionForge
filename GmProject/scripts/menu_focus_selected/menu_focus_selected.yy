@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"menu_focus_selected",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"menu_focus_selected",
+  "parent":{
+    "name":"Menu",
+    "path":"folders/Scripts/App/Interface/Components/Menu.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

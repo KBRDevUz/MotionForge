@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"panel_move_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"panel_move_draw",
+  "parent":{
+    "name":"Panel",
+    "path":"folders/Scripts/App/Interface/Components/Panel.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

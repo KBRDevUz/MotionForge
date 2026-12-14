@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"model_shape_get_bend_scale",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"model_shape_get_bend_scale",
+  "parent":{
+    "name":"Models",
+    "path":"folders/Scripts/Minecraft/Models.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

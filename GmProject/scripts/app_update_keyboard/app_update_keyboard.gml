@@ -1,0 +1,213 @@
+/// @desc Handle keyboard shortcuts.
+
+function app_update_keyboard()
+{
+	if (debug_mode)
+	{
+		if (keyboard_check_pressed(vk_f7))
+			minecraft_assets_reload()
+	
+		if (keyboard_check_pressed(vk_f8))
+			open_url(file_directory_get())
+	
+		if (keyboard_check_pressed(vk_f9))
+			open_url(working_directory)
+	}
+	
+	if (keyboard_check_pressed(vk_f10))
+		open_url(log_file_get())
+	
+	if (keyboard_check_pressed(vk_f11))
+	{
+		if (keyboard_check(vk_shift))
+			debug_info_corner = (debug_info_corner + 1) mod 4
+		else
+			debug_info = (debug_info + 1) mod 4
+	}
+
+	// Block editor shortcuts while keeping popup textboxes and draggers active
+	var blocked = (popup_current != null && popup_current.block);
+
+	// Build shortcuts
+	if (!blocked && app_update_keyboard_build())
+		return 0
+
+	// Place shortcuts
+	if (!blocked && place_selection && window_state = "" && !textbox_isediting)
+	{
+		if (keyboard_check_pressed(vk_escape))
+		{
+			app_place_cancel()
+			return 0
+		}
+
+		if (keybinds[e_keybind.TOOL_PLACE].pressed)
+		{
+			app_place_stop(true)
+			return 0
+		}
+	}
+
+	// Workbench shortcuts
+	if (!blocked)
+		app_update_keyboard_bench()
+	
+	if (!blocked && window_state = "" && (window_busy = "" || settings_menu_name = "colorpicker") && !textbox_isediting)
+	{
+		if (keybinds[e_keybind.PROJECT_NEW].pressed)
+			action_toolbar_new()
+		
+		if (keybinds[e_keybind.IMPORT_ASSET].pressed)
+			action_toolbar_import_asset()
+		
+		if (keybinds[e_keybind.PROJECT_OPEN].pressed)
+			action_toolbar_open()
+		
+		if (keybinds[e_keybind.PROJECT_SAVE].pressed)
+			action_toolbar_save()
+		
+		if (keybinds[e_keybind.PROJECT_SAVE_AS].pressed)
+			action_toolbar_save_as()
+		
+		if (keybinds[e_keybind.UNDO].pressed)
+			action_toolbar_undo()
+		
+		if (keybinds[e_keybind.REDO].pressed)
+			action_toolbar_redo()
+
+		if (keybinds[e_keybind.BUILD_TOOL].pressed)
+			action_toolbar_build_mode()
+		
+		if (keybinds[e_keybind.BUILD_FIRST_PERSON].pressed)
+		{
+			action_toolbar_build_mode()
+			action_build_first_person(true, true)
+			return 0
+		}
+		
+		if (keybinds[e_keybind.PLAY].pressed)
+			action_tl_play()
+		
+		if (keybinds[e_keybind.PLAY_STOP].pressed)
+			action_tl_play(true)
+		
+		if (keybinds[e_keybind.PLAY_BEGINNING].pressed)
+			action_tl_play_beginning()
+		
+		if (!timeline_playing)
+		{
+			if (keybinds[e_keybind.MARKER_RIGHT].pressed)
+				timeline_marker_move = timeline_marker
+			
+			if (keybinds[e_keybind.MARKER_RIGHT].active)
+				action_tl_right()
+			
+			if (keybinds[e_keybind.MARKER_LEFT].pressed)
+				timeline_marker_move = timeline_marker
+			
+			if (keybinds[e_keybind.MARKER_LEFT].active)
+				action_tl_left()
+			
+			if (keybinds[e_keybind.FRAME_PREVIOUS].pressed)
+				action_tl_frame_previous()
+			
+			if (keybinds[e_keybind.FRAME_NEXT].pressed)
+				action_tl_frame_next()
+		}
+		
+		if (keybinds[e_keybind.RENDER_MODE].pressed)
+			view_toggle_render()
+		
+		if (keybinds[e_keybind.CREATE_FOLDER].pressed)
+			action_tl_folder()
+		
+		if (keybinds[e_keybind.TIMELINE_SELECT].pressed) 
+		{
+			if (tl_edit)
+				action_tl_deselect_all()
+			else
+				action_tl_select_all()
+		}
+		
+		if (keybinds[e_keybind.TIMELINE_HIDE].pressed) 
+			action_tl_hide_select(true)
+		
+		if (keybinds[e_keybind.TIMELINE_SHOW_HIDDEN].pressed) 
+			action_tl_hide_select(false)
+		
+		if (keybinds[e_keybind.SECONDARY_VIEW].pressed) 
+			action_setting_secondary_view()
+		
+		if (keybinds[e_keybind.TIMELINE_DUPLICATE].pressed && tl_edit != null)
+			action_tl_duplicate()
+		
+		if (keybinds[e_keybind.TIMELINE_DELETE].pressed && tl_edit != null)
+			action_tl_remove()
+		
+		if (keybinds[e_keybind.KEYFRAMES_CREATE].pressed)
+			action_tl_keyframes_create()
+		
+		if (keybinds[e_keybind.KEYFRAMES_COPY].pressed)
+			tl_keyframes_copy()
+		
+		if (keybinds[e_keybind.KEYFRAMES_CUT].pressed)
+			action_tl_keyframes_cut()
+		
+		if (keybinds[e_keybind.KEYFRAMES_PASTE].pressed)
+			action_tl_keyframes_paste(timeline_mouse_pos)
+		
+		if (keybinds[e_keybind.KEYFRAMES_DELETE].pressed)
+			action_tl_keyframes_remove()
+		
+		if (keybinds[e_keybind.KEYFRAMES_SCALE].pressed)
+			action_tl_keyframes_scale_start()
+		
+		if (keybinds[e_keybind.PARTICLES_SPAWN].pressed)
+			action_lib_pc_spawn()
+		
+		if (keybinds[e_keybind.PARTICLES_CLEAR].pressed)
+			action_lib_pc_clear()
+		
+		if (setting_separate_tool_modes && keybinds[e_keybind.TOOL_SELECT].pressed)
+			action_view_tool(e_view_tool.SELECT)
+
+		if (keybinds[e_keybind.TOOL_MOVE].pressed)
+			action_view_tool(e_view_tool.MOVE)
+
+		if (keybinds[e_keybind.TOOL_ROTATE].pressed)
+			action_view_tool(e_view_tool.ROTATE)
+
+		if (keybinds[e_keybind.TOOL_BEND].pressed)
+			action_view_tool(e_view_tool.BEND)
+
+		if (keybinds[e_keybind.TOOL_SCALE].pressed)
+			action_view_tool(e_view_tool.SCALE)
+
+		if (keybinds[e_keybind.TOOL_TRANSFORM].pressed)
+			action_view_tool(e_view_tool.TRANSFORM)
+
+		if (keybinds[e_keybind.TOOL_PLACE].pressed)
+			action_view_tool(e_view_tool.PLACE)
+
+		if (keybinds[e_keybind.TRANSFORM_SPACE].pressed)
+			action_view_transform_space()
+		
+		if (keybinds[e_keybind.SNAP].pressed)
+			setting_snap = !setting_snap
+	}
+
+	if (textbox_update())
+		return 0
+	
+	// Dragger changes
+	if (!textbox_isediting)
+	{
+		dragger_multiplier = keyboard_check(vk_shift) ? .1 : 1
+		dragger_snap = setting_snap || keyboard_check(vk_control)
+	}
+	else
+	{
+		dragger_multiplier = 1
+		dragger_snap = false
+	}
+}

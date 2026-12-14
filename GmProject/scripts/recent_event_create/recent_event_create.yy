@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"recent_event_create",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"recent_event_create",
+  "parent":{
+    "name":"Recent",
+    "path":"folders/Scripts/App/Recent.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

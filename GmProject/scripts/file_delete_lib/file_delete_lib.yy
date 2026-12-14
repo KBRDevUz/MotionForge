@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"file_delete_lib",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"file_delete_lib",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

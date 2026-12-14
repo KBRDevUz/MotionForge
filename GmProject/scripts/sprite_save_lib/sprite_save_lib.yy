@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"sprite_save_lib",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"sprite_save_lib",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

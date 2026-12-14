@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scrollbar_event_create",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scrollbar_event_create",
+  "parent":{
+    "name":"Scrollbar",
+    "path":"folders/Scripts/App/Interface/Components/Scrollbar.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

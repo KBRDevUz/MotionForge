@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"panel_tab_list_remove",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"panel_tab_list_remove",
+  "parent":{
+    "name":"Panel",
+    "path":"folders/Scripts/App/Interface/Components/Panel.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

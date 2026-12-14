@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_bench_light_type",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_bench_light_type",
+  "parent":{
+    "name":"Shape",
+    "path":"folders/Scripts/App/Actions/Bench/Shape.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

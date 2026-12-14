@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_bench_block_tex_material",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_bench_block_tex_material",
+  "parent":{
+    "name":"Block",
+    "path":"folders/Scripts/App/Actions/Bench/Block.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

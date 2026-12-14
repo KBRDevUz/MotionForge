@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_lib_item_face_camera",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_lib_item_face_camera",
+  "parent":{
+    "name":"Item",
+    "path":"folders/Scripts/App/Actions/Library/Item.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

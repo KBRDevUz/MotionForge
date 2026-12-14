@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"minecraft_mix_colors",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"minecraft_mix_colors",
+  "parent":{
+    "name":"Color",
+    "path":"folders/Scripts/Minecraft/Color.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_project_render_glint_speed",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_project_render_glint_speed",
+  "parent":{
+    "name":"Glint",
+    "path":"folders/Scripts/App/Actions/Project/Render/Glint.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

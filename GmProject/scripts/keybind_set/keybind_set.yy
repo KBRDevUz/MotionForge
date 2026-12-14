@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"keybind_set",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"keybind_set",
+  "parent":{
+    "name":"Keybinds",
+    "path":"folders/Scripts/App/Keybinds.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

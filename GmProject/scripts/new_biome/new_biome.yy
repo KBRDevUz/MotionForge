@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_biome",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_biome",
+  "parent":{
+    "name":"Project",
+    "path":"folders/Scripts/Project.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tab_collapse_end",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tab_collapse_end",
+  "parent":{
+    "name":"Tab",
+    "path":"folders/Scripts/App/Interface/Components/Tab.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

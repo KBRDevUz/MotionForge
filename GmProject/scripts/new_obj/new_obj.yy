@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_obj",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_obj",
+  "parent":{
+    "name":"Utility",
+    "path":"folders/Scripts/Utility.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

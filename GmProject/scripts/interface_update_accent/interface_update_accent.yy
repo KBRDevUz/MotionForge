@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"interface_update_accent",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"interface_update_accent",
+  "parent":{
+    "name":"Interface",
+    "path":"folders/Scripts/App/Interface.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

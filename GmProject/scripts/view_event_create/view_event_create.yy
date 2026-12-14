@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"view_event_create",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"view_event_create",
+  "parent":{
+    "name":"View",
+    "path":"folders/Scripts/App/Interface/Components/View.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

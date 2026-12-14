@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_restore_part_usage_tl",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_restore_part_usage_tl",
+  "parent":{
+    "name":"Restore",
+    "path":"folders/Scripts/App/History/Restore.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

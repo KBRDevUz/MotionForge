@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"draw_textfield",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"draw_textfield",
+  "parent":{
+    "name":"Textfield",
+    "path":"folders/Scripts/App/Interface/Components/Textfield.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

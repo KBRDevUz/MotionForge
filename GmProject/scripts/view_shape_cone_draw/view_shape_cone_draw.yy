@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"view_shape_cone_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"view_shape_cone_draw",
+  "parent":{
+    "name":"Primitives",
+    "path":"folders/Scripts/App/Interface/Components/View/Shape/Primitives.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

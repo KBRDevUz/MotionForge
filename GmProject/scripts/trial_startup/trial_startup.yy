@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"trial_startup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"trial_startup",
+  "parent":{
+    "name":"Trial",
+    "path":"folders/Scripts/App/Trial.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

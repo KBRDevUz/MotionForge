@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"json_save_array_done",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"json_save_array_done",
+  "parent":{
+    "name":"Save",
+    "path":"folders/Scripts/Utility/File/JSON/Save.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

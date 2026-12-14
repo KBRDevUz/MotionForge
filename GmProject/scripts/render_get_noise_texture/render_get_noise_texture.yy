@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"render_get_noise_texture",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"render_get_noise_texture",
+  "parent":{
+    "name":"Sampling",
+    "path":"folders/Scripts/Render/Sampling.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

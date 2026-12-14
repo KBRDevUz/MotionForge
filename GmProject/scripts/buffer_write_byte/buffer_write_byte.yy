@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"buffer_write_byte",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"buffer_write_byte",
+  "parent":{
+    "name":"Write",
+    "path":"folders/Scripts/Utility/File/Buffer/Write.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

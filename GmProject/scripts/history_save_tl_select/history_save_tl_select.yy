@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_save_tl_select",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_save_tl_select",
+  "parent":{
+    "name":"Save",
+    "path":"folders/Scripts/App/History/Save.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

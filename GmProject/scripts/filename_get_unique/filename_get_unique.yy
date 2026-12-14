@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"filename_get_unique",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"filename_get_unique",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/Utility/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"texture_set_mipmap_level",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"texture_set_mipmap_level",
+  "parent":{
+    "name":"Texture",
+    "path":"folders/Scripts/Utility/Texture.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

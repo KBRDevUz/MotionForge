@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"unzip_asset",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"unzip_asset",
+  "parent":{
+    "name":"Load",
+    "path":"folders/Scripts/Project/Load.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

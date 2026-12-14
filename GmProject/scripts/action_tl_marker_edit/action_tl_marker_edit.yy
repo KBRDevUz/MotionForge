@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_marker_edit",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_marker_edit",
+  "parent":{
+    "name":"Marker",
+    "path":"folders/Scripts/App/Actions/Timeline/Marker.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

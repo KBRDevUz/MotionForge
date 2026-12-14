@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"res_load_legacy_block_sheet",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"res_load_legacy_block_sheet",
+  "parent":{
+    "name":"Load",
+    "path":"folders/Scripts/Project/Resource/Load.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

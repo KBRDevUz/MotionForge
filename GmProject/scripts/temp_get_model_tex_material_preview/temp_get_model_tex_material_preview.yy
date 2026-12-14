@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_get_model_tex_material_preview",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_get_model_tex_material_preview",
+  "parent":{
+    "name":"Texture",
+    "path":"folders/Scripts/Project/Template/Texture.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"keybind_restore",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"keybind_restore",
+  "parent":{
+    "name":"Keybinds",
+    "path":"folders/Scripts/App/Keybinds.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

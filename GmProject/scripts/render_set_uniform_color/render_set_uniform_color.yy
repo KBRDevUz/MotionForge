@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"render_set_uniform_color",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"render_set_uniform_color",
+  "parent":{
+    "name":"Uniform",
+    "path":"folders/Scripts/Render/Uniform.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"nbt_debug_tag_compound",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"nbt_debug_tag_compound",
+  "parent":{
+    "name":"NBT",
+    "path":"folders/Scripts/Minecraft/NBT.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

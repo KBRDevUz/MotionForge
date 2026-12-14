@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"project_save_values",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"project_save_values",
+  "parent":{
+    "name":"Save",
+    "path":"folders/Scripts/Project/Save.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

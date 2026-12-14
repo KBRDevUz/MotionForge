@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_project_video_keep_aspect_ratio",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_project_video_keep_aspect_ratio",
+  "parent":{
+    "name":"Project",
+    "path":"folders/Scripts/App/Actions/Project.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

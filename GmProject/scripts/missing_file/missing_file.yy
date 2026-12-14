@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"missing_file",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"missing_file",
+  "parent":{
+    "name":"Dialogues",
+    "path":"folders/Scripts/App/Dialogues.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

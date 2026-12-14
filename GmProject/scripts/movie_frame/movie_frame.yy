@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"movie_frame",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"movie_frame",
+  "parent":{
+    "name":"Movie",
+    "path":"folders/Scripts/App/DLL/Movie.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

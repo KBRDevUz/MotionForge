@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_bench_model_tex_material",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_bench_model_tex_material",
+  "parent":{
+    "name":"Model",
+    "path":"folders/Scripts/App/Actions/Bench/Model.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

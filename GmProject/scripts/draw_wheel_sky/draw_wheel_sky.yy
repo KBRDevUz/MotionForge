@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"draw_wheel_sky",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"draw_wheel_sky",
+  "parent":{
+    "name":"Wheel",
+    "path":"folders/Scripts/App/Interface/Components/Wheel.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

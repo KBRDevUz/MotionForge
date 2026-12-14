@@ -1,0 +1,12 @@
+{
+  "$GMShader":"",
+  "%Name":"shader_alpha_fix",
+  "name":"shader_alpha_fix",
+  "parent":{
+    "name":"Shaders",
+    "path":"folders/Shaders.yy",
+  },
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}

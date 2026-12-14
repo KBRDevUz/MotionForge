@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"shader_depth_set",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"shader_depth_set",
+  "parent":{
+    "name":"Set",
+    "path":"folders/Scripts/Render/Shaders/Set.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_project_render_alpha_mode",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_project_render_alpha_mode",
+  "parent":{
+    "name":"Graphics",
+    "path":"folders/Scripts/App/Actions/Project/Render/Graphics.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

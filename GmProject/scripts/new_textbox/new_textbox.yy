@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_textbox",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_textbox",
+  "parent":{
+    "name":"Textbox",
+    "path":"folders/Scripts/App/Interface/Components/Textbox.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

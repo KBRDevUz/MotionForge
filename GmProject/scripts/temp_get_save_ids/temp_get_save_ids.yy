@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_get_save_ids",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_get_save_ids",
+  "parent":{
+    "name":"Template",
+    "path":"folders/Scripts/Project/Template.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

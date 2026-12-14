@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"file_find_single",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"file_find_single",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/Utility/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

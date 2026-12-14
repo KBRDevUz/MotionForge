@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"app_update_tl_edit_select",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"app_update_tl_edit_select",
+  "parent":{
+    "name":"Update",
+    "path":"folders/Scripts/App/Update.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"bool_to_float",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"bool_to_float",
+  "parent":{
+    "name":"Utility",
+    "path":"folders/Scripts/Utility.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

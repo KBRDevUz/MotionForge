@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_play_repeat",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_play_repeat",
+  "parent":{
+    "name":"Play",
+    "path":"folders/Scripts/App/Actions/Timeline/Play.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

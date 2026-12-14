@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"particle_get_animation_percent",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"particle_get_animation_percent",
+  "parent":{
+    "name":"Particle",
+    "path":"folders/Scripts/Project/Particle.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

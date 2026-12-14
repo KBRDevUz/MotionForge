@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"halton",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"halton",
+  "parent":{
+    "name":"Math",
+    "path":"folders/Scripts/Utility/Math.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,24 @@
+/// @desc Adds a new particle type to the template. Returns the new one.
+
+function temp_particles_type_add()
+{
+	var ptype = new_obj(obj_particle_type);
+	ptype.creator = id
+	
+	ds_list_add(pc_type_list, ptype)
+	
+	ptype.name = text_get("particle_editor/type/default", string(ds_list_size(pc_type_list)))
+	ptype.spawn_rate = 1 / ds_list_size(pc_type_list)
+	ptype.sprite_tex = project_pack_res
+	ptype.sprite_template_tex = project_pack_res
+	
+	// Update models
+	with (ptype)
+		ptype_update_sprite_vbuffers()
+	
+	// Update spawn %
+	temp_particles_update_spawn_rate(ptype, ptype.spawn_rate)
+	temp_particles_restart()
+	
+	return ptype
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"type_has_wind",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"type_has_wind",
+  "parent":{
+    "name":"Type",
+    "path":"folders/Scripts/Project/Timeline/Type.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

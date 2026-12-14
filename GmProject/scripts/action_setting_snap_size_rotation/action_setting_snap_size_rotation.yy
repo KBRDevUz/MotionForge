@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_setting_snap_size_rotation",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_setting_snap_size_rotation",
+  "parent":{
+    "name":"Settings",
+    "path":"folders/Scripts/App/Actions/Settings.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

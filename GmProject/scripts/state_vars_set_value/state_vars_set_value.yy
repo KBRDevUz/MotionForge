@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"state_vars_set_value",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"state_vars_set_value",
+  "parent":{
+    "name":"States",
+    "path":"folders/Scripts/Minecraft/States.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

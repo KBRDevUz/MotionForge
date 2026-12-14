@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_set_scenery",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_set_scenery",
+  "parent":{
+    "name":"Template",
+    "path":"folders/Scripts/Project/Template.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

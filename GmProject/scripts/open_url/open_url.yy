@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"open_url",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"open_url",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"model_file_matrix_map_create",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"model_file_matrix_map_create",
+  "parent":{
+    "name":"Models",
+    "path":"folders/Scripts/Minecraft/Models.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"buffer_read_int_be",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"buffer_read_int_be",
+  "parent":{
+    "name":"Read",
+    "path":"folders/Scripts/Utility/File/Buffer/Read.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

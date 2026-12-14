@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_set_var",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_set_var",
+  "parent":{
+    "name":"Set",
+    "path":"folders/Scripts/App/History/Set.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

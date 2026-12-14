@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"app_mouse_wrap",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"app_mouse_wrap",
+  "parent":{
+    "name":"App",
+    "path":"folders/Scripts/App.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

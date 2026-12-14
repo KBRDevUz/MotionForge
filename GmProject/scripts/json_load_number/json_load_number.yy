@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"json_load_number",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"json_load_number",
+  "parent":{
+    "name":"Load",
+    "path":"folders/Scripts/Utility/File/JSON/Load.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_bench_block_state",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_bench_block_state",
+  "parent":{
+    "name":"Block",
+    "path":"folders/Scripts/App/Actions/Bench/Block.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

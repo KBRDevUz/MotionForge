@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_destroy_loaded",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_destroy_loaded",
+  "parent":{
+    "name":"History",
+    "path":"folders/Scripts/App/History.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

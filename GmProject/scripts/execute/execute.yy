@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"execute",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"execute",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

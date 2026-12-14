@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"clip_end",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"clip_end",
+  "parent":{
+    "name":"Scissor",
+    "path":"folders/Scripts/Utility/Scissor.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

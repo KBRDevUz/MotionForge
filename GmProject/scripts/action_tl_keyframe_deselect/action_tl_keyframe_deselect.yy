@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_keyframe_deselect",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_keyframe_deselect",
+  "parent":{
+    "name":"Keyframes",
+    "path":"folders/Scripts/App/Actions/Timeline/Keyframes.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"particle_event_destroy",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"particle_event_destroy",
+  "parent":{
+    "name":"Particle",
+    "path":"folders/Scripts/Project/Particle.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

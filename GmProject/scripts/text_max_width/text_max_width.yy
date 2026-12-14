@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"text_max_width",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"text_max_width",
+  "parent":{
+    "name":"Text",
+    "path":"folders/Scripts/App/Interface/Text.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"json_file_convert_unicode",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"json_file_convert_unicode",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

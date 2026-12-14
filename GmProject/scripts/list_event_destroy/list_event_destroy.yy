@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"list_event_destroy",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"list_event_destroy",
+  "parent":{
+    "name":"Lists",
+    "path":"folders/Scripts/App/Interface/Components/Lists.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

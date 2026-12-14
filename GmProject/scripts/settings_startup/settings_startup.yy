@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"settings_startup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"settings_startup",
+  "parent":{
+    "name":"Settings",
+    "path":"folders/Scripts/App/Settings.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

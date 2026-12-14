@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"list_item_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"list_item_draw",
+  "parent":{
+    "name":"Item",
+    "path":"folders/Scripts/App/Interface/Components/Lists/Item.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

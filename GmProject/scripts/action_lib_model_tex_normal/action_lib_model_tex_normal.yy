@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_lib_model_tex_normal",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_lib_model_tex_normal",
+  "parent":{
+    "name":"Model",
+    "path":"folders/Scripts/App/Actions/Library/Model.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

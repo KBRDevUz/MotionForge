@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"ease",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"ease",
+  "parent":{
+    "name":"Math",
+    "path":"folders/Scripts/Utility/Math.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_recent_remove",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_recent_remove",
+  "parent":{
+    "name":"Recent",
+    "path":"folders/Scripts/App/Actions/Recent.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

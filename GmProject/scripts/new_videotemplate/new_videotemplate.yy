@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_videotemplate",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_videotemplate",
+  "parent":{
+    "name":"Project",
+    "path":"folders/Scripts/Project.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

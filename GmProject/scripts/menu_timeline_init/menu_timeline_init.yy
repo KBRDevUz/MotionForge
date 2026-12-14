@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"menu_timeline_init",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"menu_timeline_init",
+  "parent":{
+    "name":"Menu",
+    "path":"folders/Scripts/App/Interface/Components/Menu.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"rotation_get_time",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"rotation_get_time",
+  "parent":{
+    "name":"Time",
+    "path":"folders/Scripts/Utility/Time.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

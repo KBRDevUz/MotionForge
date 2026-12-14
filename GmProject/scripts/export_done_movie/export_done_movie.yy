@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"export_done_movie",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"export_done_movie",
+  "parent":{
+    "name":"Export",
+    "path":"folders/Scripts/App/Export.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_particles_init",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_particles_init",
+  "parent":{
+    "name":"Particles",
+    "path":"folders/Scripts/Project/Template/Particles.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

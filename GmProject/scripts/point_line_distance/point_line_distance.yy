@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"point_line_distance",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"point_line_distance",
+  "parent":{
+    "name":"Math",
+    "path":"folders/Scripts/Utility/Math.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tl_select_single",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tl_select_single",
+  "parent":{
+    "name":"Select",
+    "path":"folders/Scripts/Project/Timeline/Select.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

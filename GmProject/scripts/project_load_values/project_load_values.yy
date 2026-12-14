@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"project_load_values",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"project_load_values",
+  "parent":{
+    "name":"Load",
+    "path":"folders/Scripts/Project/Load.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

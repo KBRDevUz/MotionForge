@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"marker_list_sort",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"marker_list_sort",
+  "parent":{
+    "name":"Marker",
+    "path":"folders/Scripts/App/Interface/Timeline/Marker.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

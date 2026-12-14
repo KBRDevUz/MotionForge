@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"colorpicker_red",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"colorpicker_red",
+  "parent":{
+    "name":"Colorpicker",
+    "path":"folders/Scripts/App/Interface/Colorpicker.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

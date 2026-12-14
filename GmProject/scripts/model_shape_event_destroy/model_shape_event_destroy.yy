@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"model_shape_event_destroy",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"model_shape_event_destroy",
+  "parent":{
+    "name":"Models",
+    "path":"folders/Scripts/Minecraft/Models.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

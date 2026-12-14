@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"export_update",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"export_update",
+  "parent":{
+    "name":"Export",
+    "path":"folders/Scripts/App/Export.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

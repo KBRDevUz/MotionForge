@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"buffer_is_eof",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"buffer_is_eof",
+  "parent":{
+    "name":"Buffer",
+    "path":"folders/Scripts/Utility/File/Buffer.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

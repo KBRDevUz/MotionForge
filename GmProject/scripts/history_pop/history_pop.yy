@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_pop",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_pop",
+  "parent":{
+    "name":"History",
+    "path":"folders/Scripts/App/History.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

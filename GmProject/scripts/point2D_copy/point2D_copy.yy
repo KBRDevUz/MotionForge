@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"point2D_copy",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"point2D_copy",
+  "parent":{
+    "name":"Point",
+    "path":"folders/Scripts/Utility/Math/Point.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

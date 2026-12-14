@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"block_load_variant_model",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"block_load_variant_model",
+  "parent":{
+    "name":"Load",
+    "path":"folders/Scripts/Minecraft/Blocks/Load.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

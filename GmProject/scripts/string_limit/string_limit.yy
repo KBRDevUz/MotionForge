@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"string_limit",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"string_limit",
+  "parent":{
+    "name":"String",
+    "path":"folders/Scripts/Utility/String.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

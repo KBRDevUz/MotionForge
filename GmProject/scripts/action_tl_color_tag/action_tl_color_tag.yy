@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_color_tag",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_color_tag",
+  "parent":{
+    "name":"List",
+    "path":"folders/Scripts/App/Actions/Timeline/List.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_lib_pc_type_angle_extend",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_lib_pc_type_angle_extend",
+  "parent":{
+    "name":"Angle",
+    "path":"folders/Scripts/App/Actions/Library/Particle editor/Types/Angle.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"render_update_item",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"render_update_item",
+  "parent":{
+    "name":"Item",
+    "path":"folders/Scripts/Render/Item.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

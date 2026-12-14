@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"save_id_create",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"save_id_create",
+  "parent":{
+    "name":"Project",
+    "path":"folders/Scripts/Project.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

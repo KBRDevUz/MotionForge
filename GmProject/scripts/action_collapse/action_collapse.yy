@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_collapse",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_collapse",
+  "parent":{
+    "name":"Collapse",
+    "path":"folders/Scripts/App/Interface/Collapse.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

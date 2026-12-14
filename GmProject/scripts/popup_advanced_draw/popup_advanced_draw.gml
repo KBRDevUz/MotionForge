@@ -1,0 +1,9 @@
+function popup_advanced_draw()
+{
+	// Info
+	draw_set_font(font_value)
+	content_text = string_limit_ext(text_get("advanced/info"), (dw - 40) + 8, no_limit)
+	draw_label(content_text, floor(dx + dw/2), dy, fa_middle, fa_top, c_text_main, a_text_main, font_value)
+	
+	dy += string_height(content_text) + 19
+}

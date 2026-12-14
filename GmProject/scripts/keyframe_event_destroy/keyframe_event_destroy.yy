@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"keyframe_event_destroy",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"keyframe_event_destroy",
+  "parent":{
+    "name":"Keyframes",
+    "path":"folders/Scripts/Project/Timeline/Keyframes.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

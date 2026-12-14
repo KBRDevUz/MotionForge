@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_hide_select",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_hide_select",
+  "parent":{
+    "name":"List",
+    "path":"folders/Scripts/App/Actions/Timeline/List.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

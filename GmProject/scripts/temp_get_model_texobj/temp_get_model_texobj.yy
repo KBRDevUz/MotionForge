@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_get_model_texobj",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_get_model_texobj",
+  "parent":{
+    "name":"Texture",
+    "path":"folders/Scripts/Project/Template/Texture.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"array_copy_2d",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"array_copy_2d",
+  "parent":{
+    "name":"Array",
+    "path":"folders/Scripts/Utility/Array.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

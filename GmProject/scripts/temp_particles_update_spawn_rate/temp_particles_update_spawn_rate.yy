@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_particles_update_spawn_rate",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_particles_update_spawn_rate",
+  "parent":{
+    "name":"Particles",
+    "path":"folders/Scripts/Project/Template/Particles.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

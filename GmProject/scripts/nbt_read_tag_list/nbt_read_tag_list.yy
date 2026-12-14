@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"nbt_read_tag_list",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"nbt_read_tag_list",
+  "parent":{
+    "name":"NBT",
+    "path":"folders/Scripts/Minecraft/NBT.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

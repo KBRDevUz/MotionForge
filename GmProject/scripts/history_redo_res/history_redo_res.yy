@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_redo_res",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_redo_res",
+  "parent":{
+    "name":"History",
+    "path":"folders/Scripts/App/History.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

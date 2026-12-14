@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"history_restore_bench",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"history_restore_bench",
+  "parent":{
+    "name":"Restore",
+    "path":"folders/Scripts/App/History/Restore.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

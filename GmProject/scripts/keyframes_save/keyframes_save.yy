@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"keyframes_save",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"keyframes_save",
+  "parent":{
+    "name":"Save",
+    "path":"folders/Scripts/Project/Save.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

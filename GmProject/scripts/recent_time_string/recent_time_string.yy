@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"recent_time_string",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"recent_time_string",
+  "parent":{
+    "name":"Recent",
+    "path":"folders/Scripts/App/Recent.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

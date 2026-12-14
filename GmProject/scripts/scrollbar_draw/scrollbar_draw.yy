@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"scrollbar_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"scrollbar_draw",
+  "parent":{
+    "name":"Scrollbar",
+    "path":"folders/Scripts/App/Interface/Components/Scrollbar.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

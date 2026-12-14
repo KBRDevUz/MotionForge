@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"legacy_startup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"legacy_startup",
+  "parent":{
+    "name":"Project",
+    "path":"folders/Scripts/Project.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

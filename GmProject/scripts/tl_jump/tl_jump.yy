@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tl_jump",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tl_jump",
+  "parent":{
+    "name":"Timeline",
+    "path":"folders/Scripts/App/Interface/Timeline.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

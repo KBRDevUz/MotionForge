@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"lib_startup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"lib_startup",
+  "parent":{
+    "name":"DLL",
+    "path":"folders/Scripts/App/DLL.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

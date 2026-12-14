@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tab_settings_controls",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tab_settings_controls",
+  "parent":{
+    "name":"Settings",
+    "path":"folders/Scripts/App/Interface/Tabs/Settings.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

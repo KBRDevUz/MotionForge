@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"point_zdirection",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"point_zdirection",
+  "parent":{
+    "name":"Math",
+    "path":"folders/Scripts/Utility/Math.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

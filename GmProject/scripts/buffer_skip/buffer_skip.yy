@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"buffer_skip",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"buffer_skip",
+  "parent":{
+    "name":"Buffer",
+    "path":"folders/Scripts/Utility/File/Buffer.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

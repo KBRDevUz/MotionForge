@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"vec4_add",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"vec4_add",
+  "parent":{
+    "name":"Vector",
+    "path":"folders/Scripts/Utility/Math/Vector.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"vertex_format_startup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"vertex_format_startup",
+  "parent":{
+    "name":"Vertex",
+    "path":"folders/Scripts/Utility/Vertex.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

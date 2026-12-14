@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"toasts_startup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"toasts_startup",
+  "parent":{
+    "name":"Toasts",
+    "path":"folders/Scripts/App/Interface/Toasts.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"color_to_hex",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"color_to_hex",
+  "parent":{
+    "name":"Color",
+    "path":"folders/Scripts/Utility/Color.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"list_init_end",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"list_init_end",
+  "parent":{
+    "name":"Init",
+    "path":"folders/Scripts/App/Interface/Components/Lists/Init.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

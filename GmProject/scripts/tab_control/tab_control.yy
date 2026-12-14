@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tab_control",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tab_control",
+  "parent":{
+    "name":"Control",
+    "path":"folders/Scripts/App/Interface/Components/Tab/Control.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

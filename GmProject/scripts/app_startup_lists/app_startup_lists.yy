@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"app_startup_lists",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"app_startup_lists",
+  "parent":{
+    "name":"App",
+    "path":"folders/Scripts/App.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

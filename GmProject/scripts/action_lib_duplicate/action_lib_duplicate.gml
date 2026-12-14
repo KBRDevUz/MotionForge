@@ -1,0 +1,35 @@
+/// @desc Duplicates the library template.
+
+function action_lib_duplicate()
+{
+	if (history_undo)
+	{
+		with (save_id_find(history_data.temp_save_id))
+			instance_destroy()
+	}
+	else
+	{
+		var hobj, temp;
+		hobj = null
+		
+		if (!history_redo)
+			hobj = history_set(action_lib_duplicate)
+		
+		with (temp_edit)
+			temp = temp_duplicate()
+		
+		with (hobj)
+			temp_save_id = save_id_get(temp)
+		
+		with (temp)
+			temp_add_lists()
+		
+		temp_edit = temp
+	}
+	
+	tab_object_editor_update_ptype_list()
+	
+	project_update_counts()
+	
+	lib_preview.update = true
+}

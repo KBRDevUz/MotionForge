@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_textbox_ninteger",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_textbox_ninteger",
+  "parent":{
+    "name":"Textbox",
+    "path":"folders/Scripts/App/Interface/Components/Textbox.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"question",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"question",
+  "parent":{
+    "name":"Dialogues",
+    "path":"folders/Scripts/App/Dialogues.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

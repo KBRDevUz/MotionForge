@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"window_draw_timeline_move",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"window_draw_timeline_move",
+  "parent":{
+    "name":"Window",
+    "path":"folders/Scripts/App/Interface/Window.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

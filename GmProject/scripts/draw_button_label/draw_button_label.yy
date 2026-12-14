@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"draw_button_label",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"draw_button_label",
+  "parent":{
+    "name":"Button",
+    "path":"folders/Scripts/App/Interface/Components/Button.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

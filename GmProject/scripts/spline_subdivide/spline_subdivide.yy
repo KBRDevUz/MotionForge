@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"spline_subdivide",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"spline_subdivide",
+  "parent":{
+    "name":"Curve",
+    "path":"folders/Scripts/Utility/Math/Curve.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

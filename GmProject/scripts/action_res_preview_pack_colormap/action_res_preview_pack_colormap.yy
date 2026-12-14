@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_res_preview_pack_colormap",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_res_preview_pack_colormap",
+  "parent":{
+    "name":"Resources",
+    "path":"folders/Scripts/App/Actions/Resources.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"minecraft_update_pattern_generate",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"minecraft_update_pattern_generate",
+  "parent":{
+    "name":"Update",
+    "path":"folders/Scripts/Minecraft/Update.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

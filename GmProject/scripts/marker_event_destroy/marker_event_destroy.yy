@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"marker_event_destroy",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"marker_event_destroy",
+  "parent":{
+    "name":"Marker",
+    "path":"folders/Scripts/App/Interface/Timeline/Marker.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

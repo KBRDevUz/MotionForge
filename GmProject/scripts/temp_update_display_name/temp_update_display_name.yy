@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"temp_update_display_name",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"temp_update_display_name",
+  "parent":{
+    "name":"Update",
+    "path":"folders/Scripts/Project/Template/Update.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

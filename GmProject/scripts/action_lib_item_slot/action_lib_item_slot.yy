@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_lib_item_slot",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_lib_item_slot",
+  "parent":{
+    "name":"Item",
+    "path":"folders/Scripts/App/Actions/Library/Item.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

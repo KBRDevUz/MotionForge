@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"model_part_get_bend_matrix",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"model_part_get_bend_matrix",
+  "parent":{
+    "name":"Models",
+    "path":"folders/Scripts/Minecraft/Models.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

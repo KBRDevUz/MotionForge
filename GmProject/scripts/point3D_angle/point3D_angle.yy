@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"point3D_angle",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"point3D_angle",
+  "parent":{
+    "name":"Point",
+    "path":"folders/Scripts/Utility/Math/Point.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

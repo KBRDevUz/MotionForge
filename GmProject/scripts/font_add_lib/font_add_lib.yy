@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"font_add_lib",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"font_add_lib",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

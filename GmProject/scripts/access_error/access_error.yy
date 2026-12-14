@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"access_error",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"access_error",
+  "parent":{
+    "name":"Dialogues",
+    "path":"folders/Scripts/App/Dialogues.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

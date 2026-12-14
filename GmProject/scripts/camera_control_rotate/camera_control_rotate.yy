@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"camera_control_rotate",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"camera_control_rotate",
+  "parent":{
+    "name":"Camera",
+    "path":"folders/Scripts/App/Camera.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

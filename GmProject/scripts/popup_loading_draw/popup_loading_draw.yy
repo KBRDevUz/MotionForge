@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"popup_loading_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"popup_loading_draw",
+  "parent":{
+    "name":"Loading",
+    "path":"folders/Scripts/App/Interface/Popups/Loading.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

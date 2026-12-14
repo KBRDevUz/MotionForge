@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"marker_editor_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"marker_editor_draw",
+  "parent":{
+    "name":"Marker",
+    "path":"folders/Scripts/App/Interface/Timeline/Marker.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

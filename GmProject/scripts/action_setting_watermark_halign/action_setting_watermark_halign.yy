@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_setting_watermark_halign",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_setting_watermark_halign",
+  "parent":{
+    "name":"Watermark",
+    "path":"folders/Scripts/App/Actions/Settings/Program/Watermark.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

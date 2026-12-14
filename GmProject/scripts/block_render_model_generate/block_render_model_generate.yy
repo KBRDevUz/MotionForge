@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"block_render_model_generate",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"block_render_model_generate",
+  "parent":{
+    "name":"Blocks",
+    "path":"folders/Scripts/Minecraft/Blocks.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

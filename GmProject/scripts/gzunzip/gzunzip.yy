@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"gzunzip",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"gzunzip",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

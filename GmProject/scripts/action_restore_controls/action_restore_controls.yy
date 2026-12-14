@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_restore_controls",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_restore_controls",
+  "parent":{
+    "name":"Controls",
+    "path":"folders/Scripts/App/Actions/Settings/Controls.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tl_set_parent_root",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tl_set_parent_root",
+  "parent":{
+    "name":"Parent",
+    "path":"folders/Scripts/Project/Timeline/Parent.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

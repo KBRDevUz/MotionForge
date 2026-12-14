@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"block_texture_get_frame",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"block_texture_get_frame",
+  "parent":{
+    "name":"Blocks",
+    "path":"folders/Scripts/Minecraft/Blocks.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

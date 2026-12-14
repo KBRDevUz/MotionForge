@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"app_event_game_end",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"app_event_game_end",
+  "parent":{
+    "name":"App",
+    "path":"folders/Scripts/App.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

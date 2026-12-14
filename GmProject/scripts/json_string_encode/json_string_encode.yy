@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"json_string_encode",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"json_string_encode",
+  "parent":{
+    "name":"JSON",
+    "path":"folders/Scripts/Utility/File/JSON.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

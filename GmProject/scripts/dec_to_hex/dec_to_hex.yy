@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"dec_to_hex",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"dec_to_hex",
+  "parent":{
+    "name":"Math",
+    "path":"folders/Scripts/Utility/Math.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

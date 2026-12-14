@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"point4D",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"point4D",
+  "parent":{
+    "name":"Point",
+    "path":"folders/Scripts/Utility/Math/Point.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

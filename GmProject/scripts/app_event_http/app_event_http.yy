@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"app_event_http",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"app_event_http",
+  "parent":{
+    "name":"App",
+    "path":"folders/Scripts/App.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

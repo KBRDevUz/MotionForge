@@ -1,0 +1,74 @@
+function project_load_project(map)
+{
+	if (!ds_map_valid(map))
+		return 0
+	
+	project_name = value_get_string(map[?"name"], project_name)
+	project_author = value_get_string(map[?"author"], project_author)
+	project_description = value_get_string(map[?"description"], project_description)
+	project_video_width = value_get_real(map[?"video_width"], project_video_width)
+	project_video_height = value_get_real(map[?"video_height"], project_video_height)
+	project_video_template = find_videotemplate(project_video_width, project_video_height)
+	project_video_keep_aspect_ratio = value_get_real(map[?"video_keep_aspect_ratio"], project_video_keep_aspect_ratio)
+	
+	project_tempo = value_get_real(map[?"tempo"], project_tempo)
+	project_grid_columns = value_get_real(map[?"grid_columns"], project_grid_columns)
+	project_grid_rows = value_get_real(map[?"grid_rows"], project_grid_rows)
+	project_composition_guide = value_get_real(map[?"composition_guide"], project_composition_guide)
+	project_grid_alpha = value_get_real(map[?"grid_alpha"], project_grid_alpha)
+	project_pack = value_get_save_id(map[?"pack"], mc_res)
+	project_pack_material = value_get_save_id(map[?"pack_material"], mc_res)
+	project_pack_normal = value_get_save_id(map[?"pack_normal"], mc_res)
+	view_main.camera = value_get_save_id(map[?"view_main_camera"], view_camera_work)
+	view_second.camera = value_get_save_id(map[?"view_second_camera"], view_camera_active)
+	
+	var tlmap = map[?"timeline"];
+	if (ds_map_valid(tlmap))
+	{
+		timeline_repeat = value_get_real(tlmap[?"repeat"], timeline_repeat)
+		timeline_seamless_repeat = value_get_real(tlmap[?"seamless_repeat"], timeline_seamless_repeat)
+		
+		if (load_format < e_project.FORMAT_200_PRE_5)
+			timeline_intervals_show = value_get_real(tlmap[?"show_seconds"], timeline_intervals_show)
+		else
+			timeline_intervals_show = value_get_real(tlmap[?"intervals_show"], timeline_intervals_show)
+		
+		timeline_interval_size = value_get_real(tlmap[?"interval_size"], timeline_interval_size)
+		timeline_interval_offset = value_get_real(tlmap[?"interval_offset"], timeline_interval_offset)
+		timeline_record_keyframes = value_get_real(tlmap[?"record_keyframes"], timeline_record_keyframes)
+		timeline_record_keyframes_frames = value_get_real(tlmap[?"record_keyframes_frames"], timeline_record_keyframes_frames)
+		
+		timeline_marker = value_get_real(tlmap[?"marker"], timeline_marker)
+		timeline.list_width = value_get_real(tlmap[?"list_width"], timeline.list_width)
+		timeline.hor_scroll.value = value_get_real(tlmap[?"hor_scroll"], timeline.hor_scroll.value)
+		timeline_zoom = value_get_real(tlmap[?"zoom"], timeline_zoom)
+		timeline_zoom_goal = timeline_zoom
+		timeline_region_start = value_get_real(tlmap[?"region_start"], timeline_region_start)
+		timeline_region_end = value_get_real(tlmap[?"region_end"], timeline_region_end)
+		timeline_hide_color_tag = value_get_array(tlmap[?"hide_color_tag"], timeline_hide_color_tag)
+	}
+	
+	var cammap = map[?"work_camera"];
+	if (ds_map_valid(cammap))
+	{
+		cam_work_focus = value_get_point3D(cammap[?"focus"], cam_work_focus)
+		cam_work_angle_xy = value_get_real(cammap[?"angle_xy"], cam_work_angle_xy)
+		cam_work_angle_z = value_get_real(cammap[?"angle_z"], cam_work_angle_z)
+		cam_work_roll = value_get_real(cammap[?"roll"], cam_work_roll)
+		cam_work_zoom = value_get_real(cammap[?"zoom"], cam_work_zoom)
+		cam_work_zoom_goal = cam_work_zoom
+		
+		cam_work_angle_look_xy = value_get_real(cammap[?"angle_look_xy"], cam_work_angle_xy)
+		cam_work_angle_look_z = value_get_real(cammap[?"angle_look_z"], -cam_work_angle_z)
+
+		// Fix if value was saved outside of range in previous versions
+		cam_work_angle_look_z = clamp(cam_work_angle_look_z, -pitch_limit, pitch_limit)
+
+		cam_work_angle_goal_xy = cam_work_angle_xy
+		cam_work_angle_goal_z = cam_work_angle_z
+		cam_work_angle_goal_look_xy = cam_work_angle_look_xy
+		cam_work_angle_goal_look_z = cam_work_angle_look_z
+		
+		camera_work_set_from()
+	}
+}

@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"view_click",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"view_click",
+  "parent":{
+    "name":"View",
+    "path":"folders/Scripts/App/Interface/Components/View.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

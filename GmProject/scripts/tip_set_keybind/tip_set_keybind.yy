@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tip_set_keybind",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tip_set_keybind",
+  "parent":{
+    "name":"Tips",
+    "path":"folders/Scripts/App/Interface/Components/Tips.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

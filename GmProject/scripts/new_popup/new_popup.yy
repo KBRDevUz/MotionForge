@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_popup",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_popup",
+  "parent":{
+    "name":"Popup",
+    "path":"folders/Scripts/App/Interface/Components/Popup.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

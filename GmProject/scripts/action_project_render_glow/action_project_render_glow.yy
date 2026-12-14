@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_project_render_glow",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_project_render_glow",
+  "parent":{
+    "name":"Glow",
+    "path":"folders/Scripts/App/Actions/Project/Render/Glow.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

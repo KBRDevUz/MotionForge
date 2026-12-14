@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"minecraft_update_armor",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"minecraft_update_armor",
+  "parent":{
+    "name":"Update",
+    "path":"folders/Scripts/Minecraft/Update.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

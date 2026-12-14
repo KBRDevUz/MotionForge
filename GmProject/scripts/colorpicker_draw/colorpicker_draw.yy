@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"colorpicker_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"colorpicker_draw",
+  "parent":{
+    "name":"Colorpicker",
+    "path":"folders/Scripts/App/Interface/Colorpicker.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

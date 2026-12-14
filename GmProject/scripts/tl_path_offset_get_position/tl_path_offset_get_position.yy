@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tl_path_offset_get_position",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tl_path_offset_get_position",
+  "parent":{
+    "name":"Path",
+    "path":"folders/Scripts/Project/Timeline/Path.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

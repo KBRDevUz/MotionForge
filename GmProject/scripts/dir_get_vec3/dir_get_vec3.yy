@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"dir_get_vec3",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"dir_get_vec3",
+  "parent":{
+    "name":"Utility",
+    "path":"folders/Scripts/Utility.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

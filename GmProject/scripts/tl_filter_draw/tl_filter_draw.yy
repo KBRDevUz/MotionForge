@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tl_filter_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tl_filter_draw",
+  "parent":{
+    "name":"Timeline",
+    "path":"folders/Scripts/App/Interface/Timeline.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

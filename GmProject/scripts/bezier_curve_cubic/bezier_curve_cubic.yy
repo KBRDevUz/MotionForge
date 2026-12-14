@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"bezier_curve_cubic",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"bezier_curve_cubic",
+  "parent":{
+    "name":"Curve",
+    "path":"folders/Scripts/Utility/Math/Curve.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

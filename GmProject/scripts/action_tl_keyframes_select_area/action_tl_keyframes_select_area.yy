@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_keyframes_select_area",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_keyframes_select_area",
+  "parent":{
+    "name":"Keyframes",
+    "path":"folders/Scripts/App/Actions/Timeline/Keyframes.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

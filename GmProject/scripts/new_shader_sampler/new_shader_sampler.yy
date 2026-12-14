@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_shader_sampler",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_shader_sampler",
+  "parent":{
+    "name":"Shaders",
+    "path":"folders/Scripts/Render/Shaders.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

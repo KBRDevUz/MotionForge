@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_setting_slow_modifier",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_setting_slow_modifier",
+  "parent":{
+    "name":"Controls",
+    "path":"folders/Scripts/App/Actions/Settings/Controls.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

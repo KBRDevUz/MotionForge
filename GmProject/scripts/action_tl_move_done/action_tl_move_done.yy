@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_tl_move_done",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_tl_move_done",
+  "parent":{
+    "name":"Move",
+    "path":"folders/Scripts/App/Actions/Timeline/Move.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

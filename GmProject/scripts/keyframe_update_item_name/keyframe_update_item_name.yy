@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"keyframe_update_item_name",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"keyframe_update_item_name",
+  "parent":{
+    "name":"Keyframes",
+    "path":"folders/Scripts/Project/Timeline/Keyframes.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

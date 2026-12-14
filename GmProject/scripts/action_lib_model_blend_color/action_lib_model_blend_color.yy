@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_lib_model_blend_color",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_lib_model_blend_color",
+  "parent":{
+    "name":"Library",
+    "path":"folders/Scripts/App/Actions/Library.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

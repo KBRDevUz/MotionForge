@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"debug",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"debug",
+  "parent":{
+    "name":"Debug",
+    "path":"folders/Scripts/App/Debug.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

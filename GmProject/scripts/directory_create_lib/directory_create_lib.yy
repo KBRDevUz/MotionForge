@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"directory_create_lib",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"directory_create_lib",
+  "parent":{
+    "name":"File",
+    "path":"folders/Scripts/App/DLL/File.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

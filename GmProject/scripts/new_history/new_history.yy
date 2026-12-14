@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"new_history",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"new_history",
+  "parent":{
+    "name":"History",
+    "path":"folders/Scripts/App/History.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

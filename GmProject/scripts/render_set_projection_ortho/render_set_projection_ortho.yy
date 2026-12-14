@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"render_set_projection_ortho",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"render_set_projection_ortho",
+  "parent":{
+    "name":"Render",
+    "path":"folders/Scripts/Render.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

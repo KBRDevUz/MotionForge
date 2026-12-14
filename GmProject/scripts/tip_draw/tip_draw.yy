@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tip_draw",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tip_draw",
+  "parent":{
+    "name":"Tips",
+    "path":"folders/Scripts/App/Interface/Components/Tips.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

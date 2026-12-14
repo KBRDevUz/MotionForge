@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"languages_load",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"languages_load",
+  "parent":{
+    "name":"Language",
+    "path":"folders/Scripts/App/Interface/Language.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

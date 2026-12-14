@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"spline_make_frames",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"spline_make_frames",
+  "parent":{
+    "name":"Curve",
+    "path":"folders/Scripts/Utility/Math/Curve.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

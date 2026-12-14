@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"action_project_render_texture_filtering",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"action_project_render_texture_filtering",
+  "parent":{
+    "name":"Graphics",
+    "path":"folders/Scripts/App/Actions/Project/Render/Graphics.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
