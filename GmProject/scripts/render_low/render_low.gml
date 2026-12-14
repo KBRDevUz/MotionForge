@@ -78,6 +78,5 @@ function render_low()
 	}
 	surface_reset_target()
 	
-	render_weather()
 	render_alpha_hash_force = false
 }

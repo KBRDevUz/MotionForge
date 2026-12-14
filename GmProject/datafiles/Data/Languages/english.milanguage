@@ -4543,7 +4543,13 @@
 			"rain": "Rain",
 			"snow": "Snow"
 		},
-		"weather_tip": "Animated screen-space precipitation in the viewport and opaque exports. No world collisions, occlusion or weather keyframes yet.",
+		"weather_tip": "World-space precipitation with camera depth and fog. Ground clipping, no terrain collision or weather keyframes yet.",
+		"weather_density": "Precipitation density",
+		"weather_density/": {
+			"low": "Low",
+			"medium": "Medium",
+			"high": "High"
+		},
 		"biome": "Biome",
 		"custom_biome": "Custom biome",
 		"biome_variant": "Variant",

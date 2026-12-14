@@ -1,59 +1,92 @@
-/// @desc Draws deterministic screen-space precipitation on a finished opaque frame.
-/// This overlay does not enter geometry, depth, picking or sample buffers.
+/// @desc Draw bounded, deterministic world-space rain and snow geometry.
+// Cached vertex buffer is reused across color, depth, light and sample passes.
 
 function render_weather()
 {
 	if (!render_weather_enabled || !render_background || render_pass != e_render_pass.COMBINED ||
-		(env_weather != "rain" && env_weather != "snow") || !surface_exists(render_target))
+		(env_weather != "rain" && env_weather != "snow"))
 		return 0
 
-	var rain, count, seconds, scale, wid, hei, speed, drift, color, alpha;
+	// Never register weather in picking/raycasting or shadow depth caches
+	if (render_mode = e_render_mode.CLICK || render_mode = e_render_mode.SELECT ||
+		render_mode = e_render_mode.PLACE_SELECT || render_mode = e_render_mode.PLACE_PARENT ||
+		render_mode = e_render_mode.HIGH_LIGHT_SUN_DEPTH || render_mode = e_render_mode.HIGH_LIGHT_POINT_DEPTH ||
+		render_mode = e_render_mode.HIGH_LIGHT_SPOT_DEPTH)
+		return 0
+
+	var rain, cell, cx, cy, cz, seconds, windx, windy, speed, count, key;
 	rain = (env_weather = "rain")
-	wid = surface_get_width(render_target)
-	hei = surface_get_height(render_target)
-	if (wid <= 0 || hei <= 0)
-		return 0
-
-	scale = max(0.5, hei / 720)
-	count = clamp(round(wid / 1280 * (rain ? 180 : 120)), 24, 512)
+	cell = block_size * 4
+	cx = floor(cam_from[X] / cell)
+	cy = floor(cam_from[Y] / cell)
+	cz = floor(cam_from[Z] / cell)
 	seconds = timeline_marker / max(1, project_tempo)
-	speed = rain ? 0.85 : 0.11
-	drift = rain ? 0.10 : 0.035
-	color = rain ? make_color_rgb(190, 211, 231) : c_white
+	speed = block_size * (rain ? 18 : 2.2)
+	windx = env_wind ? lengthdir_x(block_size * env_wind_directional_strength, env_wind_direction) : 0
+	windy = env_wind ? lengthdir_y(block_size * env_wind_directional_strength, env_wind_direction) : 0
+	count = 4 + 4 * env_weather_density
+	key = env_weather + "|" + string(env_weather_density) + "|" + string(cx) + "|" + string(cy) + "|" + string(cz) +
+		"|" + string(timeline_marker) + "|" + string(project_tempo) + "|" + string(windx) + "|" + string(windy) + "|" + string(env_ground_show)
 
-	// Deterministic positions without changing the scene RNG
-	render_set_projection_ortho(0, 0, wid, hei, 0)
-	matrix_set(matrix_world, MAT_IDENTITY)
-	gpu_set_ztestenable(false)
-	surface_set_target(render_target)
+	submit_batch()
+	if (render_weather_vbuffer = null || render_weather_key != key)
 	{
-		gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha)
-		draw_primitive_begin(pr_trianglelist)
+		if (render_weather_vbuffer != null)
+			vbuffer_destroy(render_weather_vbuffer)
+		vbuffer_start()
+
+		// 5 x 5 x 3 cells, at most 900 drops/flakes; no per-particle instances
+		for (var gx = cx - 2; gx <= cx + 2; gx++)
+		for (var gy = cy - 2; gy <= cy + 2; gy++)
+		for (var gz = cz - 1; gz <= cz + 1; gz++)
 		for (var i = 0; i < count; i++)
 		{
-			var seedx, seedy, layer, xx, yy, radius, length, offset, posx, posy;
-			seedx = ((i * 7919 + 263) mod 10007) / 10007
-			seedy = ((i * 3571 + 149) mod 10009) / 10009
-			layer = 0.5 + ((i * 37) mod 101) / 100
-			posx = seedx + seconds * drift * layer
-			posy = seedy + seconds * speed * layer
+			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw;
+			seed = gx * 127.1 + gy * 311.7 + gz * 74.7 + i * 19.19
+			px = sin(seed) * 43758.5453 + seconds * windx / cell
+			py = sin(seed + 79.7) * 24634.6345 + seconds * windy / cell
+			pz = sin(seed + 151.3) * 18731.5342 - seconds * speed / cell
 			if (!rain)
-				posx += sin(seconds * 1.4 + i * 0.7) * 0.018
-			xx = (posx - floor(posx)) * wid
-			yy = (posy - floor(posy)) * hei
-			radius = max(1, round(scale * layer * (rain ? 0.7 : 2)))
-			length = rain ? max(2, round(14 * scale * layer)) : radius * 2
-			offset = rain ? round(length * drift / speed) : 0
-			alpha = rain ? (0.16 + layer * 0.10) : (0.35 + layer * 0.25)
-			draw_vertex_color(xx, yy, color, alpha)
-			draw_vertex_color(xx + radius, yy, color, alpha)
-			draw_vertex_color(xx + offset + radius, yy + length, color, alpha)
-			draw_vertex_color(xx, yy, color, alpha)
-			draw_vertex_color(xx + offset + radius, yy + length, color, alpha)
-			draw_vertex_color(xx + offset, yy + length, color, alpha)
+			{
+				px += sin(seconds * 1.4 + seed) * 0.025
+				py += cos(seconds * 1.1 + seed) * 0.025
+			}
+			xx = (gx + px - floor(px)) * cell
+			yy = (gy + py - floor(py)) * cell
+			zz = (gz + pz - floor(pz)) * cell
+			// Built-in infinite ground plane only; no per-block collision simulation
+			if (env_ground_show && zz <= 0)
+				continue
+
+			wid = block_size * (rain ? 0.012 : 0.034)
+			len = block_size * (rain ? 0.38 : 0.065)
+			dxw = rain ? windx * len / max(1, speed) : 0
+			dyw = rain ? windy * len / max(1, speed) : 0
+			// Crossed quads are visible from all camera orientations
+			vbuffer_add_triangle_real(xx-wid, yy, zz, xx+wid, yy, zz, xx+wid-dxw, yy-dyw, zz+len, 0,0, 1,0, 1,1)
+			vbuffer_add_triangle_real(xx-wid, yy, zz, xx+wid-dxw, yy-dyw, zz+len, xx-wid-dxw, yy-dyw, zz+len, 0,0, 1,1, 0,1)
+			vbuffer_add_triangle_real(xx, yy-wid, zz, xx, yy+wid, zz, xx-dxw, yy+wid-dyw, zz+len, 0,0, 1,0, 1,1)
+			vbuffer_add_triangle_real(xx, yy-wid, zz, xx-dxw, yy+wid-dyw, zz+len, xx-dxw, yy-wid-dyw, zz+len, 0,0, 1,1, 0,1)
 		}
-		draw_primitive_end()
-		gpu_set_blendmode(bm_normal)
+		render_weather_vbuffer = vbuffer_done()
+		render_weather_key = key
 	}
-	surface_reset_target()
+
+	// Reset timeline state and bind the engine's untextured material.
+	render_world_tl_reset()
+	render_set_culling(false)
+	shader_texture_surface = false
+	render_set_texture(null, 0)
+	render_set_uniform_int(e_uniform.IS_GROUND, 0)
+	render_set_uniform_int(e_uniform.IS_SKY, 0)
+	render_set_uniform_color(e_uniform.BLEND_COLOR, rain ? make_color_rgb(178, 202, 224) : c_white, 1)
+	if (!render_fast_pass)
+	{
+		render_set_material_textures_none()
+		render_set_uniform(e_uniform.ROUGHNESS, 1)
+		render_set_uniform(e_uniform.SSAO, 0)
+	}
+	vbuffer_render(render_weather_vbuffer)
+	submit_batch()
+	render_world_tl_reset()
 }

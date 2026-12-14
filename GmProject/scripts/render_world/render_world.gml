@@ -72,6 +72,9 @@ function render_world(mode)
 	
 	world_raycast_end()
 
+	// Real scene geometry: participate in camera color/depth/light passes, not picking or shadow maps.
+	render_weather()
+
 	render_world_blocks_transparent = null
 
 	render_world_tl_reset()

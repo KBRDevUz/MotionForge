@@ -5,6 +5,8 @@ function project_save_environment()
 		json_save_var("dimension", env_dimension)
 		if (env_weather != "clear")
 			json_save_var("motionforge_weather", env_weather)
+		if (env_weather_density != 1)
+			json_save_var("motionforge_weather_density", env_weather_density)
 
 		json_save_var_bool("image_show", env_background_image_show)
 		json_save_var_save_id("image", env_background_image)

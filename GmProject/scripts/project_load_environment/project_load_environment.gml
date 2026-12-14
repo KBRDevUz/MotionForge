@@ -8,6 +8,7 @@ function project_load_environment(map)
 	env_weather = value_get_string(map[?"motionforge_weather"], "clear")
 	if (env_weather != "rain" && env_weather != "snow")
 		env_weather = "clear"
+	env_weather_density = clamp(round(value_get_real(map[?"motionforge_weather_density"], 1)), 0, 2)
 	
 	env_background_image_show = value_get_real(map[?"image_show"], env_background_image_show)
 	env_background_image = value_get_save_id(map[?"image"], env_background_image)

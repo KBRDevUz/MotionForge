@@ -1,5 +1,10 @@
 function render_free()
 {
+	if (render_weather_vbuffer != null)
+		vbuffer_destroy(render_weather_vbuffer)
+	render_weather_vbuffer = null
+	render_weather_key = ""
+
 	render_surface_pool_save()
 
 	for (var i = 0; i < ds_list_size(render_surface_pool_list); i++)

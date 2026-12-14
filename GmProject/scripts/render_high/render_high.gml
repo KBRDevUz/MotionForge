@@ -289,12 +289,14 @@ function render_high()
 	
 	if (render_use_samples)
 	{
-		render_high_samples_unpack()
-		finalsurf = render_target
+		// A hidden movie preview does not need an intermediate accumulated image.
+		// The final sample is always unpacked before the encoder sees the surface.
+		if (!render_hidden_movie_preview || render_samples_done || render_samples >= app.project_render_samples)
+		{
+			render_high_samples_unpack()
+			finalsurf = render_target
+		}
 	}
-	
-	// Overlay once on the composed frame, never inside sample accumulation
-	render_weather()
 	
 	// Reset progressive AA matrix
 	aa_matrix = MAT_IDENTITY

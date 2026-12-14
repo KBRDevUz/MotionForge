@@ -61,6 +61,12 @@ function render_startup()
 	render_height = 1
 	render_ratio = 1
 	render_pack_current = null
+	globalvar render_weather_enabled, render_weather_vbuffer, render_weather_key, render_hidden_movie_preview;
+	render_weather_enabled = false
+	render_weather_vbuffer = null
+	render_weather_key = ""
+	render_hidden_movie_preview = false
+
 	render_camera = null
 	render_camera_effects = null
 	render_camera_aperture = null
