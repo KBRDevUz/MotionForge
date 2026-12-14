@@ -2,6 +2,7 @@
 
 #include "Asset/TextFile.hpp"
 #include "AppHandler.hpp"
+#include "../Prisma/PrismaArchive.hpp"
 
 #include <QDirIterator>
 #include <QFileDialog>
@@ -9,6 +10,18 @@
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
+
+	StringType motionforge_prisma_inspect(StringType filename)
+	{
+		return MotionForge::Prisma::inspectFile(filename.QStr());
+	}
+
+	StringType motionforge_prisma_extract(StringType filename)
+	{
+		const QString parent = QFileDialog::getExistingDirectory(nullptr, "Extract Prisma3D files");
+		if (parent.isEmpty()) return "";
+		return MotionForge::Prisma::extractFile(filename.QStr(), parent);
+	}
 
 	BoolType file_delete(StringType file)
 	{
