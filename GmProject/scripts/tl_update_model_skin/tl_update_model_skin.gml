@@ -1,8 +1,8 @@
 /// @desc Updates imported skin meshes after all joint timelines have been evaluated
-/// CppGen matrix shapemat
-/// CppGen matrix inversemesh
-/// CppGen matrix skinmat
-/// CppGen matrix previous
+/// CppGen matrix prismashapemat
+/// CppGen matrix prismainversemesh
+/// CppGen matrix prismaskinmat
+/// CppGen matrix prismapreviouspose
 
 function tl_update_model_skin()
 {
@@ -36,15 +36,15 @@ function tl_update_model_skin()
 		if (s >= array_length(model_skin_pose))
 			model_skin_pose[s] = []
 
-		var shapemat, inversemesh, determinant;
-		shapemat = matrix_multiply(shape.matrix, matrix_render)
-		determinant = shapemat[0] * (shapemat[5] * shapemat[10] - shapemat[9] * shapemat[6]) -
-			shapemat[4] * (shapemat[1] * shapemat[10] - shapemat[9] * shapemat[2]) +
-			shapemat[8] * (shapemat[1] * shapemat[6] - shapemat[5] * shapemat[2])
+		var prismashapemat, prismainversemesh, determinant;
+		prismashapemat = matrix_multiply(shape.matrix, matrix_render)
+		determinant = prismashapemat[0] * (prismashapemat[5] * prismashapemat[10] - prismashapemat[9] * prismashapemat[6]) -
+			prismashapemat[4] * (prismashapemat[1] * prismashapemat[10] - prismashapemat[9] * prismashapemat[2]) +
+			prismashapemat[8] * (prismashapemat[1] * prismashapemat[6] - prismashapemat[5] * prismashapemat[2])
 		// A zero-scale mesh has no inverse and is evaluated again when its scale recovers
 		if (!(abs(determinant) > 0))
 			continue
-		inversemesh = matrix_inverse_ext(shapemat)
+		prismainversemesh = matrix_inverse_ext(prismashapemat)
 
 		var pose, posechanged;
 		pose = []
@@ -70,18 +70,18 @@ function tl_update_model_skin()
 				model_skin_bones[s][b] = bone
 			}
 
-			var skinmat = MAT_IDENTITY;
+			var prismaskinmat = MAT_IDENTITY;
 			if (bone != null)
 			{
 				// matrix_multiply(a,b) applies a before b in the engine convention
-				skinmat = matrix_multiply(matrix_multiply(shape.mesh_skin_bind[b], bone.matrix), inversemesh)
+				prismaskinmat = matrix_multiply(matrix_multiply(shape.mesh_skin_bind[b], bone.matrix), prismainversemesh)
 			}
-			pose[b] = skinmat
+			pose[b] = prismaskinmat
 			if (!posechanged)
 			{
-				var previous = model_skin_pose[s][b];
+				var prismapreviouspose = model_skin_pose[s][b];
 				for (var j = 0; j < 16; j++)
-					if (abs(skinmat[j] - previous[j]) > 0.00000001)
+					if (abs(prismaskinmat[j] - prismapreviouspose[j]) > 0.00000001)
 						posechanged = true
 			}
 		}

@@ -1,7 +1,7 @@
 /// @desc Adds a shape from the given map (JSON object).
 /// @arg map
 /// @arg resource
-/// CppGen matrix bindmat
+/// CppGen matrix prismabindmat
 
 function model_file_load_shape(map, res)
 {
@@ -96,15 +96,15 @@ function model_file_load_shape(map, res)
 				var bindrow = bind[|i];
 				if (!ds_list_valid(bindrow) || ds_list_size(bindrow) != 16)
 					return null
-				var bindmat = MAT_IDENTITY;
+				var prismabindmat = MAT_IDENTITY;
 				for (var j = 0; j < 16; j++)
 				{
 					if (!is_real(bindrow[|j]) || !(abs(bindrow[|j]) <= 16000000))
 						return null
-					bindmat[j] = bindrow[|j]
+					prismabindmat[j] = bindrow[|j]
 				}
 				skinbones[i] = bones[|i]
-				skinbind[i] = bindmat
+				skinbind[i] = prismabindmat
 			}
 			for (var i = 0; i < count; i++)
 			{
