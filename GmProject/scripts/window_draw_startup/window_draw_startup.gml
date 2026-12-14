@@ -16,11 +16,11 @@ function window_draw_startup()
 	draw_divide(0, headersize, window_width)
 	
 	// Logo
-	draw_sprite(spr_logo, 0, window_width / 2, headersize/2)
+	draw_label("MotionForge", window_width / 2, headersize / 2 - 12, fa_center, fa_middle, c_text_main, 1, font_heading_big)
 	
 	// Version
 	var trial = (trial_version ? " " + text_get("startup/trial") : "");
-	draw_button_text(text_get("startup/version", version_get() + trial), (window_width / 2) + 259, floor((headersize/2) + (sprite_get_height(spr_logo)/2)) + 3, popup_switch, popup_about)
+	draw_button_text(text_get("startup/version", version_get() + trial), (window_width / 2) - 50, floor(headersize / 2 + 24), popup_switch, popup_about)
 	
 	dy = headersize + 48
 	dw = min(window_width - 48, 1008)

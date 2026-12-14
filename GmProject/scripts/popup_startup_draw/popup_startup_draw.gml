@@ -76,7 +76,7 @@ function popup_startup_draw()
 	
 	// Main version
 	draw_label(
-		"Mine-imator " + string(mineimator_version) + trial,
+		"MotionForge " + string(mineimator_version) + trial,
 		dx + afterlogo, dy + 37,
 		fa_left, fa_bottom,
 		c_white, a_text_main,

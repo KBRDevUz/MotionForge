@@ -15,17 +15,17 @@
 * Setup.sh → Build setup script (Unix Bash)
 
 ## Build setup
-If asked to setup the build environment, follow the appropriate "Building Mine-imator" guide in BUILD.md depending on the OS/architecture and not "Building libraries", since pre-built libraries are supplied (except for Mac OS ARM). Some steps in the instructions require manual steps by the developer, make sure to point these out before continuing. A permanent `DEV_DIR` variable should be set up rather than a temporary one.
+If asked to setup the build environment, follow the appropriate "Building MotionForge" guide in BUILD.md depending on the OS/architecture and not "Building libraries", since pre-built libraries are supplied (except for Mac OS ARM). Some steps in the instructions require manual steps by the developer, make sure to point these out before continuing. A permanent `DEV_DIR` variable should be set up rather than a temporary one.
 
 ## Build
 Common build commands:
 - Windows / Visual Studio:
-  `cmake --build build-vs --config Debug --target Mine-imator --parallel`
+  `cmake --build build-vs --config Debug --target MotionForge --parallel`
 - macOS / Xcode:
-  `cmake --build build-xcode --config Debug --target Mine-imator --parallel`
+  `cmake --build build-xcode --config Debug --target MotionForge --parallel`
 - Linux / single-config generator:
   configure with `-DCMAKE_BUILD_TYPE=Debug`, then run
-  `cmake --build build --target Mine-imator --parallel`
+  `cmake --build build --target MotionForge --parallel`
 
 Use `Debug` for debugging unless optimized behavior or benchmark-representative performance is required, then use `RelWithDebInfo`.
 
@@ -47,9 +47,9 @@ General development practices:
     * Local variables in GML code do not use `_`
 
 ## Validation/benchmarking
-If asked for validation of changes, pass in the `--test <.miproject>` flag into Mine-imator to start running a project in headless mode, which should be assumed to be `<build_folder>/dev_project/dev_project.miproject`, where every frame in the timeline is treated as a separate "test". If asked to validate rendering effects, use `<repo_dir>/rendering/test_project/test_project.miproject`. The rendering output and timing data is saved in a timestamped folder under the runs/ subdirectory and should be validated against the files in baselines/ for correctness, if available. Always check that the expected images are available/non-black/non-zero bytes and no runtime errors are printed/logged. For performance tests only without PNG output, pass in the `--no_export` flag.
+If asked for validation of changes, pass in the `--test <.miproject>` flag into MotionForge to start running a project in headless mode, which should be assumed to be `<build_folder>/dev_project/dev_project.miproject`, where every frame in the timeline is treated as a separate "test". If asked to validate rendering effects, use `<repo_dir>/rendering/test_project/test_project.miproject`. The rendering output and timing data is saved in a timestamped folder under the runs/ subdirectory and should be validated against the files in baselines/ for correctness, if available. Always check that the expected images are available/non-black/non-zero bytes and no runtime errors are printed/logged. For performance tests only without PNG output, pass in the `--no_export` flag.
 
-On Windows, if tests succeed in the default DirectX mode, run Mine-imator again with `--gfx OpenGL` added to test OpenGL unless asked otherwise.
+On Windows, if tests succeed in the default DirectX mode, run MotionForge again with `--gfx OpenGL` added to test OpenGL unless asked otherwise.
 
 If asked for a specific range of tests, use `--start X` and `--end Y` (Y inclusive), or `--all` to run through all frames in the project. By default, the `quick`, `standard`, and `realistic` renderers are tested; use `--renderer <quick|standard|realistic>` to limit a run. For typical, non-troubleshooting validation, all renderers should be tested.
 

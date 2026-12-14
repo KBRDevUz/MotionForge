@@ -5,7 +5,8 @@ function popup_about_draw()
 	
 	// Logo
 	gpu_set_tex_filter(true)
-	draw_sprite_ext(spr_logo, 0, dx + dw / 2, dy + 54, .75, .75, 0, c_white, draw_get_alpha())
+	draw_label("MotionForge", dx + dw / 2, dy + 42, fa_center, fa_middle, c_text_main, 1, font_heading_big)
+	draw_label("Based on Mine-imator / MI SU", dx + dw / 2, dy + 65, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
 	gpu_set_tex_filter(false)
 	
 	// Program info

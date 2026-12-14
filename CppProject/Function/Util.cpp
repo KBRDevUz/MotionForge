@@ -160,7 +160,7 @@ namespace CppProject
 	{
 		App->messageCaption = caption.QStr();
 		if (App->messageCaption.isEmpty())
-			App->messageCaption = "Mine-imator";
+			App->messageCaption = "MotionForge";
 	}
 
 	IntType show_message_ext(StringType title, StringType text, StringType button1, StringType button2, StringType button3)

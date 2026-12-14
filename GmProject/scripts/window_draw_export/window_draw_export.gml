@@ -118,7 +118,7 @@ function window_draw_export()
 	
 	draw_loading_bar((framex + framew/2) - loadw/2, framey + frameh + 40, loadw, 8, perc, content_text, samplehint)
 	
-	window_set_caption(loadtext + " - Mine-imator")
+	window_set_caption(loadtext + " - MotionForge")
 	
 	// Title
 	draw_label(window_state = "export_movie" ? text_get("export_movie/title") : text_get("export_image/title"), framex + framew / 2, framey - 35, fa_center, fa_bottom, c_accent, 1, font_heading_big)

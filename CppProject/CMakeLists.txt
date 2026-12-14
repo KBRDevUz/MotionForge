@@ -50,7 +50,7 @@ else()
 	set(CMAKE_CXX_COMPILER "/usr/bin/clang++" CACHE FILEPATH "Linux C++ compiler" FORCE)
 endif()
 
-project(Mine-imator LANGUAGES CXX)
+project(MotionForge LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -548,8 +548,8 @@ add_custom_command(
 
 # Installation layout
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
-	set(CMAKE_INSTALL_PREFIX "${INSTALL_DIR}/Mine-imator"
-		CACHE PATH "Mine-imator installation directory" FORCE)
+	set(CMAKE_INSTALL_PREFIX "${INSTALL_DIR}/MotionForge"
+		CACHE PATH "MotionForge installation directory" FORCE)
 endif()
 install(TARGETS ${PROJECT_NAME}
 	RUNTIME DESTINATION "."
@@ -570,7 +570,7 @@ if(WIN32)
 	install(DIRECTORY DESTINATION "Projects")
 elseif(APPLE)
 	install(FILES "${OPENMP_RUNTIME_LIBRARY}" DESTINATION "Data/Libraries" RENAME "libomp.dylib")
-	set(OPENMP_INSTALLED_EXECUTABLE "\${CMAKE_INSTALL_PREFIX}/Mine-imator")
+	set(OPENMP_INSTALLED_EXECUTABLE "\${CMAKE_INSTALL_PREFIX}/MotionForge")
 	install(CODE
 		"execute_process(
 			COMMAND \"${CMAKE_INSTALL_NAME_TOOL}\"

@@ -552,7 +552,7 @@ case "$action_key" in
         cmake \
             -S "$cpp_project_directory" -B "$build_xcode_directory" -G "Xcode" \
             -DCMAKE_OSX_ARCHITECTURES=$macos_arch
-        open "$build_xcode_directory/Mine-imator.xcodeproj"
+        open "$build_xcode_directory/MotionForge.xcodeproj"
         ;;
     cppgen)
         invoke_cppgen

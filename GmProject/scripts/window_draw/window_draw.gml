@@ -66,7 +66,7 @@ function window_draw()
 			if (menu_popup = null && popup_current)
 				menu_draw()
 			
-			window_set_caption(view_second.title + " - Mine-imator")
+			window_set_caption(view_second.title + " - MotionForge")
 			break
 		}
 		
@@ -80,7 +80,7 @@ function window_draw()
 			if (menu_popup = null && popup_current)
 				menu_draw()
 			
-			window_set_caption(text_get("tab/timeline") + " - Mine-imator")
+			window_set_caption(text_get("tab/timeline") + " - MotionForge")
 			break
 		}
 	}

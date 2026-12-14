@@ -110,7 +110,7 @@ int Program::main(int argc, char** argv)
 		return 0;
 	}
 
-	Console::writeLine("Mine-imator GML -> C++ conversion begin");
+	Console::writeLine("MotionForge GML -> C++ conversion begin");
 	Console::writeLine("Input project: " + gmDir);
 	Console::writeLine("Scripts output folder: " + outputDir);
 	const String cacheFile = outputDir + "/CppGen.cache";
