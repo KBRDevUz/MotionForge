@@ -340,6 +340,7 @@ function settings_load()
 		var exportmap = map[?"export"];
 		if (ds_map_valid(exportmap))
 		{
+			setting_export_preview = (value_get_real(exportmap[?"export_preview"], setting_export_preview) != 0)
 			setting_export_movie_format = value_get_string(exportmap[?"export_movie_format"], setting_export_movie_format)
 			setting_export_movie_frame_rate = value_get_real(exportmap[?"export_movie_frame_rate"], setting_export_movie_frame_rate)
 			setting_export_movie_framespersecond = value_get_real(exportmap[?"export_movie_framespersecond"], setting_export_movie_framespersecond)

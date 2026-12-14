@@ -254,6 +254,7 @@ function settings_save()
 	
 	json_save_object_start("export")
 		
+		json_save_var_bool("export_preview", setting_export_preview)
 		json_save_var("export_movie_format", popup_exportmovie.format)
 		json_save_var("export_movie_frame_rate", popup_exportmovie.frame_rate)
 		json_save_var("export_movie_framespersecond", popup_exportmovie.framespersecond)

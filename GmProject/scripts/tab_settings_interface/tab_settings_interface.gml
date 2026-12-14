@@ -163,6 +163,12 @@ function tab_settings_interface()
 	draw_switch("settings/quick_mode_aa", dx, dy, setting_quick_mode_aa, action_setting_quick_mode_aa)
 	tab_next()
 	
+	// Keep export preview preference across sessions
+	tab_control_checkbox()
+	if (draw_checkbox("settings/export_preview", dx, dy, setting_export_preview, null))
+		setting_export_preview = !setting_export_preview
+	tab_next()
+
 	// Lock mouse
 	tab_control_switch()
 	draw_switch("settings/camera_lock_mouse", dx, dy, setting_camera_lock_mouse, action_setting_camera_lock_mouse)

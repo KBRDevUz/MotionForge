@@ -118,6 +118,12 @@ function popup_export_draw()
 		tab_next()
 	}
 
+	// Live preview is independent from output quality
+	tab_control_checkbox()
+	if (draw_checkbox("settings/export_preview", dx, dy, setting_export_preview, null))
+		setting_export_preview = !setting_export_preview
+	tab_next()
+
 	// Include hidden
 	tab_control_checkbox()
 	draw_checkbox(prefix + "include_hidden", dx, dy, popup_current.include_hidden, action_toolbar_export_include_hidden)

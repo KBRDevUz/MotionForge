@@ -140,6 +140,8 @@ function settings_startup()
 	setting_scenery_remove_edges = true
 	setting_scenery_replace_ground = true
 	
+	// Presentation only: never skip scene rendering or encoding
+	setting_export_preview = true
 	setting_export_movie_format = "mp4"
 	setting_export_movie_frame_rate = 30
 	setting_export_movie_framespersecond = 30

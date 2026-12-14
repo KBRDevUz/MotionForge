@@ -1,5 +1,9 @@
 function window_draw_export()
 {
+	// Toggle only presentation; never change renderer, samples or encoder
+	if (keyboard_check_pressed(ord("P")))
+		setting_export_preview = !setting_export_preview
+	
 	// Update rendering
 	if (!export_update())
 		return 0
@@ -28,7 +32,7 @@ function window_draw_export()
 		totalsamples = totalframes
 	}
 	
-	perc = export_sample / totalsamples
+	perc = clamp(export_sample / max(1, totalsamples), 0, 1)
 	window_taskbar_progress_value_set(perc)
 	
 	content_width = floor(window_width * 0.5)
@@ -42,19 +46,26 @@ function window_draw_export()
 	
 	// Current surface
 	framew = content_width
-	frameh = content_height
+	frameh = setting_export_preview ? content_height : 0
 	framex = floor(window_width/2 - framew/2)
 	framey = floor(window_height/2 - frameh/2)
 	
-	gpu_set_tex_filter(true)
-	draw_surface_box_center(export_surface, framex, framey, framew, frameh)
-	gpu_set_tex_filter(false)
+	if (setting_export_preview && surface_exists(export_surface))
+	{
+		gpu_set_tex_filter(true)
+		draw_surface_box_center(export_surface, framex, framey, framew, frameh)
+		gpu_set_tex_filter(false)
+	}
+	else if (!setting_export_preview)
+		draw_label(text_get("export_movie/preview_hidden"), framex + framew / 2, framey, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_label)
 	
+	content_x = 0
+	content_y = 0
 	content_width = window_width
 	content_height = window_height
 	
 	// Time left
-	if (window_state != "export_movie" || exportmovie_frame > 0)
+	if (perc > 0 && (window_state != "export_movie" || exportmovie_frame > 0))
 	{
 		if (window_state = "export_movie")
 			timeleftsecs = max(0, ceil(((exportmovie_frame_last_time - exportmovie_start) / exportmovie_frame) * (totalframes - exportmovie_frame) / 1000000))
@@ -79,14 +90,13 @@ function window_draw_export()
 	var loadtext, loadw, sw, sh;
 	loadtext = text_get("export_movie/loading", string(floor(perc * 100)))
 	loadw = framew
-	sw = surface_get_width(export_surface)
-	sh = surface_get_height(export_surface)
-	
-	// Match frame width
-	if (sw / sh < framew / frameh)
+	// Match the preview width only when a valid surface is shown
+	if (setting_export_preview && surface_exists(export_surface) && frameh > 0)
 	{
-		var scale = frameh / sh;
-		loadw = floor(sw * scale)
+		sw = surface_get_width(export_surface)
+		sh = surface_get_height(export_surface)
+		if (sh > 0 && sw / sh < framew / frameh)
+			loadw = floor(sw * frameh / sh)
 	}
 	
 	var samplecount = "";
@@ -113,6 +123,10 @@ function window_draw_export()
 	// Title
 	draw_label(window_state = "export_movie" ? text_get("export_movie/title") : text_get("export_image/title"), framex + framew / 2, framey - 35, fa_center, fa_bottom, c_accent, 1, font_heading_big)
 	
-	// Stop
+	// Stop and preview toggle stay available while the export is active
 	draw_label(text_get("export_movie/stop"), framex + framew / 2, framey - 16, fa_center, fa_bottom, c_text_tertiary, a_text_tertiary, font_caption)
+	content_mouseon = true
+	dw = max(1, window_width - 24)
+	if (draw_checkbox("export_movie/preview_toggle", 12, max(0, window_height - ui_small_height - 12), setting_export_preview, null))
+		setting_export_preview = !setting_export_preview
 }

@@ -794,6 +794,8 @@
 	},
 	"export_movie/": {
 		"title": "Exporting your movie...",
+		"preview_hidden": "Preview hidden - rendering continues",
+		"preview_toggle": "Show preview (P)",
 		"caption": "Export movie",
 		"renderer": "Renderer",
 		"performance_warning": "The current render settings may cause long export times.",
@@ -5560,6 +5562,7 @@
 		"work_camera_fov": "Work camera FOV",
 		"quick_mode_shading": "Quick mode shading",
 		"quick_mode_aa": "Quick mode anti-aliasing",
+		"export_preview": "Show preview during export",
 		"z_is_up": "Z is up",
 		"separate_tool_modes": "Separate tool modes",
 		"separate_tool_modes_tip": "Switch between separate viewport tools, instead of grouping Move, Rotate and Bend tools together.",
