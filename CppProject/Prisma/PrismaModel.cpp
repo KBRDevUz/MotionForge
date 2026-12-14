@@ -12,6 +12,7 @@
 #include <QColor>
 #include <QHash>
 #include <QSet>
+#include <QStringList>
 #include <QUuid>
 #include <functional>
 
@@ -99,7 +100,7 @@ namespace MotionForge::Prisma
                 m.alpha=std::clamp((ok && std::isfinite(a) ? a : 1.)*channel("a"),0.,1.);
                 return m;
             }
-            QJsonObject part(const std::string& id,unsigned depth)
+            QJsonObject part(const std::string& id,unsigned depth,bool ancestorVisible=true)
             {
                 geometryRequire(depth<=96,"Scene hierarchy depth limit");
                 geometryRequire(!active.contains(str(id)) && !visited.contains(str(id)),"Duplicate or cyclic hierarchy");
@@ -113,14 +114,15 @@ namespace MotionForge::Prisma
                 QJsonObject out{{"name",str(n.name)+" ["+str(id)+"]"},{"position",QJsonArray{p[0]*16,p[2]*16,p[1]*16}},
                     {"rotation",QJsonArray{-r[0],-r[2],-r[1]}},{"scale",QJsonArray{s[0],s[2],s[1]}},
                     {"show_position",true},{"backfaces",true}};
-                if(!n.visible) ++hidden;
-                if(n.visible) out.insert("shapes",shapeList(n));
+                const bool visible=ancestorVisible && n.visible;
+                if(!visible) ++hidden;
+                if(visible) out.insert("shapes",shapeList(n));
                 QJsonArray parts;
-                for(const auto& child:children[id]) parts.append(part(child,depth+1));
+                for(const auto& child:children[id]) parts.append(part(child,depth+1,visible));
                 out.insert("parts",parts);
                 active.remove(str(id));
                 // Hidden nodes are kept in the preserved source; skip their rendered subtree.
-                if(!n.visible) out.insert("visible",false);
+                if(!visible) out.insert("visible",false);
                 return out;
             }
         };

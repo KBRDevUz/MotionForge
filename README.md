@@ -4,8 +4,8 @@ MotionForge is an independent animation-editor development project built on the 
 
 ## Current development
 - Persistent export preview controls.
-- Prisma3D native document and archive preflight; full scene conversion is still in development.
-- Weather controls and precipitation rendering in development.
+- Prisma3D native archive preflight and partial static polygon conversion with editable hierarchy, UVs and basic materials; animation, skinning and media playback are not yet converted.
+- Deterministic 3D rain/snow geometry with persistent density settings; native renderer validation remains pending.
 - Performance improvements with output-correctness checks.
 
 The application target is now **MotionForge** (`MotionForge.exe` on Windows). Existing .miproject, .miobject, .mimodel and render-preset formats are retained. The internal GameMaker project filename remains `GmProject/Mine-imator.yyp` to preserve toolchain compatibility.

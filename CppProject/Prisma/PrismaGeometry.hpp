@@ -51,7 +51,7 @@ namespace MotionForge::Prisma
     {
         auto it=p.find(key); return it==p.end()?std::string():it->second;
     }
-    inline std::size_t indexValue(Reader& r,const Token& t,std::size_t maxExclusive)
+    inline std::size_t indexValue(Reader&,const Token& t,std::size_t maxExclusive)
     {
         geometryRequire(t.type==Token::Integer && !(t.signedInteger && (t.integer>>63)) && t.integer<maxExclusive,"Invalid polygon index");
         return static_cast<std::size_t>(t.integer);

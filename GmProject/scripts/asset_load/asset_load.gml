@@ -44,7 +44,7 @@ function asset_load(fn = "")
 						if (file_exists_lib(modelpath) && string_lower(filename_ext(modelpath)) = ".mimodel")
 						{
 							action_res_model_load(modelpath)
-							log("Partial Prisma3D static model imported", modelpath)
+							log("Partial Prisma3D static conversion passed to model loader", modelpath)
 						}
 						else
 							show_message(modelpath)
