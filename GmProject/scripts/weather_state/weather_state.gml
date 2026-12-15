@@ -28,7 +28,7 @@ function weather_mode(mode)
 {
 	if (!is_string(mode))
 		return "clear"
-	var values = string_split(mode, "+");
+	var values = string_split_escaped(mode, "+");
 	var result = "";
 	for (var i = 0; i < array_length(values); i++)
 	{
@@ -55,7 +55,7 @@ function weather_toggle_mode(current, requested)
 		return current
 	current = weather_mode(current)
 	var selected = weather_mode_contains(current, requested);
-	var parts = string_split(current, "+");
+	var parts = string_split_escaped(current, "+");
 	var result = "";
 	for (var i = 0; i < array_length(parts); i++)
 	{
@@ -68,7 +68,7 @@ function weather_toggle_mode(current, requested)
 			result += "+"
 		result += part
 	}
-	if (!selected && array_length(string_split(result, "+")) < 5)
+	if (!selected && array_length(string_split_escaped(result, "+")) < 5)
 		result += (result == "" ? "" : "+") + requested
 	return weather_mode(result)
 }
@@ -160,7 +160,7 @@ function weather_cloud_amount(mode, intensity)
 {
 	if (string_pos("+", mode) > 0)
 	{
-		var parts = string_split(mode, "+");
+		var parts = string_split_escaped(mode, "+");
 		var combined = 0;
 		for (var i = 0; i < array_length(parts); i++)
 			combined += weather_cloud_amount(parts[i], intensity)
