@@ -13,6 +13,7 @@ on:
       - 'CppProject/Gml/RecoveryFunc.cpp'
       - 'CppProject/InterfaceScale.hpp'
       - 'CppProject/AppHandler.*'
+      - 'CppProject/ErrorDialog.*'
       - 'CppProject/AppWindow.*'
       - 'CppProject/Function/Util.cpp'
       - 'CppProject/Gml/WindowFunc.cpp'
@@ -44,6 +45,7 @@ on:
       - 'CppProject/Gml/RecoveryFunc.cpp'
       - 'CppProject/InterfaceScale.hpp'
       - 'CppProject/AppHandler.*'
+      - 'CppProject/ErrorDialog.*'
       - 'CppProject/AppWindow.*'
       - 'CppProject/Function/Util.cpp'
       - 'CppProject/Gml/WindowFunc.cpp'
@@ -137,6 +139,8 @@ jobs:
           node tools/ui/test_loading.js
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/ui/test_native_theme.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets) -o /tmp/motionforge-native-theme-test
           /tmp/motionforge-native-theme-test
+      - name: Test native error dialog and restart flow
+        run: python3 tools/ui/test_error_flow.py
       - name: Test Windows shell file-opening requests
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/release/test_open_request.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-open-request-test

@@ -39,6 +39,9 @@ namespace CppProject
 		// Run QApplication instance.
 		int Run();
 
+		// Stop the failed session without serializing its scene or marking recovery clean.
+		void HandleFatalError(const QString& error);
+
 		// Load app assets.
 		void LoadAssets();
 
@@ -72,6 +75,10 @@ namespace CppProject
 
 		GfxApi gfxApi = DEFAULT_GFX_API;
 		BoolType headless = false;
+		BoolType fatalExit = false;
+		BoolType eventLoopRunning = false;
+		BoolType restartRequested = false;
+		QString fatalError, diagnosticLogPath;
 		Surface* headlessSurface = nullptr;
 		PrimitiveRenderer* prRenderer = nullptr;
 		VertexBufferRenderer* vbRenderer = nullptr;
