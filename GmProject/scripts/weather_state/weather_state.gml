@@ -3,7 +3,8 @@
 function weather_mode(mode)
 {
 	if (mode = "rain" || mode = "snow" || mode = "hail" || mode = "storm" ||
-		mode = "drizzle" || mode = "downpour" || mode = "blizzard" || mode = "overcast")
+		mode = "drizzle" || mode = "downpour" || mode = "blizzard" || mode = "overcast" ||
+		mode = "fog" || mode = "mist")
 		return mode
 	return "clear"
 }
@@ -92,6 +93,8 @@ function weather_cloud_amount(mode, intensity)
 		case "snow": amount = 0.4; break
 		case "hail": amount = 0.6; break
 		case "overcast": amount = 0.75; break
+		case "mist": amount = 0.16; break
+		case "fog": amount = 0.36; break
 		case "downpour": amount = 0.85; break
 		case "blizzard": amount = 0.9; break
 		case "storm": amount = 1; break
@@ -166,6 +169,10 @@ function weather_fog_haze(mode, intensity, wetness, wind, seconds, seed)
 		damp += 0.1 * weather_number(intensity, 0, 0, 1)
 	if (mode = "snow" || mode = "blizzard")
 		damp += 0.14 * weather_number(intensity, 0, 0, 1)
+	if (mode = "mist")
+		damp += 0.42 * weather_number(intensity, 0, 0, 1)
+	if (mode = "fog")
+		damp += 0.78 * weather_number(intensity, 0, 0, 1)
 	if (damp <= 0)
 		return 0
 	retention = 1 - 0.35 * clamp(weather_number(wind, 0, 0, 100) / 8, 0, 1)
