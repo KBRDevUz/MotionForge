@@ -32,7 +32,7 @@ function asset_prepare_import(fn)
 					importprompt += "\n\nThis standalone clip creates editable target folders. It will not automatically bind to an existing model."
 				if (question(importprompt))
 				{
-					var scenepath = motionforge_prisma_convert(fn, app.project_tempo);
+					var scenepath = motionforge_prisma_convert(fn, app.project_tempo, setting_project_folder + "/prisma3d");
 					if (scenepath = "")
 						return ""
 					if (!file_exists_lib(scenepath))
