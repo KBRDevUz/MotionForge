@@ -22,6 +22,16 @@ The existing **Wind** controls provide direction, base directional strength and 
 
 **Weather seed** is an integer from 0 to 65,535. It determines particle placement and lightning timing/shape without changing the application's global random stream. **Lightning strength** ranges from 0 to 200%, and **Strike interval** from 2 to 120 seconds. A strike occurs at a seeded point within each interval and has two short pulses. Bolt anchors are world-space positions near the scene origin, so changing cameras does not move a strike to a different location.
 
+## Enhanced wind, cloud drift and atmospheric fog (post-Alpha.3)
+
+The wind vector is shared by weather and cloud motion. With **Wind** enabled, its direction and directional strength steer precipitation and gradually carry the cloud tile layers in the same horizontal direction. The current directional-speed and **Wind gusts** settings control a deterministic, absolute-time gust integral; rewinding or exporting individual frames does not build up a separate cloud position. **Disable Wind** in the scene or the application's wind preference to turn off this weather drift. The existing user-authored cloud-scroll speed remains available, so clouds can still move independently of wind.
+
+Snowflakes now have varied falling speeds and flutter phase, while rain streaks have different lengths and individual terminal speeds. Horizontal drift is height-dependent: air above the built-in ground carries precipitation somewhat faster than low-level air. The wind component of a rain streak uses its own falling speed instead of a scene-wide value. This is a bounded procedural approximation, not CFD or simulation of turbulent vortices behind obstacles. Solid surfaces other than the built-in ground still do not block precipitation.
+
+**Fog / tuman:** Enable the existing **Environment → Fog** controls to use dynamic haze. Clear, dry weather retains the original fog settings. Overcast, precipitation, snow and authored **Ground wetness** can add humidity-inspired haze. Strong directional wind disperses the low layer. Haze slowly ebbs and flows using the weather seed and the absolute timeline clock. Its intensity changes the existing renderer fog uniforms (density, visibility distance, blend size and height); the user's saved Fog settings, keyframes and custom colors are never rewritten. Turning Fog off disables the effect. The same profile is used for the standard fog shader path and Realistic renderer's high-fog fallback.
+
+This is a **height-aware, weather-modulated atmospheric fog approximation**, not true voxel, ray-marched or light-scattering volumetric fog. Real-world visibility depends on humidity, aerosol concentration, temperature, terrain and local airflow, none of which are simulated as independent environmental fields here. Fog still needs Windows DirectX/OpenGL side-by-side image testing in Quick/Standard/Realistic modes. Old projects retain their saved weather and Fog settings, but scenes with Fog enabled and non-clear weather may render denser than before; adjust the existing Fog distance/size if needed.
+
 ## Animate a weather change
 
 1. Create an **Environment** timeline with the existing workbench controls and enable its animation.
