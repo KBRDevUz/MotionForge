@@ -131,6 +131,11 @@ function render_world_sky()
 		gpu_set_blendmode(bm_normal)
 	}
 	
+	// Daylight rainbow in light rain, opposite the sun. This is a scene
+	// phenomenon, not a permanent sky object; it is absent in heavy cloud/storm.
+	if (render_mode = e_render_mode.COLOR && !env_background_image_show)
+		weather_render_rainbow(dis)
+
 	// Clear shader
 	with (render_shader_obj)
 		shader_clear()
@@ -138,4 +143,76 @@ function render_world_sky()
 	
 	render_alpha_hash = hashprev
 	render_set_uniform_int(e_uniform.ALPHA_HASH, render_alpha_hash)
+}
+
+
+/// @desc Lightweight atmospheric rainbow facing away from the current sun.
+function weather_render_rainbow(dis)
+{
+	if (!render_weather_enabled || !weather_rain_mode(env_weather) ||
+		env_weather = "storm" || env_weather = "downpour" ||
+		env_weather_intensity <= 0 || env_weather_intensity > 0.65)
+		return 0
+
+	// The sun direction points down during daytime in this renderer.
+	var sunxy, sunheight;
+	sunxy = point_distance(0, 0, env_sun_direction[X], env_sun_direction[Y])
+	sunheight = -env_sun_direction[Z]
+	if (sunxy < 0.15 || sunheight < 0.08 || sunheight > 0.85)
+		return 0
+
+	var radius, forwardx, forwardy, rightx, righty, centerx, centery, basez, alpha;
+	radius = dis * 0.19
+	forwardx = -env_sun_direction[X] / sunxy
+	forwardy = -env_sun_direction[Y] / sunxy
+	rightx = -forwardy
+	righty = forwardx
+	centerx = cam_from[X] + forwardx * dis * 0.60
+	centery = cam_from[Y] + forwardy * dis * 0.60
+	basez = cam_from[Z] - radius * 0.18
+	alpha = (1 - weather_cloud_amount(env_weather, env_weather_intensity)) * 0.38 * env_weather_intensity
+	var spectrum = [
+		make_color_rgb(255, 65, 65),
+		make_color_rgb(255, 153, 58),
+		make_color_rgb(255, 233, 80),
+		make_color_rgb(105, 221, 100),
+		make_color_rgb(82, 176, 245),
+		make_color_rgb(113, 112, 221),
+		make_color_rgb(180, 112, 220)
+	]
+	render_set_texture(null, 0)
+	for (var band = 0; band < array_length(spectrum); band++)
+	{
+		var outer, inner;
+		outer = radius * (1 + (7 - band) * 0.012)
+		inner = outer - radius * 0.012
+		vbuffer_start()
+		for (var segment = 0; segment < 32; segment++)
+		{
+			var a0, a1, u0, u1, z0, z1, x0, y0, x1, y1, ix0, iy0, ix1, iy1, iz0, iz1;
+			a0 = segment * pi / 32
+			a1 = (segment + 1) * pi / 32
+			u0 = cos(a0)
+			u1 = cos(a1)
+			x0 = centerx + rightx * outer * u0
+			y0 = centery + righty * outer * u0
+			x1 = centerx + rightx * outer * u1
+			y1 = centery + righty * outer * u1
+			ix0 = centerx + rightx * inner * u0
+			iy0 = centery + righty * inner * u0
+			ix1 = centerx + rightx * inner * u1
+			iy1 = centery + righty * inner * u1
+			z0 = basez + outer * sin(a0)
+			z1 = basez + outer * sin(a1)
+			iz0 = basez + inner * sin(a0)
+			iz1 = basez + inner * sin(a1)
+			vbuffer_add_triangle_real(x0,y0,z0, ix0,iy0,iz0, x1,y1,z1, 0,0, 0,1, 1,0)
+			vbuffer_add_triangle_real(ix0,iy0,iz0, ix1,iy1,iz1, x1,y1,z1, 0,1, 1,1, 1,0)
+		}
+		var rainbow_buffer = vbuffer_done()
+		render_set_uniform_color(e_uniform.BLEND_COLOR, spectrum[band], alpha)
+		vbuffer_render(rainbow_buffer)
+		vbuffer_destroy(rainbow_buffer)
+	}
+	render_set_uniform_color(e_uniform.BLEND_COLOR, c_white, 1)
 }
