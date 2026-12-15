@@ -1,9 +1,11 @@
-name: MotionForge weather physics camera and Blockbench tests
+name: MotionForge native systems and updater tests
 on:
   push:
     paths:
       - 'CppProject/Physics/**'
       - 'CppProject/Blockbench/**'
+      - 'CppProject/Update/**'
+      - 'CppProject/Gml/UpdateFunc.cpp'
       - 'CppProject/Function/Physics.cpp'
       - 'CppProject/Gml/FileFunc.cpp'
       - 'CppGen/**'
@@ -12,11 +14,14 @@ on:
       - 'tools/blockbench/**'
       - 'tools/camera/**'
       - 'tools/systems/**'
+      - 'tools/updater/**'
       - '.github/workflows/motionforge-systems-tests.yml'
   pull_request:
     paths:
       - 'CppProject/Physics/**'
       - 'CppProject/Blockbench/**'
+      - 'CppProject/Update/**'
+      - 'CppProject/Gml/UpdateFunc.cpp'
       - 'CppProject/Function/Physics.cpp'
       - 'CppProject/Gml/FileFunc.cpp'
       - 'CppGen/**'
@@ -25,6 +30,7 @@ on:
       - 'tools/blockbench/**'
       - 'tools/camera/**'
       - 'tools/systems/**'
+      - 'tools/updater/**'
       - '.github/workflows/motionforge-systems-tests.yml'
   workflow_dispatch:
 permissions:
@@ -36,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install focused native test dependencies
-        run: sudo apt-get update && sudo apt-get install -y qtbase5-dev
+        run: sudo apt-get update && sudo apt-get install -y qtbase5-dev libzip-dev
       - name: Build and run fixed-step physics tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/motionforge-physics-test
@@ -54,6 +60,10 @@ jobs:
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/blockbench_convert.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-convert
       - name: Test production weather formulas and geometry
         run: python3 tools/systems/test_weather.py
+      - name: Verify updater channels, archive integrity and user-data recovery
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/updater/test_updater.cpp CppProject/Update/UpdateCore.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/motionforge-updater-test
+          /tmp/motionforge-updater-test
       - name: Test cinematic camera math and timeline contracts
         run: node tools/camera/test_cinematic.js
       - name: Verify serialized channels, resources and native bridges

@@ -1,0 +1,525 @@
+#include "UpdateDialog.hpp"
+#include "UpdateNetwork.hpp"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDateTime>
+#include <QDesktopServices>
+#include <QDialog>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPointer>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QThread>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <atomic>
+#include <memory>
+#include <stdexcept>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <wincred.h>
+#endif
+
+namespace MotionForge::Updates
+{
+    namespace
+    {
+        QByteArray sessionToken;
+
+        struct Preferences
+        {
+            bool beta = false;
+            bool startup = false;
+            QDateTime lastAttempt;
+        };
+
+        QString preferenceFile()
+        {
+            const auto folder = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+            return folder.isEmpty() ? QString() : QDir(folder).filePath("updates.ini");
+        }
+
+        Preferences preferences()
+        {
+            if (preferenceFile().isEmpty()) return {};
+            QSettings settings(preferenceFile(), QSettings::IniFormat);
+            Preferences result;
+            result.beta = settings.value("channel", "stable").toString() == "beta";
+            result.startup = settings.value("check_at_startup", false).toBool();
+            result.lastAttempt = QDateTime::fromString(settings.value("last_attempt_utc").toString(), Qt::ISODate);
+            return result;
+        }
+
+        bool savePreferences(const Preferences& value)
+        {
+            const auto filename = preferenceFile();
+            if (filename.isEmpty() || !QDir().mkpath(QFileInfo(filename).absolutePath())) return false;
+            QSettings settings(filename, QSettings::IniFormat);
+            settings.setAtomicSyncRequired(true);
+            settings.setValue("channel", value.beta ? "beta" : "stable");
+            settings.setValue("check_at_startup", value.startup);
+            settings.setValue("last_attempt_utc", value.lastAttempt.toUTC().toString(Qt::ISODate));
+            settings.sync();
+            return settings.status() == QSettings::NoError;
+        }
+
+        bool validToken(const QByteArray& token)
+        {
+            if (token.size() > 2048) return false;
+            for (const auto c : token)
+                if (uchar(c) < 33 || uchar(c) > 126) return false;
+            return true;
+        }
+
+        QByteArray credential(bool* stored = nullptr)
+        {
+            if (stored) *stored = false;
+#ifdef Q_OS_WIN
+            PCREDENTIALW entry = nullptr;
+            if (CredReadW(L"MotionForge/GitHub/KBRDevUz/MotionForge", CRED_TYPE_GENERIC, 0, &entry))
+            {
+                QByteArray result;
+                if (entry->CredentialBlobSize <= 2048)
+                    result = QByteArray(reinterpret_cast<const char*>(entry->CredentialBlob), int(entry->CredentialBlobSize));
+                CredFree(entry);
+                if (!result.isEmpty() && validToken(result))
+                {
+                    if (stored) *stored = true;
+                    return result;
+                }
+            }
+#endif
+            return sessionToken;
+        }
+
+        bool saveCredential(const QByteArray& token, bool remember)
+        {
+            if (!validToken(token)) return false;
+#ifdef Q_OS_WIN
+            if (remember && !token.isEmpty())
+            {
+                CREDENTIALW entry{};
+                entry.Type = CRED_TYPE_GENERIC;
+                entry.TargetName = const_cast<wchar_t*>(L"MotionForge/GitHub/KBRDevUz/MotionForge");
+                entry.UserName = const_cast<wchar_t*>(L"GitHub");
+                entry.CredentialBlobSize = DWORD(token.size());
+                entry.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<char*>(token.constData()));
+                entry.Persist = CRED_PERSIST_LOCAL_MACHINE;
+                if (!CredWriteW(&entry, 0)) return false;
+            }
+            else if (!CredDeleteW(L"MotionForge/GitHub/KBRDevUz/MotionForge", CRED_TYPE_GENERIC, 0) && GetLastError() != ERROR_NOT_FOUND)
+                return false;
+#else
+            Q_UNUSED(remember)
+#endif
+            sessionToken = token;
+            return true;
+        }
+
+        QLabel* paragraph(const QString& text, QWidget* parent)
+        {
+            auto* label = new QLabel(text, parent);
+            label->setTextFormat(Qt::PlainText);
+            label->setWordWrap(true);
+            label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            return label;
+        }
+
+        bool windowsX64()
+        {
+#if defined(Q_OS_WIN) && (defined(_M_X64) || defined(__x86_64__))
+            return true;
+#else
+            return false;
+#endif
+        }
+
+        class UpdateDialog final : public QDialog
+        {
+        public:
+            UpdateDialog(const QString& currentVersion, const QString& installDirectory, bool saved, QWidget* parent)
+                : QDialog(parent), client(this), version(currentVersion), currentDirectory(installDirectory), projectSaved(saved)
+            {
+                setWindowTitle("MotionForge updates");
+                setMinimumWidth(620);
+                auto* outer = new QVBoxLayout(this);
+                scroll = new QScrollArea(this);
+                scroll->setWidgetResizable(true);
+                scroll->setFrameShape(QFrame::NoFrame);
+                auto* content = new QWidget(scroll);
+                auto* layout = new QVBoxLayout(content);
+                scroll->setWidget(content);
+                outer->addWidget(scroll);
+                layout->addWidget(paragraph("Installed version: " + version + "\nUpdates from github.com/KBRDevUz/MotionForge", this));
+
+                const auto value = preferences();
+                auto* form = new QFormLayout;
+                channel = new QComboBox(this);
+                channel->addItem("Stable — ordinary releases", false);
+                channel->addItem("Beta — stable and prerelease builds", true);
+                channel->setCurrentIndex(value.beta ? 1 : 0);
+                form->addRow("Update channel", channel);
+                layout->addLayout(form);
+                startup = new QCheckBox("Check for updates when MotionForge starts", this);
+                startup->setChecked(value.startup);
+                layout->addWidget(startup);
+                layout->addWidget(paragraph("Startup checks only notify you. Downloads and installation always start from this window. Beta includes alpha, beta and release-candidate versions.", this));
+
+                auto* access = new QGroupBox("Private GitHub repository access (optional)", this);
+                auto* accessLayout = new QVBoxLayout(access);
+                accessLayout->addWidget(paragraph("If GitHub reports that the repository is private or unavailable, use your own token with Contents: read access to KBRDevUz/MotionForge. No token is included with MotionForge.", access));
+                token = new QLineEdit(access);
+                token->setEchoMode(QLineEdit::Password);
+                token->setMaxLength(2048);
+                token->setPlaceholderText("GitHub repository-read token");
+                bool stored = false;
+                token->setText(QString::fromUtf8(credential(&stored)));
+                accessLayout->addWidget(token);
+                remember = new QCheckBox("Remember in Windows Credential Manager for this account", access);
+                remember->setChecked(stored);
+#ifndef Q_OS_WIN
+                remember->setChecked(false);
+                remember->setEnabled(false);
+                remember->setText("Tokens are kept only for this session on this operating system");
+#endif
+                accessLayout->addWidget(remember);
+                auto* credentialButtons = new QHBoxLayout;
+                saveToken = new QPushButton("Save access setting", access);
+                forgetToken = new QPushButton("Forget token", access);
+                credentialButtons->addWidget(saveToken);
+                credentialButtons->addWidget(forgetToken);
+                credentialButtons->addStretch();
+                accessLayout->addLayout(credentialButtons);
+                layout->addWidget(access);
+
+                layout->addWidget(paragraph("An update is installed in a new version folder. Projects, skins, packs and settings are copied, with a recovery snapshot of portable user data. The previous installation remains available for rollback. Close other MotionForge windows and save your work before installing.", this));
+                if (!projectSaved)
+                    layout->addWidget(paragraph("Save the current project, close this window and reopen Updates to enable installation. You can still check for releases now.", this));
+                if (!windowsX64())
+                    layout->addWidget(paragraph("Automatic installation currently supports Windows x64. Release checks remain available on this system.", this));
+
+                status = paragraph("Choose a channel, then check GitHub for updates.", this);
+                status->setMinimumHeight(70);
+                layout->addWidget(status);
+                progress = new QProgressBar(this);
+                progress->setRange(0, 100);
+                progress->setValue(0);
+                progress->setVisible(false);
+                layout->addWidget(progress);
+                auto* actions = new QHBoxLayout;
+                checkButton = new QPushButton("Check for updates", this);
+                releaseButton = new QPushButton("Release notes", this);
+                releaseButton->setEnabled(false);
+                actions->addWidget(checkButton);
+                actions->addWidget(releaseButton);
+                actions->addStretch();
+                outer->addLayout(actions);
+                installButton = new QPushButton("Download and install a separate copy", this);
+                installButton->setEnabled(false);
+                outer->addWidget(installButton);
+                auto* bottom = new QHBoxLayout;
+                folderButton = new QPushButton("Open new version folder", this);
+                folderButton->setVisible(false);
+                bottom->addWidget(folderButton);
+                bottom->addStretch();
+                closeButton = new QPushButton("Close", this);
+                bottom->addWidget(closeButton);
+                outer->addLayout(bottom);
+                const auto screen = QGuiApplication::primaryScreen();
+                const auto availableSize = screen ? screen->availableGeometry().size() : QSize(1024, 768);
+                resize(std::min(700, availableSize.width() - 60), std::min(720, availableSize.height() - 80));
+
+                connect(channel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]
+                {
+                    available.reset();
+                    releaseButton->setEnabled(false);
+                    installButton->setEnabled(false);
+                    if (saveOptions()) showStatus("Channel saved. Check for updates to refresh available releases.");
+                });
+                connect(startup, &QCheckBox::toggled, this, [this] { saveOptions(); });
+                connect(saveToken, &QPushButton::clicked, this, [this]
+                {
+                    const auto value = token->text().trimmed().toUtf8();
+                    if (!validToken(value)) { showStatus("The token contains unsupported characters."); return; }
+                    if (!saveCredential(value, remember->isChecked()))
+                        showStatus("Could not save the credential. It was not written to a settings file. You can still check using the token in this field.");
+                    else showStatus(remember->isChecked() && !value.isEmpty() ? "GitHub access saved in Windows Credential Manager." : "Access setting saved. The token is available only in this session.");
+                });
+                connect(forgetToken, &QPushButton::clicked, this, [this]
+                {
+                    if (saveCredential({}, false))
+                    {
+                        token->clear(); remember->setChecked(false);
+                        showStatus("The saved GitHub token was removed.");
+                    }
+                    else showStatus("Windows could not remove the saved token. Remove MotionForge/GitHub/KBRDevUz/MotionForge from Credential Manager.");
+                });
+                connect(checkButton, &QPushButton::clicked, this, [this] { check(); });
+                connect(releaseButton, &QPushButton::clicked, this, [this]
+                {
+                    if (available) QDesktopServices::openUrl(releasePage(*available));
+                });
+                connect(installButton, &QPushButton::clicked, this, [this] { install(); });
+                connect(folderButton, &QPushButton::clicked, this, [this]
+                {
+                    if (!installedDirectory.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(installedDirectory));
+                });
+                connect(closeButton, &QPushButton::clicked, this, [this] { reject(); });
+            }
+
+            ~UpdateDialog() override
+            {
+                if (cancelled) cancelled->store(true);
+                if (worker)
+                {
+                    worker->wait();
+                    delete worker;
+                    worker = nullptr;
+                }
+            }
+
+        protected:
+            void reject() override
+            {
+                if (worker)
+                {
+                    closeWhenFinished = true;
+                    cancelled->store(true);
+                    showStatus("Cancelling safely. The previous installation will be retained.");
+                    closeButton->setEnabled(false);
+                    return;
+                }
+                client.cancel();
+                QDialog::reject();
+            }
+
+        private:
+            void showStatus(const QString& message)
+            {
+                status->setText(message);
+                QTimer::singleShot(0, this, [this] { scroll->ensureWidgetVisible(status, 0, 10); });
+            }
+
+            bool saveOptions(bool attempt = false)
+            {
+                auto value = preferences();
+                value.beta = channel->currentData().toBool();
+                value.startup = startup->isChecked();
+                if (attempt) value.lastAttempt = QDateTime::currentDateTimeUtc();
+                if (savePreferences(value)) return true;
+                showStatus("Could not save update preferences. The selected channel applies to this window.");
+                return false;
+            }
+
+            bool readAccess()
+            {
+                accessToken = token->text().trimmed().toUtf8();
+                if (!validToken(accessToken)) { showStatus("The GitHub token contains unsupported characters."); return false; }
+                sessionToken = accessToken;
+                return true;
+            }
+
+            void setBusy(bool value)
+            {
+                busy = value;
+                channel->setEnabled(!busy);
+                startup->setEnabled(!busy);
+                token->setEnabled(!busy);
+#ifdef Q_OS_WIN
+                remember->setEnabled(!busy);
+#endif
+                saveToken->setEnabled(!busy);
+                forgetToken->setEnabled(!busy);
+                checkButton->setEnabled(!busy);
+                releaseButton->setEnabled(!busy && available.has_value());
+                installButton->setEnabled(!busy && projectSaved && windowsX64() && available.has_value());
+                folderButton->setEnabled(!busy);
+                closeButton->setText(busy ? "Cancel" : "Close");
+                progress->setVisible(busy);
+            }
+
+            void failed(const QString& message)
+            {
+                temporary.reset();
+                setBusy(false);
+                showStatus(message + "\nThe current installation and user files were retained.");
+            }
+
+            void check()
+            {
+                if (busy || !readAccess()) return;
+                saveOptions(true);
+                available.reset();
+                setBusy(true);
+                progress->setRange(0, 0);
+                showStatus("Checking GitHub releases...");
+                client.check(version, channel->currentData().toBool(), accessToken,
+                    [this](std::optional<Release> release, const QString& error)
+                    {
+                        available = release;
+                        setBusy(false);
+                        if (!error.isEmpty()) showStatus(error);
+                        else if (!release) showStatus("No newer compatible " + QString(channel->currentData().toBool() ? "stable or beta" : "stable") + " Windows release is available. Releases without a complete verified package are not offered.");
+                        else showStatus("Available: " + release->version + (release->beta ? " (beta channel)" : " (stable)") +
+                            "\nDownload: " + QString::number(double(release->package.size) / (1024 * 1024), 'f', 1) + " MiB. Read the release notes before installing.");
+                    });
+            }
+
+            void install()
+            {
+                if (busy || !available || !projectSaved || !windowsX64() || !readAccess()) return;
+                const QString parent = QFileDialog::getExistingDirectory(this, "Choose the parent folder for the new version",
+                    QFileInfo(currentDirectory).dir().absolutePath(), QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+                if (parent.isEmpty()) return;
+                destinationParent = parent;
+                selectedRelease = *available;
+                setBusy(true);
+                progress->setRange(0, 0);
+                showStatus("Downloading and checking the release manifest...");
+                client.manifest(selectedRelease, accessToken, [this](std::optional<Manifest> manifest, const QString& error)
+                {
+                    if (!error.isEmpty() || !manifest) { failed(error); return; }
+                    selectedManifest = *manifest;
+                    temporary = std::make_unique<QTemporaryDir>(QDir::temp().filePath("motionforge-download-XXXXXX"));
+                    if (!temporary->isValid()) { failed("Cannot create a temporary download folder."); return; }
+                    archivePath = QDir(temporary->path()).filePath("update.zip");
+                    progress->setRange(0, 100);
+                    progress->setValue(0);
+                    showStatus("Downloading MotionForge " + selectedRelease.version + "...");
+                    client.download(selectedRelease, selectedManifest, accessToken, archivePath,
+                        [this](qint64 received, qint64 total)
+                        {
+                            progress->setValue(total > 0 ? int(received * 100 / total) : 0);
+                        },
+                        [this](const QString& downloadError)
+                        {
+                            if (!downloadError.isEmpty()) { failed(downloadError); return; }
+                            installDownloaded();
+                        });
+                });
+            }
+
+            void installDownloaded()
+            {
+                cancelled = std::make_shared<std::atomic_bool>(false);
+                struct Outcome { std::optional<InstallResult> result; QString error; };
+                auto outcome = std::make_shared<Outcome>();
+                InstallRequest request;
+                request.archivePath = archivePath;
+                request.currentDirectory = currentDirectory;
+                request.destinationParent = destinationParent;
+                request.manifest = selectedManifest;
+                request.cancelled = [flag = cancelled] { return flag->load(); };
+                request.progress = [this](const QString& message, int value)
+                {
+                    QMetaObject::invokeMethod(this, [this, message, value]
+                    {
+                        if (closeWhenFinished) return;
+                        showStatus(message);
+                        progress->setRange(0, value < 0 ? 0 : 100);
+                        if (value >= 0) progress->setValue(value);
+                    }, Qt::QueuedConnection);
+                };
+                worker = QThread::create([request, outcome]
+                {
+                    try { outcome->result = installSideBySide(request); }
+                    catch (const std::exception& error) { outcome->error = QString::fromUtf8(error.what()); }
+                });
+                connect(worker, &QThread::finished, this, [this, outcome]
+                {
+                    worker->wait();
+                    worker->deleteLater();
+                    worker = nullptr;
+                    temporary.reset();
+                    if (closeWhenFinished) { QDialog::reject(); return; }
+                    if (!outcome->result) { failed(outcome->error); return; }
+                    const auto& result = *outcome->result;
+                    installedDirectory = result.directory;
+                    available.reset();
+                    setBusy(false);
+                    folderButton->setVisible(true);
+                    showStatus("MotionForge " + selectedManifest.version + " is ready in:\n" + QDir::toNativeSeparators(result.directory) +
+                        "\n" + QString::number(result.copiedFiles) + " user files copied. " + QString::number(result.preservedConflicts.size()) +
+                        " custom-file conflicts retained in UpdateRecovery.\nClose this MotionForge session when ready, then start MotionForge.exe in the new folder. Keep the previous folder until you have checked your projects and asset references.\n" + result.warnings.join('\n'));
+                });
+                worker->start();
+            }
+
+            GitHubClient client;
+            QString version;
+            QString currentDirectory;
+            bool projectSaved = false;
+            bool busy = false;
+            bool closeWhenFinished = false;
+            QByteArray accessToken;
+            std::optional<Release> available;
+            Release selectedRelease;
+            Manifest selectedManifest;
+            QString destinationParent;
+            QString archivePath;
+            QString installedDirectory;
+            std::unique_ptr<QTemporaryDir> temporary;
+            std::shared_ptr<std::atomic_bool> cancelled;
+            QThread* worker = nullptr;
+            QComboBox* channel = nullptr;
+            QCheckBox* startup = nullptr;
+            QLineEdit* token = nullptr;
+            QCheckBox* remember = nullptr;
+            QPushButton* saveToken = nullptr;
+            QPushButton* forgetToken = nullptr;
+            QPushButton* checkButton = nullptr;
+            QPushButton* releaseButton = nullptr;
+            QPushButton* installButton = nullptr;
+            QPushButton* folderButton = nullptr;
+            QPushButton* closeButton = nullptr;
+            QLabel* status = nullptr;
+            QProgressBar* progress = nullptr;
+            QScrollArea* scroll = nullptr;
+        };
+    }
+
+    QDialog* createDialog(const QString& version, const QString& installationDirectory, bool projectSaved, QWidget* parent)
+    {
+        return new UpdateDialog(version, installationDirectory, projectSaved, parent);
+    }
+
+    void scheduleStartupCheck(const QString& version, std::function<void(const Release&)> available)
+    {
+        static bool scheduled = false;
+        if (scheduled || !qApp) return;
+        scheduled = true;
+        QTimer::singleShot(15000, qApp, [version, available]
+        {
+            auto options = preferences();
+            if (!options.startup) return;
+            const auto now = QDateTime::currentDateTimeUtc();
+            const auto seconds = options.lastAttempt.secsTo(now);
+            if (options.lastAttempt.isValid() && seconds >= -300 && seconds < 12 * 60 * 60) return;
+            options.lastAttempt = now;
+            if (!savePreferences(options)) return;
+            auto* client = new GitHubClient(qApp);
+            client->check(version, options.beta, credential(),
+                [client, available](std::optional<Release> release, const QString& error)
+                {
+                    client->deleteLater();
+                    if (error.isEmpty() && release && preferences().startup) available(*release);
+                });
+        });
+    }
+}

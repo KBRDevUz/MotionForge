@@ -8,6 +8,16 @@ function tab_settings_program()
 	tab_next()
 	
 	draw_tooltip_label(setting_advanced_mode ? "settings/mode/advanced_tip" : "settings/mode/simple_tip", icons.INFO, e_toast.INFO)
+
+	// GitHub update channels and safe installation
+	tab_control(34)
+	if (draw_button_label("settings/updates", dx, dy, dw))
+	{
+		with (app)
+			settings_save()
+		motionforge_updates_open(!app.project_changed)
+	}
+	tab_next()
 	
 	// Minecraft assets version
 	tab_control_menu()
