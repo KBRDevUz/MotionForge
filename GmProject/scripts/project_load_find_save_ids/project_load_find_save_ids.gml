@@ -123,6 +123,7 @@ function project_load_find_save_ids(isproject = false)
 	{
 		if (!loaded)
 			continue
+		physics_timeline_relink()
 		
 		temp = save_id_find(save_id_map[?temp])
 

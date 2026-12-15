@@ -1,79 +1,142 @@
-/// @desc Draw bounded, deterministic world-space rain and snow geometry.
-// Cached vertex buffer is reused across color, depth, light and sample passes.
+/// @desc Bounded precipitation, plane impacts and world-space lightning at timeline time
 
 function render_weather()
 {
-	// Keep scene geometry consistent in combined, individual and all-pass outputs
-	if (!render_weather_enabled || !render_background ||
-		(env_weather != "rain" && env_weather != "snow"))
+	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather_intensity <= 0)
 		return 0
 
-	// Never register weather in picking/raycasting or shadow depth caches
+	// Weather does not contribute to picking or shadow-map caches
 	if (render_mode = e_render_mode.CLICK || render_mode = e_render_mode.SELECT ||
 		render_mode = e_render_mode.PLACE_SELECT || render_mode = e_render_mode.PLACE_PARENT ||
 		render_mode = e_render_mode.HIGH_LIGHT_SUN_DEPTH || render_mode = e_render_mode.HIGH_LIGHT_POINT_DEPTH ||
 		render_mode = e_render_mode.HIGH_LIGHT_SPOT_DEPTH)
 		return 0
 
-	var rain, cell, cx, cy, cz, seconds, windx, windy, speed, count, key;
-	rain = (env_weather = "rain")
+	var rain, hail, cell, cx, cy, cz, seconds, windx, windy, windtime, gustspeed, gust, speed, count, amount, ground, groundcell, flash, key;
+	rain = (env_weather = "rain" || env_weather = "storm")
+	hail = (env_weather = "hail")
 	cell = block_size * 4
 	cx = floor(cam_from[X] / cell)
 	cy = floor(cam_from[Y] / cell)
 	cz = floor(cam_from[Z] / cell)
-	seconds = timeline_marker / max(1, project_tempo)
-	speed = block_size * (rain ? 18 : 2.2)
-	windx = env_wind ? lengthdir_x(block_size * env_wind_directional_strength, env_wind_direction) : 0
-	windy = env_wind ? lengthdir_y(block_size * env_wind_directional_strength, env_wind_direction) : 0
-	count = 4 + 4 * env_weather_density
-	key = env_weather + "|" + string(env_weather_density) + "|" + string(cx) + "|" + string(cy) + "|" + string(cz) +
-		"|" + string(timeline_marker) + "|" + string(project_tempo) + "|" + string(windx) + "|" + string(windy) + "|" + string(env_ground_show)
+	seconds = weather_seconds()
+	speed = block_size * (rain ? 18 : (hail ? 24 : 2.2))
+	gustspeed = weather_number(env_wind_directional_speed, 0.2, 0, 10)
+	gust = clamp(env_weather_gust, 0, 3)
+	windtime = weather_wind_time(seconds, gustspeed, gust, env_weather_seed)
+	windx = env_wind ? lengthdir_x(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
+	windy = env_wind ? lengthdir_y(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
+	amount = weather_particle_amount(env_weather_density, env_weather_intensity)
+	count = ceil(amount)
+	ground = weather_ground_height()
+	groundcell = floor(ground / cell)
+	flash = weather_lightning_at_frame()
+	key = env_weather + "|" + string(env_weather_density) + "|" + string(env_weather_intensity) + "|" +
+		string(cx) + "|" + string(cy) + "|" + string(cz) + "|" + string(timeline_marker) + "|" + string(project_tempo) + "|" +
+		string(windx) + "|" + string(windy) + "|" + string(gust) + "|" + string(gustspeed) + "|" + string(env_weather_seed) + "|" +
+		string(env_ground_show) + "|" + string(ground) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
 
 	submit_batch()
 	if (render_weather_vbuffer = null || render_weather_key != key)
 	{
 		if (render_weather_vbuffer != null)
 			vbuffer_destroy(render_weather_vbuffer)
+		weather_render_free()
 		vbuffer_start()
 
-		// 5 x 5 x 3 cells, at most 900 drops/flakes; no per-particle instances
+		// 5 x 5 x 3 cells and at most 900 particles, without per-particle instances
 		for (var gx = cx - 2; gx <= cx + 2; gx++)
 		for (var gy = cy - 2; gy <= cy + 2; gy++)
 		for (var gz = cz - 1; gz <= cz + 1; gz++)
 		for (var i = 0; i < count; i++)
 		{
-			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw;
-			seed = gx * 127.1 + gy * 311.7 + gz * 74.7 + i * 19.19
-			px = sin(seed) * 43758.5453 + seconds * windx / cell
-			py = sin(seed + 79.7) * 24634.6345 + seconds * windy / cell
-			pz = sin(seed + 151.3) * 18731.5342 - seconds * speed / cell
-			if (!rain)
+			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash;
+			seed = gx * 104729 + gy * 130363 + gz * 155921 + i * 193939 + env_weather_seed * 8191
+			px = weather_hash(seed + 47) + windtime * windx / cell
+			py = weather_hash(seed + 79) + windtime * windy / cell
+			pz = weather_hash(seed + 127) - seconds * speed / cell
+			if (!rain && !hail)
 			{
-				px += sin(seconds * 1.4 + seed) * 0.025
-				py += cos(seconds * 1.1 + seed) * 0.025
+				px += sin(seconds * 1.4 + seed * 0.001) * 0.025
+				py += cos(seconds * 1.1 + seed * 0.001) * 0.025
 			}
 			xx = (gx + px - floor(px)) * cell
 			yy = (gy + py - floor(py)) * cell
 			zz = (gz + pz - floor(pz)) * cell
-			// Built-in infinite ground plane only; no per-block collision simulation
-			if (env_ground_show && zz <= 0)
+			weight = sqrt(clamp(amount - i, 0, 1))
+			splash = -1
+
+			// Analytic plane impacts need no previous-frame state
+			if (env_ground_show && gz = groundcell && (rain || hail))
+			{
+				var falltime, impacttime, age, q;
+				falltime = cell / speed
+				impacttime = hail ? 0.28 : 0.08
+				age = mod_fix(seconds + weather_hash(seed + 181) * (falltime + impacttime), falltime + impacttime)
+				if (age < falltime)
+					zz = ground + (falltime - age) * speed + (hail ? block_size * 0.03 * weight : 0)
+				else
+				{
+					q = clamp((age - falltime) / impacttime, 0, 1)
+					zz = ground + block_size * 0.03
+					if (hail)
+						zz += block_size * 0.28 * 4 * q * (1 - q)
+					else
+						splash = q
+				}
+			}
+			if (env_ground_show && zz <= ground)
 				continue
 
-			wid = block_size * (rain ? 0.012 : 0.034)
+			if (splash >= 0)
+			{
+				weather_add_splash(xx, yy, ground + block_size * 0.008, splash, weight)
+				continue
+			}
+			if (hail)
+			{
+				weather_add_hail(xx, yy, zz, block_size * 0.03 * weight)
+				continue
+			}
+
+			wid = block_size * (rain ? 0.012 : 0.034) * weight
 			len = block_size * (rain ? 0.38 : 0.065)
-			dxw = rain ? windx * len / max(1, speed) : 0
-			dyw = rain ? windy * len / max(1, speed) : 0
-			// Crossed quads are visible from all camera orientations
-			vbuffer_add_triangle_real(xx-wid, yy, zz, xx+wid, yy, zz, xx+wid-dxw, yy-dyw, zz+len, 0,0, 1,0, 1,1)
-			vbuffer_add_triangle_real(xx-wid, yy, zz, xx+wid-dxw, yy-dyw, zz+len, xx-wid-dxw, yy-dyw, zz+len, 0,0, 1,1, 0,1)
-			vbuffer_add_triangle_real(xx, yy-wid, zz, xx, yy+wid, zz, xx-dxw, yy+wid-dyw, zz+len, 0,0, 1,0, 1,1)
-			vbuffer_add_triangle_real(xx, yy-wid, zz, xx-dxw, yy+wid-dyw, zz+len, xx-dxw, yy-wid-dyw, zz+len, 0,0, 1,1, 0,1)
+			dxw = rain ? windx * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, speed) : 0
+			dyw = rain ? windy * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, speed) : 0
+			weather_add_segment(xx, yy, zz, xx - dxw, yy - dyw, zz + len, wid)
 		}
 		render_weather_vbuffer = vbuffer_done()
+
+		if (flash > 0)
+		{
+			var strike, boltseed, bx, by, bz, nx, ny, nz, top, width;
+			strike = floor(seconds / max(2, env_weather_lightning_interval))
+			boltseed = env_weather_seed * 8191 + strike * 997
+			// World anchors remain identical across camera cuts and render owners
+			bx = (weather_hash(boltseed + 211) * 2 - 1) * block_size * 32
+			by = (weather_hash(boltseed + 347) * 2 - 1) * block_size * 32
+			top = block_size * (20 + weather_hash(boltseed + 503) * 16)
+			bz = ground + top
+			width = block_size * (0.025 + min(flash, 1) * 0.035)
+			vbuffer_start()
+			for (var segment = 0; segment < 8; segment++)
+			{
+				nx = bx + (weather_hash(boltseed + segment * 127 + 601) * 2 - 1) * block_size * 1.5
+				ny = by + (weather_hash(boltseed + segment * 173 + 809) * 2 - 1) * block_size * 1.5
+				nz = ground + top * (1 - (segment + 1) / 8)
+				weather_add_segment(bx, by, bz, nx, ny, nz, width)
+				if (segment = 2 || segment = 4)
+					weather_add_segment(bx, by, bz, bx + block_size * 3, by - block_size * 2, bz - block_size * 4, width * 0.45)
+				bx = nx
+				by = ny
+				bz = nz
+			}
+			render_weather_bolt_vbuffer = vbuffer_done()
+		}
 		render_weather_key = key
 	}
 
-	// Reset timeline state and bind the engine's untextured material
+	// Use the same geometry in color, camera-depth, light and auxiliary passes
 	render_world_tl_reset()
 	render_set_culling(false)
 	shader_texture_surface = false
@@ -84,14 +147,77 @@ function render_weather()
 	if (!render_fast_pass)
 	{
 		render_set_material_textures_none()
-		render_set_uniform(e_uniform.ROUGHNESS, 1)
+		render_set_uniform(e_uniform.ROUGHNESS, hail ? 0.25 : 1)
 		render_set_uniform(e_uniform.SSAO, 0)
-		// Timeline reset clears glow caches but leaves the auxiliary shader uniforms
 		render_set_uniform_int(e_uniform.GLOW, 0)
 		render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
 		render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 0)
 	}
 	vbuffer_render(render_weather_vbuffer)
 	submit_batch()
+
+	if (render_weather_bolt_vbuffer != null && flash > 0)
+	{
+		render_set_uniform_color(e_uniform.BLEND_COLOR, make_color_rgb(220, 230, 255), 1)
+		if (!render_fast_pass)
+		{
+			render_set_uniform(e_uniform.EMISSIVE, 6 * flash)
+			render_set_uniform(e_uniform.ROUGHNESS, 1)
+			render_set_uniform_int(e_uniform.GLOW, 1)
+			render_set_uniform_color(e_uniform.GLOW_COLOR, make_color_rgb(220, 230, 255), min(flash, 1))
+		}
+		vbuffer_render(render_weather_bolt_vbuffer)
+		submit_batch()
+	}
+	if (!render_fast_pass)
+	{
+		render_set_uniform_int(e_uniform.GLOW, 0)
+		render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
+		render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 0)
+	}
 	render_world_tl_reset()
+}
+
+function weather_add_segment(x1, y1, z1, x2, y2, z2, width)
+{
+	vbuffer_add_triangle_real(x1-width, y1, z1, x1+width, y1, z1, x2+width, y2, z2, 0,0, 1,0, 1,1)
+	vbuffer_add_triangle_real(x1-width, y1, z1, x2+width, y2, z2, x2-width, y2, z2, 0,0, 1,1, 0,1)
+	vbuffer_add_triangle_real(x1, y1-width, z1, x1, y1+width, z1, x2, y2+width, z2, 0,0, 1,0, 1,1)
+	vbuffer_add_triangle_real(x1, y1-width, z1, x2, y2+width, z2, x2, y2-width, z2, 0,0, 1,1, 0,1)
+}
+
+function weather_add_hail(xx, yy, zz, radius)
+{
+	// Octahedral ice particles have actual volume from every view
+	for (var face = 0; face < 4; face++)
+	{
+		var ax, ay, bx, by;
+		ax = xx + lengthdir_x(radius, face * 90)
+		ay = yy + lengthdir_y(radius, face * 90)
+		bx = xx + lengthdir_x(radius, (face + 1) * 90)
+		by = yy + lengthdir_y(radius, (face + 1) * 90)
+		vbuffer_add_triangle_real(xx, yy, zz+radius, bx, by, zz, ax, ay, zz, 0.5,0, 1,1, 0,1)
+		vbuffer_add_triangle_real(xx, yy, zz-radius, ax, ay, zz, bx, by, zz, 0.5,0, 0,1, 1,1)
+	}
+}
+
+function weather_add_splash(xx, yy, zz, age, weight)
+{
+	var radius, thickness;
+	radius = block_size * (0.04 + age * 0.15)
+	thickness = block_size * 0.012 * (1 - age) * weight
+	for (var edge = 0; edge < 6; edge++)
+	{
+		var ax, ay, bx, by, cx, cy, dx, dy;
+		ax = xx + lengthdir_x(radius, edge * 60)
+		ay = yy + lengthdir_y(radius, edge * 60)
+		bx = xx + lengthdir_x(radius, (edge + 1) * 60)
+		by = yy + lengthdir_y(radius, (edge + 1) * 60)
+		cx = xx + lengthdir_x(radius + thickness, edge * 60)
+		cy = yy + lengthdir_y(radius + thickness, edge * 60)
+		dx = xx + lengthdir_x(radius + thickness, (edge + 1) * 60)
+		dy = yy + lengthdir_y(radius + thickness, (edge + 1) * 60)
+		vbuffer_add_triangle_real(ax, ay, zz, bx, by, zz, dx, dy, zz, 0,0, 1,0, 1,1)
+		vbuffer_add_triangle_real(ax, ay, zz, dx, dy, zz, cx, cy, zz, 0,0, 1,1, 0,1)
+	}
 }

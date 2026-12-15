@@ -13,6 +13,7 @@ function view_click(view, cam, ctrl = false)
 	
 	render_camera = cam
 	render_ratio = content_width / content_height
+	cam_lens_squeeze = view.surface_cam_lens_squeeze
 	
 	surface_set_target(surf)
 	{

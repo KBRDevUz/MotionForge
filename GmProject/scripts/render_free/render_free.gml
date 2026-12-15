@@ -4,6 +4,7 @@ function render_free()
 		vbuffer_destroy(render_weather_vbuffer)
 	render_weather_vbuffer = null
 	render_weather_key = ""
+	weather_render_free()
 
 	render_surface_pool_save()
 

@@ -27,22 +27,8 @@ function tab_properties_environment()
 	draw_togglebutton("environment/dimension", dx, dy)
 	tab_next()
 	
-	// Project-scoped world-space precipitation
-	tab_control_togglebutton()
-	togglebutton_add("environment/weather/clear", null, "clear", env_weather = "clear", action_env_weather)
-	togglebutton_add("environment/weather/rain", null, "rain", env_weather = "rain", action_env_weather)
-	togglebutton_add("environment/weather/snow", null, "snow", env_weather = "snow", action_env_weather)
-	draw_togglebutton("environment/weather", dx, dy, true, true, "environment/weather_tip")
-	tab_next()
-	if (env_weather != "clear")
-	{
-		tab_control_togglebutton()
-		togglebutton_add("environment/weather_density/low", null, 0, env_weather_density = 0, action_env_weather_density)
-		togglebutton_add("environment/weather_density/medium", null, 1, env_weather_density = 1, action_env_weather_density)
-		togglebutton_add("environment/weather_density/high", null, 2, env_weather_density = 2, action_env_weather_density)
-		draw_togglebutton("environment/weather_density", dx, dy)
-		tab_next()
-	}
+	// Project settings and native Environment keyframes
+	tab_weather()
 	
 	// Biome
 	tab_control_menu()

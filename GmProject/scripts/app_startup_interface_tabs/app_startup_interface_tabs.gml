@@ -62,6 +62,7 @@ function app_startup_interface_tabs()
 		environment = tab_add_category("environment", icons.WORLD_SMALL, tab_properties_environment, false)
 		with (environment)
 		{
+			weather_interface_startup()
 			tbx_background_image_rotation = new_textbox_decimals()
 			tbx_background_image_rotation.suffix = "°"
 			
@@ -652,6 +653,7 @@ function app_startup_interface_tabs()
 		info = tab_add_category("timeline_editor/info", icons.LIST_BULLETED_SMALL, tab_timeline_editor_info, true)
 		with (info)
 		{
+			physics_ui_init()
 			tbx_name = new_textbox(true, 0, "")
 			tbx_rot_point_x = new_textbox_ndecimals()
 			tbx_rot_point_y = new_textbox_ndecimals()
@@ -757,6 +759,12 @@ function app_startup_interface_tabs()
 		camera = tab_add_category("frame_editor/camera", icons.CAMERA_SMALL, tab_frame_editor_camera, false)
 		with (camera)
 		{
+			tbx_lens_squeeze = new_textbox_decimals()
+			tbx_cinematic_duration = new_textbox_decimals()
+			tbx_cinematic_distance = new_textbox_decimals()
+			cinematic_duration = 3
+			cinematic_distance = 32
+			cinematic_preset = 0
 			video_template = null
 			tbx_video_size_custom_width = new_textbox_integer()
 			tbx_video_size_custom_height = new_textbox_integer()
@@ -777,6 +785,7 @@ function app_startup_interface_tabs()
 		camera_effects = tab_add_category("frame_editor/camera_effect", icons.WAND_SMALL, tab_frame_editor_camera_effects, false)
 		with (camera_effects)
 		{
+			tbx_shake_seed = new_textbox_integer()
 			tbx_mix_percent = new_textbox_integer()
 			tbx_mix_percent.suffix = "%"
 			
@@ -961,7 +970,7 @@ function app_startup_interface_tabs()
 			tbx_bend_ik_influence.suffix = "%"
 			tbx_look_at_blend = new_textbox_integer()
 			tbx_look_at_blend.suffix = "%"
-			tbx_look_at_offset = [new_textbox_decimals(), new_textbox_decimals(), new_textbox_decimals()]
+			tbx_look_at_offset = [new_textbox_ndecimals(), new_textbox_ndecimals(), new_textbox_ndecimals()]
 			tbx_copy_pos_blend = new_textbox_integer()
 			tbx_copy_pos_blend.suffix = "%"
 			tbx_copy_pos_offset = [new_textbox_decimals(), new_textbox_decimals(), new_textbox_decimals()]

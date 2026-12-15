@@ -1,8 +1,7 @@
 function project_reset_environment()
 {
 	env_dimension = "overworld"
-	env_weather = "clear"
-	env_weather_density = 1
+	weather_project_reset()
 	
 	env_background_image_show = false
 	env_background_image = null

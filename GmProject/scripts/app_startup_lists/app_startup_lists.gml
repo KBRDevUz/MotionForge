@@ -283,7 +283,18 @@ function app_startup_lists()
 		"LIGHT_SPOT_GOBO_H_OFFSET",
 		"LIGHT_SPOT_GOBO_V_OFFSET",
 		"LIGHT_SPOT_GOBO_H_REPEAT",
-		"LIGHT_SPOT_GOBO_V_REPEAT"
+		"LIGHT_SPOT_GOBO_V_REPEAT",
+		"ENV_WEATHER_MODE",
+		"ENV_WEATHER_DENSITY",
+		"ENV_WEATHER_INTENSITY",
+		"ENV_WEATHER_GUST",
+		"ENV_WEATHER_LIGHTNING",
+		"ENV_WEATHER_LIGHTNING_INTERVAL",
+		"ENV_WEATHER_SEED",
+		"ENV_WEATHER_SNOW",
+		"ENV_WEATHER_WETNESS",
+		"CAM_LENS_SQUEEZE",
+		"CAM_FX_SHAKE_SEED"
 	)
 	
 	// Camera values
@@ -291,6 +302,7 @@ function app_startup_lists()
 	
 	for (var i = e_value.CAM_FOV; i <= e_value.CAM_HEIGHT; i++)
 		ds_list_add(camera_values_list, i)
+	ds_list_add(camera_values_list, e_value.CAM_LENS_SQUEEZE)
 	
 	camera_values_copy = ds_list_create()
 	for (var i = 0; i < ds_list_size(camera_values_list); i++)

@@ -91,4 +91,6 @@ function tab_timeline_editor_info()
 			context_menu_group_temp = null
 		}
 	}
+	tab_timeline_editor_physics()
+
 }

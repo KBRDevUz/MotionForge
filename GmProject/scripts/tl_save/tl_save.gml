@@ -6,6 +6,7 @@ function tl_save()
 		return 0
 	
 	save = true
+	physics_timeline_save_links()
 	
 	// Save associated templates
 	if (temp)

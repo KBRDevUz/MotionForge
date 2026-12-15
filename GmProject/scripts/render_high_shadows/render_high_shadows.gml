@@ -25,7 +25,7 @@ function render_high_shadows()
 		{
 			lightmat = matrix_multiply(
 				matrix_create_lookat(cam_from, cam_to, cam_up),
-				matrix_build_projection_perspective_fov(-cam_fov, -render_ratio, cam_near, cam_far_prev)
+				camera_cinematic_projection(cam_fov, render_ratio, cam_near, cam_far_prev, cam_lens_squeeze)
 			)
 			lightmat = matrix_transpose(matrix_multiply(lightmat, aa_jitter_matrix))
 			lightplanes = [

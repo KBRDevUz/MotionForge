@@ -227,6 +227,35 @@ build/cppgen/CppGen "$PWD" "$PWD/CppGen/gml.json" --clean
 
 The Prisma GitHub Actions workflow runs all six native suites, builds the conversion CLI, and translates the complete GML project without a cache. Translation checks script syntax and resolution; it is not a complete native application build. Before release, build the native target and verify import, scrubbing, render output, audio, undo/redo, duplicate instances, and save/reopen on the supported desktop platforms.
 
+## Weather, physics, camera and Blockbench verification
+
+The focused native tests do not require launching the desktop renderer:
+
+```sh
+mkdir -p build/systems-tests
+g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject \
+    tools/physics/test_physics.cpp -o build/systems-tests/physics
+build/systems-tests/physics
+
+g++ -std=c++17 -fPIC -Wall -Wextra -Werror -I CppProject \
+    tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp \
+    $(pkg-config --cflags --libs Qt5Core) -o build/systems-tests/physics-json
+build/systems-tests/physics-json
+
+g++ -std=c++17 -fPIC -Wall -Wextra -Werror \
+    tools/blockbench/test_blockbench.cpp CppProject/Blockbench/BlockbenchModel.cpp \
+    $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o build/systems-tests/blockbench
+build/systems-tests/blockbench
+
+python3 tools/systems/test_weather.py
+node tools/camera/test_cinematic.js
+python3 tools/systems/test_integration.py
+```
+
+`motionforge-systems-tests.yml` runs these suites and builds the standalone Blockbench converter. The existing native/GML workflow also performs clean translation of the complete editor whenever GML changes. The two native entry points registered in `CppGen/gml.json` are `motionforge_physics_bake(string)` and `motionforge_blockbench_convert(string, real)`; both have native implementations.
+
+Before release, use the normal native build instructions above and verify on Windows DirectX and OpenGL: load an older project, animate weather forward/backward, render the same frame twice, bake/undo/redo a falling body and linked chain, save/reopen them, apply camera moves and tracking, check squeezed camera framing and shadows, and import a real textured/animated `.bbmodel`. Script translation and standalone tests do not replace these application checks.
+
 ## Guide coverage
 This guide has been tested on the following systems. If you run into troubles or errors, please [open a Github issue](https://github.com/KBRDevUz/MotionForge/issues) with details.
 * Windows 11 25H2 64-bit

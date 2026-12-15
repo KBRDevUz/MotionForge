@@ -26,12 +26,14 @@ function tab_frame_editor_look_at()
 	draw_meter("frame_editor/look_at/blend", dx, dy, dw, round(tl_edit.value[e_value.LOOK_AT_BLEND] * 100), 0, 100, 100, 1, tab.constraints.tbx_look_at_blend, action_tl_frame_look_at_blend)
 	tab_next()
 	
-	togglebutton_add("frame_editor/look_at/x", null, !tl_edit.value[e_value.LOOK_AT_OFFSET_X], tl_edit.value[e_value.LOOK_AT_OFFSET_X], action_tl_frame_copy_pos_x, X)
-	togglebutton_add("frame_editor/look_at/y", null, !tl_edit.value[e_value.LOOK_AT_OFFSET_Y], tl_edit.value[e_value.LOOK_AT_OFFSET_Y], action_tl_frame_copy_pos_y, Y)
-	togglebutton_add("frame_editor/look_at/z", null, !tl_edit.value[e_value.LOOK_AT_OFFSET_Z], tl_edit.value[e_value.LOOK_AT_OFFSET_Z], action_tl_frame_copy_pos_z, Z)
-		
-	tab_control_togglebutton()
-	draw_togglebutton("frame_editor/look_at/offset", dx, dy)
+	for (var axis = X; axis <= Z; axis++)
+	{
+		axis_edit = (axis = X || setting_z_is_up) ? axis : 3 - axis
+		textfield_group_add("frame_editor/look_at/" + axisnames[axis], tl_edit.value[e_value.LOOK_AT_OFFSET_X + axis_edit], 0,
+			offsetactions[axis_edit], axis_edit, tab.constraints.tbx_look_at_offset[axis], null, 0.1, -no_limit, no_limit)
+	}
+	tab_control_textfield_group()
+	draw_textfield_group("frame_editor/look_at/offset", dx, dy, dw, 0.1, null, null, 0.1, true, true, 1)
 	tab_next()
 	
 	tab_collapse_end()

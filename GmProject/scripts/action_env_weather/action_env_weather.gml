@@ -1,29 +1,175 @@
-/// @desc Changes project weather, with undo and redo.
+/// @desc Edits weather through the native Environment timeline, or project state when absent
+
 function action_env_weather(mode)
 {
-	if (mode != "rain" && mode != "snow")
-		mode = "clear"
-
-	if (env_weather = mode)
-		return 0
-
+	mode = weather_mode(mode)
 	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather, false)
+			tl_value_set(e_value.ENV_WEATHER_MODE, mode, false)
+			tl_value_set_done()
+			return 0
+		}
 		history_set_var(action_env_weather, env_weather, mode, false)
-
+	}
 	env_weather = mode
 	render_samples = -1
 	view_changed()
 }
 
-/// @desc Sets a bounded project weather density with undo and redo.
 function action_env_weather_density(density)
 {
-	density = clamp(round(density), 0, 2)
-	if (density = env_weather_density)
-		return 0
+	density = round(weather_number(density, 1, 0, 2))
 	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_density, false)
+			tl_value_set(e_value.ENV_WEATHER_DENSITY, density, false)
+			tl_value_set_done()
+			return 0
+		}
 		history_set_var(action_env_weather_density, env_weather_density, density, false)
+	}
 	env_weather_density = density
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_intensity(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_intensity, true)
+			tl_value_set(e_value.ENV_WEATHER_INTENSITY, value / 100, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_intensity, env_weather_intensity, weather_number(env_weather_intensity * add + value / 100, 1, 0, 1), true)
+	}
+	else
+		value *= 100
+	env_weather_intensity = weather_number(env_weather_intensity * add + value / 100, 1, 0, 1)
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_gust(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_gust, true)
+			tl_value_set(e_value.ENV_WEATHER_GUST, value / 100, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_gust, env_weather_gust, weather_number(env_weather_gust * add + value / 100, 0, 0, 3), true)
+	}
+	else
+		value *= 100
+	env_weather_gust = weather_number(env_weather_gust * add + value / 100, 0, 0, 3)
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_lightning(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_lightning, true)
+			tl_value_set(e_value.ENV_WEATHER_LIGHTNING, value / 100, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_lightning, env_weather_lightning, weather_number(env_weather_lightning * add + value / 100, 1, 0, 2), true)
+	}
+	else
+		value *= 100
+	env_weather_lightning = weather_number(env_weather_lightning * add + value / 100, 1, 0, 2)
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_lightning_interval(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_lightning_interval, true)
+			tl_value_set(e_value.ENV_WEATHER_LIGHTNING_INTERVAL, value, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_lightning_interval, env_weather_lightning_interval, weather_number(env_weather_lightning_interval * add + value, 8, 2, 120), true)
+	}
+	env_weather_lightning_interval = weather_number(env_weather_lightning_interval * add + value, 8, 2, 120)
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_seed(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_seed, true)
+			tl_value_set(e_value.ENV_WEATHER_SEED, value, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_seed, env_weather_seed, round(weather_number(env_weather_seed * add + value, 0, 0, 65535)), true)
+	}
+	env_weather_seed = round(weather_number(env_weather_seed * add + value, 0, 0, 65535))
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_snow(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_snow, true)
+			tl_value_set(e_value.ENV_WEATHER_SNOW, value / 100, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_snow, env_weather_snow, weather_number(env_weather_snow * add + value / 100, 0, 0, 1), true)
+	}
+	else
+		value *= 100
+	env_weather_snow = weather_number(env_weather_snow * add + value / 100, 0, 0, 1)
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_wetness(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_wetness, true)
+			tl_value_set(e_value.ENV_WEATHER_WETNESS, value / 100, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_wetness, env_weather_wetness, weather_number(env_weather_wetness * add + value / 100, 0, 0, 1), true)
+	}
+	else
+		value *= 100
+	env_weather_wetness = weather_number(env_weather_wetness * add + value / 100, 0, 0, 1)
 	render_samples = -1
 	view_changed()
 }

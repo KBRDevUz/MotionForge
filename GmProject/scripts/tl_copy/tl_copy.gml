@@ -2,6 +2,9 @@
 
 function tl_copy(to)
 {
+	physics_timeline_copy(to)
+	to.cinematic_aim_base = matrix_copy(cinematic_aim_base)
+
 	to.keyframe_value_cache_valid = false
 
 	to.type = type

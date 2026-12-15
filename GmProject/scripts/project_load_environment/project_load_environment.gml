@@ -5,10 +5,15 @@ function project_load_environment(map)
 	
 	env_loaded = true
 	env_dimension = value_get_string(map[?"dimension"], "overworld")
-	env_weather = value_get_string(map[?"motionforge_weather"], "clear")
-	if (env_weather != "rain" && env_weather != "snow")
-		env_weather = "clear"
-	env_weather_density = clamp(round(value_get_real(map[?"motionforge_weather_density"], 1)), 0, 2)
+	env_weather = weather_mode(value_get_string(map[?"motionforge_weather"], "clear"))
+	env_weather_density = round(weather_number(value_get_real(map[?"motionforge_weather_density"], 1), 1, 0, 2))
+	env_weather_intensity = weather_number(value_get_real(map[?"motionforge_weather_intensity"], 1), 1, 0, 1)
+	env_weather_gust = weather_number(value_get_real(map[?"motionforge_weather_gust"], 0), 0, 0, 3)
+	env_weather_lightning = weather_number(value_get_real(map[?"motionforge_weather_lightning"], 1), 1, 0, 2)
+	env_weather_lightning_interval = weather_number(value_get_real(map[?"motionforge_weather_lightning_interval"], 8), 8, 2, 120)
+	env_weather_seed = round(weather_number(value_get_real(map[?"motionforge_weather_seed"], 0), 0, 0, 65535))
+	env_weather_snow = weather_number(value_get_real(map[?"motionforge_weather_snow"], 0), 0, 0, 1)
+	env_weather_wetness = weather_number(value_get_real(map[?"motionforge_weather_wetness"], 0), 0, 0, 1)
 	
 	env_background_image_show = value_get_real(map[?"image_show"], env_background_image_show)
 	env_background_image = value_get_save_id(map[?"image"], env_background_image)

@@ -45,6 +45,9 @@ function tl_camera_effect_apply(scope)
 	for (var v = fxrange[0]; v <= fxrange[1]; v++)
 		if (camera_effect_type != e_cam_fx.FADE || v != e_value.GLOW_COLOR)
 			other.camera_effect_value[v] = value[v]
+
+	if (camera_effect_type = e_cam_fx.SHAKE)
+		other.camera_effect_value[e_value.CAM_FX_SHAKE_SEED] = value[e_value.CAM_FX_SHAKE_SEED]
 	
 	if (camera_effect_type_use_aperture(camera_effect_type))
 		other.camera_effect_aperture[camera_effect_type] = array_copy_1d(value)

@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"tab_weather",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"tab_weather",
+  "parent":{"name":"Render","path":"folders/Scripts/Render.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

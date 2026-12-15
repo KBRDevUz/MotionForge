@@ -15,6 +15,7 @@ function project_load_timeline(map)
 		
 		type = ds_list_find_index(tl_type_name_list, typename)
 		name = value_get_string(map[?"name"], name)
+		physics_timeline_load(map)
 		
 		temp = value_get_save_id(map[?"temp"], temp)
 		has_temp = value_get_real(map[?"has_temp"], type < e_temp_type.amount)

@@ -63,7 +63,7 @@ function render_high_shadows_update_cascades(dir)
 	
 	// Cached depth maps must retain the matrices used to render them
 	var fitsettings, fitchanged;
-	fitsettings = [ cam_near, cam_fov, render_ratio, render_cascades_count, project_render_shadows_sun_buffer_size, dir[X], dir[Y], dir[Z] ]
+	fitsettings = [ cam_near, cam_fov, render_ratio, cam_lens_squeeze, render_cascades_count, project_render_shadows_sun_buffer_size, dir[X], dir[Y], dir[Z] ]
 	fitchanged = (rangechanged || !array_equals(pool.sun_fit_settings, fitsettings))
 	
 	if (fitchanged)
@@ -104,9 +104,9 @@ function render_high_shadows_update_cascades(dir)
 	
 	// Get camera projection and rotation-independent frustum dimensions
 	var mp, forward, slopesquared, radiuspadding, matbias, matdepth;
-	mp = matrix_build_projection_perspective_fov(-cam_fov, -render_ratio, cam_near, cam_far_prev)
+	mp = camera_cinematic_projection(cam_fov, render_ratio, cam_near, cam_far_prev, cam_lens_squeeze)
 	forward = vec3_direction(cam_from, cam_to)
-	slopesquared = sqr(tan(degtorad(cam_fov) * 0.5)) * (1 + sqr(render_ratio))
+	slopesquared = sqr(tan(degtorad(cam_fov) * 0.5)) * (1 + sqr(render_ratio * cam_lens_squeeze))
 	radiuspadding = project_render_shadows_sun_buffer_size / max(1, project_render_shadows_sun_buffer_size - 2)
 	
 	// Convert -1->1 to 0->1 for shader sampling and native D3D depth

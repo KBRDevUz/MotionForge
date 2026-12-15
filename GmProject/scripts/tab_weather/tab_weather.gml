@@ -1,0 +1,61 @@
+function tab_weather()
+{
+	// Keep the mode controls usable in narrow docked panels
+	tab_control_togglebutton()
+	togglebutton_add("environment/weather/clear", null, "clear", env_weather = "clear", action_env_weather)
+	togglebutton_add("environment/weather/rain", null, "rain", env_weather = "rain", action_env_weather)
+	togglebutton_add("environment/weather/snow", null, "snow", env_weather = "snow", action_env_weather)
+	draw_togglebutton("environment/weather", dx, dy, true, true, "environment/weather_tip")
+	tab_next()
+
+	tab_control_togglebutton()
+	togglebutton_add("environment/weather/hail", null, "hail", env_weather = "hail", action_env_weather)
+	togglebutton_add("environment/weather/storm", null, "storm", env_weather = "storm", action_env_weather)
+	draw_togglebutton("environment/weather_extended", dx, dy)
+	tab_next()
+
+	if (env_weather != "clear")
+	{
+		tab_control_togglebutton()
+		togglebutton_add("environment/weather_density/low", null, 0, env_weather_density = 0, action_env_weather_density)
+		togglebutton_add("environment/weather_density/medium", null, 1, env_weather_density = 1, action_env_weather_density)
+		togglebutton_add("environment/weather_density/high", null, 2, env_weather_density = 2, action_env_weather_density)
+		draw_togglebutton("environment/weather_density", dx, dy)
+		tab_next()
+
+		tab_control_dragger()
+		draw_dragger("environment/weather_intensity", dx, dy, dragger_width, env_weather_intensity * 100, 0.1, 0, 100, 100, 1, tab.environment.tbx_weather_intensity, action_env_weather_intensity)
+		tab_next()
+
+		tab_control_dragger()
+		draw_dragger("environment/weather_gust", dx, dy, dragger_width, env_weather_gust * 100, 0.1, 0, 300, 0, 1, tab.environment.tbx_weather_gust, action_env_weather_gust, null, true, false, "environment/weather_gust_tip")
+		tab_next()
+
+		tab_control_dragger()
+		draw_dragger("environment/weather_seed", dx, dy, dragger_width, env_weather_seed, 0.1, 0, 65535, 0, 1, tab.environment.tbx_weather_seed, action_env_weather_seed)
+		tab_next()
+	}
+
+	if (env_weather = "storm")
+	{
+		tab_control_dragger()
+		draw_dragger("environment/weather_lightning", dx, dy, dragger_width, env_weather_lightning * 100, 0.1, 0, 200, 100, 1, tab.environment.tbx_weather_lightning, action_env_weather_lightning)
+		tab_next()
+
+		tab_control_dragger()
+		draw_dragger("environment/weather_lightning_interval", dx, dy, dragger_width, env_weather_lightning_interval, 0.05, 2, 120, 8, 0.1, tab.environment.tbx_weather_lightning_interval, action_env_weather_lightning_interval)
+		tab_next()
+	}
+
+	// Cover remains editable in clear weather, allowing thawing and drying keyframes
+	if (env_ground_show)
+	{
+		tab_control_dragger()
+		draw_dragger("environment/weather_snow", dx, dy, dragger_width, env_weather_snow * 100, 0.1, 0, 100, 0, 1, tab.environment.tbx_weather_snow, action_env_weather_snow, null, true, false, "environment/weather_surface_tip")
+		tab_next()
+
+		tab_control_dragger()
+		draw_dragger("environment/weather_wetness", dx, dy, dragger_width, env_weather_wetness * 100, 0.1, 0, 100, 0, 1, tab.environment.tbx_weather_wetness, action_env_weather_wetness, null, true, false, "environment/weather_surface_tip")
+		tab_next()
+	}
+}

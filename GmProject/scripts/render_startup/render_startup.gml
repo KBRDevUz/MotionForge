@@ -65,6 +65,7 @@ function render_startup()
 	render_weather_enabled = false
 	render_weather_vbuffer = null
 	render_weather_key = ""
+	weather_render_startup()
 	render_hidden_movie_preview = false
 
 	render_camera = null

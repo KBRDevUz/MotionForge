@@ -6,7 +6,10 @@ MotionForge is an independent animation-editor development project built on the 
 
 - Persistent export preview controls.
 - Prisma3D scene import: modern and legacy polygon geometry, hierarchy, UVs, material timelines, transform animation, runtime skinning, cameras, lights and resolved audio clips. Unsupported projection, shader, clip-mixer and video behavior is preserved and reported; native viewport/render parity still needs application QA.
-- Deterministic 3D rain/snow geometry with persistent density settings, diagnostic-pass coverage and isolated glow state; native renderer validation remains pending.
+- Dynamic weather: keyed rain, snow, hail, storms, wind gusts, lightning, ground snow cover and wetness, with deterministic timeline sampling.
+- Physics baking: fixed-step gravity, sphere/box collisions, static colliders and linked chains, written to editable native keyframes with undo.
+- Cinematic cameras: movement presets, target tracking, native paths, seeded shake and lens squeeze, integrated with existing timeline controls.
+- Blockbench `.bbmodel` import: format 3.2–5.0 hierarchy, cubes/meshes, textures and selected numeric animation clips become editable native objects.
 - Performance improvements with output-correctness checks.
 
 The application target is now **MotionForge** (`MotionForge.exe` on Windows). Existing .miproject, .miobject, .mimodel and render-preset formats are retained. The internal GameMaker project filename remains `GmProject/Mine-imator.yyp` to preserve toolchain compatibility.
@@ -22,6 +25,10 @@ Import or drop `.prisma`, `.proj`, `.pobject`, `.pclip`, or a ZIP containing nat
 See [the import guide](docs/prisma-import.md) for supported features and practical limits, [the observed format notes](docs/prisma-format.md) for the decoder contract, and [focused verification commands](BUILD.md#prisma-import-verification) for the native tests and conversion CLI. Source files are never rewritten by conversion.
 
 Current compatibility work covers typed transform properties in preflight, separate material/node animation targets, and source-precision-aware frame boundaries. The regression suites exercise these cases with synthetic files; the original modern and legacy projects are checked privately. These checks validate data preparation, while native application playback and render parity remain separate release requirements.
+
+## New system guides
+
+See [dynamic weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md), and [Blockbench import](docs/blockbench-import.md) for controls, persistence, supported behavior and practical limits. These additions retain the native C++/GML architecture. Focused tests and clean GML translation validate code/data contracts; native desktop rendering and interaction remain separate release checks.
 
 ## Upstream credits
 Original Mine-imator by David Andrei and contributors; Simply Upscaled Build by YogaindoCR and contributors. See the imported source history, upstream notices and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
