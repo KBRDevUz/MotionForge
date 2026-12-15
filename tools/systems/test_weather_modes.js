@@ -21,11 +21,13 @@ function extract(name) {
 
 const context = vm.createContext({
   is_real: value => typeof value === 'number', abs: Math.abs,
+  sin: Math.sin, cos: Math.cos, floor: Math.floor, pi: Math.PI, min: Math.min, max: Math.max,
+  mod_fix: (value, bound) => ((value % bound) + bound) % bound,
   clamp: (value, lo, hi) => Math.max(lo, Math.min(hi, value)),
   render_weather_enabled: true, render_background: true,
   app: {env_weather: 'storm', env_weather_intensity: 1},
 });
-for (const name of ['weather_number', 'weather_mode', 'weather_rain_mode', 'weather_cloud_amount', 'weather_cloud_scale'])
+for (const name of ['weather_number', 'weather_hash', 'weather_mode', 'weather_rain_mode', 'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze'])
   vm.runInContext(extract(name), context, {filename: name + '.gml'});
 
 const modes = ['clear', 'rain', 'snow', 'hail', 'storm', 'drizzle', 'downpour', 'blizzard', 'overcast'];
@@ -51,14 +53,43 @@ context.render_background = true;
 context.render_weather_enabled = false;
 assert.equal(context.weather_cloud_scale(), 1);
 
+// Fog uses the existing authored Fog toggle and moisture. Dry clear air stays clear,
+// and greater wind disperses the near-ground layer without random frame history.
+for (const seconds of [0, 0.1, 18.1, 151.75, 7200]) {
+  assert.equal(context.weather_fog_haze('clear', 1, 0, 0, seconds, 13), 0);
+  const damp = context.weather_fog_haze('clear', 1, 0.9, 0, seconds, 13);
+  const rain = context.weather_fog_haze('rain', 1, 0.9, 0, seconds, 13);
+  const storm = context.weather_fog_haze('storm', 1, 0.9, 0, seconds, 13);
+  assert.ok(damp > 0 && rain > damp && storm >= rain);
+  const dispersed = context.weather_fog_haze('storm', 1, 0.9, 10, seconds, 13);
+  assert.ok(dispersed > 0 && dispersed < storm);
+  assert.equal(storm, context.weather_fog_haze('storm', 1, 0.9, 0, seconds, 13));
+}
+for (const mode of modes) {
+  for (const intensity of [0, 0.5, 1, NaN]) {
+    const haze = context.weather_fog_haze(mode, intensity, 1, 4, 19, 0);
+    assert.ok(Number.isFinite(haze) && haze >= 0 && haze <= 0.9);
+  }
+}
+
 const enums = fs.readFileSync(path.join(root, 'GmProject/scripts/enums/enums.gml'), 'utf8');
 assert.ok(enums.indexOf('ENV_WEATHER_SNOW_RATE,') > enums.indexOf('CAM_FX_SHAKE_SEED,'), 'new serialized channels must be appended');
 const cloud = fs.readFileSync(path.join(root, 'GmProject/scripts/env_sky_update/env_sky_update.gml'), 'utf8');
 assert.ok(cloud.includes('render_weather_enabled && render_background'), 'cloud appearance must follow render inclusion');
 assert.ok(cloud.includes('cloudlayers = 1 + floor(cloudweather * 3)'), 'overcast geometry remains bounded to four layers');
+assert.ok(cloud.includes('clouddrift = block_size') && cloud.includes('weather_wind_time(') &&
+          cloud.includes('lengthdir_x(clouddrift') && cloud.includes('lengthdir_y(clouddrift'),
+          'cloud motion must follow authored wind direction and frame-time gust integral');
+const weather = fs.readFileSync(path.join(root, 'GmProject/scripts/render_weather/render_weather.gml'), 'utf8');
+assert.ok(weather.includes('weather_wind_shear(') && weather.includes('setting_wind_enable') &&
+          weather.includes('max(1, fallSpeed)'), 'precipitation must obey wind toggle and variable fall speed');
+const shaders = fs.readFileSync(path.join(root, 'GmProject/scripts/shader_use/shader_use.gml'), 'utf8');
+const fallback = fs.readFileSync(path.join(root, 'GmProject/scripts/shader_high_fog_fallback_set/shader_high_fog_fallback_set.gml'), 'utf8');
+assert.ok(shaders.includes('weather_fog_haze(') && shaders.includes('app.env_fog_show') &&
+          fallback.includes('weather_fog_haze('), 'weather-driven haze must be applied in normal and high-fog paths');
 for (const renderer of ['render_world_sky_clouds', 'render_world_sky_clouds_fast']) {
   const code = fs.readFileSync(path.join(root, 'GmProject/scripts', renderer, renderer + '.gml'), 'utf8');
   const draws = code.split('\n').filter(line => line.includes('vbuffer_render(env_sky_clouds_vbuffer,'));
   assert.ok(draws.length > 0 && draws.every(line => line.includes('weather_cloud_scale()')), 'color and depth cloud geometry must agree');
 }
-console.log('PASS: all nine production weather modes, bounded overcast appearance, thick cloud pass consistency and appended snow channels');
+console.log('PASS: all weather modes, deterministic wind-dispersed haze, cloud advection, precipitation shear and shader fog integration');
