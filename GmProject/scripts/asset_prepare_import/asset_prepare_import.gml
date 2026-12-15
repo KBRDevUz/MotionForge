@@ -27,33 +27,18 @@ function asset_prepare_import(fn)
 			message_set_caption("MotionForge - Prisma3D")
 			if (string_pos("Prisma3D native format analysis", report) = 1)
 			{
-				var importprompt = report + "\n\nImport an editable scene with supported geometry, hierarchy, animation, skinning, cameras, lights and audio? Source files and a detailed conversion report will be preserved.";
-				if (ext = ".pclip")
-					importprompt += "\n\nThis standalone clip creates editable target folders. It will not automatically bind to an existing model."
-				if (question(importprompt))
+				// Prisma documents open as native editable scenes automatically:
+				// no Yes/No conversion prompt and no second file/folder picker.
+				var scenepath = motionforge_prisma_convert(fn, app.project_tempo, setting_project_folder + "/prisma3d");
+				if (scenepath = "")
+					return ""
+				if (!file_exists_lib(scenepath))
 				{
-					var scenepath = motionforge_prisma_convert(fn, app.project_tempo, setting_project_folder + "/prisma3d");
-					if (scenepath = "")
-						return ""
-					if (!file_exists_lib(scenepath))
-					{
-						show_message(scenepath)
-						return ""
-					}
-					// Continue through the regular asset and history path using the prepared scene
-					fn = scenepath
-					ext = string_lower(filename_ext(fn))
-				}
-				else
-				{
-					if ((ext = ".prisma" || ext = ".zip") && question("Extract the original files and conversion manifest without conversion?"))
-					{
-						var result = motionforge_prisma_extract(fn);
-						if (result != "")
-							show_message(result)
-					}
+					show_message(scenepath)
 					return ""
 				}
+				fn = scenepath
+				ext = string_lower(filename_ext(fn))
 			}
 			else
 			{
