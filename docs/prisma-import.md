@@ -8,7 +8,7 @@ The implementation reads both observed Prisma3D generations. It is a compatibili
 
 1. Use **Import Asset**, or drop the source file into MotionForge.
 2. Review the native-format analysis, then choose scene import.
-3. MotionForge writes a uniquely named `<source-name>-MotionForge-*` bundle beside the original Prisma file, regardless of the process working directory. Keep the bundle and its dependencies together.
+3. MotionForge writes a uniquely named `<source-name>-MotionForge-*` bundle under the configured Projects folder at `Projects/prisma3d/`, regardless of the process working directory. No second output-folder chooser is shown. Keep the bundle and its dependencies together.
 4. The prepared `.miobject` continues through the normal asset insertion and history path. Inspect the resulting hierarchy, scrub the animation, and review `motionforge-conversion-report.json` for approximations or unresolved content.
 
 An archive should contain one `.proj`, or, when no project exists, one `.pobject` or one `.pclip`. Ambiguous bundles are rejected rather than selecting an arbitrary document. For a standalone `.proj` or `.pobject`, keep the original referenced assets and subdirectories next to the document. Dependency resolution remains inside that document's directory. A standalone object does not contain the owning project's complete material table, so unavailable material definitions use reported fallbacks.
