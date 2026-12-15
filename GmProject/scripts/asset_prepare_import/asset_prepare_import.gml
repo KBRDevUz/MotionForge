@@ -64,3 +64,17 @@ function asset_prepare_import(fn)
 	}
 	return fn
 }
+
+// Import a matching shader stage pair and refresh live engine uniform handles.
+function action_toolbar_shader_import()
+{
+	var result = motionforge_shader_import();
+	if (result = "OK")
+	{
+		with (obj_shader)
+			shader_reload_handles()
+		show_message("Shader imported and activated. Its original built-in source remains available after removing the override.")
+	}
+	else if (result != "")
+		show_message(result)
+}
