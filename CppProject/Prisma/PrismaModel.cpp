@@ -119,7 +119,7 @@ namespace MotionForge::Prisma
         struct Builder
         {
             QString projectDir,output,prefix,sourceName;
-            bool scene=false,standaloneClip=false;
+            bool scene=false,standaloneClip=false,bundledSource=false;
             Texture white;
             GeometryDocument document;
             AnimationProject animation;
@@ -334,7 +334,8 @@ namespace MotionForge::Prisma
                 QImage image(1,1,QImage::Format_ARGB32);image.fill(Qt::white);
                 geometryRequire(image.save(QDir(output).filePath(white.name)),"Cannot create base texture");
                 QString selected=input;
-                if(QFileInfo(input).isDir())
+                bundledSource=QFileInfo(input).isDir();
+                if(bundledSource)
                 {
                     QStringList projects,objects,clipFiles;
                     QDirIterator files(input,QDir::Files,QDirIterator::Subdirectories);
@@ -815,6 +816,28 @@ namespace MotionForge::Prisma
                 QString result=modelPath;
                 if(scene)
                 {
+                    // Archive exports sometimes contain audio not linked from a
+                    // PAudioClipTag (including Prisma templates with missing tags).
+                    // Make existing sounds available as resources; never invent playback
+                    // timing or attach a sound to the wrong animation automatically.
+                    if(bundledSource)
+                    {
+                        int unlinkedAudio=0, inspected=0;
+                        QDirIterator media(projectDir,QDir::Files,QDirIterator::Subdirectories);
+                        while(media.hasNext() && inspected++<20000 && unlinkedAudio<256)
+                        {
+                            const QString candidate=media.next();
+                            const QFileInfo info(candidate);
+                            if(!QStringList{"mp3","wav","ogg","flac","aac","m4a","opus","wma"}.contains(info.suffix().toLower())) continue;
+                            const QString canonical=info.canonicalFilePath();
+                            if(canonical.isEmpty() || copied.contains(canonical)) continue;
+                            const QString filename=preserve(canonical,"unlinked_audio");
+                            resourceList.append(QJsonObject{{"id",prefix+"_unlinked_sound_"+QString::number(unlinkedAudio++)},
+                                {"type","sound"},{"filename",filename}});
+                        }
+                        if(unlinkedAudio)
+                            warn("unlinked_audio_preserved",QString::number(unlinkedAudio)+" audio assets were retained in the resource library; Prisma did not provide reliable timeline associations");
+                    }
                     const auto resource=prefix+"_model",modelTemplate=prefix+"_template",root=prefix+"_root";
                     QJsonArray templates;
                     if(triangles>0)
