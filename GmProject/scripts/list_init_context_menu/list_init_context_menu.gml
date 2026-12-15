@@ -251,11 +251,20 @@ function list_init_context_menu(name)
 			{
 				list_item_add(text_get("toolbar/file/import"), undefined, text_control_name(keybinds[e_keybind.IMPORT_ASSET].keybind), null, icons.ASSET_IMPORT, null, action_toolbar_import_asset, true)
 				list_item_add(text_get("toolbar/file/world_import"), undefined, "", null, icons.SCENERY_IMPORT, null, world_import_begin, false)
+				list_item_add("Shader", null, "", null, icons.ASSET_IMPORT, icons.CHEVRON_RIGHT_TINY, null)
+				list_item_last.context_menu_name = "toolbar/file/shader"
 			}
 			
 			break
 		}
 		
+		// Shader import submenu
+		case "toolbar/file/shader":
+		{
+			list_item_add("Import shader (.vsh + .fsh)", null, "", null, icons.ASSET_IMPORT, null, action_toolbar_shader_import)
+			break
+		}
+
 		// Edit menu
 		case "toolbar/edit":
 		{
