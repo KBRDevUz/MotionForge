@@ -26,6 +26,7 @@
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QNetworkInterface>
+#include <QProcess>
 #include <QScreen>
 #include <QSslConfiguration>
 #include <QStyle>
@@ -51,6 +52,21 @@ int main(int argc, char* argv[])
 
 	CppProject::AppHandler* app = new CppProject::AppHandler(argc, argv);
 	int result = app->Run();
+	const bool restart = app->restartRequested;
+	const QString originalError = app->fatalError;
+	if (restart)
+	{
+		// Run has joined the workers and finished pending cache writes
+		QProcess process;
+		process.setProgram(QCoreApplication::applicationFilePath());
+		process.setArguments(QStringList{});
+		process.setWorkingDirectory(QCoreApplication::applicationDirPath());
+		if (!process.startDetached())
+		{
+			CppProject::ErrorDialog::ShowRestartFailure(process.errorString(), originalError);
+			result = 1;
+		}
+	}
 	delete app;
 	return result;
 }
@@ -146,6 +162,7 @@ namespace CppProject
 			gmlGlobal::working_directory = QDir::currentPath() + "/";
 			gmlGlobal::debug_mode = true;
 		#endif
+			diagnosticLogPath = log_file_get().QStr();
 
 			// Set paths
 			QDir().mkpath(user_directory_get());
@@ -279,30 +296,32 @@ namespace CppProject
 		}
 		catch (const QString& ex)
 		{
-			if (headless)
-				DEBUG("[FATAL ERROR] " + ex);
-			else
-				new ErrorDialog(ex);
-			
-			qApp->exit(1);
+			HandleFatalError(ex);
 		}
 	}
 
 	AppHandler::~AppHandler()
 	{
 		StringType::qThreadActive = false;
+		handler = nullptr;
 	}
 
 	int AppHandler::Run()
 	{
-		int result = qApp->exec();
+		// An exit request made before exec() would otherwise be lost
+		int result = 1;
+		if (!fatalExit && qApp)
+		{
+			eventLoopRunning = true;
+			result = qApp->exec();
+			eventLoopRunning = false;
+		}
+		stepTimer.stop();
 
 	#if OS_WINDOWS
 		if (!result)
 			GpuProfiler::Get().Finish();
 	#endif
-
-		PackCacheFinishWrites();
 
 		// Wait for all threads to finish
 		for (QThread* thread : threads)
@@ -312,8 +331,36 @@ namespace CppProject
 		}
 
 		threads.clear();
+		PackCacheFinishWrites();
 
 		return result;
+	}
+
+	void AppHandler::HandleFatalError(const QString& error)
+	{
+		fatalExit = true;
+		fatalError = error;
+		blocked = true;
+		stepTimer.stop();
+		std::cerr << "[FATAL ERROR] " << error.toStdString() << std::endl;
+
+		// A native modal loop must not redraw the failed scene in the background
+		for (AppWindow* win : windows)
+		{
+			win->setUpdatesEnabled(false);
+			if (win->glWidget)
+				win->glWidget->widgetRender = false;
+		}
+
+		// Argument parsing can fail before QApplication exists
+		if (qApp && !headless)
+		{
+			ErrorDialog dialog(error, diagnosticLogPath, mainWindow);
+			dialog.exec();
+			restartRequested = dialog.RestartRequested();
+		}
+		if (qApp && eventLoopRunning)
+			qApp->exit(1);
 	}
 
 	void AppHandler::LoadAssets()
@@ -429,6 +476,8 @@ namespace CppProject
 	void AppHandler::timerEvent(QTimerEvent* event)
 	{
 		stepTimer.stop();
+		if (fatalExit)
+			return;
 
 	#if OS_WINDOWS
 		GpuProfiler::Get().Collect();
@@ -548,21 +597,8 @@ namespace CppProject
 			}
 			catch (const QString& ex)
 			{
-				if (headless)
-				{
-					DEBUG("[FATAL ERROR] " + ex);
-
-					GFX->shader->EndUse();
-					GFX->surface->EndUse();
-					
-					qApp->exit(1);
-					
-					return;
-				}
-				else
-					new ErrorDialog(ex);
-
-				qApp->exit(1);
+				HandleFatalError(ex);
+				return;
 			}
 
 			GFX->SubmitBatch();
@@ -840,6 +876,8 @@ namespace CppProject
 
 	void AppHandler::HttpProgress(const HttpRequest& request, IntType received, IntType total)
 	{
+		if (fatalExit)
+			return;
 		GFX->StartOffScreenRender();
 		
 		Map& asyncMap = DsMap(gmlGlobal::async_load);
@@ -853,6 +891,8 @@ namespace CppProject
 
 	void AppHandler::HttpResponse(const HttpRequest& request)
 	{
+		if (fatalExit)
+			return;
 		GFX->StartOffScreenRender();
 		
 		Map& asyncMap = DsMap(gmlGlobal::async_load);

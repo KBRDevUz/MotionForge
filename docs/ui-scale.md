@@ -18,6 +18,8 @@ Scale and reset controls appear at the top of Appearance, including on displays 
 
 Scaling applies to MotionForge's custom editor interface and its detached editor windows. MotionForge's update and recovery dialogs follow the current theme and interface scale; native operating system file pickers, window borders and title bars follow the operating system's settings. Scene transforms, model dimensions and the project's image/video export resolution are unchanged. The editor viewport changes size along with the surrounding interface; its interactive preview may therefore use a different resolution.
 
+The fatal-error dialog uses MotionForge's default native palette and font sizes. It deliberately avoids reading the generated editor's theme or scale after a failure, when that state may be incomplete. Its selectable details, log and Recovery-folder actions remain available without drawing the failed scene. See [recovery](recovery.md) for the restart behavior and snapshot limits.
+
 The custom interface renders into a logical framebuffer and is presented across the window's physical bounds. Pointer hit testing and cursor warping use the same conversion, including fractional scales and odd window dimensions. DirectX and OpenGL use the same logical sizing policy. Headless scene rendering remains independent of UI scale.
 
 ## Fullscreen and loading
@@ -37,6 +39,9 @@ g++ -std=c++17 -Wall -Wextra -pedantic tools/ui/test_interface_scale.cpp -o /tmp
 /tmp/motionforge-ui-scale-test
 node tools/ui/test_interface_scale.js
 node tools/ui/test_loading.js
+python3 tools/ui/test_error_flow.py
 ```
 
 These tests cover DPI choices, fitting after resize, framebuffer/pointer coordinate round trips, control hit tests and GML preference behavior. They do not replace a Windows GUI smoke test of both DirectX and OpenGL: check 75%, 100%, 125%, 150%, 200% and Auto; resize the window; click and drag controls near every edge; inspect detached windows; restart; and verify an export keeps its chosen resolution.
+
+The error-flow test additionally requires the Qt 5 Widgets development package and `pkg-config`. It exercises the real native error dialog and extracted production shutdown/restart functions with controlled operating-system launch boundaries; it does not start a second Windows editor process or diagnose an importer failure.

@@ -1,6 +1,6 @@
 # Windows installation and file opening
 
-MotionForge has two Windows x64 distribution paths: the portable ZIP and a separate `MotionForge-<version>-windows-x64-Setup.exe`. The installer packages the same verified application payload. It does not replace the ZIP used by the existing updater.
+The Windows x64 packaging workflow supports a portable ZIP and a separate `MotionForge-<version>-windows-x64-Setup.exe`. The installer packages the same verified application payload. It does not replace the ZIP used by the existing updater. The installer fixture has passed on Windows; the full editor build and packaging with the complete application payload remain pending for this development update.
 
 ## Installing a version
 
@@ -21,6 +21,12 @@ These options add MotionForge to **Open with** and register its capabilities for
 Each installed version has its own registration identifier. Uninstalling one version removes its own entries, without deleting another application's entries or another MotionForge version's handler.
 
 The shell command is `"<installation>\MotionForge.exe" --open "%1"`. The application reads Qt's parsed Unicode argument list, accepts one supported existing file, and waits for editor initialization before routing it through the normal project-open or asset-import workflow. Project formats open as projects; model/object/clip formats use the asset importer. An explicit shell file launch skips the automatic recovery chooser; manual recovery remains available in Settings. File association support does not expand the importers' format or feature compatibility.
+
+## Errors after opening a file
+
+A caught application error can show the native MotionForge error dialog with the original details, **Copy details**, **View log**, **Recovery folder**, **Report an issue**, **Restart** and **Close MotionForge**. The log and recovery actions open local locations. The GitHub issues page opens only after **Report an issue** is clicked; logs and reports are not submitted automatically.
+
+Restart waits for tracked workers and pending cache writes to finish, then starts the same executable with no arguments. A previous shell `--open` request is therefore not carried into the restarted process. Completed recovery snapshots are retained; the fatal-error path does not save the failed scene or mark its session clean. Changes after the latest successful snapshot can be lost. See [project recovery](recovery.md) for the restore workflow, error-handler limits and validation scope. The reported Prisma3D `VarType` failure remains unresolved.
 
 ## Uninstalling
 
@@ -54,5 +60,11 @@ The build compiles the uninstall launcher, tests a small isolated fixture instal
 `installer-verification.json` records the result and installer checksum. `SHA256SUMS.txt` includes both installer files and the existing portable artifacts. These are packaging and installation tests; GPU rendering, live import behavior and desktop interaction are separate validation tasks.
 
 The installer definition is `tools/release/motionforge-installer.iss`. Static checks are available through `python tools/release/test_installer_contract.py`; the QtCore command-line parser test is `tools/release/test_open_request.cpp`.
+
+### Verified Windows fixture
+
+On 15 December 2026, the fixture at commit [`314a51d1461b71557bb419a644266d1cd8235b84`](https://github.com/KBRDevUz/MotionForge/commit/314a51d1461b71557bb419a644266d1cd8235b84) passed in [run 49515760123, job 152441864660](https://github.com/KBRDevUz/MotionForge/actions/runs/49515760123/job/152441864660) on `windows-2022` using **Inno Setup 6.7.1**. Actual helper and Setup compilation, installation and uninstall succeeded. The test verified **8 payload files**, **10 optional file extensions** and **8 retained user-data sentinels**, including a modified bundled Data file and external recovery data. It also verified refusal of an occupied destination and preservation of existing file defaults. The [fixture evidence artifact](https://github.com/KBRDevUz/MotionForge/actions/runs/49515760123/artifacts/16865359856) contains the report and logs, subject to GitHub's artifact retention.
+
+This was the `-FixtureOnly` path: a small test payload used the compiled helper in place of the editor executable and did not run MotionForge. The full Windows editor build and installer verification against the complete application payload remain pending. This result does not establish live import, rendering or desktop restart behavior.
 
 Inno Setup is developed by Jordan Russell and Martijn Laan. MotionForge uses its compiler and generated uninstaller without changing their existing notices. See the [Inno Setup project and license](https://github.com/jrsoftware/issrc/blob/main/license.txt), [per-user installation documentation](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm), [file preservation flags](https://jrsoftware.org/ishelp/topic_filessection.htm), [Microsoft's Open with registration guidance](https://learn.microsoft.com/en-us/windows/win32/shell/how-to-include-an-application-on-the-open-with-dialog-box), and the [Windows runner software inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md). Existing MotionForge and dependency licensing requirements remain unchanged.
