@@ -2,7 +2,9 @@
 
 function render_weather()
 {
-	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather = "overcast" || env_weather_intensity <= 0)
+	// Fog and mist only affect atmosphere and sky, never spawn snow/rain geometry.
+	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather = "overcast" ||
+		env_weather = "fog" || env_weather = "mist" || env_weather_intensity <= 0)
 		return 0
 
 	// Weather does not contribute to picking or shadow-map caches
