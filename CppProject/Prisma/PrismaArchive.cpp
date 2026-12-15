@@ -295,6 +295,7 @@ namespace MotionForge::Prisma
     }
     QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps)
     {
+        (void)parent; // Legacy API parameter; output now follows the original file.
         try
         {
             validateTargetFps(targetFps);
@@ -339,6 +340,7 @@ namespace MotionForge::Prisma
     }
     QString convertFile(const QString& filename,const QString& parent,double targetFps)
     {
+        (void)parent; // Legacy API parameter; output now follows the original file.
         if(!documentType(ext(filename))) return extractFile(filename,parent,true,targetFps);
         try
         {
