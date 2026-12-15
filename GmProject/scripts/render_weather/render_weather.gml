@@ -53,11 +53,13 @@ function render_weather()
 		for (var gz = cz - 1; gz <= cz + 1; gz++)
 		for (var i = 0; i < count; i++)
 		{
-			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash, settled;
+			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash, settled, fallSpeed;
 			seed = gx * 104729 + gy * 130363 + gz * 155921 + i * 193939 + env_weather_seed * 8191
+			// Individual snowflakes fall at different speeds; rainfall retains its defined rate.
+			fallSpeed = (!rain && !hail) ? speed * (0.65 + weather_hash(seed + 229) * 0.7) : speed
 			px = weather_hash(seed + 47) + windtime * windx / cell
 			py = weather_hash(seed + 79) + windtime * windy / cell
-			pz = weather_hash(seed + 127) - seconds * speed / cell
+			pz = weather_hash(seed + 127) - seconds * fallSpeed / cell
 			if (!rain && !hail)
 			{
 				px += sin(seconds * 1.4 + seed * 0.001) * 0.025
@@ -74,11 +76,11 @@ function render_weather()
 			if (env_ground_show && gz = groundcell)
 			{
 				var falltime, impacttime, age, q;
-				falltime = cell / speed
+				falltime = cell / fallSpeed
 				impacttime = hail ? 0.28 : (rain ? 0.08 : 3)
 				age = weather_impact_age(seconds, seed, falltime, impacttime)
 				if (age < falltime)
-					zz = ground + (falltime - age) * speed + (hail ? block_size * 0.03 * weight : 0)
+					zz = ground + (falltime - age) * fallSpeed + (hail ? block_size * 0.03 * weight : 0)
 				else
 				{
 					q = clamp((age - falltime) / impacttime, 0, 1)
@@ -224,7 +226,9 @@ function weather_add_hail(xx, yy, zz, radius)
 
 function weather_add_settled_snow(xx, yy, zz, age, weight)
 {
-	var radius = block_size * 0.06 * max(0.01, 1 - age) * weight;
+	// Deposited flakes stay visible during the impact cycle instead of shrinking away.
+	// Long-term accumulation is controlled by the authored ground snow-cover rate.
+	var radius = block_size * 0.06 * weight;
 	vbuffer_add_triangle_real(xx-radius, yy-radius, zz, xx+radius, yy-radius, zz, xx+radius, yy+radius, zz, 0,0, 1,0, 1,1)
 	vbuffer_add_triangle_real(xx-radius, yy-radius, zz, xx+radius, yy+radius, zz, xx-radius, yy+radius, zz, 0,0, 1,1, 0,1)
 }
