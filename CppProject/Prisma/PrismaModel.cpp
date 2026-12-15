@@ -29,9 +29,18 @@ namespace MotionForge::Prisma
         std::string idValue(const QJsonValue& value)
         {
             if(value.isString()) return value.toString().toStdString();
-            if(value.isDouble() && std::isfinite(value.toDouble()))
-                return QString::number(value.toDouble(),'f',0).toStdString();
+            if(value.isDouble())
+            {
+                const double id=value.toDouble();
+                geometryRequire(std::isfinite(id) && std::floor(id)==id && std::abs(id)<=9007199254740991.,
+                    "Numeric resource ID must be a safe JSON integer; use a string ID");
+                return QString::number(id,'f',0).toStdString();
+            }
             return {};
+        }
+        std::string animationProperty(const AnimationChannel& channel)
+        {
+            return channel.component=="light" && channel.property=="Range"?"range":channel.property;
         }
         QJsonObject jsonObject(const std::string& raw)
         {
@@ -104,7 +113,9 @@ namespace MotionForge::Prisma
         {
             const AnimationChannel* channel=nullptr;
             const ClipPlacement* placement=nullptr;
+            mutable bool consumed=false;
         };
+        using AnimationTarget=std::pair<bool,std::string>; // Material IDs and node IDs are separate source namespaces
         struct Builder
         {
             QString projectDir,output,prefix,sourceName;
@@ -121,8 +132,8 @@ namespace MotionForge::Prisma
             std::map<std::string,QString> partNames,timelineIds;
             std::map<std::string,std::vector<MeshPart>> geometry;
             std::map<std::string,Material> materials;
-            std::map<std::string,std::vector<Binding>> bindings;
-            std::set<std::string> animatedTargets;
+            std::map<AnimationTarget,std::vector<Binding>> bindings;
+            std::set<AnimationTarget> animatedTargets;
             std::map<std::string,std::string> materialShaders;
             QHash<QString,Texture> textures;
             QHash<QString,QString> copied;
@@ -132,6 +143,7 @@ namespace MotionForge::Prisma
             int lastFrame=0;
             std::size_t triangles=0,skinned=0,skinApplied=0,missing=0,hidden=0,primitiveCount=0;
             std::size_t rejectedFaces=0,degenerateFaces=0,nonPlanarFaces=0,keyframes=0,sourceKeys=0,importedChannels=0,unsupportedChannels=0;
+            std::size_t sourceChannels=0,emptyChannels=0;
             std::size_t cameras=0,lights=0,audio=0;
             void warn(const QString& code,const QString& detail)
             {
@@ -140,6 +152,26 @@ namespace MotionForge::Prisma
                 geometryRequire(warnings.size()<20000,"Too many import diagnostics");
                 warningSet.insert(key);
                 warnings.append(QJsonObject{{"code",code},{"detail",detail}});
+            }
+            double nativeLimit(double value,double minimum,double maximum,const std::string& target,const QString& field)
+            {
+                if(value<minimum || value>maximum)
+                    warn("clamped_native_value",text(target)+" / "+field+": native range is "+QString::number(minimum)+" to "+QString::number(maximum));
+                return std::clamp(value,minimum,maximum);
+            }
+            void includeDuration(double seconds,double tolerance=0)
+            {
+                geometryRequire(std::isfinite(seconds) && std::isfinite(tolerance) && seconds>=0 && tolerance>=0,"Invalid animation endpoint");
+                duration=std::max(duration,seconds);
+                // Honor every endpoint separately: a shorter exact time can exceed a float32 endpoint's lower bound
+                double frames=std::max(0.,seconds-tolerance)*fps;
+                geometryRequire(std::isfinite(frames),"Invalid destination animation duration");
+                const double nearest=std::round(frames);
+                const double arithmetic=8*std::numeric_limits<double>::epsilon()*std::max(1.,std::abs(frames));
+                if(std::abs(frames-nearest)<=arithmetic) frames=nearest;
+                const double end=std::ceil(frames);
+                geometryRequire(end<=MaxFrames,"Animation exceeds 36000 destination frames");
+                lastFrame=std::max(lastFrame,static_cast<int>(end));
             }
             QString resolve(const std::string& relative)
             {
@@ -295,6 +327,7 @@ namespace MotionForge::Prisma
                     clips.emplace(id,std::move(clip));
                     animation.modern=true;
                     ClipPlacement placement;placement.clip=id;placement.duration=clips.at(id).duration;
+                    placement.durationTolerance=clips.at(id).durationTolerance;
                     animation.placements.push_back(placement);
                     for(const auto& channel:clips.at(id).channels)
                     {
@@ -355,8 +388,8 @@ namespace MotionForge::Prisma
                 for(const auto& placed:selectedClips)
                 {
                     sourceKeys+=placed.clip->keyCount;
-                    duration=std::max(duration,placed.placement?placed.placement->duration:placed.clip->duration);
-                    duration=std::max(duration,placed.clip->duration);
+                    if(placed.placement) includeDuration(placed.placement->duration,placed.placement->durationTolerance);
+                    includeDuration(placed.clip->duration,placed.clip->durationTolerance);
                     for(const auto& warning:placed.clip->warnings) warn("animation_curve",text(warning));
                     sourceClips.append(QJsonObject{{"id",text(placed.clip->id)},{"name",text(placed.clip->name)},
                         {"channels",static_cast<double>(placed.clip->channels.size())},{"keys",static_cast<double>(placed.clip->keyCount)},
@@ -364,30 +397,53 @@ namespace MotionForge::Prisma
                         {"pathPointsRaw",placed.placement?text(placed.placement->pathPointsJson):QString()}});
                     for(const auto& channel:placed.clip->channels)
                     {
-                        if(channel.target.empty()) {++unsupportedChannels;continue;}
+                        ++sourceChannels;
+                        const bool keyless=std::none_of(channel.curves.begin(),channel.curves.end(),[](const auto& curve){return !curve.keys.empty();});
+                        if(keyless) {++emptyChannels;continue;}
                         for(const auto& curve:channel.curves)
-                            for(const auto& key:curve.keys) if(key.time>=0) duration=std::max(duration,key.time);
-                        const bool node=nodes.count(channel.target)>0,material=document.materials.count(channel.target)>0;
-                        const bool supported=(node && channel.component=="transform" &&
-                            (channel.property=="localPosition" || channel.property=="localEulerAnglesHint" || channel.property=="localScale")) ||
-                            (node && nodes.at(channel.target).componentProperties.count("PCamera") && channel.component=="camera" && channel.property=="fieldOfView") ||
-                            (node && nodes.at(channel.target).componentProperties.count("PLight") && channel.component=="light" && (channel.property=="color" || channel.property=="intensity" || channel.property=="Range" || channel.property=="range" || channel.property=="Angle")) ||
-                            (material && (channel.property=="alpha" || channel.property=="color" || channel.property=="glossiness" || channel.property=="roughness" || channel.property=="metallic"));
-                        if(supported)
+                            for(const auto& key:curve.keys) if(key.time>=0) includeDuration(key.time,key.timeTolerance);
+                        if(channel.target.empty()) {++unsupportedChannels;continue;}
+                        const bool materialTrack=channel.materialTarget || (animation.modern && channel.component=="default");
+                        const bool node=!materialTrack && nodes.count(channel.target)>0;
+                        const bool material=materialTrack && document.materials.count(channel.target)>0;
+                        const auto name=animationProperty(channel);
+                        std::size_t components=0;
+                        if(node && channel.component=="transform" &&
+                           (name=="localPosition" || name=="localEulerAnglesHint" || name=="localScale")) components=3;
+                        else if(node && nodes.at(channel.target).componentProperties.count("PCamera") && channel.component=="camera" && name=="fieldOfView") components=1;
+                        else if(node && nodes.at(channel.target).componentProperties.count("PLight") && channel.component=="light")
                         {
-                            auto& target=bindings[channel.target];
+                            const auto type=property(nodes.at(channel.target).componentProperties.at("PLight"),"lightType");
+                            if(name=="color") components=3;
+                            else if(name=="intensity" || (name=="range" && type!="Directional") || (name=="Angle" && type=="Spot")) components=1;
+                        }
+                        else if(material && channel.component=="default")
+                        {
+                            if(name=="color") components=4;
+                            else if(name=="alpha" || name=="glossiness" || name=="roughness" || name=="metallic") components=1;
+                        }
+                        bool hasKeys=false,extraKeys=false;
+                        for(std::size_t i=0;i<channel.curves.size();++i)
+                            if(!channel.curves[i].keys.empty())
+                            {
+                                if(i<components) hasKeys=true;
+                                else extraKeys=true;
+                            }
+                        if(hasKeys)
+                        {
+                            const AnimationTarget key{materialTrack,channel.target};
+                            auto& target=bindings[key];
                             for(const auto& previous:target)
-                                if(previous.channel->component==channel.component && previous.channel->property==channel.property)
+                                if(previous.channel->component==channel.component && animationProperty(*previous.channel)==name)
                                     warn("overlapping_animation",text(channel.target+"/"+channel.component+"."+channel.property)+": last placed channel wins; clip blending is not applied");
                             target.push_back({&channel,placed.placement});
-                            animatedTargets.insert(channel.target);++importedChannels;
+                            animatedTargets.insert(key);++importedChannels;
+                            if(extraKeys) warn("unmapped_animation_components",text(channel.rawPath)+": additional scalar curves are retained in source only");
                         }
                         else {++unsupportedChannels;warn("unmapped_animation",text(channel.rawPath.empty()?channel.target+"/"+channel.component+"."+channel.property:channel.rawPath));}
                     }
                 }
-                if(animation.endFrame>=0) duration=std::max(duration,animation.endFrame/animation.fps);
-                geometryRequire(std::isfinite(duration) && duration*fps<=MaxFrames,"Animation exceeds 36000 destination frames");
-                lastFrame=std::max(0,static_cast<int>(std::ceil(duration*fps-0.0001)));
+                if(animation.endFrame>=0) includeDuration(animation.endFrame/animation.fps,animation.endFrameTolerance/animation.fps);
                 std::size_t ordinal=0;
                 for(const auto& entry:nodes)
                 {
@@ -430,23 +486,27 @@ namespace MotionForge::Prisma
                 if(degenerateFaces) warn("degenerate_polygons",QString::number(degenerateFaces)+" zero-area polygons were skipped");
                 if(nonPlanarFaces) warn("nonplanar_polygons",QString::number(nonPlanarFaces)+" polygons were projected for triangulation");
             }
-            std::vector<double> sample(const std::string& id,const std::string& component,const std::string& name,double seconds,std::vector<double> fallback) const
+            std::vector<double> sample(const std::string& id,const std::string& component,const std::string& name,double seconds,std::vector<double> fallback,bool material=false) const
             {
-                const auto found=bindings.find(id);
+                const auto found=bindings.find({material,id});
                 if(found==bindings.end()) return fallback;
                 for(const auto& binding:found->second)
                 {
                     const auto& channel=*binding.channel;
-                    if(channel.property!=name || (!component.empty() && channel.component!=component)) continue;
+                    if(animationProperty(channel)!=name || channel.component!=component) continue;
                     for(std::size_t i=0;i<std::min(fallback.size(),channel.curves.size());++i)
-                        if(!channel.curves[i].keys.empty()) fallback[i]=evaluateCurve(channel.curves[i],seconds);
+                        if(!channel.curves[i].keys.empty())
+                        {
+                            fallback[i]=evaluateCurve(channel.curves[i],seconds);
+                            binding.consumed=true;
+                        }
                 }
                 for(double value:fallback) geometryRequire(std::isfinite(value) && std::abs(value)<=1000000000.,"Animation produced invalid values");
                 return fallback;
             }
-            double scalar(const std::string& id,const std::string& component,const std::string& name,double time,double fallback) const
+            double scalar(const std::string& id,const std::string& component,const std::string& name,double time,double fallback,bool material=false) const
             {
-                return sample(id,component,name,time,{fallback})[0];
+                return sample(id,component,name,time,{fallback},material)[0];
             }
             QJsonObject nodeValues(const SceneNode& node,double time) const
             {
@@ -461,21 +521,21 @@ namespace MotionForge::Prisma
             }
             QJsonObject materialValues(const Material& material,double time) const
             {
-                const auto color=sample(material.id,"","color",time,{material.color[0],material.color[1],material.color[2],material.color[3]});
+                const auto color=sample(material.id,"default","color",time,{material.color[0],material.color[1],material.color[2],material.color[3]},true);
                 const auto channel=[&](unsigned i){return std::clamp(color[i],0.,1.);};
                 const auto rgb=QColor::fromRgbF(channel(0),channel(1),channel(2)).name();
-                const double alpha=std::clamp(scalar(material.id,"","alpha",time,material.alpha),0.,1.)*channel(3);
-                const double roughness=scalar(material.id,"","roughness",time,1-scalar(material.id,"","glossiness",time,1-material.roughness));
+                const double alpha=std::clamp(scalar(material.id,"default","alpha",time,material.alpha,true),0.,1.)*channel(3);
+                const double roughness=scalar(material.id,"default","roughness",time,1-scalar(material.id,"default","glossiness",time,1-material.roughness,true),true);
                 return {{"RGB_MUL",rgb},{"ALPHA",alpha},{"ROUGHNESS",std::clamp(roughness,0.,1.)},
-                    {"METALLIC",std::clamp(scalar(material.id,"","metallic",time,material.metallic),0.,1.)},{"EMISSIVE",material.emissive}};
+                    {"METALLIC",std::clamp(scalar(material.id,"default","metallic",time,material.metallic,true),0.,1.)},{"EMISSIVE",material.emissive}};
             }
-            void appendTimeline(QJsonObject object,const std::string& target,const std::function<QJsonObject(double)>& values)
+            void appendTimeline(QJsonObject object,const std::string& target,const std::function<QJsonObject(double)>& values,bool material=false)
             {
                 object.insert("scale_resize",false);object.insert("scale_local",true);
                 object.insert("rot_point_custom",true);object.insert("rot_point",QJsonArray{0,0,0});
                 object.insert("default_values",values(0));
                 QJsonObject frames;
-                if(animatedTargets.count(target) && lastFrame>0)
+                if(animatedTargets.count({material,target}) && lastFrame>0)
                 {
                     geometryRequire(keyframes+static_cast<std::size_t>(lastFrame)+1<=MaxKeys,"Destination keyframe budget exceeded");
                     QJsonObject previous=values(0),current=previous;
@@ -642,7 +702,7 @@ namespace MotionForge::Prisma
                         QJsonObject child{{"id",id},{"name",text(node.name)+" / material"},{"type","model_part"},{"parent",timelineIds.at(node.id)},
                             {"temp",modelTemplate},{"has_temp",true},{"part_of",root},{"model_part_name",bucket.name},
                             {"backfaces",bucket.material.backfaces},{"texture_blur",bucket.material.filtering},{"alpha_mode",0}};
-                        appendTimeline(child,bucket.material.id,[&](double t){return materialValues(bucket.material,t);});
+                        appendTimeline(child,bucket.material.id,[&](double t){return materialValues(bucket.material,t);},true);
                     }
                     const auto camera=node.componentProperties.find("PCamera");
                     if(camera!=node.componentProperties.end())
@@ -651,11 +711,11 @@ namespace MotionForge::Prisma
                         const auto& p=camera->second;
                         const bool orthographic=truth(property(p,"orthographic"));
                         if(orthographic) warn("orthographic_camera","Orthographic source metadata retained; projection support is required in the editor");
-                        QJsonObject child{{"id",prefix+"_camera_"+text(node.id)},{"name",text(node.name)+" / camera"},{"type","camera"},
+                        QJsonObject child{{"id",timelineIds.at(node.id)+"_camera"},{"name",text(node.name)+" / camera"},{"type","camera"},
                             {"parent",timelineIds.at(node.id)},{"has_temp",false},
                             {"prisma_camera",QJsonObject{{"orthographic",orthographic},{"orthographicSize",number(p,"orthographicSize",5)},
                                 {"backgroundRaw",text(property(p,"background"))}}}};
-                        appendTimeline(child,node.id,[&](double t){return QJsonObject{{"CAM_FOV",std::clamp(scalar(node.id,"camera","fieldOfView",t,number(p,"fieldOfView",60)),1.,179.)},
+                        appendTimeline(child,node.id,[&](double t){return QJsonObject{{"CAM_FOV",nativeLimit(scalar(node.id,"camera","fieldOfView",t,number(p,"fieldOfView",60)),1.,170.,node.id,"fieldOfView")},
                             {"CAM_SIZE_USE_PROJECT",false},{"CAM_WIDTH",number(document.projectSettings,"width",1280)},
                             {"CAM_HEIGHT",number(document.projectSettings,"height",720)}};});
                     }
@@ -667,15 +727,22 @@ namespace MotionForge::Prisma
                         const bool spot=type=="Spot";
                         const bool directional=type=="Directional";
                         if(directional) warn("directional_light_approximation",text(node.id)+": imported as an editable broad-range point light; directional illumination differs");
+                        else if(!type.empty() && type!="Point" && !spot)
+                            warn("unsupported_light_type",text(node.id)+": "+text(type)+" retained in source; editable point-light fallback is used");
+                        if(spot) warn("spot_angle_interpretation",text(node.id)+": source Angle is interpreted as full cone FOV; compare with Prisma3D spotlight rendering");
+                        if(!property(p,"Shadow").empty())
+                            warn("light_shadow_control_preserved",text(node.id)+": source Shadow control is preserved; native shadow equivalence is not established");
                         const auto color=jsonObject(property(p,"color"));
-                        QJsonObject child{{"id",prefix+"_light_"+text(node.id)},{"name",text(node.name)+" / light"},{"type",spot?"spot_light":"point_light"},
+                        QJsonObject child{{"id",timelineIds.at(node.id)+"_light"},{"name",text(node.name)+" / light"},{"type",spot?"spot_light":"point_light"},
                             {"parent",timelineIds.at(node.id)},{"has_temp",false},{"prisma_light_type",text(type)}};
                         appendTimeline(child,node.id,[&](double t){
                             const auto c=sample(node.id,"light","color",t,{color.value("r").toDouble(1),color.value("g").toDouble(1),color.value("b").toDouble(1)});
-                            return QJsonObject{{"LIGHT_COLOR",QColor::fromRgbF(std::clamp(c[0],0.,1.),std::clamp(c[1],0.,1.),std::clamp(c[2],0.,1.)).name()},
+                            QJsonObject values{{"LIGHT_COLOR",QColor::fromRgbF(std::clamp(c[0],0.,1.),std::clamp(c[1],0.,1.),std::clamp(c[2],0.,1.)).name()},
                                 {"LIGHT_STRENGTH",std::max(0.,scalar(node.id,"light","intensity",t,number(p,"intensity",1)))},
-                                {"LIGHT_RANGE",directional?160000.:std::max(0.01,scalar(node.id,"light","range",t,scalar(node.id,"light","Range",t,number(p,"range",number(p,"Range",10)))))*16},
-                                {"LIGHT_SPOT_RADIUS",std::clamp(scalar(node.id,"light","Angle",t,number(p,"Angle",30))/2,0.,89.)}};
+                                {"LIGHT_RANGE",directional?160000.:std::max(0.01,scalar(node.id,"light","range",t,number(p,"range",number(p,"Range",10))))*16}};
+                            // Despite its name, the native spotlight radius is the full projection FOV
+                            if(spot) values.insert("LIGHT_SPOT_RADIUS",nativeLimit(scalar(node.id,"light","Angle",t,number(p,"Angle",30)),1.,150.,node.id,"Angle"));
+                            return values;
                         });
                     }
                 }
@@ -721,12 +788,27 @@ namespace MotionForge::Prisma
                             {"model_tex",QJsonValue::Null},{"model_tex_material",QJsonValue::Null},{"model_tex_normal",QJsonValue::Null}});
                     }
                     buildTimelines(root,modelTemplate,triangles>0);
+                    for(const auto& target:bindings)
+                        for(const auto& binding:target.second)
+                            if(!binding.consumed)
+                            {
+                                --importedChannels;++unsupportedChannels;
+                                warn("unmapped_animation_target",text(binding.channel->rawPath)+": no converted native timeline uses this target");
+                            }
                     QJsonObject rootTimeline{{"id",root},{"name","Prisma3D / "+sourceName},{"type",triangles>0?"model":"folder"},
                         {"has_temp",triangles>0},{"default_values",QJsonObject{}},{"scale_resize",false},{"scale_local",true},
                         {"rot_point_custom",true},{"rot_point",QJsonArray{0,0,0}},{"animated",lastFrame>0},
                         {"keyframes",lastFrame>0?QJsonObject{{"0",QJsonObject{}},{QString::number(lastFrame),QJsonObject{}}}:QJsonObject{}}};
                     if(triangles>0) {rootTimeline.insert("temp",modelTemplate);rootTimeline.insert("parts",partIds);}
                     timelineList.prepend(rootTimeline);
+                    QSet<QString> outputIds;
+                    for(const auto& list:{resourceList,templates,timelineList})
+                        for(const auto& entry:list)
+                        {
+                            const auto id=entry.toObject().value("id").toString();
+                            geometryRequire(!id.isEmpty() && !outputIds.contains(id),"Duplicate or missing converted object ID");
+                            outputIds.insert(id);
+                        }
                     result=QDir(output).filePath(prefix+".miobject");
                     writeJson(result,QJsonObject{{"format",36},{"created_with","MotionForge Prisma3D importer"},{"resources",resourceList},
                         {"templates",templates},{"timelines",timelineList},
@@ -744,6 +826,7 @@ namespace MotionForge::Prisma
                     {"missingAssets",static_cast<double>(missing)},{"proceduralPlanes",static_cast<double>(primitiveCount)},
                     {"rejectedFaces",static_cast<double>(rejectedFaces)},{"degenerateFaces",static_cast<double>(degenerateFaces)},
                     {"sourceKeys",static_cast<double>(sourceKeys)},{"destinationKeyframes",static_cast<double>(keyframes)},
+                    {"sourceAnimationChannels",static_cast<double>(sourceChannels)},{"emptyAnimationChannels",static_cast<double>(emptyChannels)},
                     {"mappedAnimationChannels",static_cast<double>(importedChannels)},{"unmappedAnimationChannels",static_cast<double>(unsupportedChannels)},
                     {"cameras",static_cast<double>(cameras)},{"lights",static_cast<double>(lights)},{"audioTracks",static_cast<double>(audio)},
                     {"sourceFps",animation.fps},{"destinationFps",fps},{"durationSeconds",duration},{"destinationEndFrame",lastFrame},

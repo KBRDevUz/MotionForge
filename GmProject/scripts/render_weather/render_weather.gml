@@ -3,7 +3,8 @@
 
 function render_weather()
 {
-	if (!render_weather_enabled || !render_background || render_pass != e_render_pass.COMBINED ||
+	// Keep scene geometry consistent in combined, individual and all-pass outputs
+	if (!render_weather_enabled || !render_background ||
 		(env_weather != "rain" && env_weather != "snow"))
 		return 0
 
@@ -72,7 +73,7 @@ function render_weather()
 		render_weather_key = key
 	}
 
-	// Reset timeline state and bind the engine's untextured material.
+	// Reset timeline state and bind the engine's untextured material
 	render_world_tl_reset()
 	render_set_culling(false)
 	shader_texture_surface = false
@@ -85,6 +86,10 @@ function render_weather()
 		render_set_material_textures_none()
 		render_set_uniform(e_uniform.ROUGHNESS, 1)
 		render_set_uniform(e_uniform.SSAO, 0)
+		// Timeline reset clears glow caches but leaves the auxiliary shader uniforms
+		render_set_uniform_int(e_uniform.GLOW, 0)
+		render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
+		render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 0)
 	}
 	vbuffer_render(render_weather_vbuffer)
 	submit_batch()

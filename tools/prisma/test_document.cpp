@@ -18,6 +18,19 @@ namespace
     {
         Bytes bytes{0x14,0xd3,0x82,0x18}; bytes.insert(bytes.end(),payload); return bytes;
     }
+    Bytes text(const std::string& value)
+    {
+        assert(value.size()<32);
+        Bytes bytes{static_cast<std::uint8_t>(0xa0+value.size())};
+        bytes.insert(bytes.end(),value.begin(),value.end()); return bytes;
+    }
+    Bytes array(const std::vector<Bytes>& values)
+    {
+        assert(values.size()<16);
+        Bytes bytes{static_cast<std::uint8_t>(0x90+values.size())};
+        for(const auto& value:values) bytes.insert(bytes.end(),value.begin(),value.end());
+        return bytes;
+    }
 }
 int main(int argc,char** argv)
 {
@@ -51,6 +64,28 @@ int main(int argc,char** argv)
     rejects([&]{readDocument(truncated,Kind::Project);});
     auto invalidVersion=modern; invalidVersion[0]=0;
     rejects([&]{readDocument(invalidVersion,Kind::Project);});
+
+    // Preflight must accept the typed transform maps already understood by scene conversion
+    const Bytes position{0x83,0xa1,'x',1,0xa1,'y',2,0xa1,'z',3};
+    const Bytes rotation{0x83,0xa1,'x',0,0xa1,'y',90,0xa1,'z',0};
+    const Bytes scale{0x83,0xa1,'x',2,0xa1,'y',3,0xa1,'z',4};
+    const auto transform=array({text("PTransform"),array({
+        array({text("localPosition"),position}),
+        array({text("localEulerAnglesHint"),rotation}),
+        array({text("localScale"),scale})})});
+    const auto typedNodes=array({array({text("typed"),text("Typed transform"),array({transform}),Bytes{0xff},Bytes{0xc3}})});
+    for(bool modernFormat:{false,true})
+    {
+        const auto root=modernFormat ? array({array({}),typedNodes,array({}),array({}),Bytes{0xc0}}) :
+            array({array({}),typedNodes,array({}),array({})});
+        Bytes project=modernFormat ? Bytes{0x14,0xd3,0x82,0x18} : Bytes{0x25,0x20,0,0};
+        project.insert(project.end(),root.begin(),root.end());
+        const auto typed=readDocument(project,Kind::Project);
+        assert(typed.modern==modernFormat && typed.objects.size()==1);
+        assert(typed.objects[0].position=="{\"x\":1,\"y\":2,\"z\":3}");
+        assert(typed.objects[0].rotation=="{\"x\":0,\"y\":90,\"z\":0}");
+        assert(typed.objects[0].scale=="{\"x\":2,\"y\":3,\"z\":4}");
+    }
     auto nested=wrap({0x90}); nested.resize(4);
     for(int i=0;i<98;++i) nested.push_back(0x91);
     nested.push_back(0xc0);

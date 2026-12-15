@@ -153,6 +153,7 @@ int main(int argc,char** argv)
     auto str=[&](const QByteArray& s){assert(s.size()<32);byte(0xa0+s.size());source.append(s);};
     for(int n:{0x25,0x20,0,0,0x94,0x90,0x91,0x95,0}) byte(n);
     str("Triangle");
+    const int componentsOffset=source.size();
     byte(0x91);byte(0x92);str("PMeshRenderer");
     byte(0x91);byte(0x92);str("pMesh");str("{\"id\":0}");
     byte(0xff);byte(0xc3);byte(0x90);
@@ -191,5 +192,38 @@ int main(int argc,char** argv)
     QFile snapshot(QDir(sceneDirectory).filePath("content/triangle.proj"));
     assert(snapshot.open(QIODevice::ReadOnly) && snapshot.readAll()==source);
     QFile original(project.fileName());assert(original.open(QIODevice::ReadOnly) && original.readAll()==source);
+
+    // Typed transform properties must survive both preflight and the full import entry point
+    QByteArray typedTransform;
+    const auto typedText=[&](const QByteArray& value)
+    {
+        assert(value.size()<32);
+        typedTransform.append(static_cast<char>(0xa0+value.size()));typedTransform.append(value);
+    };
+    typedTransform.append(static_cast<char>(0x92));typedText("PTransform");
+    typedTransform.append(static_cast<char>(0x91));typedTransform.append(static_cast<char>(0x92));
+    typedText("localPosition");typedTransform.append(static_cast<char>(0x83));
+    typedText("x");typedTransform.append(static_cast<char>(1));
+    typedText("y");typedTransform.append(static_cast<char>(2));
+    typedText("z");typedTransform.append(static_cast<char>(3));
+    QByteArray typedSource=source;
+    typedSource.replace(componentsOffset,1,QByteArray(1,static_cast<char>(0x92))+typedTransform);
+    QFile typedProject(QDir(input).filePath("typed-transform.proj"));
+    assert(typedProject.open(QIODevice::WriteOnly) && typedProject.write(typedSource)==typedSource.size());
+    typedProject.close();
+    assert(MotionForge::Prisma::inspectFile(typedProject.fileName()).contains("Project files: 1"));
+    const auto typedScene=MotionForge::Prisma::convertFile(typedProject.fileName(),tmp.path(),30);
+    assert(typedScene.endsWith(".miobject") && QFileInfo::exists(typedScene));
+    const auto typedTimelines=json(typedScene).value("timelines").toArray();
+    bool foundTypedTransform=false;
+    for(const auto& value:typedTimelines)
+    {
+        const auto timeline=value.toObject();
+        if(timeline.value("prisma_source_id").toString()!="0") continue;
+        const auto values=timeline.value("default_values").toObject();
+        assert(values.value("POS_X").toDouble()==16 && values.value("POS_Y").toDouble()==48 && values.value("POS_Z").toDouble()==32);
+        foundTypedTransform=true;
+    }
+    assert(foundTypedTransform);
     std::cout<<"Prisma archive safety, rollback and conversion tests passed\n";
 }
