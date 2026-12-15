@@ -173,3 +173,42 @@ function action_env_weather_wetness(value, add = false)
 	render_samples = -1
 	view_changed()
 }
+
+function action_env_weather_snow_rate(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_snow_rate, true)
+			tl_value_set(e_value.ENV_WEATHER_SNOW_RATE, value / 100, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_snow_rate, env_weather_snow_rate, weather_number(env_weather_snow_rate * add + value / 100, 0, 0, 1), true)
+	}
+	else
+		value *= 100
+	env_weather_snow_rate = weather_number(env_weather_snow_rate * add + value / 100, 0, 0, 1)
+	render_samples = -1
+	view_changed()
+}
+
+function action_env_weather_snow_start(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_snow_start, true)
+			tl_value_set(e_value.ENV_WEATHER_SNOW_START, value, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_snow_start, env_weather_snow_start, weather_number(env_weather_snow_start * add + value, 0, 0, 3600), true)
+	}
+	env_weather_snow_start = weather_number(env_weather_snow_start * add + value, 0, 0, 3600)
+	render_samples = -1
+	view_changed()
+}
+

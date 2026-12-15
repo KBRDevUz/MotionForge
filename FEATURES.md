@@ -8,6 +8,18 @@ The main-branch snapshot audited here is **[`a7a51232f4ccf96685bc4919ec0d2d3f5c6
 
 **Subsequent Windows build evidence:** four minimal compilation/exit repairs were integrated after that source snapshot. Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully built and packaged commit [`894de2ff`](https://github.com/KBRDevUz/MotionForge/commit/894de2ffdbb1d0ee5aee5dfae611be447c2d9f3b), including a clean `--version` exit, x64 executable/resource checks and ZIP verification. This establishes the bounded native build/package result; it does not change the desktop, GPU, importer-fidelity or live-update qualifications below. See [Architecture](ARCHITECTURE.md#validation-and-platform-status) and the [release notes](docs/releases/0.1.0-alpha.1.md).
 
+## Alpha.2 development additions
+
+The historical audit below remains pinned to its stated source checkpoint. The following additions describe the current development tree and its focused tests; they are not retroactive claims about Alpha.1.
+
+| Capability | Implementation status | Behavior and limits |
+| --- | --- | --- |
+| UI scale | Implemented in source; focused policy and GML tests | Always-visible Auto and 75%–300% choices, 100% reset, persisted manual preference and a fitted applied size. Logical framebuffer presentation and pointer coordinates use the same mapping. Native dialogs remain OS-scaled; desktop GPU checks are separate. [Guide](docs/ui-scale.md) |
+| Unsaved-scene snapshots and recovery | Implemented in source; focused native tests | Snapshots do not require a saved project filename. Recovery validates the scene snapshot and prepares a separate workspace before resetting the current scene. Assets are copied from their current source folder at restoration time. [Guide](docs/recovery.md) |
+| Import/open checkpoints | Implemented in source; focused GML tests | Opening or importing takes a checkpoint when the current scene needs one. Failed conversion and cancelled preflight return before scene reset; failed checkpoints stop the operation. [Open path](GmProject/scripts/project_load/project_load.gml), [asset preparation](GmProject/scripts/asset_prepare_import/asset_prepare_import.gml) |
+| Browse foreign scenes | Supported through importing | The project browser includes Blockbench and supported Prisma3D extensions. Conversion occurs before the native scene loader runs. Imported scenes remain unsaved until Save As. Existing converter compatibility limits still apply. [Browser filter](GmProject/scripts/file_dialog_open_project/file_dialog_open_project.gml) |
+| Checked project writes | Implemented in source; focused native and GML tests | A failed native project write keeps changes unsaved and blocks replacing/closing the scene when Save was chosen. Failed Save As restores the previous project identity and keeps its dialog available. This is not a transaction covering every external asset export. [Save path](GmProject/scripts/project_save/project_save.gml) |
+
 ## How to read the status labels
 
 | Status | Meaning in this document |

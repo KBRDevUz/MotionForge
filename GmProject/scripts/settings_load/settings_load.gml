@@ -204,11 +204,8 @@ function settings_load()
 			setting_place_new = value_get_real(interfacemap[?"place_new"], setting_place_new)
 			setting_interface_scale_auto = value_get_real(interfacemap[?"scale_auto"], setting_interface_scale_auto)
 			
-			if (setting_interface_scale_auto)
-				setting_interface_scale = interface_scale_default_get()
-			else
-				setting_interface_scale = value_get_real(interfacemap[?"scale"], setting_interface_scale)
-			interface_scale_set(setting_interface_scale)
+			setting_interface_scale = clamp(value_get_real(interfacemap[?"scale"], setting_interface_scale), 0.75, 3)
+			interface_scale_set(setting_interface_scale_auto ? 0 : setting_interface_scale)
 			
 			setting_separate_tool_modes = value_get_real(interfacemap[?"separate_tool_modes"], setting_separate_tool_modes)
 			if (setting_separate_tool_modes)

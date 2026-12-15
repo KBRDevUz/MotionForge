@@ -48,6 +48,9 @@ namespace CppProject
 		// Runs once per frame and runs the app logic and drawing to the opened widgets or headless surface.
 		void timerEvent(QTimerEvent* event) override;
 
+		// Apply UI scaling before input and drawing use the new logical window size.
+		void UpdateInterfaceScale();
+
 		// Gets the amount of milliseconds since the application started.
 		IntType GetMsec() const;
 
@@ -96,6 +99,8 @@ namespace CppProject
 		Timer randomizeTimer;
 		IntType startTime = 0;
 		RealType scale = 1.0;
+		RealType requestedScale = 0.0;
+		IntType fullscreenRequest = -1;
 		IntType targetFps = 60;
 		Timer frameTimer;
 		QDateTime fpsLastUpdate;

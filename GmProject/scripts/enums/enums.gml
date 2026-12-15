@@ -432,6 +432,8 @@ function enums()
 		ENV_WEATHER_WETNESS,
 		CAM_LENS_SQUEEZE,
 		CAM_FX_SHAKE_SEED,
+		ENV_WEATHER_SNOW_RATE,
+		ENV_WEATHER_SNOW_START,
 		amount
 	} // Update app_startup_lists() when adding values
 

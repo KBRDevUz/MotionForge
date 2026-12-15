@@ -1,0 +1,103 @@
+#include "NativeDialogTheme.hpp"
+
+#include <QApplication>
+#include <QDialog>
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QPalette>
+#include <QScreen>
+#include <QStyle>
+#include <QStyleFactory>
+#include <algorithm>
+#include <cmath>
+
+namespace MotionForge::Ui
+{
+	QColor Blend(const QColor& background, const QColor& foreground, double opacity)
+	{
+		opacity = std::clamp(opacity, 0.0, 1.0);
+		return QColor::fromRgbF(background.redF() * (1 - opacity) + foreground.redF() * opacity,
+			background.greenF() * (1 - opacity) + foreground.greenF() * opacity,
+			background.blueF() * (1 - opacity) + foreground.blueF() * opacity);
+	}
+
+	QString DialogStyleSheet(const DialogTheme& theme)
+	{
+		const double scale = std::clamp(theme.scale, 0.75, 3.0);
+		auto px = [scale](int value) { return QString::number(std::max(1, int(std::round(value * scale)))) + "px"; };
+		const QString bg = theme.background.name(), panel = theme.panel.name(), input = theme.input.name();
+		const QString text = theme.text.name(), muted = theme.secondary.name(), border = theme.border.name();
+		const QString accent = theme.accent.name(), accentText = theme.accentText.name();
+		const QString hover = Blend(theme.panel, theme.accent, 0.14).name();
+		const QString pressed = Blend(theme.panel, theme.accent, 0.25).name();
+		return
+			"QDialog, QWidget#motionforgeDialogContent { background: " + bg + "; color: " + text + "; }"
+			"QLabel, QCheckBox, QGroupBox { color: " + text + "; }"
+			"QLabel#dialogTitle { font-family: 'Rubik'; font-size: " + px(22) + "; font-weight: 500; }"
+			"QLabel#dialogSubtitle { color: " + muted + "; }"
+			"QLabel#statusPanel { background: " + panel + "; border: 1px solid " + border + "; border-left: 3px solid " + accent + "; padding: " + px(12) + "; }"
+			"QScrollArea { border: none; background: " + bg + "; }"
+			"QGroupBox { background: " + panel + "; border: 1px solid " + border + "; margin-top: " + px(12) + "; padding: " + px(12) + "; }"
+			"QGroupBox::title { subcontrol-origin: margin; left: " + px(12) + "; padding: 0 " + px(4) + "; }"
+			"QPushButton { background: " + panel + "; color: " + text + "; border: 1px solid " + border + "; border-radius: 2px; padding: " + px(7) + " " + px(12) + "; }"
+			"QPushButton:hover { background: " + hover + "; border-color: " + accent + "; }"
+			"QPushButton:pressed { background: " + pressed + "; }"
+			"QPushButton:focus { border-color: " + accent + "; }"
+			"QPushButton#primaryButton:enabled { background: " + accent + "; color: " + accentText + "; border-color: " + accent + "; }"
+			"QPushButton:disabled { color: " + muted + "; background: " + bg + "; border-color: " + border + "; }"
+			"QLineEdit, QComboBox { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: 2px; padding: " + px(6) + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
+			"QLineEdit:focus, QComboBox:focus { border-color: " + accent + "; }"
+			"QComboBox QAbstractItemView { background: " + panel + "; color: " + text + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
+			"QCheckBox { spacing: " + px(8) + "; }"
+			"QProgressBar { border: 1px solid " + border + "; background: " + input + "; color: " + text + "; border-radius: 2px; min-height: " + px(14) + "; text-align: center; }"
+			"QProgressBar::chunk { background: " + accent + "; border-radius: 1px; }"
+			"QScrollBar:vertical { background: " + bg + "; width: " + px(10) + "; margin: 0; }"
+			"QScrollBar::handle:vertical { background: " + border + "; min-height: " + px(24) + "; }"
+			"QScrollBar::handle:vertical:hover { background: " + muted + "; }"
+			"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+			"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }";
+	}
+
+	void ApplyDialogTheme(QDialog* dialog, const DialogTheme& theme)
+	{
+		if (!dialog || dialog->property("motionforgeThemeApplied").toBool())
+			return;
+		dialog->setProperty("motionforgeThemeApplied", true);
+		if (QStyle* style = QStyleFactory::create("Fusion"))
+		{
+			style->setParent(dialog);
+			dialog->setStyle(style);
+		}
+		QPalette palette = dialog->palette();
+		palette.setColor(QPalette::Window, theme.background);
+		palette.setColor(QPalette::WindowText, theme.text);
+		palette.setColor(QPalette::Base, theme.input);
+		palette.setColor(QPalette::AlternateBase, theme.panel);
+		palette.setColor(QPalette::Text, theme.text);
+		palette.setColor(QPalette::Button, theme.panel);
+		palette.setColor(QPalette::ButtonText, theme.text);
+		palette.setColor(QPalette::Highlight, theme.accent);
+		palette.setColor(QPalette::HighlightedText, theme.accentText);
+		palette.setColor(QPalette::Disabled, QPalette::Text, theme.secondary);
+		palette.setColor(QPalette::Disabled, QPalette::ButtonText, theme.secondary);
+		dialog->setPalette(palette);
+		QFont font = QApplication::font();
+		if (QFontDatabase().families().contains("Noto Sans"))
+			font.setFamily("Noto Sans");
+		font.setPixelSize(std::max(10, int(std::round(13 * std::clamp(theme.scale, 0.75, 3.0)))));
+		dialog->setFont(font);
+		dialog->setStyleSheet(DialogStyleSheet(theme));
+
+		QScreen* screen = dialog->parentWidget() ? dialog->parentWidget()->screen() : QGuiApplication::primaryScreen();
+		if (!screen)
+			return;
+		QRect available = screen->availableGeometry().adjusted(24, 24, -24, -24);
+		const double scale = std::clamp(theme.scale, 0.75, 3.0);
+		QSize desired(int(dialog->width() * scale), int(dialog->height() * scale));
+		dialog->setMinimumSize(std::min(int(dialog->minimumWidth() * scale), available.width()),
+			std::min(int(dialog->minimumHeight() * scale), available.height()));
+		dialog->setMaximumSize(available.size());
+		dialog->resize(desired.boundedTo(available.size()).expandedTo(dialog->minimumSize()));
+		dialog->move(available.center() - QPoint(dialog->width() / 2, dialog->height() / 2));
+	}
+}

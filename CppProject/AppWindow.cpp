@@ -1,5 +1,6 @@
 #include "AppWindow.hpp"
 #include "AppHandler.hpp"
+#include "InterfaceScale.hpp"
 #include "Asset/Surface.hpp"
 #include "Render/GLWidget.hpp"
 #include "Render/GraphicsApiHandler.hpp"
@@ -108,6 +109,45 @@ namespace CppProject
 			QMainWindow::showMaximized();
 	}
 
+	void AppWindow::SetFullscreen(BoolType enabled)
+	{
+		if (enabled == isFullScreen())
+			return;
+
+		if (IS_OPENGL)
+			glWidget->hide();
+		if (enabled)
+		{
+			fullscreenRestoreGeometry = saveGeometry();
+			fullscreenWasMaximized = isMaximized();
+			fullscreenWindowedGeometry = fullscreenWasMaximized ? normalGeometry() : geometry();
+			QMainWindow::showFullScreen();
+		}
+		else
+		{
+			QMainWindow::showNormal();
+			if (!fullscreenRestoreGeometry.isEmpty())
+				restoreGeometry(fullscreenRestoreGeometry);
+			if (fullscreenWasMaximized)
+				QMainWindow::showMaximized();
+		}
+		if (IS_OPENGL)
+		{
+			glWidget->show();
+			glWidget->widgetRender = true;
+		}
+	}
+
+	QRect AppWindow::WindowedGeometry() const
+	{
+		return isFullScreen() && fullscreenWindowedGeometry.isValid() ? fullscreenWindowedGeometry : geometry();
+	}
+
+	BoolType AppWindow::WindowedMaximized() const
+	{
+		return isFullScreen() ? fullscreenWasMaximized : isMaximized();
+	}
+
 	void AppWindow::UpdateSize()
 	{
 		if (newSize == QSize(0, 0))
@@ -128,6 +168,25 @@ namespace CppProject
 			glWidget->widgetRender = true;
 		
 		newSize = { 0, 0 };
+	}
+
+	QSize AppWindow::InterfaceSize() const
+	{
+		return QSize(InterfaceScale::LogicalExtent(width(), App->scale), InterfaceScale::LogicalExtent(height(), App->scale));
+	}
+
+	QPointF AppWindow::ToInterface(const QPointF& point) const
+	{
+		QSize logical = InterfaceSize();
+		return QPointF(InterfaceScale::ToLogical(point.x(), width(), logical.width()),
+			InterfaceScale::ToLogical(point.y(), height(), logical.height()));
+	}
+
+	QPointF AppWindow::FromInterface(const QPointF& point) const
+	{
+		QSize logical = InterfaceSize();
+		return QPointF(InterfaceScale::ToPhysical(point.x(), width(), logical.width()),
+			InterfaceScale::ToPhysical(point.y(), height(), logical.height()));
 	}
 
 	Surface* AppWindow::GetSurface() const
@@ -160,10 +219,15 @@ namespace CppProject
 
 			// Draw rendered surface
 			GFX->surface = surface;
+			Matrix projection = surface->ortho;
+			surface->ortho = Matrix::Ortho(0, width(), height(), 0, -100, 100);
 			GFX->SetCulling(false);
-			gpu_set_texfilter(false);
-			draw_surface_ext(surface->id, 0, 0, App->scale, App->scale, 0.0, -1, 1.0);
+			BoolType texFilter = GFX->texFilter;
+			gpu_set_texfilter(width() % surface->size.width() != 0 || height() % surface->size.height() != 0);
+			draw_surface_ext(surface->id, 0, 0, RealType(width()) / surface->size.width(), RealType(height()) / surface->size.height(), 0.0, -1, 1.0);
 			GFX->SubmitBatch();
+			surface->ortho = projection;
+			gpu_set_texfilter(texFilter);
 			GFX->SetCulling(true);
 
 			d3dSwapchain->Present(0, 0);
@@ -202,7 +266,7 @@ namespace CppProject
 	#if OS_WINDOWS
 		if (IS_D3D11)
 		{
-			surface->Resize(size());
+			surface->Resize(InterfaceSize());
 
 			releaseAndReset(d3dRTV);
 

@@ -10,7 +10,9 @@ function tl_value_clamp(vid, val)
 		case e_value.ENV_WEATHER_DENSITY: return round(clamp(val, 0, 2))
 		case e_value.ENV_WEATHER_INTENSITY:
 		case e_value.ENV_WEATHER_SNOW:
+		case e_value.ENV_WEATHER_SNOW_RATE:
 		case e_value.ENV_WEATHER_WETNESS: return clamp(val, 0, 1)
+		case e_value.ENV_WEATHER_SNOW_START: return clamp(val, 0, 3600)
 		case e_value.ENV_WEATHER_GUST: return clamp(val, 0, 3)
 		case e_value.ENV_WEATHER_LIGHTNING: return clamp(val, 0, 2)
 		case e_value.ENV_WEATHER_LIGHTNING_INTERVAL: return clamp(val, 2, 120)

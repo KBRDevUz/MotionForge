@@ -24,7 +24,7 @@ function render_world_sky_clouds_fast()
 		gpu_set_colorwriteenable(false, false, false, false)
 		
 		for (var i = 0; i < array_length(env_sky_clouds_vbuffer_pos); i++)
-			vbuffer_render(env_sky_clouds_vbuffer, env_sky_clouds_vbuffer_pos[i], point3D(0, 0, 90))
+			vbuffer_render(env_sky_clouds_vbuffer, env_sky_clouds_vbuffer_pos[i], point3D(0, 0, 90), point3D(1, 1, weather_cloud_scale()))
 		
 		// Re-draw clouds to the written depth
 		gpu_set_colorwriteenable(true, true, true, true)
@@ -34,7 +34,7 @@ function render_world_sky_clouds_fast()
 	}
 	
 	for (var i = 0; i < array_length(env_sky_clouds_vbuffer_pos); i++)
-		vbuffer_render(env_sky_clouds_vbuffer, env_sky_clouds_vbuffer_pos[i], point3D(0, 0, 90))
+		vbuffer_render(env_sky_clouds_vbuffer, env_sky_clouds_vbuffer_pos[i], point3D(0, 0, 90), point3D(1, 1, weather_cloud_scale()))
 	
 	if (twopass)
 	{

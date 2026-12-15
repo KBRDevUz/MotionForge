@@ -26,65 +26,13 @@ function asset_load(fn = "")
 	if (fn = "" || !file_exists_lib(fn))
 		return false
 	
+	if (!history_redo && !project_recovery_checkpoint("before-import"))
+		return false
+
+	fn = asset_prepare_import(fn)
+	if (fn = "")
+		return false
 	var ext = string_lower(filename_ext(fn));
-	if (ext = ".bbmodel")
-	{
-		var scenepath = motionforge_blockbench_convert(fn, app.project_tempo);
-		if (scenepath = "")
-			return false
-		if (!file_exists_lib(scenepath))
-		{
-			message_set_caption("MotionForge - Blockbench")
-			show_message(scenepath)
-			return false
-		}
-		fn = scenepath
-		ext = ".miobject"
-	}
-	// Prisma3D preflight must precede the generic ZIP importer
-	if (ext = ".prisma" || ext = ".proj" || ext = ".pobject" || ext = ".pclip" || ext = ".zip")
-	{
-		var report = motionforge_prisma_inspect(fn);
-		if (report != "")
-		{
-			message_set_caption("MotionForge - Prisma3D")
-			if (string_pos("Prisma3D native format analysis", report) = 1)
-			{
-				var importprompt = report + "\n\nImport an editable scene with supported geometry, hierarchy, animation, skinning, cameras, lights and audio? Source files and a detailed conversion report will be preserved.";
-				if (ext = ".pclip")
-					importprompt += "\n\nThis standalone clip creates editable target folders. It will not automatically bind to an existing model."
-				if (question(importprompt))
-				{
-					var scenepath = motionforge_prisma_convert(fn, app.project_tempo);
-					if (scenepath = "")
-						return false
-					if (!file_exists_lib(scenepath))
-					{
-						show_message(scenepath)
-						return false
-					}
-					// Continue through the regular asset and history path using the prepared scene
-					fn = scenepath
-					ext = string_lower(filename_ext(fn))
-				}
-				else
-				{
-					if ((ext = ".prisma" || ext = ".zip") && question("Extract the original files and conversion manifest without conversion?"))
-					{
-						var result = motionforge_prisma_extract(fn);
-						if (result != "")
-							show_message(result)
-					}
-					return false
-				}
-			}
-			else
-			{
-				show_message(report)
-				return false
-			}
-		}
-	}
 	if (ext = ".zip")
 	{
 		// Query resource packs without extracting them first
@@ -141,12 +89,16 @@ function asset_load(fn = "")
 		case ".nbt":
 		case ".litematic":
 		case ".blocks":
+			if (!project_ensure_workspace())
+				return false
 			log("Opening scenery", fn)
 			action_lib_scenery_load(fn)
 			return true
 		
 		case ".mimodel":
 		case ".json":
+			if (!project_ensure_workspace())
+				return false
 			log("Opening model", fn)
 			action_res_model_load(fn)
 			return true
@@ -157,11 +109,15 @@ function asset_load(fn = "")
 		case ".flac":
 		case ".wma":
 		case ".m4a":
+			if (!project_ensure_workspace())
+				return false
 			log("Opening audio", fn)
 			action_res_sound_load(fn)
 			return true
 		
 		case ".ttf":
+			if (!project_ensure_workspace())
+				return false
 			log("Adding font", fn)
 			action_res_font_load(fn)
 			return true
@@ -170,15 +126,16 @@ function asset_load(fn = "")
 		case ".jpg":
 		case ".jpeg":
 		case ".dat":
+			if (!project_ensure_workspace())
+				return false
 			log("Opening image", fn)
 			ds_list_add(popup_import_image.filenames, fn)
 			popup_import_image_show(popup_import_image.filenames[|0])
 			return true
+		default:
+			error("error/file_corrupted")
+			return false
 	}
-	
-	var hobj = null;
-	if (!history_redo)
-		hobj = history_set(asset_load)
 	
 	// Post 1.1.0 (JSON)
 	var rootmap;
@@ -197,6 +154,13 @@ function asset_load(fn = "")
 		if (!project_load_legacy_start(fn))
 			return false
 	}
+
+	// Allocate storage and history only after the scene file has been validated
+	if (!project_ensure_workspace())
+		return false
+	var hobj = null;
+	if (!history_redo)
+		hobj = history_set(asset_load)
 	
 	project_reset_loaded()
 	project_update_counts()

@@ -32,6 +32,29 @@ function app_event_step()
 		
 		if (window_state = "new_assets" || window_state = "export_movie" || window_state = "export_image")
 			return 0
+
+		// Wait until asset and interface initialization have completed
+		if (startup_open_pending != "" && window_busy = "")
+		{
+			var openfile, openext, opened;
+			openfile = startup_open_pending
+			startup_open_pending = ""
+			recovery_startup_pending = false
+			openext = string_lower(filename_ext(openfile))
+			if (openext = ".miobject" || openext = ".mimodel" || openext = ".bbmodel" || openext = ".pobject" || openext = ".pclip")
+				opened = asset_load(openfile)
+			else
+				opened = action_toolbar_open(openfile)
+			if (opened)
+				window_state = ""
+			return 0
+		}
+		if (recovery_startup_pending && window_busy = "")
+		{
+			recovery_startup_pending = false
+			if (project_recovery_open(true))
+				return 0
+		}
 		
 		// C++ advances queued loading independently of the frame loop
 		if (!is_cpp())

@@ -2,6 +2,7 @@
 
 #include "AppHandler.hpp"
 #include "AppWindow.hpp"
+#include "InterfaceScale.hpp"
 #include "Asset/DataStructure.hpp"
 
 #if OS_WINDOWS
@@ -16,6 +17,7 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QTime>
 
@@ -208,22 +210,24 @@ namespace CppProject
 
 	RealType interface_scale_default_get()
 	{
-		RealType ratio;
+		QScreen* screen = App && App->mainWindow ? App->mainWindow->screen() : qApp->primaryScreen();
 #if OS_MAC
-		ratio = qApp->desktop()->logicalDpiX() / 72.0;
+		RealType baseDpi = 72.0;
 #else
-		ratio = qApp->desktop()->logicalDpiX() / 96.0;
+		RealType baseDpi = 96.0;
 #endif
-		return (IntType)(ratio + 0.01);
+		return InterfaceScale::Default(screen ? screen->logicalDotsPerInchX() : baseDpi, baseDpi);
+	}
+
+	RealType interface_scale_get()
+	{
+		return App->scale;
 	}
 
 	void interface_scale_set(RealType factor)
 	{
-		factor = std::clamp(factor, 1.0, 3.0);
-		if (App->scale == factor)
-			return;
-
-		App->scale = factor;
+		// Apply on the next frame, before both pointer coordinates and surfaces are selected
+		App->requestedScale = InterfaceScale::Request(factor);
 	}
 
 	StringType file_directory_get()

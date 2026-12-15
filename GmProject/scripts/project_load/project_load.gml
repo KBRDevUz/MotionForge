@@ -41,10 +41,23 @@ function project_load(fn = "")
 	if (fn = "")
 		return false
 	
-	var name = filename_new_ext(filename_name(fn), "");
+	if (!file_exists_lib(fn))
+		return false
+	if (!project_recovery_checkpoint("before-open"))
+		return false
+
+	// Prepare foreign scenes before resetting the current scene
+	var sourcefn, imported, importtempo;
+	sourcefn = fn
+	importtempo = project_tempo
+	fn = asset_prepare_import(fn)
+	if (fn = "")
+		return false
+	imported = (fn != sourcefn || string_lower(filename_ext(fn)) = ".miobject")
+	var name = filename_new_ext(filename_name(sourcefn), "");
 	
 	// If an archive is chosen, unzip it and look for valid projects
-	if (filename_ext(fn) = ".zip")
+	if (string_lower(filename_ext(fn)) = ".zip")
 	{
 		unzip(fn)
 		fn = file_find_single(unzip_directory, ".miproject;.mproj;.mani")
@@ -63,8 +76,8 @@ function project_load(fn = "")
 	
 	// Post 1.1.0 (JSON)
 	var ext, rootmap, legacy, buf;
-	ext = filename_ext(fn)
-	if (ext = ".miproject" || string_contains(ext, ".backup"))
+	ext = string_lower(filename_ext(fn))
+	if (ext = ".miproject" || ext = ".miobject" || string_contains(ext, ".backup"))
 	{
 		log("Opening project", fn)
 		rootmap = project_load_start(fn)
@@ -75,7 +88,7 @@ function project_load(fn = "")
 	}
 	
 	// Pre 1.1.0 (buffer)
-	else
+	else if (ext = ".mproj" || ext = ".mani" || string_contains(ext, ".mbackup"))
 	{
 		log("Opening legacy project", fn)
 		if (!project_load_legacy_start(fn))
@@ -84,16 +97,36 @@ function project_load(fn = "")
 		buf = buffer_current
 		legacy = true
 	}
+	else
+	{
+		error("error/file_corrupted")
+		return false
+	}
+
+	// Restore into a checked copy so later edits cannot change original assets
+	var recovering, workspace;
+	recovering = is_cpp() && motionforge_recovery_is_snapshot(fn)
+	workspace = ""
+	if (recovering)
+		workspace = motionforge_recovery_prepare_restore(fn)
+	else if (imported && is_cpp())
+		workspace = motionforge_recovery_workspace()
+	if ((recovering || imported) && workspace = "")
+	{
+		message_set_caption("MotionForge")
+		show_message(text_get("recovery/workspace_failed") + "\n\n" + motionforge_recovery_last_error())
+		return false
+	}
 	
 	project_reset()
 	project_reset_loaded()
 	
-	project_file = filename_new_ext(fn, ".miproject")
-	project_folder = filename_dir(fn)
+	project_file = (imported || recovering) ? "" : filename_new_ext(fn, ".miproject")
+	project_folder = (imported || recovering) ? workspace : filename_dir(fn)
 	project_name = name
 	
 	save_folder = project_folder
-	load_folder = filename_dir(fn)
+	load_folder = recovering ? workspace : filename_dir(fn)
 	log("save_folder", save_folder)
 	log("load_folder", load_folder)
 	
@@ -104,6 +137,8 @@ function project_load(fn = "")
 			envmap = rootmap[?"background"]
 			
 		project_load_project(rootmap[?"project"])
+		if (imported)
+			project_tempo = importtempo
 		project_load_render(rootmap[?"render"])
 		project_load_environment(envmap)
 		project_load_objects(rootmap)
@@ -138,11 +173,18 @@ function project_load(fn = "")
 	// Save into newest format
 	if (load_format < e_project.FORMAT_110_PRE_1)
 	{
+		if (!project_save())
+		{
+			// Loading succeeded; keep the original file and the loaded changes unsaved
+			project_changed = true
+			recent_add_wait = false
+			return true
+		}
 		file_rename_lib(fn, fn + ".old")
-		project_save()
 	}
 	
-	recent_add_wait = true
+	project_changed = (imported || recovering)
+	recent_add_wait = !(imported || recovering)
 	
 	return true
 }

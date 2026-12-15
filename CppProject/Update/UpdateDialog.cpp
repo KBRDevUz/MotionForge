@@ -157,19 +157,42 @@ namespace MotionForge::Updates
                 : QDialog(parent), client(this), version(currentVersion), currentDirectory(installDirectory), projectSaved(saved)
             {
                 setWindowTitle("MotionForge updates");
-                setMinimumWidth(620);
+                setMinimumWidth(540);
                 auto* outer = new QVBoxLayout(this);
+                outer->setContentsMargins(20, 20, 20, 16);
+                outer->setSpacing(14);
+                auto* heading = new QHBoxLayout;
+                heading->setSpacing(12);
+                auto* brand = new QLabel(this);
+                brand->setPixmap(QApplication::windowIcon().pixmap(36, 36));
+                heading->addWidget(brand, 0, Qt::AlignTop);
+                auto* headingText = new QVBoxLayout;
+                headingText->setSpacing(4);
+                auto* title = paragraph("Updates", this);
+                title->setObjectName("dialogTitle");
+                headingText->addWidget(title);
+                auto* subtitle = paragraph("MotionForge " + version + " · GitHub releases", this);
+                subtitle->setObjectName("dialogSubtitle");
+                headingText->addWidget(subtitle);
+                heading->addLayout(headingText, 1);
+                outer->addLayout(heading);
                 scroll = new QScrollArea(this);
                 scroll->setWidgetResizable(true);
                 scroll->setFrameShape(QFrame::NoFrame);
                 auto* content = new QWidget(scroll);
+                content->setObjectName("motionforgeDialogContent");
                 auto* layout = new QVBoxLayout(content);
+                layout->setContentsMargins(2, 10, 12, 10);
+                layout->setSpacing(14);
                 scroll->setWidget(content);
                 outer->addWidget(scroll);
-                layout->addWidget(paragraph("Installed version: " + version + "\nUpdates from github.com/KBRDevUz/MotionForge", this));
+                auto* source = paragraph("Official releases from github.com/KBRDevUz/MotionForge", this);
+                source->setObjectName("dialogSubtitle");
+                layout->addWidget(source);
 
                 const auto value = preferences();
                 auto* form = new QFormLayout;
+                form->setRowWrapPolicy(QFormLayout::WrapLongRows);
                 channel = new QComboBox(this);
                 channel->addItem("Stable — ordinary releases", false);
                 channel->addItem("Beta — stable and prerelease builds", true);
@@ -215,15 +238,18 @@ namespace MotionForge::Updates
                     layout->addWidget(paragraph("Automatic installation currently supports Windows x64. Release checks remain available on this system.", this));
 
                 status = paragraph("Choose a channel, then check GitHub for updates.", this);
-                status->setMinimumHeight(70);
+                status->setObjectName("statusPanel");
+                status->setMinimumHeight(56);
                 layout->addWidget(status);
                 progress = new QProgressBar(this);
                 progress->setRange(0, 100);
                 progress->setValue(0);
+                progress->setFormat("%p%");
                 progress->setVisible(false);
                 layout->addWidget(progress);
                 auto* actions = new QHBoxLayout;
                 checkButton = new QPushButton("Check for updates", this);
+                checkButton->setObjectName("primaryButton");
                 releaseButton = new QPushButton("Release notes", this);
                 releaseButton->setEnabled(false);
                 actions->addWidget(checkButton);
@@ -231,6 +257,7 @@ namespace MotionForge::Updates
                 actions->addStretch();
                 outer->addLayout(actions);
                 installButton = new QPushButton("Download and install a separate copy", this);
+                installButton->setObjectName("primaryButton");
                 installButton->setEnabled(false);
                 outer->addWidget(installButton);
                 auto* bottom = new QHBoxLayout;

@@ -1593,13 +1593,17 @@ function list_init(name)
 		// Interface scale
 		case "settings/interface_scale":
 		{
+			menu_add_item(0, text_get("settings/interface_scale_auto_value"))
+			menu_add_item(0.75, "75%")
 			menu_add_item(1, "100%")
-			
-			if (interface_scale_default_get() >= 2)
-				menu_add_item(2, "200%")
-			
-			if (interface_scale_default_get() >= 3)
-				menu_add_item(3, "300%")
+			menu_add_item(1.25, "125%")
+			menu_add_item(1.5, "150%")
+			menu_add_item(1.75, "175%")
+			menu_add_item(2, "200%")
+			menu_add_item(2.25, "225%")
+			menu_add_item(2.5, "250%")
+			menu_add_item(2.75, "275%")
+			menu_add_item(3, "300%")
 			
 			break
 		}

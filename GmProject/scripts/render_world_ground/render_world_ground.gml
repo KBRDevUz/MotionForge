@@ -14,7 +14,7 @@ function render_world_ground()
 	world_raycast_set_tl(0)
 
 	var materialres, normalres, res, hasmat, hasnorm, snow, wet;
-	snow = (render_weather_enabled && render_background) ? clamp(env_weather_snow, 0, 1) : 0
+	snow = weather_ground_snow()
 	wet = (render_weather_enabled && render_background) ? clamp(env_weather_wetness, 0, 1) * (1 - snow) : 0
 	materialres = res_eval(env_ground_tex_material, e_texture_channel.MATERIAL)
 	normalres = res_eval(env_ground_tex_normal, e_texture_channel.NORMAL)

@@ -1,6 +1,6 @@
 # Dynamic weather
 
-MotionForge's Environment controls now drive rain, snow, hail and storms through the native timeline, undo history, project files and rendering pipeline. A scene without an Environment timeline uses project-wide settings. Once an Environment timeline exists, weather controls edit its values and keyframes in the same way as the existing sky and wind controls.
+MotionForge's Environment controls now drive nine weather appearances, including rain, snow, hail and storms through the native timeline, undo history, project files and rendering pipeline. A scene without an Environment timeline uses project-wide settings. Once an Environment timeline exists, weather controls edit its values and keyframes in the same way as the existing sky and wind controls.
 
 ## Modes and controls
 
@@ -10,9 +10,13 @@ MotionForge's Environment controls now drive rain, snow, hail and storms through
 | Rain | Wind-slanted streaks with short expanding splash rings at the built-in ground plane. |
 | Snow | Slower drifting flakes, with directional wind and optional gusts. |
 | Hail | Small octahedral ice particles, with a deterministic bounce against the built-in ground plane. |
-| Storm | Rain plus seeded, branched lightning bolts and a brief derived ambient/sky light flash. |
+| Storm | Rain, thick dark cloud layers, seeded branched lightning, and derived ambient/sky/cloud flashes. |
+| Drizzle | A lower particle budget with smaller, slower rain streaks. |
+| Downpour | Faster, denser rain and a heavily overcast sky. |
+| Blizzard | Faster, denser snow with additional gust variation and thick grey clouds. |
+| Overcast | Cloud and sky darkening without precipitation. |
 
-Density selects the geometry budget: up to 300, 600 or 900 particles in 75 camera-neighborhood cells. Intensity scales that budget from zero to full, with the last particle's width tapered at fractional counts. Hail has eight triangles per particle, streaks/flakes have four, and a splash ring has twelve. A visible lightning strike has ten crossed-ribbon segments. The system creates no per-particle scene instances.
+Density selects the geometry budget: up to 300, 600 or 900 particles in 75 camera-neighborhood cells. Intensity scales that budget from zero to full; Drizzle multiplies it by 0.45, while Downpour and Blizzard multiply it by 1.3, always capped at 900. The last particle's width tapered at fractional counts. Hail has eight triangles per particle, streaks/flakes have four, and a splash ring has twelve. A visible lightning strike has ten crossed-ribbon segments. The system creates no per-particle scene instances.
 
 The existing **Wind** controls provide direction, base directional strength and timing. **Wind gusts** adds a nonnegative oscillating multiplier to precipitation motion, from zero to 300% additional strength. Displacement uses the analytic integral of gust velocity; it is not multiplied by the current gust value each frame.
 
@@ -26,11 +30,21 @@ The existing **Wind** controls provide direction, base directional strength and 
 4. Weather mode, density and seed are discrete values. They switch when the next keyframe becomes current, even when an easing curve overshoots.
 5. Use intensity to fade precipitation out before changing mode, then fade it in again. Rain and snow are not mixed into two simultaneous particle populations.
 
-All controls use normal undo and redo. The nine weather channels are appended to the value enumeration, preserving existing numeric value IDs. Timeline values use their stable `ENV_WEATHER_*` names when saved.
+All controls use normal undo and redo. The original nine weather channels and the two Alpha.2 snow-buildup channels are appended to the value enumeration, preserving earlier numeric value IDs. Timeline values use their stable `ENV_WEATHER_*` names when saved.
+
+## Clouds and lighting
+
+The weather profile derives cloud darkness, opacity and layering from mode and intensity. At full intensity Storm uses four shifted cloud layers, up to 2.5 times the authored thickness, and a dark grey-blue tint. Downpour, Blizzard and Overcast use three layers. Clear restores the authored cloud appearance. Sky and ambient illumination darken, direct sunlight is attenuated, and lightning briefly illuminates the clouds.
+
+The existing **Clouds** visibility, texture, height and shape settings remain authoritative. The layers use the inherited cloud geometry and the same transforms in color and depth passes; no new shader bytecode is required. This is a bounded Minecraft-style cloud treatment, not volumetric cloud rendering. The extra layers add rendering work; no measured frame-rate claim is made.
 
 ## Snow cover and wet ground
 
 **Snow cover** whitens the built-in ground material, attenuates its normal map and raises the plane by up to one eighth of a block. Color and camera-depth passes use the same plane height. Animating cover from 0 to 100% produces an authored buildup; reducing it produces a thaw. This value is sampled from timeline time and does not depend on how many frames were played beforehand.
+
+Snow and Blizzard particles have a deterministic ground-contact phase. Flakes stop drifting on the built-in ground and shrink over three seconds. They do not continue falling below that plane. **Snow buildup per minute** adds 0–100 percentage points of ground cover per timeline minute after **Buildup starts at** (0–3,600 seconds). The rate defaults to zero so older projects retain their appearance.
+
+Buildup is an authored ramp sampled from absolute timeline time: base cover plus rate × elapsed minutes, clamped to 100%. It is available in every weather mode so a change to Clear need not remove accumulated cover. It does not integrate previous mode, intensity or rate keyframes. For arbitrary accumulation, pauses and thawing, animate **Snow cover** with the rate set to zero. Color, material and depth passes use the same derived cover/height.
 
 **Ground wetness** darkens the built-in ground by up to 25% and lowers its non-water roughness from 1 to 0.12. Wetness fades as snow cover reaches 100%. When either surface effect is active, the ground's material map is temporarily overridden by these weather material values. The saved ground texture and material resource remain unchanged. At zero cover and wetness, the original material maps are used again. Water ground retains its existing water-reflection roughness setting.
 
@@ -42,7 +56,7 @@ Particles, impacts and lightning are functions of timeline time, settings and se
 
 Weather geometry appears in the main and secondary scene views and image/movie exports. It contributes to combined output, individual diagnostic outputs and the `ALL` grid. It is excluded from picking, shadow-map generation, asset previews and exports with the background disabled. The ambient lightning flash remains scene illumination. Rain/snow/hail explicitly clear glow state; lightning alone sets its own glow and emissive material. Buffer cleanup releases both precipitation and lightning geometry.
 
-Project files retain the legacy `motionforge_weather` and `motionforge_weather_density` fields and add version-2 weather parameters under `environment`. Missing new fields load their documented defaults: full intensity, no gusts, lightning strength 1, eight-second interval, seed 0, no snow cover and no wetness. Unknown modes load as clear weather. Numeric inputs are bounded before use.
+Project files retain the legacy `motionforge_weather` and `motionforge_weather_density` fields and add version-3 weather parameters under `environment`. Missing new fields load their documented defaults: full intensity, no gusts, lightning strength 1, eight-second interval, seed 0, no snow cover, no wetness and no automatic buildup. Unknown modes load as clear weather. Numeric inputs are bounded before use.
 
 There is no generated thunder audio, volumetric cloud/fluid simulation or physically local illumination from a lightning point light in this implementation. Use the existing audio timeline for thunder recordings. Lightning's visual response consists of emissive geometry, optional glow, and derived ambient/sky flashes; it does not modify the saved source light colors.
 
@@ -52,6 +66,7 @@ Run the production-source scalar/geometry checks with:
 
 ```sh
 python3 tools/systems/test_weather.py
+node tools/systems/test_weather_modes.js
 ```
 
 This test reads the actual GML helper bodies, adapts their scalar syntax to C++, and checks numeric bounds, the 900-particle cap, the gust integral against numerical integration, seeded flash bounds and reverse-seek determinism, outward hail normals, splash winding and nondegenerate ribbon geometry. It also detects an accidentally inverted hail mesh. It is a focused CPU test, not a full application build or a substitute for CppGen and GPU validation.

@@ -8,6 +8,35 @@ function tab_settings_interface()
 	draw_label(text_get("settings/appearance"), dx, dy + 8, fa_left, fa_middle, c_text_tertiary, a_text_tertiary, font_subheading)
 	tab_next()
 	
+	// Keep scale and reset at the top of Appearance, including on 100% DPI displays
+	var scalevalue, scaletext, scaleapplied, scalerequested;
+	scalevalue = setting_interface_scale_auto ? 0 : setting_interface_scale
+	scaleapplied = interface_scale_get()
+	scalerequested = setting_interface_scale_auto ? interface_scale_default_get() : setting_interface_scale
+	scaletext = setting_interface_scale_auto ? text_get("settings/interface_scale_auto_value") : string(round(setting_interface_scale * 100)) + "%"
+	tab_control_menu()
+	draw_button_menu("settings/interface_scale", e_menu.LIST, dx, dy, dw, 24, scalevalue, scaletext, action_setting_interface_scale, false, null, null, "", null, null, null, "settings/interface_scale_tip")
+	tab_next()
+
+	tab_control(18)
+	draw_label(text_get("settings/interface_scale_applied") + ": " + string(round(scaleapplied * 100)) + "%", dx, dy + 9, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_label)
+	tab_next()
+	if (scaleapplied < scalerequested)
+	{
+		tab_control(18)
+		draw_label(text_get("settings/interface_scale_fit"), dx, dy + 9, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_label)
+		tab_next()
+	}
+
+	tab_control(34)
+	if (draw_button_label("settings/interface_scale_reset", dx, dy, dw))
+		action_setting_interface_scale(1)
+	tab_next()
+
+	tab_control_switch()
+	draw_switch("settings/fullscreen", dx, dy, window_fullscreen_get(), action_setting_fullscreen, "settings/fullscreen_tip")
+	tab_next()
+
 	// Color theme
 	tab_control_togglebutton(2)
 	togglebutton_add("settings/theme/classic", null, theme_classic, setting_theme = theme_classic, action_setting_theme)
@@ -59,21 +88,6 @@ function tab_settings_interface()
 		open_url(languages_directory)
 	draw_button_icon("settings/languageadd", dx + 24 + 4, dy, 24, 24, false, icons.PLUS, language_add, false, "tooltip/language_add")
 	tab_next()
-	
-	// Scale
-	if (interface_scale_default_get() > 1)
-	{
-		tab_control_switch()
-		draw_switch("settings/interface_scale_auto", dx, dy, setting_interface_scale_auto, action_setting_interface_scale_auto, "settings/interface_scale_auto_tip")
-		tab_next()
-	
-		if (!setting_interface_scale_auto)
-		{
-			tab_control_menu()
-			draw_button_menu("settings/interface_scale", e_menu.LIST, dx, dy, dw, 24, setting_interface_scale, string(setting_interface_scale * 100) + "%", action_setting_interface_scale)
-			tab_next()
-		}
-	}
 	
 	tab_control_switch()
 	draw_switch("settings/compact", dx, dy, setting_interface_compact, action_setting_interface_compact)

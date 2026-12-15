@@ -1,5 +1,6 @@
 #include "AppHandler.hpp"
 #include "AppWindow.hpp"
+#include "InterfaceScale.hpp"
 
 #include "Asset/Font.hpp"
 #include "Asset/Shader.hpp"
@@ -14,6 +15,7 @@
 #include "Render/Raycast.hpp"
 #include "Render/TexturePage.hpp"
 #include "Render/VertexBufferRenderer.hpp"
+#include "UI/NativeDialogTheme.hpp"
 
 #include <cstring>
 #include <iostream>
@@ -24,6 +26,7 @@
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QNetworkInterface>
+#include <QScreen>
 #include <QSslConfiguration>
 #include <QStyle>
 #include <QTimer>
@@ -382,6 +385,47 @@ namespace CppProject
 		return win;
 	}
 
+	void AppHandler::UpdateInterfaceScale()
+	{
+		if (headless || !mainWindow)
+			return;
+
+		// A 75% interface still has room for the editor and Settings on a small window
+		QScreen* screen = mainWindow->screen();
+		QSize available = screen ? screen->availableGeometry().size() : QSize(720, 405);
+		QSize minimum(std::min(720, available.width()), std::min(405, available.height()));
+		if (mainWindow->minimumSize() != minimum)
+			mainWindow->setMinimumSize(minimum);
+
+		RealType next = InterfaceScale::Applied(requestedScale, interface_scale_default_get(), mainWindow->width(), mainWindow->height());
+		if (next == scale)
+			return;
+
+		// Complete an active click or drag before changing its coordinate system
+		for (AppWindow* win : windows)
+		{
+			if (win->mouseLocked)
+				return;
+			for (BoolType down : win->mouseDown)
+				if (down)
+					return;
+		}
+
+		scale = next;
+		for (AppWindow* win : windows)
+		{
+			// Avoid reinterpreting a locked drag's old coordinates at a different scale
+			win->mouseLastPos = win->mousePos;
+			win->mouseLockWinPos = win->ToInterface(win->mousePos);
+		}
+		if (global::_app && mouseWindow)
+		{
+			QPointF position = mouseWindow->ToInterface(mouseWindow->mousePos);
+			global::_app->mouse_current_x = std::floor(position.x());
+			global::_app->mouse_current_y = std::floor(position.y());
+		}
+	}
+
 	void AppHandler::timerEvent(QTimerEvent* event)
 	{
 		stepTimer.stop();
@@ -405,6 +449,13 @@ namespace CppProject
 		
 		audio.Update();
 		Sound::UpdateLoads();
+		if (!headless && mainWindow && fullscreenRequest >= 0 && !mainWindow->mouseLocked && !mainWindow->mouseDown.values().contains(true))
+		{
+			BoolType enabled = fullscreenRequest != 0;
+			fullscreenRequest = -1;
+			mainWindow->SetFullscreen(enabled);
+		}
+		UpdateInterfaceScale();
 
 		// Debug
 		if (drawFrame && keyboard_check_pressed(vk_f6) && !RELEASE_MODE)
@@ -432,14 +483,15 @@ namespace CppProject
 			{
 				if (AppWin->mouseLocked)
 				{
-					QPoint winPos = AppWin->mouseLockWinPos + (AppWin->mousePos - AppWin->mouseLastPos) / scale;
-					gmlGlobal::mouse_x = winPos.x();
-					gmlGlobal::mouse_y = winPos.y();
+					QPointF winPos = win->mouseLockWinPos + win->ToInterface(win->mousePos - win->mouseLastPos);
+					gmlGlobal::mouse_x = std::floor(winPos.x());
+					gmlGlobal::mouse_y = std::floor(winPos.y());
 				}
 				else
 				{
-					gmlGlobal::mouse_x = win->mousePos.x() / scale;
-					gmlGlobal::mouse_y = win->mousePos.y() / scale;
+					QPointF winPos = win->ToInterface(win->mousePos);
+					gmlGlobal::mouse_x = std::floor(winPos.x());
+					gmlGlobal::mouse_y = std::floor(winPos.y());
 				}
 			}
 			else
@@ -449,7 +501,7 @@ namespace CppProject
 				continue;
 			
 			GFX->surface = win ? win->GetSurface() : headlessSurface;
-			GFX->surface->BeginUse(win ? win->size() : QSize());
+			GFX->surface->BeginUse(win ? win->InterfaceSize() : QSize());
 
 			if (drawFrame)
 				GFX->ClearDepth();
@@ -651,6 +703,23 @@ namespace CppProject
 
 		blocked = true;
 
+		MotionForge::Ui::DialogTheme theme;
+		theme.scale = scale;
+		if (global::_app && !global::_app->startup_error)
+		{
+			theme.background = GFX->IntToQColor(global::c_level_middle);
+			theme.panel = GFX->IntToQColor(global::c_level_top);
+			theme.input = GFX->IntToQColor(global::c_input_background);
+			theme.text = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_text_main), global::a_text_main);
+			theme.secondary = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_text_secondary), global::a_text_secondary);
+			theme.border = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_border), global::a_border);
+			theme.accent = GFX->IntToQColor(global::c_accent);
+			theme.accentText = GFX->IntToQColor(global::c_button_text);
+		}
+		if (mainWindow && !dialog->parentWidget())
+			dialog->setParent(mainWindow, dialog->windowFlags());
+		MotionForge::Ui::ApplyDialogTheme(dialog, theme);
+
 		int res = dialog->exec();
 
 		GFX->StartOffScreenRender();
@@ -660,6 +729,15 @@ namespace CppProject
 
 	void AppHandler::SetKeyDown(QKeyEvent* event, BoolType down)
 	{
+		if (down && !event->isAutoRepeat() && event->key() == Qt::Key_F11 &&
+			event->modifiers() == Qt::NoModifier && mainWindow && mainWindow->isActiveWindow() &&
+			!QApplication::activeModalWidget())
+		{
+			BoolType fullscreen = fullscreenRequest >= 0 ? fullscreenRequest != 0 : mainWindow->isFullScreen();
+			fullscreenRequest = fullscreen ? 0 : 1;
+			return;
+		}
+
 		QVector<IntType> keys = {};
 		switch (event->key())
 		{

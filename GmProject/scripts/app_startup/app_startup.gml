@@ -1,6 +1,8 @@
 function app_startup()
 {
 	startup_error = true
+	recovery_startup_pending = false
+	startup_open_pending = ""
 	
 	if (!lib_startup())
 		return false
@@ -45,6 +47,9 @@ function app_startup()
 		return false
 	
 	startup_error = false
+	if (is_cpp() && !benchmark_mode)
+		startup_open_pending = motionforge_startup_file()
+	recovery_startup_pending = is_cpp() && !benchmark_mode && (startup_open_pending = "")
 	motionforge_updates_startup()
 	
 	return true

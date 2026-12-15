@@ -154,8 +154,8 @@ function macros()
 	#macro transform_snap				0.0001
 	#macro dragger_width				112
 	#macro label_height					9
-	#macro load_assets_width			400
-	#macro load_assets_height			52
+	#macro load_assets_width			560
+	#macro load_assets_height			200
 	#macro panel_width					360
 	#macro panel_bottom_height			300
 	#macro panel_top_height				205

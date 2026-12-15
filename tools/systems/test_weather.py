@@ -23,8 +23,10 @@ FUNCTIONS = (
     "weather_wind_time",
     "weather_wind_strength",
     "weather_flash",
+    "weather_snow_cover",
+    "weather_impact_age",
 )
-GEOMETRY_FUNCTIONS = ("weather_add_segment", "weather_add_hail", "weather_add_splash")
+GEOMETRY_FUNCTIONS = ("weather_add_segment", "weather_add_hail", "weather_add_splash", "weather_add_settled_snow")
 
 
 def scalar_function(source: str, name: str, result_type: str = "double") -> str:
@@ -103,6 +105,18 @@ int main() {
     assert(weather_particle_amount(2, 1) * 75 == 900);
     assert(weather_particle_amount(2, 0) == 0);
     assert(weather_particle_amount(inf, nan) * 75 == 600);
+    assert(abs(weather_snow_cover(0.2, 0.5, 10, 70) - 0.7) < 1e-12);
+    assert(weather_snow_cover(0.2, 0.5, 10, 5) == 0.2);
+    assert(weather_snow_cover(0.2, 0, 10, 10000) == 0.2);
+    assert(weather_snow_cover(0.2, 1, 0, 10000) == 1);
+    for (int frame = 1000; frame >= 0; --frame) {
+        const double t = frame / 24.0;
+        const double cover = weather_snow_cover(0.1, 0.5, 5, t);
+        assert(cover >= 0.1 && cover <= 1);
+        assert(cover == weather_snow_cover(0.1, 0.5, 5, t));
+        const double age = weather_impact_age(t, 17, 0.75, 3);
+        assert(age >= 0 && age < 3.75);
+    }
     for (int d = -20; d < 40; ++d) {
         for (int i = -20; i < 40; ++i) {
             double particles = std::ceil(weather_particle_amount(d / 10.0, i / 10.0)) * 75;
@@ -185,7 +199,18 @@ int main() {
         const Point n = cross(sub(t.b,t.a),sub(t.c,t.a));
         assert(dot(n,n) > 0);
     }
-    std::cout << "Weather checks passed: bounds, budget, gust integral, frame-order independence and geometry winding\n";
+    triangles.clear();
+    weather_add_settled_snow(0, 0, 2.5, 0, 1);
+    assert(triangles.size() == 2);
+    const double landingRadius = abs(triangles.front().a.x);
+    for (const auto& t : triangles) {
+        assert(cross(sub(t.b,t.a),sub(t.c,t.a)).z > 0);
+        assert(t.a.z == 2.5 && t.b.z == 2.5 && t.c.z == 2.5);
+    }
+    triangles.clear();
+    weather_add_settled_snow(0, 0, 2.5, 0.75, 1);
+    assert(abs(triangles.front().a.x) < landingRadius);
+    std::cout << "Weather checks passed: bounds, budget, gust integral, snow buildup, landing geometry and frame-order independence\n";
 }
 """
 

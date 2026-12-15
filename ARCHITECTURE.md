@@ -16,6 +16,16 @@ This document describes the repository as audited on **15 December 2026**:
 
 The inspected main tree has no Rust source or Cargo manifest. Its current build graph is C++/GML with PowerShell, shell, Python and JavaScript support tooling. Historical implementation descriptions should be checked against the pinned snapshots above before reuse. Relative links in this document navigate the checkout; the source citations resolve to fixed GitHub commits.
 
+## Alpha.2 architecture additions
+
+The current development tree adds two modules to the audited foundation. Their implementation and validation status are documented separately from the historical checkpoints above.
+
+**UI coordinates and presentation.** [InterfaceScale.hpp](CppProject/InterfaceScale.hpp) defines the requested/automatic/applied scale policy. [AppHandler](CppProject/AppHandler.cpp) applies changes before a native frame, deferring them while a click or drag is active. [AppWindow](CppProject/AppWindow.cpp) supplies logical framebuffer dimensions and reversible pointer transforms; Direct3D presentation and [GLWidget](CppProject/Render/GLWidget.cpp) fill the physical window with that framebuffer. Generated GML layout, window dimensions and pointer hit tests share those dimensions. The existing settings schema persists manual scale and Auto independently. See [UI scale](docs/ui-scale.md) for the fitting limits and remaining desktop checks.
+
+**Project writes and recovery.** [RecoveryStore](CppProject/Recovery/RecoveryStore.hpp) implements bounded JSON snapshots, a locked recovery index, atomic writes and preparation of a separate restore workspace. [RecoveryFunc.cpp](CppProject/Gml/RecoveryFunc.cpp) exposes nine native functions declared in [CppGen/gml.json](CppGen/gml.json); it also hosts the recovery chooser and cancellable resource copy. GML owns checkpoint timing, consent to replace the current scene, dirty state and Save As. External-format preparation is shared by Browse and asset import and finishes before the current project is reset. Snapshot metadata records the asset source directory while ordinary resource paths remain unchanged. Recovery copies the current asset folder rather than versioning every asset with each snapshot. See [recovery](docs/recovery.md).
+
+The native modules use the existing CMake recursive source discovery. No handwritten changes belong in `CppProject/Generated/`. The focused [UI](tools/ui), [recovery](tools/recovery) and [integration](tools/systems/test_integration.py) suites cover contracts below the desktop application; a complete Windows build and interactive GPU test remain distinct checks.
+
 ## Component map
 
 | Area | Responsibility | Primary files |

@@ -59,7 +59,7 @@ function window_draw_startup()
 	// Browse
 	if (draw_button_label("startup/browse", dx, dy, null, icons.FOLDER, e_button.NORMAL))
 	{
-		if (project_load())
+		if (action_toolbar_open())
 			window_state = ""
 	}
 	

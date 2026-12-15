@@ -9,7 +9,7 @@ function window_draw_load_assets()
 	}
 	
 	// Background
-	draw_clear(c_level_top)
+	draw_clear(c_level_bottom)
 	
 	if (load_assets_stage = "exit")
 	{
@@ -35,8 +35,8 @@ function window_draw_load_assets()
 	}
 
 	var wid, hei, xoff, yoff;
-	wid = load_assets_width
-	hei = load_assets_height
+	wid = min(load_assets_width, window_width - 48)
+	hei = min(load_assets_height, window_height - 48)
 	xoff = floor((window_width/2) - (wid/2))
 	yoff = floor((window_height/2) - (hei/2))
 	
@@ -45,13 +45,19 @@ function window_draw_load_assets()
 	content_width = wid
 	content_height = hei
 	
-	draw_box(xoff, yoff, wid, hei, false, c_level_top, 1)
-	
-	// Loading bar
-	draw_loading_bar(xoff + 8, yoff + 8, wid - 16, 8, load_assets_progress, text_get("startup/loading_assets", app.setting_minecraft_assets_version), text_get("load_assets/" + load_assets_stage))
-	
-	draw_outline(xoff, yoff, wid, hei, 1, c_border, a_border, true)
 	draw_dropshadow(xoff, yoff, wid, hei, c_black, 1)
+	draw_box(xoff, yoff, wid, hei, false, c_level_middle, 1)
+	draw_box(xoff, yoff, wid, 3, false, c_accent, 1)
+	draw_outline(xoff, yoff, wid, hei, 1, c_border, a_border, true)
+	
+	// Use the editor's current palette and typography, with the real loading stage
+	var progress = clamp(load_assets_progress, 0, 1);
+	draw_label("MotionForge", xoff + 24, yoff + 24, fa_left, fa_top, c_text_main, a_text_main, font_heading_big)
+	draw_label(text_get("loading/percent", string(floor(progress * 100))), xoff + wid - 24, yoff + 27, fa_right, fa_top, c_accent, 1, font_digits)
+	draw_label(text_get("startup/loading_assets", app.setting_minecraft_assets_version), xoff + 24, yoff + 64, fa_left, fa_top, c_text_main, a_text_main, font_label)
+	draw_label(text_get("load_assets/" + load_assets_stage), xoff + 24, yoff + 90, fa_left, fa_top, c_text_secondary, a_text_secondary, font_value)
+	draw_loading_bar(xoff + 24, yoff + 120, wid - 48, 8, progress, "")
+	draw_label(text_get("startup/loading_resources_hint"), xoff + 24, yoff + 148, fa_left, fa_top, c_text_secondary, a_text_secondary, font_caption, -1, wid - 48)
 	
 	// Present the completed bar before restoring the main window
 	if (load_assets_stage = "done")
