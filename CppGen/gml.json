@@ -397,6 +397,7 @@
         "motionforge_prisma_convert": { "return": "string", "args": [ "string", "real" ] },
         "motionforge_blockbench_convert": { "return": "string", "args": [ "string", "real" ] },
         "motionforge_physics_bake": { "return": "string", "args": [ "string" ] },
+        "motionforge_rig_evaluate": { "return": "string", "args": [ "string" ] },
         "motionforge_updates_open": { "return": "void", "args": [ "bool" ] },
         "motionforge_updates_startup": { "return": "void", "args": [] },
         "motionforge_project_write": { "return": "bool", "args": [ "int", "int", "string" ] },
