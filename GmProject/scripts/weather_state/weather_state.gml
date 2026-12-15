@@ -26,6 +26,8 @@ function weather_mode_valid(mode)
 
 function weather_mode(mode)
 {
+	if (!is_string(mode))
+		return "clear"
 	var values = string_split(mode, "+");
 	var result = "";
 	for (var i = 0; i < array_length(values); i++)
@@ -40,14 +42,14 @@ function weather_mode(mode)
 		if (i >= 4)
 			break
 	}
-	return result = "" ? "clear" : result
+	return result == "" ? "clear" : result
 }
 
 // Clicking a selected mode removes only that layer. Mutually exclusive
 // intensities within the rain, snow, or mist family replace one another.
 function weather_toggle_mode(current, requested)
 {
-	if (requested = "clear")
+	if (requested == "clear")
 		return "clear"
 	if (!weather_mode_valid(requested))
 		return current
@@ -58,16 +60,16 @@ function weather_toggle_mode(current, requested)
 	for (var i = 0; i < array_length(parts); i++)
 	{
 		var part = parts[i];
-		if (part = requested || !weather_mode_valid(part))
+		if (part == requested || !weather_mode_valid(part))
 			continue
-		if (weather_family(requested) != 0 && weather_family(part) = weather_family(requested))
+		if (weather_family(requested) != 0 && weather_family(part) == weather_family(requested))
 			continue
 		if (result != "")
 			result += "+"
 		result += part
 	}
 	if (!selected && array_length(string_split(result, "+")) < 5)
-		result += (result = "" ? "" : "+") + requested
+		result += (result == "" ? "" : "+") + requested
 	return weather_mode(result)
 }
 
