@@ -157,4 +157,130 @@ inline Vec3 skin(Vec3 point,const std::vector<Influence>& weights,const std::vec
  check(sum>1e-12,"Zero skin weights");
  return result/sum;
 }
+
+// These operators use normalized quaternions to keep the bone hierarchy stable.
+inline Quat conjugate(Quat q){q=normalized(q);return {q.w,-q.x,-q.y,-q.z};}
+inline Quat fromTo(Vec3 start,Vec3 end){
+ Vec3 a=normal(start),b=normal(end);
+ double similarity=std::clamp(dot(a,b),-1.0,1.0);
+ if(similarity>1-1e-10)return {};
+ if(similarity<-1+1e-10){
+  Vec3 seed=std::abs(a.x)<.8?Vec3{1,0,0}:Vec3{0,1,0};
+  Vec3 axis={a.y*seed.z-a.z*seed.y,a.z*seed.x-a.x*seed.z,a.x*seed.y-a.y*seed.x};
+  axis=normal(axis);
+  return {0,axis.x,axis.y,axis.z};
+ }
+ Vec3 axis={a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
+ return normalized({1+similarity,axis.x,axis.y,axis.z});
+}
+inline Quat slerp(Quat qa,Quat qb,double t){
+ check(std::isfinite(t)&&t>=0&&t<=1,"IK/FK blend must be in 0..1");
+ qa=normalized(qa);qb=normalized(qb);
+ double cosAngle=qa.w*qb.w+qa.x*qb.x+qa.y*qb.y+qa.z*qb.z;
+ if(cosAngle<0){qb={-qb.w,-qb.x,-qb.y,-qb.z};cosAngle=-cosAngle;}
+ if(cosAngle>.9995)return normalized({qa.w*(1-t)+qb.w*t,qa.x*(1-t)+qb.x*t,
+     qa.y*(1-t)+qb.y*t,qa.z*(1-t)+qb.z*t});
+ double theta=std::acos(std::clamp(cosAngle,-1.0,1.0));
+ double denom=std::sin(theta);
+ double a=std::sin((1-t)*theta)/denom,b=std::sin(t*theta)/denom;
+ return normalized({qa.w*a+qb.w*b,qa.x*a+qb.x*b,qa.y*a+qb.y*b,qa.z*a+qb.z*b});
+}
+// Reconstruct bone-local orientations from a positional IK solution.
+// Arbitrary chains are supported; each index must be the direct child of
+// the preceding index. Blend leaves the original FK pose unchanged at zero.
+// A pole target is supported for precisely two bone segments (three joints).
+inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
+ const std::vector<std::size_t>& chain,Vec3 target,double blend=1,
+ Vec3 pole={0,0,1},bool usePole=false,int iterations=32){
+ check(chain.size()>=2&&chain.size()<=128,"IK/FK chain must contain 2..128 bones");
+ check(std::isfinite(blend)&&blend>=0&&blend<=1,"IK/FK blend must be in 0..1");
+ check(finite(target)&&(!usePole||finite(pole)),"IK/FK target or pole is nonfinite");
+ auto pose=forward(initial);
+ std::unordered_set<std::size_t> visited;
+ std::vector<Vec3> joints;
+ for(std::size_t i=0;i<chain.size();++i){
+  auto boneIndex=chain[i];
+  check(boneIndex<initial.size()&&visited.insert(boneIndex).second,"Invalid IK/FK bone index");
+  if(i)check(initial[boneIndex].parent==static_cast<int>(chain[i-1]),
+    "IK/FK chain must follow direct parent-child links");
+  joints.push_back(pose.positions[boneIndex]);
+ }
+ std::vector<Vec3> solved=inversePositions(joints,target,iterations);
+ if(usePole){
+  check(chain.size()==3,"Pole target currently requires a three-joint chain");
+  Vec3 origin=solved[0],tip=solved[2],direction=tip-origin;
+  double d=norm(direction),a=norm(joints[1]-joints[0]),b=norm(joints[2]-joints[1]);
+  if(d>1e-8&&d<a+b-1e-6&&d>std::abs(a-b)+1e-6){
+   Vec3 axis=direction/d;
+   double along=(a*a-b*b+d*d)/(2*d);
+   double height=std::sqrt(std::max(0.0,a*a-along*along));
+   Vec3 poleDir=pole-origin-axis*dot(pole-origin,axis);
+   if(norm(poleDir)>1e-8)solved[1]=origin+axis*along+normal(poleDir)*height;
+  }
+ }
+ if(blend==0)return initial;
+ auto output=initial;
+ for(std::size_t i=0;i+1<chain.size();++i){
+  // Rotating the current bone moves the next joint. Re-evaluate world poses
+  // after each parent adjustment so deeper joints use updated transforms.
+  auto current=forward(output);
+  std::size_t idx=chain[i],next=chain[i+1];
+  Vec3 currentDir=current.positions[next]-current.positions[idx];
+  Vec3 desiredDir=solved[i+1]-solved[i];
+  if(norm(currentDir)<1e-10||norm(desiredDir)<1e-10)continue;
+  Quat correction=fromTo(currentDir,desiredDir);
+  Quat worldDesired=normalized(mul(correction,current.rotations[idx]));
+  Quat parentRot=output[idx].parent>=0
+    ?current.rotations[static_cast<std::size_t>(output[idx].parent)]:Quat{};
+  Quat localDesired=normalized(mul(conjugate(parentRot),worldDesired));
+  output[idx].rotation=slerp(initial[idx].rotation,localDesired,blend);
+ }
+ return output;
+}
+inline double pointSegmentDistance(Vec3 point,Vec3 first,Vec3 second){
+ Vec3 segment=second-first;
+ double n=dot(segment,segment);
+ double t=n>1e-12?std::clamp(dot(point-first,segment)/n,0.0,1.0):0;
+ return norm(point-(first+segment*t));
+}
+// Topology-agnostic automatic weights for *arbitrary* valid skeleton layouts.
+// A heuristic starting point only: artists still need to paint and refine it.
+inline std::vector<Influence> automaticWeights(Vec3 vertex,const std::vector<Bone>& bones){
+ check(finite(vertex),"Nonfinite mesh position");
+ auto pose=forward(bones);
+ std::vector<Influence> weight;
+ weight.reserve(bones.size());
+ for(std::size_t i=0;i<bones.size();++i){
+  Vec3 start=bones[i].parent<0?pose.positions[i]
+    :pose.positions[static_cast<std::size_t>(bones[i].parent)];
+  double distance=pointSegmentDistance(vertex,start,pose.positions[i]);
+  double influence=1.0/(.0001+distance*distance);
+  weight.push_back({i,influence});
+ }
+ std::stable_sort(weight.begin(),weight.end(),[](auto a,auto b){return a.weight>b.weight;});
+ if(weight.size()>4)weight.resize(4);
+ double total=0;for(const auto& v:weight)total+=v.weight;
+ check(total>0&&std::isfinite(total),"Invalid automatic skin weights");
+ for(auto& v:weight)v.weight/=total;
+ return weight;
+}
+// Reduce a bone's influence and redistribute the remainder. Last influence
+// must not be erased: this prevents accidentally creating a zero-weight vertex.
+inline void erase(std::vector<Influence>& weights,std::size_t bone,double strength){
+ check(std::isfinite(strength)&&strength>=0&&strength<=1,"Invalid erase strength");
+ if(strength==0)return;
+ auto next=weights;
+ double total=0;
+ bool found=false;
+ for(auto& item:next){
+  check(std::isfinite(item.weight)&&item.weight>=0,"Invalid skin weights");
+  if(item.bone==bone){item.weight*=1-strength;found=true;}
+  total+=item.weight;
+ }
+ if(!found)return;
+ check(total>1e-12,"Cannot erase the last skin influence");
+ for(auto& item:next)item.weight/=total;
+ next.erase(std::remove_if(next.begin(),next.end(),[](auto v){return v.weight<1e-10;}),next.end());
+ weights=std::move(next);
+}
 }
