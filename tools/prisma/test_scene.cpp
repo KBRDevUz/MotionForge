@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -437,6 +438,22 @@ int main(int argc,char** argv)
         assert(close(frame(timeline,"0").value("ALPHA").toDouble(),0));
         assert(close(frame(timeline,"60").value("ALPHA").toDouble(),.5));
         assert(frame(timeline,"60").value("RGB_MUL").toString()=="#4080ff");
+        const auto diffuseId=timeline.value("default_values").toObject().value("TEXTURE_OBJ").toString();
+        assert(!diffuseId.isEmpty());
+        bool diffuseFound=false;
+        for(const auto& source:scene.value("resources").toArray())
+        {
+            const auto resource=source.toObject();
+            if(resource.value("id").toString()!=diffuseId) continue;
+            assert(resource.value("type").toString()=="texture");
+            const auto filename=resource.value("filename").toString();
+            assert(!filename.isEmpty() && QFileInfo::exists(QDir(output).filePath(filename)));
+            QImageReader decoded(QDir(output).filePath(filename));
+            const auto size=decoded.size();
+            assert(size.width()==2 && size.height()==1);
+            diffuseFound=true;
+        }
+        assert(diffuseFound);
         materialChecked=true;
     }
     assert(materialChecked);
