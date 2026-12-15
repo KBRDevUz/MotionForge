@@ -112,9 +112,12 @@ QJsonObject solve(const QJsonObject& request){
    std::vector<std::size_t> chain;chain.reserve(in.size());
    for(auto entry:in)chain.push_back(static_cast<std::size_t>(index(entry,static_cast<int>(b.size()),"Bad IK bone index")));
    bool withPole=request.contains("pole");
+   double iterationCount=field(request,"iterations",32);
+   require(iterationCount>=1&&iterationCount<=256&&std::floor(iterationCount)==iterationCount,
+       "IK iterations must be an integer between 1 and 256");
    auto solved=inverseRig(b,chain,vec(request.value("target")),field(request,"blend",1),
        withPole?vec(request.value("pole")):Vec3{},withPole,
-       static_cast<int>(field(request,"iterations",32)));
+       static_cast<int>(iterationCount));
    QJsonArray locals;
    for(const auto& bone:solved)locals.append(quatJson(bone.rotation));
    response.insert("rotations",locals);

@@ -30,6 +30,7 @@ int main(){
  assert(pose[1].toObject().value("position").toArray()[2].toDouble()>.1);
  success("{\"op\":\"ik\","+bones+R"(,"chain":[0,1,2],"target":[100,0,0]})");
  failure("{\"op\":\"ik\","+bones+R"(,"chain":[0,2],"target":[1,1,0]})");
+ failure("{\"op\":\"ik\","+bones+R"(,"chain":[0,1,2],"target":[1,1,0],"iterations":1e300})");
  auto weights=evaluate("{\"op\":\"auto_weights\","+bones+R"(,"vertices":[[0.8,0,0],[1.8,0,0]]})");
  assert(weights.value("ok")==true);
  assert(weights.value("weights").toArray().size()==2);
