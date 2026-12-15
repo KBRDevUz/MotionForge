@@ -249,11 +249,11 @@ namespace MotionForge::Prisma
         geometryRequire(!mesh.id.empty(),"Missing mesh ID");
         const auto points=r.fields(f[modern?8:6],200000);
         const auto faceSizes=r.fields(f[2],200000);
-        const auto slots=r.fields(f[1],200000);
+        const auto materialSlots=r.fields(f[1],200000);
         const auto normals=optionalFields(r,f[3],200000);
         const auto indices=r.fields(f[4],1000000);
         const auto uvs=optionalFields(r,f[5],1000000);
-        geometryRequire(faceSizes.size()==slots.size() && (uvs.empty() || indices.size()==uvs.size()),"Mismatched mesh tables");
+        geometryRequire(faceSizes.size()==materialSlots.size() && (uvs.empty() || indices.size()==uvs.size()),"Mismatched mesh tables");
         geometryRequire(normals.empty() || normals.size()==faceSizes.size(),"Mismatched polygon normals");
         mesh.positions.reserve(points.size());
         for(const auto& p:points)
@@ -348,7 +348,7 @@ namespace MotionForge::Prisma
         {
             const auto n=indexValue(r,faceSizes[i],129);
             geometryRequire(n>=3 && start<=corners.size() && n<=corners.size()-start,"Invalid polygon corner count");
-            const auto slot=static_cast<int>(indexValue(r,slots[i],4096));
+            const auto slot=static_cast<int>(indexValue(r,materialSlots[i],4096));
             const auto polygon=triangulate(corners,start,n,work);
             if(polygon.nonPlanar) ++mesh.nonPlanarFaces;
             if(polygon.state!=PolygonState::Valid)

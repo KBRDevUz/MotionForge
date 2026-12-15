@@ -567,7 +567,7 @@ namespace CppProject
 				{
 					res->sound_index = null_;
 					res->sound_samples = 0;
-					error("errorloadaudio");
+					script_execute(ScopeAny(global::_app->id), { ID_error, "errorloadaudio" });
 				}
 
 				auto sounds = SoundInstance::sounds;
