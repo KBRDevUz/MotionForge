@@ -87,6 +87,11 @@ const shaders = fs.readFileSync(path.join(root, 'GmProject/scripts/shader_use/sh
 const fallback = fs.readFileSync(path.join(root, 'GmProject/scripts/shader_high_fog_fallback_set/shader_high_fog_fallback_set.gml'), 'utf8');
 assert.ok(shaders.includes('weather_fog_haze(') && shaders.includes('app.env_fog_show') &&
           fallback.includes('weather_fog_haze('), 'weather-driven haze must be applied in normal and high-fog paths');
+assert.ok(shaders.includes('weather_wind_strength(weather_seconds()') &&
+          shaders.includes('WIND_STRENGTH, app.env_wind_strength * app.setting_wind_enable * windgust') &&
+          shaders.includes('lengthdir_x(1, app.env_wind_direction)') &&
+          shaders.includes('lengthdir_y(1, app.env_wind_direction)'),
+          'shader wind and precipitation must share gust timing and world-space direction');
 for (const renderer of ['render_world_sky_clouds', 'render_world_sky_clouds_fast']) {
   const code = fs.readFileSync(path.join(root, 'GmProject/scripts', renderer, renderer + '.gml'), 'utf8');
   const draws = code.split('\n').filter(line => line.includes('vbuffer_render(env_sky_clouds_vbuffer,'));
