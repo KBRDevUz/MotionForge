@@ -8,8 +8,20 @@ function camera_control_rotate(cam, lockx, locky, lockmouse = true)
 	var mx, my;
 	// Ignore large one-frame cursor jumps caused by focus changes or mouse warping.
 	// Normal drag deltas remain unchanged; extreme jumps cannot flip the viewport.
-	mx = -clamp(display_mouse_get_x() - lockx, -96, 96) / 4
-	my = clamp(display_mouse_get_y() - locky, -96, 96) / 4
+	mx = display_mouse_get_x() - lockx
+	my = display_mouse_get_y() - locky
+	// Mouse warps and idle high-DPI rounding must not rotate the camera.
+	if (mouse_right_pressed || mouse_still > 1)
+	{
+		mx = 0
+		my = 0
+	}
+	if (abs(mx) <= 2)
+		mx = 0
+	if (abs(my) <= 2)
+		my = 0
+	mx = -clamp(mx, -96, 96) / 4
+	my = clamp(my, -96, 96) / 4
 	if (lockmouse)
 		display_mouse_set(lockx, locky)
 	
