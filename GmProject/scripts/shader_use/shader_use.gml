@@ -28,15 +28,22 @@ function shader_use()
 	// Set wind
 	if (!is_undefined(uniform_handle[e_uniform.TIME]) && uniform_handle[e_uniform.TIME] > -1)
 	{
+		// The same deterministic gust clock animates precipitation and
+		// wind-sensitive mesh vertices (foliage, cloth proxies and flags).
+		var windgust = 1;
+		if (render_weather_enabled && render_background && app.env_wind && app.setting_wind_enable)
+			windgust += clamp((weather_wind_strength(weather_seconds(),
+				weather_number(app.env_wind_directional_speed, 0.2, 0, 10),
+				weather_number(app.env_weather_gust, 0, 0, 3), app.env_weather_seed) - 1) * 0.25, 0, 0.75)
 		render_set_uniform(e_uniform.TIME, app.env_time)
 		render_set_uniform(e_uniform.WIND_ENABLE, 0)
 		render_set_uniform(e_uniform.WIND_TERRAIN, 1)
 		render_set_uniform(e_uniform.WIND_SPEED, app.env_wind * app.env_wind_speed)
-		render_set_uniform(e_uniform.WIND_STRENGTH, app.env_wind_strength * app.setting_wind_enable)
-		
+		render_set_uniform(e_uniform.WIND_STRENGTH, app.env_wind_strength * app.setting_wind_enable * windgust)
+
 		render_set_uniform_vec2(e_uniform.WIND_DIRECTION, sin(degtorad(app.env_wind_direction)), cos(degtorad(app.env_wind_direction)))
 		render_set_uniform(e_uniform.WIND_DIRECTIONAL_SPEED, app.env_wind * app.env_wind_directional_speed * .1 * app.env_time)
-		render_set_uniform(e_uniform.WIND_DIRECTIONAL_STRENGTH, app.env_wind * app.env_wind_directional_strength * app.setting_wind_enable)
+		render_set_uniform(e_uniform.WIND_DIRECTIONAL_STRENGTH, app.env_wind * app.env_wind_directional_strength * app.setting_wind_enable * windgust)
 	}
 
 	if (!is_undefined(uniform_handle[e_uniform.WATER_MATERIAL_TIME]) && uniform_handle[e_uniform.WATER_MATERIAL_TIME] > -1)
