@@ -50,16 +50,27 @@ function shader_use()
 	// Set fog
 	if (!is_undefined(uniform_handle[e_uniform.FOG_SHOW]) && uniform_handle[e_uniform.FOG_SHOW] > -1)
 	{
-		var fogdensity = (render_mode = e_render_mode.COLOR || render_mode = e_render_mode.SCENE_TEST || render_mode = e_render_mode.AUXILIARY || render_mode = e_render_mode.HIGH_FOG) ? 0.5 : 1;
+		var fogdensity, foghaze, fogdistance, fogsize, fogheight, windpower;
+		fogdensity = (render_mode = e_render_mode.COLOR || render_mode = e_render_mode.SCENE_TEST || render_mode = e_render_mode.AUXILIARY || render_mode = e_render_mode.HIGH_FOG) ? 0.5 : 1
+		foghaze = 0
+		if (render_weather_enabled && render_background && app.env_fog_show)
+		{
+			windpower = (app.env_wind && app.setting_wind_enable) ? app.env_wind_directional_strength : 0
+			foghaze = weather_fog_haze(app.env_weather, app.env_weather_intensity, app.env_weather_wetness,
+				windpower, weather_seconds(), app.env_weather_seed)
+		}
+		// Fog always uses the authored distance, size and height as its baseline.
+		// The profile only changes GPU uniforms, never saved Environment properties.
+		fogdistance = max(1, app.env_fog_distance * (1 - 0.38 * foghaze))
+		fogsize = max(1, app.env_fog_size * (1 - 0.25 * foghaze))
+		fogheight = app.env_fog_height + block_size * 3 * foghaze
 		render_set_uniform_int(e_uniform.FOG_SHOW, bool_to_float(app.env_fog_show))
 		render_set_uniform_int(e_uniform.FOG_PASS, render_mode = e_render_mode.COLOR && (render_fog_combined || !render_auxiliary))
-		render_set_uniform(e_uniform.FOG_DENSITY, fogdensity)
-		
+		render_set_uniform(e_uniform.FOG_DENSITY, fogdensity * (1 + 1.4 * foghaze))
 		render_set_uniform_color(e_uniform.FOG_COLOR, app.env_fog_object_color_final, 1)
-		render_set_uniform(e_uniform.FOG_DISTANCE, app.env_fog_distance)
-		
-		render_set_uniform(e_uniform.FOG_SIZE, app.env_fog_size)
-		render_set_uniform(e_uniform.FOG_HEIGHT, app.env_fog_height)
+		render_set_uniform(e_uniform.FOG_DISTANCE, fogdistance)
+		render_set_uniform(e_uniform.FOG_SIZE, fogsize)
+		render_set_uniform(e_uniform.FOG_HEIGHT, fogheight)
 	}
 	
 	// Set camera position
