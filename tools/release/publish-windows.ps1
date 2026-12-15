@@ -78,7 +78,27 @@ if ($manifest.schema -ne 1 -or $manifest.version -ne $version -or $manifest.tag 
 $archive = Get-Item -LiteralPath (Join-Path $dist $asset)
 $hash = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($hash -ne $manifest.sha256 -or $archive.Length -ne $manifest.size) { throw 'Release ZIP checksum or size differs from its manifest' }
-$expectedNames = @($asset, 'update-manifest.json', 'package-verification.json')
+$setupAsset = "MotionForge-$version-windows-x64-Setup.exe"
+$installer = Get-Content -LiteralPath (Join-Path $dist 'installer-verification.json') -Raw | ConvertFrom-Json
+$setup = Get-Item -LiteralPath (Join-Path $dist $setupAsset)
+$setupHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($installer.schema -ne 1 -or $installer.version -ne $version -or $installer.source_commit -ne $sha -or
+    $installer.platform -ne 'windows-x64' -or $installer.asset -ne $setupAsset -or
+    $installer.sha256 -ne $setupHash -or $installer.size -ne $setup.Length -or
+    $installer.fixture_smoke_passed -cne $true) {
+    throw 'The installer verification is not for this source/package or its fixture test did not pass'
+}
+$installed = $installer.installed_package
+$associationExtensions = @('.miproject', '.mproj', '.miobject', '.mani', '.mimodel', '.bbmodel', '.prisma', '.proj', '.pobject', '.pclip')
+if ($installed.schema -ne 1 -or $installed.version -ne $version -or $installed.passed -cne $true -or
+    $installed.payload_files_verified -lt 1 -or $installed.occupied_destination_preserved -cne $true -or
+    $installed.original_defaults_preserved -cne $true -or $installed.uninstall_launcher_verified -cne $true -or
+    $installed.user_data_files_preserved -lt 8 -or
+    @($installed.optional_extensions_verified).Count -ne $associationExtensions.Count -or
+    @(Compare-Object $associationExtensions @($installed.optional_extensions_verified)).Count -ne 0) {
+    throw 'The installer report does not verify installation, optional associations and safe uninstall'
+}
+$expectedNames = @($asset, 'update-manifest.json', 'package-verification.json', $setupAsset, 'installer-verification.json')
 $checksums = @(Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') | Where-Object { $_.Trim() })
 if ($checksums.Count -ne $expectedNames.Count) { throw 'Unexpected checksum manifest entries' }
 $checked = @{}

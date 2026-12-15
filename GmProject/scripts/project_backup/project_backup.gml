@@ -1,15 +1,9 @@
 function project_backup()
 {
-	var fn = project_folder + "/" + filename_name(project_folder);
-	
-	log("Backup", fn)
-	
-	for (var b = setting_backup_amount - 1; b > 0; b--)
-		if (file_exists_lib(fn + ".backup" + string(b)))
-			file_rename_lib(fn + ".backup" + string(b), fn + ".backup" + string(b + 1))
-	
-	project_save(fn + ".backup" + ((setting_backup_amount > 1) ? "1" : ""))
+	// Commit the new snapshot before retention can remove an older one
+	var saved = project_recovery_snapshot("autosave");
 	project_reset_backup()
-	
-	log("Backup saved")
+	if (!saved)
+		toast_new(e_toast.WARNING, "Automatic recovery could not be saved. " + motionforge_recovery_last_error())
+	return saved
 }

@@ -20,7 +20,9 @@ BASELINE_HASH = "6189453c3b1dd66d779a2408b1f231f223ed4f062a7d5814923ae4a8bf39f95
 BASELINE_NAMES_HASH = "f0bfceea6894347e49d3c7fbc0e8b98accb56be895607b8759ba48b328037cad"
 FEATURE = re.compile(
     r"^(weather_state|tab_weather|action_camera_cinematic|camera_cinematic_.+|"
-    r"tab_frame_editor_camera_cinematic|physics_.+|action_tl_physics_.+|tab_timeline_editor_physics)$"
+    r"tab_frame_editor_camera_cinematic|physics_.+|action_tl_physics_.+|tab_timeline_editor_physics|"
+    r"interface_scale_get|window_fullscreen_get|window_fullscreen_set|action_setting_fullscreen|"
+    r"asset_prepare_import|project_ensure_workspace|project_recovery_.+)$"
 )
 
 
@@ -113,11 +115,12 @@ def check_labels(sources) -> int:
     language = flatten_language(json_metadata(GM / "datafiles/Data/Languages/english.milanguage"))
     keys = set()
     # Include the existing panels receiving new controls as well as feature scripts
-    extra = ["tab_frame_editor_camera", "tab_frame_editor_camera_effect_type", "tab_properties_environment"]
+    extra = ["tab_frame_editor_camera", "tab_frame_editor_camera_effect_type", "tab_properties_environment",
+             "tab_settings_interface", "tab_settings_program", "project_save", "list_init", "window_draw_load_assets"]
     texts = [(source.name, source.read_text(encoding="utf-8")) for source in sources]
     texts += [(name, read_script(name)) for name in extra]
     for name, source in texts:
-        for match in re.finditer(r'"((?:environment/weather|camera/cinematic|physics/)[^"\n]*)"', source):
+        for match in re.finditer(r'"((?:environment/weather|camera/cinematic|physics/|recovery/|settings/interface_scale|settings/fullscreen|startup/loading_resources)[^"\n]*)"', source):
             if source[match.end():].lstrip().startswith("+"):
                 continue  # A dynamic prefix is not a static translation key
             key = match.group(1)
@@ -130,15 +133,31 @@ def check_labels(sources) -> int:
 def check_native_bridges() -> int:
     spec = json_metadata(ROOT / "CppGen/gml.json")["functions"]
     bridges = {
-        "motionforge_blockbench_convert": ("CppProject/Gml/FileFunc.cpp", ["string", "real"],
+        "motionforge_blockbench_convert": ("string", "CppProject/Gml/FileFunc.cpp", ["string", "real"],
                                            ["StringType", "RealType"], "CppProject/Blockbench/BlockbenchModel.cpp"),
-        "motionforge_physics_bake": ("CppProject/Function/Physics.cpp", ["string"],
+        "motionforge_physics_bake": ("string", "CppProject/Function/Physics.cpp", ["string"],
                                     ["StringType"], "CppProject/Physics/PhysicsJson.cpp"),
+        "motionforge_startup_file": ("string", "CppProject/Gml/LaunchFunc.cpp", [], [], "CppProject/Launch/OpenRequest.hpp"),
     }
-    for name, (filename, args, native_types, module) in bridges.items():
-        assert name in spec and spec[name]["return"] == "string" and spec[name]["args"] == args, f"Wrong CppGen signature: {name}"
+    native_type = {"string": "StringType", "int": "IntType", "bool": "BoolType", "void": "void"}
+    recovery = {
+        "motionforge_project_write": ("bool", ["int", "int", "string"]),
+        "motionforge_recovery_write": ("string", ["int", "int", "string", "string", "string", "int"]),
+        "motionforge_recovery_last_error": ("string", []),
+        "motionforge_recovery_is_snapshot": ("bool", ["string"]),
+        "motionforge_recovery_source_directory": ("string", ["string"]),
+        "motionforge_recovery_workspace": ("string", []),
+        "motionforge_recovery_choose": ("string", ["bool"]),
+        "motionforge_recovery_prepare_restore": ("string", ["string"]),
+        "motionforge_recovery_clean_exit": ("void", []),
+    }
+    for name, (result, args) in recovery.items():
+        bridges[name] = (result, "CppProject/Gml/RecoveryFunc.cpp", args,
+                         [native_type[arg] for arg in args], "CppProject/Recovery/RecoveryStore.cpp")
+    for name, (result, filename, args, native_types, module) in bridges.items():
+        assert name in spec and spec[name]["return"] == result and spec[name]["args"] == args, f"Wrong CppGen signature: {name}"
         source = (ROOT / filename).read_text(encoding="utf-8")
-        match = re.search(r"\bStringType\s+" + name + r"\s*\(([^)]*)\)\s*\{", source)
+        match = re.search(r"\b" + native_type[result] + r"\s+" + name + r"\s*\(([^)]*)\)\s*\{", source)
         assert match, f"Missing native implementation: {name}"
         actual = [arg.strip().split()[0] for arg in match.group(1).split(",") if arg.strip()]
         assert actual == native_types, f"Native and generated declaration disagree: {name}"

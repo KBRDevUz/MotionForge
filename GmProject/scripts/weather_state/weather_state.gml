@@ -2,7 +2,8 @@
 
 function weather_mode(mode)
 {
-	if (mode = "rain" || mode = "snow" || mode = "hail" || mode = "storm")
+	if (mode = "rain" || mode = "snow" || mode = "hail" || mode = "storm" ||
+		mode = "drizzle" || mode = "downpour" || mode = "blizzard" || mode = "overcast")
 		return mode
 	return "clear"
 }
@@ -25,6 +26,8 @@ function weather_project_reset()
 	env_weather_seed = 0
 	env_weather_snow = 0
 	env_weather_wetness = 0
+	env_weather_snow_rate = 0
+	env_weather_snow_start = 0
 }
 
 function weather_apply_environment(envobj)
@@ -38,6 +41,8 @@ function weather_apply_environment(envobj)
 	env_weather_seed = round(weather_number(envobj.value[e_value.ENV_WEATHER_SEED], 0, 0, 65535))
 	env_weather_snow = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW], 0, 0, 1)
 	env_weather_wetness = weather_number(envobj.value[e_value.ENV_WEATHER_WETNESS], 0, 0, 1)
+	env_weather_snow_rate = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW_RATE], 0, 0, 1)
+	env_weather_snow_start = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW_START], 0, 0, 3600)
 }
 
 function weather_render_startup()
@@ -70,6 +75,55 @@ function weather_seconds()
 function weather_particle_amount(density, intensity)
 {
 	return (4 + 4 * round(weather_number(density, 1, 0, 2))) * weather_number(intensity, 1, 0, 1)
+}
+
+function weather_rain_mode(mode)
+{
+	return (mode = "rain" || mode = "storm" || mode = "drizzle" || mode = "downpour")
+}
+
+function weather_cloud_amount(mode, intensity)
+{
+	var amount = 0;
+	switch (mode)
+	{
+		case "drizzle": amount = 0.25; break
+		case "rain": amount = 0.4; break
+		case "snow": amount = 0.4; break
+		case "hail": amount = 0.6; break
+		case "overcast": amount = 0.75; break
+		case "downpour": amount = 0.85; break
+		case "blizzard": amount = 0.9; break
+		case "storm": amount = 1; break
+	}
+	return amount * weather_number(intensity, 1, 0, 1)
+}
+
+function weather_cloud_scale()
+{
+	if (!render_weather_enabled || !render_background)
+		return 1
+	return 1 + weather_cloud_amount(app.env_weather, app.env_weather_intensity) * 1.5
+}
+
+// Authored timeline buildup has the same value after forward, reverse and random seeks
+function weather_snow_cover(base, rate, start, seconds)
+{
+	var elapsed = max(0, seconds - weather_number(start, 0, 0, 3600));
+	return clamp(weather_number(base, 0, 0, 1) + weather_number(rate, 0, 0, 1) * elapsed / 60, 0, 1)
+}
+
+function weather_ground_snow()
+{
+	if (!render_weather_enabled || !render_background)
+		return 0
+	return weather_snow_cover(app.env_weather_snow, app.env_weather_snow_rate,
+		app.env_weather_snow_start, weather_seconds())
+}
+
+function weather_impact_age(seconds, seed, falltime, linger)
+{
+	return mod_fix(seconds + weather_hash(seed + 181) * (falltime + linger), falltime + linger)
 }
 
 // Integral of nonnegative gust velocity, rather than multiplying position by a varying speed
@@ -114,6 +168,16 @@ function weather_lightning_at_frame()
 // Called after the normal environment colors are recalculated; never writes saved source colors
 function weather_update_lighting()
 {
+	var clouds = weather_cloud_amount(env_weather, env_weather_intensity);
+	if (clouds > 0)
+	{
+		env_ambient_color_final = merge_color(env_ambient_color_final, make_color_rgb(45, 52, 65), clouds * 0.55)
+		env_sky_color_final = merge_color(env_sky_color_final, make_color_rgb(31, 37, 49), clouds * 0.85)
+		// These values are rebuilt from authored sunlight every update
+		env_light_data[4] *= 1 - clouds * 0.75
+		env_light_data[5] *= 1 - clouds * 0.75
+		env_light_data[6] *= 1 - clouds * 0.75
+	}
 	var flash = clamp(weather_lightning_at_frame(), 0, 1);
 	if (flash <= 0)
 		return 0
@@ -126,7 +190,7 @@ function weather_ground_height()
 {
 	if (!render_weather_enabled || !render_background)
 		return 0
-	return block_size * 0.125 * clamp(app.env_weather_snow, 0, 1)
+	return block_size * 0.125 * weather_ground_snow()
 }
 
 function weather_interface_startup()
@@ -144,4 +208,8 @@ function weather_interface_startup()
 	tbx_weather_snow.suffix = "%"
 	tbx_weather_wetness = new_textbox_decimals()
 	tbx_weather_wetness.suffix = "%"
+	tbx_weather_snow_rate = new_textbox_decimals()
+	tbx_weather_snow_rate.suffix = "% / min"
+	tbx_weather_snow_start = new_textbox_decimals()
+	tbx_weather_snow_start.suffix = " s"
 }

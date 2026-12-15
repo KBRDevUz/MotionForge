@@ -6,6 +6,12 @@
 		"for_version": "2.1-pre1",
 		"last_change": "2026.12.12"
 	},
+	"recovery/": {
+		"open": "Recover an unsaved project...",
+		"checkpoint_failed": "MotionForge could not create a recovery copy. The operation was stopped and your current project is still open.",
+		"workspace_failed": "MotionForge could not prepare a project folder. Your current project is still open.",
+		"save_failed": "The project could not be saved. Your changes remain unsaved; please choose a writable folder and try again."
+	},
 	"tooltip/": {
 		"side_menu_close": "Close side menu",
 		"side_menu_open": "Open side menu",
@@ -303,6 +309,7 @@
 		}
 	},
 	"startup/": {
+		"loading_resources_hint": "Preparing Minecraft resources for your workspace.",
 		"trial": "TRIAL",
 		"version": "v %1",
 		"new_project": "New project",
@@ -4545,10 +4552,16 @@
 			"rain": "Rain",
 			"snow": "Snow",
 			"hail": "Hail",
-			"storm": "Storm"
+			"storm": "Storm",
+			"drizzle": "Drizzle",
+			"downpour": "Downpour",
+			"blizzard": "Blizzard",
+			"overcast": "Overcast"
 		},
 		"weather_tip": "Rain, snow, hail and lightning follow timeline time. Add an Environment timeline to keyframe weather, intensity, wind and ground cover.",
 		"weather_extended": "Storm modes",
+		"weather_rain_variants": "Rain variants",
+		"weather_sky_variants": "Winter and sky",
 		"weather_intensity": "Intensity",
 		"weather_gust": "Wind gusts",
 		"weather_gust_tip": "Adds deterministic gusts to precipitation. Direction and base speed use the Wind controls.",
@@ -4556,6 +4569,9 @@
 		"weather_lightning": "Lightning strength",
 		"weather_lightning_interval": "Strike interval",
 		"weather_snow": "Snow cover",
+		"weather_snow_rate": "Snow buildup per minute",
+		"weather_snow_start": "Buildup starts at",
+		"weather_snow_buildup_tip": "Adds snow cover after the chosen timeline time, in any weather mode. Use Snow cover keyframes for custom buildup or thawing.",
 		"weather_wetness": "Ground wetness",
 		"weather_surface_tip": "Affects the built-in ground plane. Animate with an Environment timeline to accumulate snow or dry the ground.",
 		"weather_density": "Precipitation density",
@@ -5599,7 +5615,14 @@
 		"place_new": "Place new objects with cursor",
 		"interface_scale_auto": "Automatically scale interface",
 		"interface_scale_auto_tip": "Scale the interface using the system's DPI (Dots per inch) setting.",
-		"interface_scale": "Custom scale",
+		"interface_scale": "UI scale",
+		"fullscreen": "Fullscreen (F11)",
+		"fullscreen_tip": "Use the full display. Press F11 again to return to the previous window size.",
+		"interface_scale_auto_value": "Auto",
+		"interface_scale_reset": "Reset UI scale (100%)",
+		"interface_scale_applied": "Applied scale",
+		"interface_scale_fit": "Reduced to fit this window",
+		"interface_scale_tip": "Scale buttons, text and panels. Large sizes are reduced when needed to keep the interface within the window.",
 		"controls": "CONTROLS",
 		"controls/": {
 			"keybinds": "KEYBINDS",

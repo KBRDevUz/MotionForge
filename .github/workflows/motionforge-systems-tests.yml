@@ -5,6 +5,18 @@ on:
       - 'CppProject/Physics/**'
       - 'CppProject/Blockbench/**'
       - 'CppProject/Update/**'
+      - 'CppProject/Recovery/**'
+      - 'CppProject/UI/**'
+      - 'CppProject/Launch/**'
+      - 'CppProject/Gml/LaunchFunc.cpp'
+      - 'CppProject/Function/Window.cpp'
+      - 'CppProject/Gml/RecoveryFunc.cpp'
+      - 'CppProject/InterfaceScale.hpp'
+      - 'CppProject/AppHandler.*'
+      - 'CppProject/AppWindow.*'
+      - 'CppProject/Function/Util.cpp'
+      - 'CppProject/Gml/WindowFunc.cpp'
+      - 'CppProject/Render/GLWidget.cpp'
       - 'CppProject/Gml/UpdateFunc.cpp'
       - 'CppProject/Function/Physics.cpp'
       - 'CppProject/Gml/FileFunc.cpp'
@@ -15,12 +27,27 @@ on:
       - 'tools/camera/**'
       - 'tools/systems/**'
       - 'tools/updater/**'
+      - 'tools/ui/**'
+      - 'tools/recovery/**'
+      - 'tools/release/**'
       - '.github/workflows/motionforge-systems-tests.yml'
   pull_request:
     paths:
       - 'CppProject/Physics/**'
       - 'CppProject/Blockbench/**'
       - 'CppProject/Update/**'
+      - 'CppProject/Recovery/**'
+      - 'CppProject/UI/**'
+      - 'CppProject/Launch/**'
+      - 'CppProject/Gml/LaunchFunc.cpp'
+      - 'CppProject/Function/Window.cpp'
+      - 'CppProject/Gml/RecoveryFunc.cpp'
+      - 'CppProject/InterfaceScale.hpp'
+      - 'CppProject/AppHandler.*'
+      - 'CppProject/AppWindow.*'
+      - 'CppProject/Function/Util.cpp'
+      - 'CppProject/Gml/WindowFunc.cpp'
+      - 'CppProject/Render/GLWidget.cpp'
       - 'CppProject/Gml/UpdateFunc.cpp'
       - 'CppProject/Function/Physics.cpp'
       - 'CppProject/Gml/FileFunc.cpp'
@@ -31,11 +58,43 @@ on:
       - 'tools/camera/**'
       - 'tools/systems/**'
       - 'tools/updater/**'
+      - 'tools/ui/**'
+      - 'tools/recovery/**'
+      - 'tools/release/**'
       - '.github/workflows/motionforge-systems-tests.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  windows-installer:
+    name: Windows installer fixture
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Parse Windows packaging scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($script in @('WinUtils.ps1', 'tools/release/build-installer.ps1', 'tools/release/verify-installer.ps1', 'tools/release/publish-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $pwd $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "PowerShell syntax errors in ${script}: $errors" }
+          }
+      - name: Compile Setup and exercise installation and uninstall
+        shell: pwsh
+        run: .\tools\release\build-installer.ps1 -FixtureOnly
+      - name: Retain installer fixture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-installer-fixture-${{ github.sha }}
+          path: |
+            build-installer/**/*.json
+            build-installer/**/*.log
+          if-no-files-found: warn
+          retention-days: 7
   systems-native:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -59,12 +118,35 @@ jobs:
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/blockbench_convert.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-convert
       - name: Test production weather formulas and geometry
-        run: python3 tools/systems/test_weather.py
+        run: |
+          python3 tools/systems/test_weather.py
+          node tools/systems/test_weather_modes.js
       - name: Verify updater channels, archive integrity and user-data recovery
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/updater/test_updater.cpp CppProject/Update/UpdateCore.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/motionforge-updater-test
           /tmp/motionforge-updater-test
       - name: Test cinematic camera math and timeline contracts
         run: node tools/camera/test_cinematic.js
+      - name: Test interface scale policy and saved preferences
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/ui/test_interface_scale.cpp -o /tmp/motionforge-ui-scale-test
+          /tmp/motionforge-ui-scale-test
+          node tools/ui/test_interface_scale.js
+      - name: Test loading layout, fullscreen actions and native dialog themes
+        run: |
+          node tools/ui/test_loading.js
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/ui/test_native_theme.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets) -o /tmp/motionforge-native-theme-test
+          /tmp/motionforge-native-theme-test
+      - name: Test Windows shell file-opening requests
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/release/test_open_request.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-open-request-test
+          /tmp/motionforge-open-request-test
+          python3 tools/release/test_installer_contract.py
+      - name: Test atomic saving and unsaved-project recovery
+        run: |
+          cmake -S tools/recovery -B /tmp/motionforge-recovery-tests
+          cmake --build /tmp/motionforge-recovery-tests --parallel 2
+          ctest --test-dir /tmp/motionforge-recovery-tests --output-on-failure
+          node tools/recovery/test_project_flow.js
       - name: Verify serialized channels, resources and native bridges
         run: python3 tools/systems/test_integration.py

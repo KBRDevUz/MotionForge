@@ -60,6 +60,17 @@ namespace CppProject
 		return AppWindow::mouseEnableLock;
 	}
 
+	BoolType window_fullscreen_get()
+	{
+		return !App->headless && App->mainWindow && App->mainWindow->isFullScreen();
+	}
+
+	void window_fullscreen_set(BoolType enabled)
+	{
+		if (!App->headless && App->mainWindow)
+			App->fullscreenRequest = enabled ? 1 : 0;
+	}
+
 	IntType window_get_current()
 	{
 		return AppWin ? AppWin->id : 0;
@@ -111,10 +122,10 @@ namespace CppProject
 			return;
 
 		int x, y, w, h;
-		saveWin->geometry().getRect(&x, &y, &w, &h);
+		saveWin->WindowedGeometry().getRect(&x, &y, &w, &h);
 
 		json_save_var("rect", ArrType::From({ x, y, w, h }));
-		json_save_var_bool("maximized", saveWin->isMaximized());
+		json_save_var_bool("maximized", saveWin->WindowedMaximized());
 	}
 
 	void window_state_restore(IntType window, IntType mapId)

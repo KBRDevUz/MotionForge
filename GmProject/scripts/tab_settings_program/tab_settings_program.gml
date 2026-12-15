@@ -25,6 +25,17 @@ function tab_settings_program()
 	tab_next()
 	
 	// Backups
+	if (is_cpp())
+	{
+		tab_control(34)
+		if (draw_button_label("recovery/open", dx, dy, dw))
+		{
+			with (app)
+				project_recovery_open()
+		}
+		tab_next()
+	}
+
 	tab_control_switch()
 	draw_button_collapse("settings/backup", collapse_map[?"settings/backup"], action_setting_backup, setting_backup, "settings/backup")
 	tab_next()

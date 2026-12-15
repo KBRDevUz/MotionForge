@@ -8,7 +8,7 @@ function popup_loading_draw()
 	if (popup_current.load_amount > 1)
 	{
 		var objprogress = (popup_current.progress = 1 ? 0 : popup_current.progress);
-		var progress = (popup_current.load_amount - (ds_priority_size(load_queue) - objprogress)) / popup_current.load_amount;
+		var progress = clamp((popup_current.load_amount - (ds_priority_size(load_queue) - objprogress)) / popup_current.load_amount, 0, 1);
 		
 		tab_control_loading()
 		draw_loading_bar(dx, dy, dw, 8, progress, text_get("loading/resources"), text_get("loading/percent", string(floor(progress * 100))))

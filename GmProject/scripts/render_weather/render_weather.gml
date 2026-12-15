@@ -2,7 +2,7 @@
 
 function render_weather()
 {
-	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather_intensity <= 0)
+	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather = "overcast" || env_weather_intensity <= 0)
 		return 0
 
 	// Weather does not contribute to picking or shadow-map caches
@@ -12,21 +12,24 @@ function render_weather()
 		render_mode = e_render_mode.HIGH_LIGHT_SPOT_DEPTH)
 		return 0
 
-	var rain, hail, cell, cx, cy, cz, seconds, windx, windy, windtime, gustspeed, gust, speed, count, amount, ground, groundcell, flash, key;
-	rain = (env_weather = "rain" || env_weather = "storm")
+	var rain, hail, drizzle, blizzard, cell, cx, cy, cz, seconds, windx, windy, windtime, gustspeed, gust, speed, count, amount, ground, groundcell, flash, key;
+	rain = weather_rain_mode(env_weather)
 	hail = (env_weather = "hail")
+	drizzle = (env_weather = "drizzle")
+	blizzard = (env_weather = "blizzard")
 	cell = block_size * 4
 	cx = floor(cam_from[X] / cell)
 	cy = floor(cam_from[Y] / cell)
 	cz = floor(cam_from[Z] / cell)
 	seconds = weather_seconds()
-	speed = block_size * (rain ? 18 : (hail ? 24 : 2.2))
+	speed = block_size * (rain ? (drizzle ? 8 : (env_weather = "downpour" ? 25 : 18)) : (hail ? 24 : (blizzard ? 4.5 : 2.2)))
 	gustspeed = weather_number(env_wind_directional_speed, 0.2, 0, 10)
-	gust = clamp(env_weather_gust, 0, 3)
+	gust = clamp(env_weather_gust + (blizzard ? 0.75 : 0), 0, 3)
 	windtime = weather_wind_time(seconds, gustspeed, gust, env_weather_seed)
 	windx = env_wind ? lengthdir_x(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
 	windy = env_wind ? lengthdir_y(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
 	amount = weather_particle_amount(env_weather_density, env_weather_intensity)
+	amount = min(12, amount * (drizzle ? 0.45 : ((blizzard || env_weather = "downpour") ? 1.3 : 1)))
 	count = ceil(amount)
 	ground = weather_ground_height()
 	groundcell = floor(ground / cell)
@@ -50,7 +53,7 @@ function render_weather()
 		for (var gz = cz - 1; gz <= cz + 1; gz++)
 		for (var i = 0; i < count; i++)
 		{
-			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash;
+			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash, settled;
 			seed = gx * 104729 + gy * 130363 + gz * 155921 + i * 193939 + env_weather_seed * 8191
 			px = weather_hash(seed + 47) + windtime * windx / cell
 			py = weather_hash(seed + 79) + windtime * windy / cell
@@ -65,14 +68,15 @@ function render_weather()
 			zz = (gz + pz - floor(pz)) * cell
 			weight = sqrt(clamp(amount - i, 0, 1))
 			splash = -1
+			settled = -1
 
 			// Analytic plane impacts need no previous-frame state
-			if (env_ground_show && gz = groundcell && (rain || hail))
+			if (env_ground_show && gz = groundcell)
 			{
 				var falltime, impacttime, age, q;
 				falltime = cell / speed
-				impacttime = hail ? 0.28 : 0.08
-				age = mod_fix(seconds + weather_hash(seed + 181) * (falltime + impacttime), falltime + impacttime)
+				impacttime = hail ? 0.28 : (rain ? 0.08 : 3)
+				age = weather_impact_age(seconds, seed, falltime, impacttime)
 				if (age < falltime)
 					zz = ground + (falltime - age) * speed + (hail ? block_size * 0.03 * weight : 0)
 				else
@@ -81,8 +85,20 @@ function render_weather()
 					zz = ground + block_size * 0.03
 					if (hail)
 						zz += block_size * 0.28 * 4 * q * (1 - q)
-					else
+					else if (rain)
 						splash = q
+					else
+					{
+						// Grounded snow stops drifting and fades into the authored cover
+						var landed, landwind;
+						landed = seconds - (age - falltime)
+						landwind = weather_wind_time(landed, gustspeed, gust, env_weather_seed)
+						px = weather_hash(seed + 47) + landwind * windx / cell + sin(landed * 1.4 + seed * 0.001) * 0.025
+						py = weather_hash(seed + 79) + landwind * windy / cell + cos(landed * 1.1 + seed * 0.001) * 0.025
+						xx = (gx + px - floor(px)) * cell
+						yy = (gy + py - floor(py)) * cell
+						settled = q
+					}
 				}
 			}
 			if (env_ground_show && zz <= ground)
@@ -93,14 +109,19 @@ function render_weather()
 				weather_add_splash(xx, yy, ground + block_size * 0.008, splash, weight)
 				continue
 			}
+			if (settled >= 0)
+			{
+				weather_add_settled_snow(xx, yy, ground + block_size * 0.004, settled, weight)
+				continue
+			}
 			if (hail)
 			{
 				weather_add_hail(xx, yy, zz, block_size * 0.03 * weight)
 				continue
 			}
 
-			wid = block_size * (rain ? 0.012 : 0.034) * weight
-			len = block_size * (rain ? 0.38 : 0.065)
+			wid = block_size * (rain ? (drizzle ? 0.007 : 0.012) : 0.034) * weight
+			len = block_size * (rain ? (drizzle ? 0.16 : 0.38) : 0.065)
 			dxw = rain ? windx * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, speed) : 0
 			dyw = rain ? windy * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, speed) : 0
 			weather_add_segment(xx, yy, zz, xx - dxw, yy - dyw, zz + len, wid)
@@ -199,6 +220,13 @@ function weather_add_hail(xx, yy, zz, radius)
 		vbuffer_add_triangle_real(xx, yy, zz+radius, bx, by, zz, ax, ay, zz, 0.5,0, 1,1, 0,1)
 		vbuffer_add_triangle_real(xx, yy, zz-radius, ax, ay, zz, bx, by, zz, 0.5,0, 0,1, 1,1)
 	}
+}
+
+function weather_add_settled_snow(xx, yy, zz, age, weight)
+{
+	var radius = block_size * 0.06 * max(0.01, 1 - age) * weight;
+	vbuffer_add_triangle_real(xx-radius, yy-radius, zz, xx+radius, yy-radius, zz, xx+radius, yy+radius, zz, 0,0, 1,0, 1,1)
+	vbuffer_add_triangle_real(xx-radius, yy-radius, zz, xx+radius, yy+radius, zz, xx-radius, yy+radius, zz, 0,0, 1,1, 0,1)
 }
 
 function weather_add_splash(xx, yy, zz, age, weight)

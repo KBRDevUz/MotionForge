@@ -23,6 +23,14 @@ namespace CppProject
 		void ShowNormal();
 		void Maximize();
 		void UpdateSize();
+		void SetFullscreen(BoolType enabled);
+		QRect WindowedGeometry() const;
+		BoolType WindowedMaximized() const;
+
+		// UI coordinates shared by layout, framebuffer rendering and pointer hit testing
+		QSize InterfaceSize() const;
+		QPointF ToInterface(const QPointF& point) const;
+		QPointF FromInterface(const QPointF& point) const;
 
 		// Returns the current window surface to render to.
 		Surface* GetSurface() const;
@@ -47,6 +55,9 @@ namespace CppProject
 		bool closing = false;
 		IntType id = 0;
 		QSize newSize = { 0, 0 };
+		QByteArray fullscreenRestoreGeometry;
+		QRect fullscreenWindowedGeometry;
+		BoolType fullscreenWasMaximized = false;
 	#if OS_WINDOWS
 		Surface* surface = nullptr;
 		ID3D11RenderTargetView* d3dRTV = nullptr;
@@ -57,7 +68,8 @@ namespace CppProject
 
 		QHash<IntType, BoolType> mouseDown;
 		int mouseWheel = 0;
-		QPoint mousePos, mouseLastPos, mouseLockPos, mouseLockWinPos;
+		QPoint mousePos, mouseLastPos, mouseLockPos;
+		QPointF mouseLockWinPos;
 		BoolType mouseLocked = false, mouseUnlock = true;
 
 		static BoolType mouseEnableLock;

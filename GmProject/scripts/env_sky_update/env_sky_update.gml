@@ -68,6 +68,14 @@ function env_sky_update()
 	
 	env_clouds_alpha = env_sky_clouds_mode = "faded" ? (1 - min(env_night_alpha, 0.95)) * alphay : 0.8 //(.8 - min(env_night_alpha, 0.75) * alphay)
 	env_sky_clouds_final = merge_color(env_sky_clouds_color, env_night_sky_clouds_color, env_night_alpha)
+	var cloudweather, cloudlayers, cloudtint;
+	cloudweather = (render_weather_enabled && render_background) ? weather_cloud_amount(env_weather, env_weather_intensity) : 0
+	cloudlayers = 1 + floor(cloudweather * 3)
+	cloudtint = env_weather = "blizzard" ? make_color_rgb(78, 88, 103) : make_color_rgb(24, 29, 39)
+	env_sky_clouds_final = merge_color(env_sky_clouds_final, cloudtint, cloudweather * 0.9)
+	env_clouds_alpha = lerp(env_clouds_alpha, 1, cloudweather)
+	if (cloudweather > 0)
+		env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(215, 225, 255), clamp(weather_lightning_at_frame(), 0, 1) * 0.85)
 	env_sky_clouds_vbuffer_pos = []
 	
 	var size, offset, xo, yo, num, xx, i;
@@ -84,8 +92,13 @@ function env_sky_update()
 		var yy = -num;
 		while (yy < num)
 		{
-			env_sky_clouds_vbuffer_pos[i] = point3D(xx + xo, yy + yo, env_sky_clouds_offset_z)
-			i++
+			// Shifted thick layers close gaps without replacing the user's cloud texture
+			for (var layer = 0; layer < cloudlayers; layer++)
+			{
+				env_sky_clouds_vbuffer_pos[i] = point3D(xx + xo + size * 0.27 * layer,
+					yy + yo + size * 0.41 * layer, env_sky_clouds_offset_z + max(32, env_sky_clouds_size_z) * layer * 1.5)
+				i++
+			}
 			yy += size
 		}
 		xx += size

@@ -31,7 +31,8 @@ namespace CppProject
 		else if (!AppWin->mouseLocked)
 		{
 			AppWin->mouseLocked = true;
-			AppWin->mouseLockPos = AppWin->mouseLockWinPos = AppWin->mousePos;
+			AppWin->mouseLockPos = AppWin->mapToGlobal(AppWin->mousePos);
+			AppWin->mouseLockWinPos = AppWin->ToInterface(AppWin->mousePos);
 		}
 	}
 
@@ -55,9 +56,9 @@ namespace CppProject
 		else
 		{
 			if (AppWin->mouseLocked)
-				return (AppWin->mouseLockPos + (AppWin->mousePos - AppWin->mouseLastPos)).x();
+				return (AppWin->mouseLockPos + (AppWin->mousePos - AppWin->mouseLastPos)).x() / App->scale;
 			
-			return AppWin->mousePos.x();
+			return AppWin->mapToGlobal(AppWin->mousePos).x() / App->scale;
 		}
 	}
 
@@ -71,9 +72,9 @@ namespace CppProject
 		else
 		{
 			if (AppWin->mouseLocked)
-				return (AppWin->mouseLockPos + (AppWin->mousePos - AppWin->mouseLastPos)).y();
+				return (AppWin->mouseLockPos + (AppWin->mousePos - AppWin->mouseLastPos)).y() / App->scale;
 			
-			return AppWin->mousePos.y();
+			return AppWin->mapToGlobal(AppWin->mousePos).y() / App->scale;
 		}
 	}
 
@@ -96,7 +97,7 @@ namespace CppProject
 		if (App->headless)
 			return App->headlessSurface->size.height();
 
-		return AppWin->height() / App->scale;
+		return AppWin->InterfaceSize().height();
 	}
 
 	IntType window_get_width()
@@ -104,7 +105,7 @@ namespace CppProject
 		if (App->headless)
 			return App->headlessSurface->size.width();
 
-		return AppWin->width() / App->scale;
+		return AppWin->InterfaceSize().width();
 	}
 
 	IntType window_get_x()
@@ -139,7 +140,7 @@ namespace CppProject
 		if (App->headless)
 			return;
 
-		QPoint global = AppWin->mapToGlobal({ (int)(x * App->scale), (int)(y * App->scale) });
+		QPoint global = AppWin->mapToGlobal(AppWin->FromInterface(QPointF(x, y)).toPoint());
 		SetMousePosition(global);
 
 		AppWin->mouseLockWinPos = QPoint(x, y);
@@ -166,7 +167,7 @@ namespace CppProject
 	void window_set_min_width(IntType width)
 	{
 		if (AppWin)
-			AppWin->setMinimumHeight(width);
+			AppWin->setMinimumWidth(width);
 	}
 
 	void window_set_rectangle(IntType, IntType, IntType, IntType)

@@ -1,5 +1,6 @@
 #include "Generated/Scripts.hpp"
 #include "AppHandler.hpp"
+#include "AppWindow.hpp"
 #include "../Update/UpdateDialog.hpp"
 
 #include <QApplication>
@@ -13,7 +14,7 @@ namespace CppProject
     {
         if (App->headless) return;
         std::unique_ptr<QDialog> dialog(MotionForge::Updates::createDialog(
-            MOTIONFORGE_VERSION, QCoreApplication::applicationDirPath(), projectSaved));
+            MOTIONFORGE_VERSION, QCoreApplication::applicationDirPath(), projectSaved, App->mainWindow));
         App->ExecDialog(dialog.get());
     }
 
