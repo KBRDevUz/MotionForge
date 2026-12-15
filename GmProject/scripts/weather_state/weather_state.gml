@@ -1,12 +1,82 @@
 /// @desc Weather settings and deterministic samples shared by editor and render passes
 
-function weather_mode(mode)
+// Multiple independent weather families can coexist (e.g. rain + snow).
+function weather_mode_contains(modes, mode)
 {
-	if (mode = "rain" || mode = "snow" || mode = "hail" || mode = "storm" ||
+	return string_pos("+" + mode + "+", "+" + modes + "+") > 0
+}
+
+function weather_family(mode)
+{
+	if (mode = "rain" || mode = "drizzle" || mode = "downpour" || mode = "storm")
+		return 1
+	if (weather_mode_contains(mode, "snow") || weather_mode_contains(mode, "blizzard"))
+		return 2
+	if (mode = "mist" || mode = "fog")
+		return 3
+	return 0
+}
+
+function weather_mode_valid(mode)
+{
+	return (mode = "rain" || mode = "snow" || mode = "hail" || mode = "storm" ||
 		mode = "drizzle" || mode = "downpour" || mode = "blizzard" || mode = "overcast" ||
 		mode = "fog" || mode = "mist")
-		return mode
-	return "clear"
+}
+
+function weather_mode(mode)
+{
+	var values = string_split(mode, "+");
+	var result = "";
+	for (var i = 0; i < array_length(values); i++)
+	{
+		var value = values[i];
+		if (weather_mode_valid(value) && !weather_mode_contains(result, value))
+		{
+			if (result != "")
+				result += "+"
+			result += value
+		}
+		if (i >= 4)
+			break
+	}
+	return result = "" ? "clear" : result
+}
+
+// Clicking a selected mode removes only that layer. Mutually exclusive
+// intensities within the rain, snow, or mist family replace one another.
+function weather_toggle_mode(current, requested)
+{
+	if (requested = "clear")
+		return "clear"
+	if (!weather_mode_valid(requested))
+		return current
+	current = weather_mode(current)
+	var selected = weather_mode_contains(current, requested);
+	var parts = string_split(current, "+");
+	var result = "";
+	for (var i = 0; i < array_length(parts); i++)
+	{
+		var part = parts[i];
+		if (part = requested || !weather_mode_valid(part))
+			continue
+		if (weather_family(requested) != 0 && weather_family(part) = weather_family(requested))
+			continue
+		if (result != "")
+			result += "+"
+		result += part
+	}
+	if (!selected && array_length(string_split(result, "+")) < 5)
+		result += (result = "" ? "" : "+") + requested
+	return weather_mode(result)
+}
+
+function weather_has_precipitation(mode)
+{
+	return weather_mode_contains(mode, "rain") || weather_mode_contains(mode, "drizzle") ||
+		weather_mode_contains(mode, "downpour") || weather_mode_contains(mode, "storm") ||
+		weather_mode_contains(mode, "snow") || weather_mode_contains(mode, "blizzard") ||
+		weather_mode_contains(mode, "hail")
 }
 
 function weather_number(val, fallback, low, high)
@@ -80,11 +150,20 @@ function weather_particle_amount(density, intensity)
 
 function weather_rain_mode(mode)
 {
-	return (mode = "rain" || mode = "storm" || mode = "drizzle" || mode = "downpour")
+	return weather_mode_contains(mode, "rain") || weather_mode_contains(mode, "storm") ||
+		weather_mode_contains(mode, "drizzle") || weather_mode_contains(mode, "downpour")
 }
 
 function weather_cloud_amount(mode, intensity)
 {
+	if (string_pos("+", mode) > 0)
+	{
+		var parts = string_split(mode, "+");
+		var combined = 0;
+		for (var i = 0; i < array_length(parts); i++)
+			combined += weather_cloud_amount(parts[i], intensity)
+		return clamp(combined, 0, 1)
+	}
 	var amount = 0;
 	switch (mode)
 	{
@@ -165,13 +244,13 @@ function weather_fog_haze(mode, intensity, wetness, wind, seconds, seed)
 	cover = weather_cloud_amount(mode, weather_number(intensity, 0, 0, 1))
 	moisture = weather_number(wetness, 0, 0, 1)
 	damp = cover * 0.47 + moisture * 0.32
-	if (mode = "drizzle" || mode = "rain" || mode = "downpour" || mode = "storm")
+	if (weather_rain_mode(mode))
 		damp += 0.1 * weather_number(intensity, 0, 0, 1)
 	if (mode = "snow" || mode = "blizzard")
 		damp += 0.14 * weather_number(intensity, 0, 0, 1)
-	if (mode = "mist")
+	if (weather_mode_contains(mode, "mist"))
 		damp += 0.42 * weather_number(intensity, 0, 0, 1)
-	if (mode = "fog")
+	if (weather_mode_contains(mode, "fog"))
 		damp += 0.78 * weather_number(intensity, 0, 0, 1)
 	if (damp <= 0)
 		return 0
@@ -197,7 +276,7 @@ function weather_flash(seconds, interval, seed)
 
 function weather_lightning_at_frame()
 {
-	if (app.env_weather != "storm")
+	if (!weather_mode_contains(app.env_weather, "storm"))
 		return 0
 	return weather_flash(weather_seconds(), app.env_weather_lightning_interval, app.env_weather_seed) *
 		app.env_weather_lightning * app.env_weather_intensity
@@ -224,7 +303,7 @@ function weather_update_lighting()
 	}
 	// Natural mist is pale during daylight and blue-grey at night. Never
 	// overwrite custom fog/object colors; these are derived render colors only.
-	if ((env_weather = "fog" || env_weather = "mist") && env_fog_show && !env_fog_color_custom)
+	if ((weather_mode_contains(env_weather, "fog") || weather_mode_contains(env_weather, "mist")) && env_fog_show && !env_fog_color_custom)
 	{
 		var fogtint, wind, haze;
 		wind = (env_wind && setting_wind_enable) ? env_wind_directional_strength : 0
