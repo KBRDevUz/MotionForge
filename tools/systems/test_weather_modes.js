@@ -91,6 +91,7 @@ assert.ok(cloud.includes('cloudlayers = 1 + floor(cloudweather * 3)'), 'overcast
 assert.ok(cloud.includes('clouddrift = block_size') && cloud.includes('weather_wind_time(') &&
           cloud.includes('lengthdir_x(clouddrift') && cloud.includes('lengthdir_y(clouddrift'),
           'cloud motion must follow authored wind direction and frame-time gust integral');
+assert.ok(cloud.includes('size * 8'), 'cloud layer draw-count bound must resist tiny tiles');
 const weather = fs.readFileSync(path.join(root, 'GmProject/scripts/render_weather/render_weather.gml'), 'utf8');
 assert.ok(weather.includes('weather_wind_shear(') && weather.includes('setting_wind_enable') &&
           weather.includes('max(1, fallSpeed)'), 'precipitation must obey wind toggle and variable fall speed');
