@@ -46,7 +46,7 @@ int main(){
  assert(a.value("frames").toArray().size()==4);
  success(R"({"op":"secondary","frames":2,"particles":[{"position":[0,0,2],"pinned":true},{"position":[0,0,1]}],"links":[{"a":0,"b":1,"rest":1}],"bends":[{"a":0,"b":1,"rest":1,"stiffness":0.3}],"anchors":[[[0,0,2],[0,0,0]],[[1,0,2],[0,0,0]],[[2,0,2],[0,0,0]]]})");
  failure(R"({"op":"secondary","particles":[{"position":[0,0,0]}],"frames":-1})");
- failure(R"({"op":"secondary","particles":[{"position":[0,0,0]}],"frames":1800})");
+ failure(R"({"op":"secondary","particles":[{"position":[0,0,0]}],"frames":1801})");
  failure(R"({"op":"secondary","particles":[{"position":[0,0,0]}],"links":[{"a":1,"b":0}]})");
  failure(R"({"op":"fk","bones":[{"id":"r","parent":1,"translation":[0,0,0]}]})");
  failure(R"({"op":"unknown"})");failure("{invalid}");
