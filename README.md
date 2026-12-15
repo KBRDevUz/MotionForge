@@ -1,50 +1,68 @@
 # MotionForge
 
-MotionForge is an independent animation-editor development project built on the imported Mine-imator / Simply Upscaled (MI SU) codebase. It retains the original GML editor architecture, CppGen translator and native C++ renderer while adding new features incrementally.
+MotionForge is a Minecraft-focused desktop scene creation and animation project built on the Mine-imator / Simply Upscaled (MI SU) codebase. It retains the inherited editor, timeline and native renderer while adding selected import workflows, environmental animation, physics baking and cinematic camera controls.
 
-## Current development
+**Project creator and integration lead:** Khamroqulov Doniyor (**kbrdev**), as identified by the project owner and the repository's attribution. **Repository owner and current maintainer account:** [KBRDevUz](https://github.com/KBRDevUz). These roles describe MotionForge's direction and stewardship; they do not imply authorship or ownership of every inherited component. See [About](ABOUT.md) and [Attribution](ATTRIBUTION.md).
 
-- Persistent export preview controls.
-- Prisma3D scene import: modern and legacy polygon geometry, hierarchy, UVs, material timelines, transform animation, runtime skinning, cameras, lights and resolved audio clips. Unsupported projection, shader, clip-mixer and video behavior is preserved and reported; native viewport/render parity still needs application QA.
-- Dynamic weather: keyed rain, snow, hail, storms, wind gusts, lightning, ground snow cover and wetness, with deterministic timeline sampling.
-- Physics baking: fixed-step gravity, sphere/box collisions, static colliders and linked chains, written to editable native keyframes with undo.
-- Cinematic cameras: movement presets, target tracking, native paths, seeded shake and lens squeeze, integrated with existing timeline controls.
-- Blockbench `.bbmodel` import: format 3.2–5.0 hierarchy, cubes/meshes, textures and selected numeric animation clips become editable native objects.
-- GitHub update checks in Settings with Stable and Beta channels, verified Windows packages and a separate new installation that retains the previous version and a recovery copy of user data.
-- Performance improvements with output-correctness checks.
+## Development status
 
-The application target is now **MotionForge** (`MotionForge.exe` on Windows). Existing .miproject, .miobject, .mimodel and render-preset formats are retained. The internal GameMaker project filename remains `GmProject/Mine-imator.yyp` to preserve toolchain compatibility.
+MotionForge is an **early integration project**, with application version `0.1.0-alpha.1`. Windows x64 is the current packaging target. Native macOS and Linux build paths are present, but the existence of those paths is not proof that current MotionForge desktop builds work on those platforms.
 
-## Build
+This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree; full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. The Windows engineering build and its narrowly scoped compilation repairs continue independently of this documentation change. Build results and their limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
-Follow [BUILD.md](BUILD.md) for native C++ build prerequisites. The original GML project can be used for upstream development, but MotionForge's native features require the C++ target.
+The repository was private and had no published MotionForge tags or releases when this audit began. A successful compilation or private CI artifact does not establish permission to distribute the application. **Public distribution is not cleared by this audit:** inherited-code permissions and dependency/asset compliance have unresolved findings in [LICENSE_AUDIT.md](LICENSE_AUDIT.md).
 
-## Windows downloads and updates
+## What is implemented
 
-Portable Windows x64 packages are published in [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases). Extract the complete ZIP and run `MotionForge/MotionForge.exe`. The repository is currently private, so downloads require an authorized GitHub account.
+The following capabilities are supported by source code and focused tests, within the documented limits. This list is not a claim of complete compatibility with another application.
 
-Open **Settings → Program → Updates (Stable / Beta)** to select an update channel and check for a newer version. Stable excludes prereleases; Beta also includes alpha and other prerelease builds. Startup checks are optional. Downloading and installing require an explicit action in the update window.
+| Area | Current implementation | Important boundary |
+| --- | --- | --- |
+| Scene animation | Inherited Minecraft scene objects, hierarchy, keyframes, cameras, lighting, audio and renderer workflows | Most of the editor and engine are inherited; current desktop behavior still needs application QA |
+| Blockbench import | Convert selected `.bbmodel` geometry, textures, hierarchy and one numeric animation clip into editable native objects | No embedded Blockbench editor, Molang runtime, animation-controller engine or general plugin compatibility |
+| Prisma3D import | Inspect and convert supported project/container/object/clip data, including selected geometry, materials, animation, cameras, lights, skinning and resolved audio | Partial compatibility; unsupported data is retained or diagnosed, not automatically reproduced |
+| Dynamic weather | Keyframable rain, snow, hail, storms, wind/gust controls, lightning and built-in ground snow/wetness | Visual weather and ground effects; no general fluid or weather-driven physics simulation |
+| Physics baking | Gravity, primitive sphere/AABB collisions, static obstacles and distance-linked chains baked into editable position keyframes | Translational, bounded solver; no cloth, soft bodies, contact torque or articulated ragdolls |
+| Cinematic cameras | Native camera paths/tracking, movement presets, deterministic shake and projection squeeze | Squeeze needs matching desqueeze; no claim of complete optical lens simulation |
+| Export preview | Persisted controls for showing or hiding the export preview | No published numerical performance gain is asserted |
+| GitHub updates | Integrated Stable/Beta checks, package verification and installation into a separate version folder with recovery copies | Full Windows credential, authentication and end-to-end migration validation remains unverified; no published updater release is established |
 
-The updater verifies release metadata, package size, SHA-256 checksums and the contents of the extracted package before preparing a separate version folder. It retains the running installation and copies user data with a recovery report. Save the current project before installing. See [the update guide](docs/updating.md) for private-repository access, copied data, custom-file conflicts and rollback.
+See [FEATURES.md](FEATURES.md) for implementation statuses, evidence, supported extensions and limitations. The detailed guides cover [Prisma3D](docs/prisma-import.md), [Blockbench](docs/blockbench-import.md), [weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md) and [updates](docs/updating.md).
 
-## Prisma3D workflow
+## Relationship to other tools
 
-Import or drop `.prisma`, `.proj`, `.pobject`, `.pclip`, or a ZIP containing native documents. The converter prepares a `.miobject` scene with its dependent resources, then uses the editor's normal insertion and undo/redo path. Keep the generated bundle together and open the `.miobject` for the complete scene. Standalone clips create editable source-ID target folders; they do not automatically attach to an existing rig.
+**Mine-imator / MI SU is the code foundation.** The initial MI SU import reused an exact upstream source tree and preserved its ancestry. MotionForge extends that implementation rather than constituting an independently rewritten engine.
 
-See [the import guide](docs/prisma-import.md) for supported features and practical limits, [the observed format notes](docs/prisma-format.md) for the decoder contract, and [focused verification commands](BUILD.md#prisma-import-verification) for the native tests and conversion CLI. Source files are never rewritten by conversion.
+**Blockbench is an import-compatibility target.** MotionForge's converter reads a supported subset of `.bbmodel` data. That does not mean Blockbench itself, all of its tools or its plugins are included.
 
-Current compatibility work covers typed transform properties in preflight, separate material/node animation targets, and source-precision-aware frame boundaries. The regression suites exercise these cases with synthetic files; the original modern and legacy projects are checked privately. These checks validate data preparation, while native application playback and render parity remain separate release requirements.
+**Prisma3D is an import-compatibility and workflow target.** MotionForge implements adapters for observed native data structures. It does not embed the Prisma3D application or promise complete scene, video, shader or round-trip equivalence. Whether any adapter contains externally derived expression must be assessed separately from its filename or AI-assisted origin.
 
-## New system guides
+## Technical foundation
 
-See [dynamic weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md), and [Blockbench import](docs/blockbench-import.md) for controls, persistence, supported behavior and practical limits. These additions retain the native C++/GML architecture. Focused tests and clean GML translation validate code/data contracts; native desktop rendering and interaction remain separate release checks.
+The production application combines **GameMaker Language (GML)** editor logic with **C++17** native components. **CppGen** translates the GML project into generated C++; **CMake** builds the executable with **Qt** and the native graphics, media and archive dependencies. Direct3D 11 and OpenGL rendering paths are present. The full dependency usage and platform boundaries are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Upstream credits
+Existing native formats such as `.miproject`, `.miobject` and `.mimodel` are retained. `GmProject/Mine-imator.yyp` is the inherited internal project name, while the native application target is `MotionForge` / `MotionForge.exe`. The present tree contains no Rust application runtime; early Rust experiments in repository history do not describe the current architecture.
 
-MotionForge was founded by **Khamroqulov Doniyor (kbrdev)**. MotionForge's branding and new development are distinct from the original upstream project's authorship.
+## Development and verification
 
-Original Mine-imator by David Andrei and contributors; Simply Upscaled Build by YogaindoCR and contributors. See the imported source history, upstream notices and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- https://github.com/stuffbydavid/Mine-imator
-- https://github.com/YogaindoCR/Mine-imator-2.0.2-Simply-Upscaled-Build
+Use [BUILD.md](BUILD.md) for the inherited/native build process and dependency setup. `CppProject/` is the native CMake project; `CppProject/Generated/` is translator output, not the authoritative place to edit application logic. [AGENTS.md](AGENTS.md) records repository development conventions.
 
-MotionForge is not an official release of Mine-imator. Upstream attribution, links and compatibility data are retained.
+Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
+
+## Documentation
+
+| Document | Purpose |
+| --- | --- |
+| [ABOUT.md](ABOUT.md) | Identity, purpose, creator profile and evidence boundaries |
+| [FEATURES.md](FEATURES.md) | Detailed feature/status matrix and practical limits |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Source structure, execution flow, renderer, dependencies and platforms |
+| [LICENSE_AUDIT.md](LICENSE_AUDIT.md) | Provenance, applicable licenses and unresolved distribution questions |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Preserved existing notices and additional component attribution |
+| [ATTRIBUTION.md](ATTRIBUTION.md) | Creator, upstream authors, contributors and AI-assisted development |
+| [ROADMAP.md](ROADMAP.md) | Proposed future work with prerequisites and acceptance criteria |
+
+## Licensing and attribution
+
+This README does not assign a new license to MotionForge or to inherited material. A license file for one dependency or shader does not license the whole application. Existing third-party notices remain applicable, and public availability of an upstream repository is not itself a general redistribution grant. Consult [LICENSE_AUDIT.md](LICENSE_AUDIT.md) before any public binary/source distribution or commercial offering.
+
+Original Mine-imator is credited to **David Andrei and its contributors**; the Simply Upscaled codebase is associated with **YogaindoCR and its contributors**. Their code, artwork and other contributions retain their own provenance and terms. MotionForge is not presented as an official release of Mine-imator, Blockbench, Prisma3D or Minecraft, or as endorsed by their authors.
