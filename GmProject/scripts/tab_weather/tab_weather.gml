@@ -1,41 +1,42 @@
 function tab_weather()
 {
+	// Toggle independent weather layers; Clear resets all selected modes.
 	// Keep the mode controls usable in narrow docked panels
 	tab_control_togglebutton()
 	togglebutton_add("environment/weather/clear", null, "clear", env_weather = "clear", action_env_weather)
-	togglebutton_add("environment/weather/rain", null, "rain", env_weather = "rain", action_env_weather)
-	togglebutton_add("environment/weather/snow", null, "snow", env_weather = "snow", action_env_weather)
+	togglebutton_add("environment/weather/rain", null, "rain", weather_mode_contains(env_weather, "rain"), action_env_weather)
+	togglebutton_add("environment/weather/snow", null, "snow", weather_mode_contains(env_weather, "snow"), action_env_weather)
 	draw_togglebutton("environment/weather", dx, dy, true, true, "environment/weather_tip")
 	tab_next()
 
 	tab_control_togglebutton()
-	togglebutton_add("environment/weather/hail", null, "hail", env_weather = "hail", action_env_weather)
-	togglebutton_add("environment/weather/storm", null, "storm", env_weather = "storm", action_env_weather)
+	togglebutton_add("environment/weather/hail", null, "hail", weather_mode_contains(env_weather, "hail"), action_env_weather)
+	togglebutton_add("environment/weather/storm", null, "storm", weather_mode_contains(env_weather, "storm"), action_env_weather)
 	draw_togglebutton("environment/weather_extended", dx, dy)
 	tab_next()
 
 	tab_control_togglebutton()
-	togglebutton_add("environment/weather/drizzle", null, "drizzle", env_weather = "drizzle", action_env_weather)
-	togglebutton_add("environment/weather/downpour", null, "downpour", env_weather = "downpour", action_env_weather)
+	togglebutton_add("environment/weather/drizzle", null, "drizzle", weather_mode_contains(env_weather, "drizzle"), action_env_weather)
+	togglebutton_add("environment/weather/downpour", null, "downpour", weather_mode_contains(env_weather, "downpour"), action_env_weather)
 	draw_togglebutton("environment/weather_rain_variants", dx, dy)
 	tab_next()
 
 	tab_control_togglebutton()
-	togglebutton_add("environment/weather/blizzard", null, "blizzard", env_weather = "blizzard", action_env_weather)
-	togglebutton_add("environment/weather/overcast", null, "overcast", env_weather = "overcast", action_env_weather)
+	togglebutton_add("environment/weather/blizzard", null, "blizzard", weather_mode_contains(env_weather, "blizzard"), action_env_weather)
+	togglebutton_add("environment/weather/overcast", null, "overcast", weather_mode_contains(env_weather, "overcast"), action_env_weather)
 	draw_togglebutton("environment/weather_sky_variants", dx, dy)
 	tab_next()
 
 	// Fog and mist are weather presets with no precipitation particles.
 	tab_control_togglebutton()
-	togglebutton_add("environment/weather/mist", null, "mist", env_weather = "mist", action_env_weather)
-	togglebutton_add("environment/weather/fog", null, "fog", env_weather = "fog", action_env_weather)
+	togglebutton_add("environment/weather/mist", null, "mist", weather_mode_contains(env_weather, "mist"), action_env_weather)
+	togglebutton_add("environment/weather/fog", null, "fog", weather_mode_contains(env_weather, "fog"), action_env_weather)
 	draw_togglebutton("environment/weather_atmosphere_variants", dx, dy)
 	tab_next()
 
 	if (env_weather != "clear")
 	{
-		if (env_weather != "overcast" && env_weather != "fog" && env_weather != "mist")
+		if (weather_has_precipitation(env_weather))
 		{
 			tab_control_togglebutton()
 			togglebutton_add("environment/weather_density/low", null, 0, env_weather_density = 0, action_env_weather_density)
@@ -49,7 +50,7 @@ function tab_weather()
 		draw_dragger("environment/weather_intensity", dx, dy, dragger_width, env_weather_intensity * 100, 0.1, 0, 100, 100, 1, tab.environment.tbx_weather_intensity, action_env_weather_intensity)
 		tab_next()
 
-		if (env_weather != "overcast")
+		if (weather_has_precipitation(env_weather))
 		{
 			tab_control_dragger()
 			draw_dragger("environment/weather_gust", dx, dy, dragger_width, env_weather_gust * 100, 0.1, 0, 300, 0, 1, tab.environment.tbx_weather_gust, action_env_weather_gust, null, true, false, "environment/weather_gust_tip")
@@ -61,7 +62,7 @@ function tab_weather()
 		}
 	}
 
-	if (env_weather = "storm")
+	if (weather_mode_contains(env_weather, "storm"))
 	{
 		tab_control_dragger()
 		draw_dragger("environment/weather_lightning", dx, dy, dragger_width, env_weather_lightning * 100, 0.1, 0, 200, 100, 1, tab.environment.tbx_weather_lightning, action_env_weather_lightning)
