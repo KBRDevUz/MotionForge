@@ -93,7 +93,9 @@ function env_sky_update()
 	}
 	xo = (cam_from[X] div size) * size + mod_fix(lengthdir_x(clouddrift, env_wind_direction), size)
 	yo = (cam_from[Y] div size) * size + offset + mod_fix(lengthdir_y(clouddrift, env_wind_direction), size)
-	num = (ceil(env_fog_distance / size) + 1) * size
+	// Cap cloud tile submissions when users author tiny tiles and a very far fog
+	// range. The cap is per axis and also applies to multi-layer storms.
+	num = min(max(size, (ceil(env_fog_distance / size) + 1) * size), size * 8)
 	xx = -num
 	i = 0
 	
