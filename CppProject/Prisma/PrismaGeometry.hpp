@@ -380,12 +380,12 @@ namespace MotionForge::Prisma
     {
         Reader r(bytes);
         GeometryDocument out;
-        out.modern=bytes[0]==0x14 && bytes[1]==0xd3 && bytes[2]==0x82 && bytes[3]==0x18;
+        out.modern=isModernPrismaDocument(bytes);
         const bool old=bytes[0]==0x25 && bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
         geometryRequire(out.modern || old,"Unknown geometry version");
         const auto root=r.fields(r.next(),32);
         geometryRequire(kind!=Kind::Clip,"Clip has no mesh table");
-        geometryRequire(kind==Kind::Object ? out.modern && root.size()==3 : root.size()==(out.modern?5u:4u),"Invalid geometry root");
+        geometryRequire(kind==Kind::Object ? out.modern && (root.size()==3 || root.size()==4) : root.size()==(out.modern?5u:4u),"Invalid geometry root");\n        if(kind==Kind::Object && root.size()==4) geometryRequire(root[3].type==Token::Array,"Invalid object reference table");
         if(kind==Kind::Project)
         {
             out.settingsJson=r.json(root[0]);
