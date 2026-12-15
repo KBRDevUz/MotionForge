@@ -29,7 +29,7 @@ permissions:
   contents: read
 jobs:
   native-reader:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +63,7 @@ jobs:
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/prisma/prisma_convert.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip) -o /tmp/prisma-convert
   cppgen-translation:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
