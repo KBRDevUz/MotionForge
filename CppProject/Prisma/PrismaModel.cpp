@@ -183,10 +183,31 @@ namespace MotionForge::Prisma
                 value=QDir::cleanPath(value);
                 if(value==".." || value.startsWith("../") || QDir::isAbsolutePath(value) || value.contains(':')) return {};
                 const auto root=QDir(projectDir).canonicalPath();
+                if(root.isEmpty()) return {};
                 const QFileInfo file(QDir(projectDir).filePath(value));
                 const auto path=file.canonicalFilePath();
-                if(root.isEmpty() || path.isEmpty() || !path.startsWith(root+"/") || !file.isFile()) return {};
-                return path;
+                if(!path.isEmpty() && path.startsWith(root+"/") && file.isFile()) return path;
+
+                // Some Prisma exports store only a basename or changed-case path.
+                // Search only beneath the extracted project, and accept ONLY one match:
+                // choosing an arbitrary texture/sound with the same name is unsafe.
+                QString found;
+                int checked=0;
+                QDirIterator assets(root,QDir::Files,QDirIterator::Subdirectories);
+                while(assets.hasNext() && checked++<20000)
+                {
+                    const QString candidate=assets.next();
+                    const QFileInfo info(candidate);
+                    const QString relativePath=QDir(root).relativeFilePath(candidate);
+                    if(relativePath.compare(value,Qt::CaseInsensitive)!=0 &&
+                       info.fileName().compare(QFileInfo(value).fileName(),Qt::CaseInsensitive)!=0) continue;
+                    const QString canonical=info.canonicalFilePath();
+                    if(!canonical.startsWith(root+"/")) continue;
+                    if(!found.isEmpty() && found!=canonical) return {};
+                    found=canonical;
+                }
+                if(!found.isEmpty()) warn("relinked_media_path",value+" -> "+QDir(root).relativeFilePath(found));
+                return found;
             }
             QString preserve(const QString& path,const QString& category="source")
             {
