@@ -78,11 +78,21 @@ function env_sky_update()
 		env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(215, 225, 255), clamp(weather_lightning_at_frame(), 0, 1) * 0.85)
 	env_sky_clouds_vbuffer_pos = []
 	
-	var size, offset, xo, yo, num, xx, i;
-	size = env_sky_clouds_size_xy * 256
-	offset = ((env_sky_clouds_speed * (env_time * 0.25 + env_sky_time * 100) + env_sky_clouds_offset_y) mod size)
-	xo = (cam_from[X] div size) * size
-	yo = (cam_from[Y] div size) * size + offset
+	var size, offset, xo, yo, num, xx, i, clouddrift, windtime, windgust;
+	size = max(1, env_sky_clouds_size_xy * 256)
+	offset = mod_fix(env_sky_clouds_speed * (env_time * 0.25 + env_sky_time * 100) + env_sky_clouds_offset_y, size)
+	clouddrift = 0
+	if (env_wind && setting_wind_enable && render_weather_enabled && render_background)
+	{
+		// Use the same deterministic gust integral as precipitation: cloud motion
+		// has no frame-to-frame integration drift when seeking the timeline.
+		windgust = weather_number(env_weather_gust, 0, 0, 3)
+		windtime = weather_wind_time(weather_seconds(), weather_number(env_wind_directional_speed, 0.2, 0, 10),
+			windgust, env_weather_seed)
+		clouddrift = block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100) * 0.35 * windtime
+	}
+	xo = (cam_from[X] div size) * size + mod_fix(lengthdir_x(clouddrift, env_wind_direction), size)
+	yo = (cam_from[Y] div size) * size + offset + mod_fix(lengthdir_y(clouddrift, env_wind_direction), size)
 	num = (ceil(env_fog_distance / size) + 1) * size
 	xx = -num
 	i = 0
