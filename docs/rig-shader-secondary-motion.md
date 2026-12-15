@@ -6,14 +6,14 @@ This document tracks the **experimental foundation**, not a completed editor fea
 
 | Area | Present in code | Not yet implemented |
 | --- | --- | --- |
-| FK | Parent-first skeleton evaluation, quaternion transforms and validation in \`CppProject/Rig/RigCore.hpp\` | Native MotionForge rig editor, scene serialization and animation UI wiring |
+| FK | Parent-first skeleton evaluation, quaternion transforms and validation in `CppProject/Rig/RigCore.hpp` | Native MotionForge rig editor, scene serialization and animation UI wiring |
 | IK | FABRIK joint-position solver with fixed root, reachable/unreachable target handling and bounds | Rotation reconstruction, pole vectors, limits, IK/FK blending, animator controls |
 | Weight Painting | Falloff function, four-bone influence blending/normalization, CPU linear blend vertex positions | Painting brush UI, topology-aware propagation, mesh-edit history, material normal/tangent deformation |
 | Hair / chains | Pinned particles, distance links, gravity, wind, sphere/ground collision and deterministic frame sampling | Strand mesh generation, scalp attachment to animated rig, robust self-collision, angular/bend/twist constraints, UI and timeline baking |
 | Cloth | Same particle-and-edge foundation can describe a cloth lattice | Cloth faces, bending, thickness, triangle collision and full garment binding |
-| Shader configuration | Validated material modes and parameters in \`CppProject/ShaderSystem/ShaderMaterial.hpp\` | GPU shader compilation, renderer pass integration, editable materials, PBR textures and external shader packs |
+| Shader configuration | Validated material modes and parameters in `CppProject/ShaderSystem/ShaderMaterial.hpp` | GPU shader compilation, renderer pass integration, editable materials, PBR textures and external shader packs |
 
-The existing native physics engine in \`CppProject/Physics\` is a different object-translation system. These prototype modules are C++17 header-only and currently **not connected** to the application or exporter. They must not be described as shipped user-facing features.
+The existing native physics engine in `CppProject/Physics` is a different object-translation system. These prototype modules are C++17 header-only and currently **not connected** to the application or exporter. They must not be described as shipped user-facing features.
 
 ## Mob compatibility strategy
 
@@ -42,13 +42,13 @@ Use fixed-step deterministic simulation with authored anchors and bounds. Requir
 
 ## Validation
 
-\`tools/rig/test_foundations.cpp\` exercises parent-child poses, IK reachability, four-bone weights, brush intensity, deterministic pinned strands, wind, collisions, and shader parameter rejection.
+`tools/rig/test_foundations.cpp` exercises parent-child poses, IK reachability, four-bone weights, brush intensity, deterministic pinned strands, wind, collisions, and shader parameter rejection.
 
 Compile independently of Qt using:
 
-\`\`\`sh
+```sh
 g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o test-rig-foundations
 ./test-rig-foundations
-\`\`\`
+```
 
 The application must pass an actual Windows GPU/UI, model-import, project round-trip and undo/redo acceptance test before these are promoted to user-facing features. No release or tag is implied by this source-only foundation.
