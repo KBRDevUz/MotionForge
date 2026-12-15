@@ -51,6 +51,21 @@ int main(int argc,char** argv)
     Bytes modern={0x14,0xd3,0x82,0x18,0x95,0x90,0x91,0x94,0xa1,'a',0xa1,'N',0x90,0xc0,0x90,0x90,0xc0};
     auto d=readDocument(modern,Kind::Project);
     assert(d.modern && d.objects.size()==1 && d.objects[0].id=="a" && d.objects[0].name=="N");
+    // Regression: a real 2026 .prisma uses 14d381b5 / 14d381b6,
+    // with a four-field .pobject root containing an asset reference table.
+    for(const std::uint8_t revision:{std::uint8_t(0xb5),std::uint8_t(0xb6)})
+    {
+        auto project=modern; project[2]=0x81; project[3]=revision;
+        const auto parsed=readDocument(project,Kind::Project);
+        assert(parsed.modern && parsed.objects.size()==1);
+        const auto objectRoot=array({text("object-id"),array({}),array({}),array({text("shared-id")})});
+        Bytes object{0x14,0xd3,0x81,revision};
+        object.insert(object.end(),objectRoot.begin(),objectRoot.end());
+        const auto parsedObject=readDocument(object,Kind::Object);
+        assert(parsedObject.modern && parsedObject.objects.empty() && parsedObject.meshes==0);
+        object.pop_back();
+        rejects([&]{readDocument(object,Kind::Object);});
+    }
     const Bytes old={0x25,0x20,0,0,0x94,0x90,0x91,0x94,0x01,0xa1,'B',0x90,0xff,0x90,0x90,0xc3};
     d=readDocument(old,Kind::Project);
     assert(!d.modern && d.objects[0].parent=="-1" && d.trailingRecords==1);
