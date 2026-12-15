@@ -73,6 +73,20 @@ int main(){
   hair.colliders.push_back({{0,0,0},.5});
   auto collided=SecondaryMotion::bake(hair,15);
   for(std::size_t f=1;f<collided.size();++f)assert(Rig::norm(collided[f][2]-Rig::Vec3{0,0,0})>=.5-1e-6);
+  // A head anchor moving from x=0 to x=2 drags the pinned root and strand.
+  hair.colliders.clear();
+  hair.bends={{0,2,2,.5}};
+  std::vector<std::vector<Rig::Vec3>> anchors(11,std::vector<Rig::Vec3>(3));
+  for(std::size_t f=0;f<anchors.size();++f)anchors[f][0]={double(f)*.2,0,2};
+  const auto follow=SecondaryMotion::bakeAnchored(hair,10,anchors);
+  assert(follow.size()==11&&near(follow.back()[0].x,2));
+  assert(follow.back()[1].x>0);
+  auto followAgain=SecondaryMotion::bakeAnchored(hair,10,anchors);
+  assert(near(follow.back()[1].x,followAgain.back()[1].x));
+  rejects([&]{SecondaryMotion::bakeAnchored(hair,10,{{}});});
+  hair.bends={{0,2,-1,.5}};
+  rejects([&]{SecondaryMotion::bake(hair,2);});
+  hair.bends.clear();
   hair.links[0].rest=0;
   rejects([&]{SecondaryMotion::bake(hair,2);});
  }
