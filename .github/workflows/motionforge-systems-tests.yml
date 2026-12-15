@@ -114,6 +114,10 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/motionforge-rig-foundations
           /tmp/motionforge-rig-foundations
+      - name: Validate rig JSON bridge boundaries
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-rig-json
+          /tmp/motionforge-rig-json
       - name: Build and run fixed-step physics tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/motionforge-physics-test
