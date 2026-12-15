@@ -6,7 +6,7 @@ function render_world_start(zfar = null)
 		cam_far = cam_far_prev
 	
 	gpu_set_ztestenable(true)
-	render_set_projection(cam_from, cam_to, cam_up, cam_fov, render_ratio, cam_near, cam_far)
+	render_set_projection(cam_from, cam_to, cam_up, cam_fov, render_ratio, cam_near, cam_far, cam_lens_squeeze)
 	
 	proj_from = cam_from
 	render_proj_from = proj_from

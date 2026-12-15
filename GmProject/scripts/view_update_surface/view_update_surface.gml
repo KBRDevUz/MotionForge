@@ -113,6 +113,7 @@ function view_update_surface(view, cam, buildedit = false)
 	view.surface_cam_to = point3D_copy(cam_to)
 	view.surface_cam_up = point3D_copy(cam_up)
 	view.surface_cam_fov = cam_fov
+	view.surface_cam_lens_squeeze = cam_lens_squeeze
 	view.surface_cam_near = cam_near
 	view.surface_cam_far = cam_far
 	view.surface_cam_work_from = point3D_copy(cam_work_from)

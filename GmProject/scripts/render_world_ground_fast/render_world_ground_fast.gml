@@ -23,7 +23,7 @@ function render_world_ground_fast()
 	xo = (cam_from[X] div groundsquare) * groundsquare
 	yo = (cam_from[Y] div groundsquare) * groundsquare
 	
-	vbuffer_render(env_ground_vbuffer, point3D(xo, yo, 0), point3D(0, 0, 90), point3D(block_size / 16 * groundscale, block_size / 16 * groundscale, 1))
+	vbuffer_render(env_ground_vbuffer, point3D(xo, yo, weather_ground_height()), point3D(0, 0, 90), point3D(block_size / 16 * groundscale, block_size / 16 * groundscale, 1))
 	
 	shader_texture_filter_mipmap = false
 	

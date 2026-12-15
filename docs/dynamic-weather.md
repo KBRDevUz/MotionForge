@@ -1,0 +1,72 @@
+# Dynamic weather
+
+MotionForge's Environment controls now drive rain, snow, hail and storms through the native timeline, undo history, project files and rendering pipeline. A scene without an Environment timeline uses project-wide settings. Once an Environment timeline exists, weather controls edit its values and keyframes in the same way as the existing sky and wind controls.
+
+## Modes and controls
+
+| Mode | Geometry and behavior |
+| --- | --- |
+| Clear | No precipitation or lightning. Authored snow cover and ground wetness remain available for thawing and drying shots. |
+| Rain | Wind-slanted streaks with short expanding splash rings at the built-in ground plane. |
+| Snow | Slower drifting flakes, with directional wind and optional gusts. |
+| Hail | Small octahedral ice particles, with a deterministic bounce against the built-in ground plane. |
+| Storm | Rain plus seeded, branched lightning bolts and a brief derived ambient/sky light flash. |
+
+Density selects the geometry budget: up to 300, 600 or 900 particles in 75 camera-neighborhood cells. Intensity scales that budget from zero to full, with the last particle's width tapered at fractional counts. Hail has eight triangles per particle, streaks/flakes have four, and a splash ring has twelve. A visible lightning strike has ten crossed-ribbon segments. The system creates no per-particle scene instances.
+
+The existing **Wind** controls provide direction, base directional strength and timing. **Wind gusts** adds a nonnegative oscillating multiplier to precipitation motion, from zero to 300% additional strength. Displacement uses the analytic integral of gust velocity; it is not multiplied by the current gust value each frame.
+
+**Weather seed** is an integer from 0 to 65,535. It determines particle placement and lightning timing/shape without changing the application's global random stream. **Lightning strength** ranges from 0 to 200%, and **Strike interval** from 2 to 120 seconds. A strike occurs at a seeded point within each interval and has two short pulses. Bolt anchors are world-space positions near the scene origin, so changing cameras does not move a strike to a different location.
+
+## Animate a weather change
+
+1. Create an **Environment** timeline with the existing workbench controls and enable its animation.
+2. Move the timeline marker to the first keyframe and edit weather in the Environment properties.
+3. Move to a later frame and change intensity, gusts, wind, lightning, snow cover or wetness. The regular keyframe interpolation and easing apply to continuous values.
+4. Weather mode, density and seed are discrete values. They switch when the next keyframe becomes current, even when an easing curve overshoots.
+5. Use intensity to fade precipitation out before changing mode, then fade it in again. Rain and snow are not mixed into two simultaneous particle populations.
+
+All controls use normal undo and redo. The nine weather channels are appended to the value enumeration, preserving existing numeric value IDs. Timeline values use their stable `ENV_WEATHER_*` names when saved.
+
+## Snow cover and wet ground
+
+**Snow cover** whitens the built-in ground material, attenuates its normal map and raises the plane by up to one eighth of a block. Color and camera-depth passes use the same plane height. Animating cover from 0 to 100% produces an authored buildup; reducing it produces a thaw. This value is sampled from timeline time and does not depend on how many frames were played beforehand.
+
+**Ground wetness** darkens the built-in ground by up to 25% and lowers its non-water roughness from 1 to 0.12. Wetness fades as snow cover reaches 100%. When either surface effect is active, the ground's material map is temporarily overridden by these weather material values. The saved ground texture and material resource remain unchanged. At zero cover and wetness, the original material maps are used again. Water ground retains its existing water-reflection roughness setting.
+
+Surface weather affects only the built-in infinite ground plane. It does not deposit snow on model meshes, modify imported terrain, simulate runoff, or create physics colliders. Rain impacts and hail bounces also use that plane; roofs and arbitrary objects do not block precipitation. Disable the built-in ground for shots that should not contain these plane impacts.
+
+## Sampling, rendering and persistence
+
+Particles, impacts and lightning are functions of timeline time, settings and seed. Scrubbing, reverse playback and exporting frames out of order do not advance a hidden simulation state. Wind edits sample the current settings; they do not integrate a history of earlier wind keyframes. A cache key includes time, camera cell, wind, mode, density, intensity, seed, ground height and lightning state. The resulting vertex buffers are reused across progressive samples and relevant render passes.
+
+Weather geometry appears in the main and secondary scene views and image/movie exports. It contributes to combined output, individual diagnostic outputs and the `ALL` grid. It is excluded from picking, shadow-map generation, asset previews and exports with the background disabled. The ambient lightning flash remains scene illumination. Rain/snow/hail explicitly clear glow state; lightning alone sets its own glow and emissive material. Buffer cleanup releases both precipitation and lightning geometry.
+
+Project files retain the legacy `motionforge_weather` and `motionforge_weather_density` fields and add version-2 weather parameters under `environment`. Missing new fields load their documented defaults: full intensity, no gusts, lightning strength 1, eight-second interval, seed 0, no snow cover and no wetness. Unknown modes load as clear weather. Numeric inputs are bounded before use.
+
+There is no generated thunder audio, volumetric cloud/fluid simulation or physically local illumination from a lightning point light in this implementation. Use the existing audio timeline for thunder recordings. Lightning's visual response consists of emissive geometry, optional glow, and derived ambient/sky flashes; it does not modify the saved source light colors.
+
+## Validation
+
+Run the production-source scalar/geometry checks with:
+
+```sh
+python3 tools/systems/test_weather.py
+```
+
+This test reads the actual GML helper bodies, adapts their scalar syntax to C++, and checks numeric bounds, the 900-particle cap, the gust integral against numerical integration, seeded flash bounds and reverse-seek determinism, outward hail normals, splash winding and nondegenerate ribbon geometry. It also detects an accidentally inverted hail mesh. It is a focused CPU test, not a full application build or a substitute for CppGen and GPU validation.
+
+Before release, validate the following in the native application in Quick, Standard and Realistic modes, and in DirectX and OpenGL on Windows:
+
+| Check | Expected result |
+| --- | --- |
+| Keyframe clear/rain/snow/hail/storm with elastic easing | Only continuous controls overshoot before clamping; discrete modes switch at the real keyframe boundary. |
+| Scrub forward/backward to a strike and export the same frame | The same bolt, splash and particle positions appear. |
+| Use two cameras during the same strike | Both see the same world-space bolt location. |
+| Animate snow cover and inspect depth/normal/material passes | Ground height matches color/depth; the intended surface material is present. |
+| Render with a glowing object last in the scene list | Precipitation does not inherit that object's glow. |
+| Disable project glow | Lightning remains emissive but the glow effect follows the project setting. |
+| Change weather values, undo/redo, save and reopen | Global settings and Environment keyframes are restored. |
+| Open an older MotionForge project | Legacy rain/snow settings load; missing new controls use defaults. |
+
+GPU visual parity, full editor playback and exported-audio validation remain application checks.

@@ -4,11 +4,7 @@ function render_update_camera()
 	if (render_camera_effects != null && render_camera_effect_enabled[e_cam_fx.SHAKE] &&
 		(render_camera != null || (render_view_current = view_second && render_effects)))
 	{
-		shake = vec3(
-			simplex1d_lib((app.timeline_marker/app.project_tempo) * render_camera_effects[e_value.CAM_FX_SHAKE_SPEED_X]) * render_camera_effects[e_value.CAM_FX_SHAKE_STRENGTH_X],
-			simplex2d_lib((app.timeline_marker/app.project_tempo) * render_camera_effects[e_value.CAM_FX_SHAKE_SPEED_Y], 1000) * render_camera_effects[e_value.CAM_FX_SHAKE_STRENGTH_Y],
-			simplex2d_lib((app.timeline_marker/app.project_tempo) * render_camera_effects[e_value.CAM_FX_SHAKE_SPEED_Z], 2000) * render_camera_effects[e_value.CAM_FX_SHAKE_STRENGTH_Z]
-		)
+		shake = camera_cinematic_shake(render_camera_effects, app.timeline_marker, app.project_tempo)
 	}
 
 	if (!render_camera) // Use work camera
@@ -33,6 +29,7 @@ function render_update_camera()
 			cx * (xx * xx + yy * yy)
 		)
 		cam_fov = setting_work_camera_fov
+		cam_lens_squeeze = 1
 
 		if (shake != null)
 		{
@@ -56,8 +53,8 @@ function render_update_camera()
 	else
 	{
 		var mat, pos;
-		mat = render_camera.matrix
-		pos = render_camera.world_pos
+		mat = camera_cinematic_matrix(render_camera)
+		pos = matrix_position(mat)
 		
 		// Camera shake
 		if (shake != null)
@@ -78,6 +75,7 @@ function render_update_camera()
 		cam_to = point3D_copy(poslookat)
 		cam_up = vec3(mat[8], mat[9], mat[10])
 		cam_fov = max(1, render_camera.value[e_value.CAM_FOV])
+		cam_lens_squeeze = clamp(render_camera.value[e_value.CAM_LENS_SQUEEZE], 0.25, 4)
 	}
 	
 	cam_near = clip_near

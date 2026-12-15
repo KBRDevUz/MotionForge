@@ -2,11 +2,11 @@
 
 ## Weather geometry and render passes
 
-Weather uses a deterministic world-space vertex buffer in the camera's neighborhood. The same buffer is reused across color, camera depth, lighting and progressive sample passes. Density is bounded to 300/600/900 particles; each is two crossed quads. Positions are animated by timeline time, with the existing environment wind direction and strength. Weather is saved in project environment fields and participates in undo/redo.
+Weather uses deterministic world-space vertex buffers in the camera's neighborhood, plus seeded lightning anchors near the scene origin. The buffers are reused across color, camera depth, lighting and progressive sample passes. Density is bounded to 300/600/900 particles. Rain/snow use crossed quads, hail uses eight-triangle ice geometry, and plane impacts add splash rings or hail bounces. Positions follow timeline time and environment wind, including optional analytically integrated gusts. Weather settings and continuous controls use native Environment keyframes, project serialization and undo/redo. See [Dynamic weather](dynamic-weather.md) for controls, compatibility and validation details.
 
 Precipitation is submitted to the relevant scene passes for combined output, individual diagnostic outputs, and the `ALL` grid, including its combined tile. Its normal, material, fog and auxiliary coverage therefore comes from the same geometry. The material explicitly disables glow and clears the auxiliary glow color before drawing, so it cannot inherit glow from the last rendered timeline object. Precipitation still occludes other geometry according to the normal depth and blending rules.
 
-Weather is excluded from picking, shadow-map depth and transparent-background exports. Ground clipping only uses the built-in ground plane; scene collision, accumulation, thunder, weather keyframes and volumetric simulation are not implemented.
+Weather geometry is excluded from picking, shadow-map depth and transparent-background exports. Ground clipping and impacts use the built-in plane. Authored snow cover raises and whitens that plane; ground wetness adjusts its material. Arbitrary scene collision, snow deposition on meshes, generated thunder audio and volumetric simulation are not implemented. Storms add their own emissive/glow geometry and derived ambient/sky flashes, while precipitation clears inherited glow state.
 
 ## Export preview
 

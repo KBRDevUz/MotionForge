@@ -87,4 +87,6 @@ function tab_frame_editor_camera()
 		
 		tab_collapse_end()
 	}
+
+	tab_frame_editor_camera_cinematic()
 }

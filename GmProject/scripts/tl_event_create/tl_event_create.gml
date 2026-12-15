@@ -15,12 +15,16 @@
 /// CppGen matrix matrix_parent_position
 /// CppGen matrix matrix_parent_pre_ik
 /// CppGen matrix matrix_local
+/// CppGen matrix cinematic_aim_base
 /// CppGen array model_part_shape_render_matrix
 /// CppGen array model_part_shape_vbuffer
 /// CppGen array model_part_shape_hidden
 
 function tl_event_create()
 {
+	physics_timeline_init()
+	cinematic_aim_base = matrix_copy(MAT_IDENTITY)
+
 	save_id = ""
 	save_id = save_id_create()
 	loaded = false

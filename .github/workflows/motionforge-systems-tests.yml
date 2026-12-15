@@ -1,0 +1,60 @@
+name: MotionForge weather physics camera and Blockbench tests
+on:
+  push:
+    paths:
+      - 'CppProject/Physics/**'
+      - 'CppProject/Blockbench/**'
+      - 'CppProject/Function/Physics.cpp'
+      - 'CppProject/Gml/FileFunc.cpp'
+      - 'CppGen/**'
+      - 'GmProject/**'
+      - 'tools/physics/**'
+      - 'tools/blockbench/**'
+      - 'tools/camera/**'
+      - 'tools/systems/**'
+      - '.github/workflows/motionforge-systems-tests.yml'
+  pull_request:
+    paths:
+      - 'CppProject/Physics/**'
+      - 'CppProject/Blockbench/**'
+      - 'CppProject/Function/Physics.cpp'
+      - 'CppProject/Gml/FileFunc.cpp'
+      - 'CppGen/**'
+      - 'GmProject/**'
+      - 'tools/physics/**'
+      - 'tools/blockbench/**'
+      - 'tools/camera/**'
+      - 'tools/systems/**'
+      - '.github/workflows/motionforge-systems-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  systems-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install focused native test dependencies
+        run: sudo apt-get update && sudo apt-get install -y qtbase5-dev
+      - name: Build and run fixed-step physics tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/motionforge-physics-test
+          /tmp/motionforge-physics-test
+      - name: Build and run physics JSON boundary tests
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -I CppProject tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-physics-json-test
+          /tmp/motionforge-physics-json-test
+      - name: Build and run Blockbench importer tests
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/test_blockbench.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-test
+          /tmp/motionforge-blockbench-test
+      - name: Build standalone Blockbench converter
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/blockbench_convert.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-convert
+      - name: Test production weather formulas and geometry
+        run: python3 tools/systems/test_weather.py
+      - name: Test cinematic camera math and timeline contracts
+        run: node tools/camera/test_cinematic.js
+      - name: Verify serialized channels, resources and native bridges
+        run: python3 tools/systems/test_integration.py

@@ -62,7 +62,7 @@ function render_start(target, camera, owner, wid = null, hei = null)
 	boundscount = 0
 	boundsupdate = (boundsowner.render_world_bounds_id != render_world_id)
 	
-	render_glow = false
+	render_glow = (checkglow && render_weather_enabled && render_background && weather_lightning_at_frame() > 0)
 	render_glint = false
 	render_custom_blend_mode = false
 	render_fog_combined = false

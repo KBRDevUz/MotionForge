@@ -3,13 +3,50 @@
 #include "Asset/TextFile.hpp"
 #include "AppHandler.hpp"
 #include "../Prisma/PrismaArchive.hpp"
+#include "../Blockbench/BlockbenchModel.hpp"
 
 #include <QDirIterator>
 #include <QFileDialog>
+#include <QInputDialog>
 
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
+
+	StringType motionforge_blockbench_convert(StringType filename, RealType targetFps)
+	{
+		if (App->headless)
+			return "Blockbench import failed: interactive import is unavailable in headless mode; convert the file first and load the prepared .miobject";
+		try
+		{
+			const auto animations = MotionForge::Blockbench::animationNames(filename.QStr());
+			int clip = -1;
+			if (!animations.isEmpty())
+			{
+				QStringList choices{"Bind pose (no animation)"};
+				for (int i = 0; i < animations.size(); ++i)
+					choices.append(QString::number(i + 1) + ": " + animations[i]);
+				QInputDialog selection;
+				selection.setWindowTitle("Import Blockbench animation");
+				selection.setLabelText("Choose the animation to import as editable keyframes");
+				selection.setComboBoxItems(choices);
+				selection.setComboBoxEditable(false);
+				selection.setTextValue(choices[1]);
+				if (!App->ExecDialog(&selection)) return "";
+				clip = choices.indexOf(selection.textValue()) - 1;
+			}
+			QFileDialog destination;
+			destination.setWindowTitle("Save imported Blockbench assets");
+			destination.setFileMode(QFileDialog::Directory);
+			destination.setOption(QFileDialog::ShowDirsOnly, true);
+			if (!App->ExecDialog(&destination) || destination.selectedFiles().isEmpty()) return "";
+			return MotionForge::Blockbench::convertFile(filename.QStr(), destination.selectedFiles().first(), targetFps, clip);
+		}
+		catch (const std::exception& error)
+		{
+			return QString("Blockbench import failed: ") + QString::fromUtf8(error.what());
+		}
+	}
 
 	StringType motionforge_prisma_inspect(StringType filename)
 	{

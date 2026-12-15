@@ -11,6 +11,10 @@ function tl_value_interpolate(valueid, p, valuestart, valueend)
 {
 	switch (valueid)
 	{
+		case e_value.ENV_WEATHER_MODE:
+		case e_value.ENV_WEATHER_DENSITY:
+		case e_value.ENV_WEATHER_SEED:
+		case e_value.CAM_FX_SHAKE_SEED: return valuestart // Keyframe selection, not eased progress, switches discrete values
 		case e_value.RGB_ADD:
 		case e_value.RGB_SUB:
 		case e_value.RGB_MUL:

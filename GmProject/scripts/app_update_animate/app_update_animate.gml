@@ -248,6 +248,7 @@ function app_update_animate()
 		env_godray_show					= envobj.value[e_value.ENV_GODRAY_SHOW]
 		env_godray_strength				= envobj.value[e_value.ENV_GODRAY_STRENGTH]
 		env_godray_density				= envobj.value[e_value.ENV_GODRAY_DENSITY]
+		weather_apply_environment(envobj)
 		
 		env_biome_next = env_biome
 		
@@ -292,6 +293,7 @@ function app_update_animate()
 	env_ambient_color_final = merge_color(env_ambient_color, env_night_color, env_night_alpha)
 	env_fog_color_final = env_fog_color
 	env_sky_color_final = merge_color(env_sky_color, env_night_sky_color, env_sky_night_alpha())
+	weather_update_lighting()
 	
 	// Benchmark
 	if (benchmark_mode)

@@ -85,4 +85,6 @@ function app_startup_collapse()
 	collapse_register("timeline_editor/glow", true)
 	collapse_register("timeline_editor/depth", true)
 	collapse_register("timeline_editor/mode_visibility")
+	collapse_register("camera/cinematic")
+
 }

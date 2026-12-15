@@ -5,6 +5,17 @@ function tl_value_default(valueid)
 	
 	switch (valueid)
 	{
+		case e_value.ENV_WEATHER_MODE: return app.env_weather
+		case e_value.ENV_WEATHER_DENSITY: return app.env_weather_density
+		case e_value.ENV_WEATHER_INTENSITY: return app.env_weather_intensity
+		case e_value.ENV_WEATHER_GUST: return app.env_weather_gust
+		case e_value.ENV_WEATHER_LIGHTNING: return app.env_weather_lightning
+		case e_value.ENV_WEATHER_LIGHTNING_INTERVAL: return app.env_weather_lightning_interval
+		case e_value.ENV_WEATHER_SEED: return app.env_weather_seed
+		case e_value.ENV_WEATHER_SNOW: return app.env_weather_snow
+		case e_value.ENV_WEATHER_WETNESS: return app.env_weather_wetness
+		case e_value.CAM_LENS_SQUEEZE: return 1
+		case e_value.CAM_FX_SHAKE_SEED: return 0
 		case e_value.SCA_X:
 		case e_value.SCA_Y:
 		case e_value.SCA_Z:

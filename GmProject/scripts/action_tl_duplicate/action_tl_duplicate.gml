@@ -82,6 +82,7 @@ function action_tl_duplicate()
 			}
 		}
 		
+		physics_timeline_duplicate_links()
 		tl_deselect_all()
 		
 		with (obj_timeline)

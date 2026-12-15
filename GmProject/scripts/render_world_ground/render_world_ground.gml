@@ -13,7 +13,9 @@ function render_world_ground()
 
 	world_raycast_set_tl(0)
 
-	var materialres, normalres, res, hasmat, hasnorm;
+	var materialres, normalres, res, hasmat, hasnorm, snow, wet;
+	snow = (render_weather_enabled && render_background) ? clamp(env_weather_snow, 0, 1) : 0
+	wet = (render_weather_enabled && render_background) ? clamp(env_weather_wetness, 0, 1) * (1 - snow) : 0
 	materialres = res_eval(env_ground_tex_material, e_texture_channel.MATERIAL)
 	normalres = res_eval(env_ground_tex_normal, e_texture_channel.NORMAL)
 	res = res_eval(env_ground_tex)
@@ -21,28 +23,35 @@ function render_world_ground()
 		(env_ground_material_ani ? env_ground_ani_texture_material[0] != null : env_ground_texture_material != null)
 	hasnorm = (normalres.type != e_res_type.PACK || normalres.pack_has_normals) &&
 		(env_ground_normal_ani ? env_ground_ani_texture_normal[0] != null : env_ground_texture_normal != null)
+	// Surface weather supplies the ground material while active, including imported maps
+	if (snow > 0 || wet > 0)
+		hasmat = false
 	
 	render_apply_res(res)
 	
 	// Blend
 	var blend, iswater, waterreflections;
 	blend = block_texture_get_blend(env_ground_name, env_ground_tex)
+	blend = merge_color(blend, c_black, wet * 0.25)
 	iswater = (env_ground_name = "block/water_flow" || env_ground_name = "block/water_still")
 	waterreflections = (iswater && app.project_render_water_reflections)
 	
 	// Shading
 	render_set_uniform_int(e_uniform.IS_GROUND, 1)
 	render_set_uniform_color(e_uniform.BLEND_COLOR, blend, 1)
+	render_set_uniform_int(e_uniform.COLORS_EXT, snow > 0)
+	render_set_uniform_color(e_uniform.MIX_COLOR, c_white, snow)
 	render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 1)
+	render_set_uniform_int(e_uniform.GLOW, 0)
 	render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
 	render_set_uniform_int(e_uniform.FOG_SHOW, app.env_fog_show)
 	render_set_uniform_int(e_uniform.IS_WATER, waterreflections)
 	render_set_uniform_int(e_uniform.MATERIAL_FORMAT, hasmat ? materialres.material_format : e_material.FORMAT_NONE)
 
 	render_set_uniform(e_uniform.METALLIC, 0)
-	render_set_uniform(e_uniform.ROUGHNESS, waterreflections ? app.project_render_water_roughness : 1)
+	render_set_uniform(e_uniform.ROUGHNESS, waterreflections ? app.project_render_water_roughness : lerp(1, 0.12, wet))
 	render_set_uniform(e_uniform.EMISSIVE, 0)
-	render_set_uniform(e_uniform.NORMAL_STRENGTH, 1)
+	render_set_uniform(e_uniform.NORMAL_STRENGTH, 1 - snow)
 	
 	// Texture
 	shader_texture_filter_mipmap = app.project_render_texture_filtering
@@ -74,12 +83,14 @@ function render_world_ground()
 	xo = (cam_from[X] div groundsquare) * groundsquare
 	yo = (cam_from[Y] div groundsquare) * groundsquare
 	
-	vbuffer_render(env_ground_vbuffer, point3D(xo, yo, 0), point3D(0, 0, 90), point3D(block_size / 16 * groundscale, block_size / 16 * groundscale, 1))
+	vbuffer_render(env_ground_vbuffer, point3D(xo, yo, weather_ground_height()), point3D(0, 0, 90), point3D(block_size / 16 * groundscale, block_size / 16 * groundscale, 1))
 	
 	world_raycast_set_tl(noone)
 
 	// Reset
 	render_set_uniform_int(e_uniform.IS_GROUND, 0)
+	render_set_uniform_int(e_uniform.COLORS_EXT, 0)
+	render_set_uniform_color(e_uniform.MIX_COLOR, c_black, 0)
 	
 	if (iswater)
 	{

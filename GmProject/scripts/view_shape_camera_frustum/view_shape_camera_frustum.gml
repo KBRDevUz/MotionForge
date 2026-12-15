@@ -7,18 +7,14 @@ function view_shape_camera_frustum(tl)
 		return 0
 	
 	var tempmat, mat, ratio, fovtan, effects;
-	tempmat = tl.matrix
+	tempmat = camera_cinematic_matrix(tl)
 	with (tl)
 		effects = tl_camera_effects_get()
 	
 	// Camera shake
 	if (effects != null && tl.camera_effect_enabled[e_cam_fx.SHAKE])
 	{
-		var shake = vec3(
-			simplex1d_lib((app.timeline_marker/app.project_tempo) * effects[e_value.CAM_FX_SHAKE_SPEED_X]) * effects[e_value.CAM_FX_SHAKE_STRENGTH_X],
-			simplex2d_lib((app.timeline_marker/app.project_tempo) * effects[e_value.CAM_FX_SHAKE_SPEED_Y], 1000) * effects[e_value.CAM_FX_SHAKE_STRENGTH_Y],
-			simplex2d_lib((app.timeline_marker/app.project_tempo) * effects[e_value.CAM_FX_SHAKE_SPEED_Z], 2000) * effects[e_value.CAM_FX_SHAKE_STRENGTH_Z]
-		);
+		var shake = camera_cinematic_shake(effects, app.timeline_marker, app.project_tempo);
 	
 		// Create matrix
 		var shakemat;
@@ -35,6 +31,7 @@ function view_shape_camera_frustum(tl)
 	matrix_remove_scale(mat)
 	
 	ratio = tl.value[e_value.CAM_SIZE_USE_PROJECT] ? (project_video_width / project_video_height) : (tl.value[e_value.CAM_WIDTH] / tl.value[e_value.CAM_HEIGHT])
+	ratio *= clamp(tl.value[e_value.CAM_LENS_SQUEEZE], 0.25, 4)
 	fovtan = tan(degtorad(tl.value[e_value.CAM_FOV] * 0.5)) // Multiply this by distance
 		
 	// DOF visualizer

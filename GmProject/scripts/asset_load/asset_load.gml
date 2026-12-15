@@ -27,6 +27,20 @@ function asset_load(fn = "")
 		return false
 	
 	var ext = string_lower(filename_ext(fn));
+	if (ext = ".bbmodel")
+	{
+		var scenepath = motionforge_blockbench_convert(fn, app.project_tempo);
+		if (scenepath = "")
+			return false
+		if (!file_exists_lib(scenepath))
+		{
+			message_set_caption("MotionForge - Blockbench")
+			show_message(scenepath)
+			return false
+		}
+		fn = scenepath
+		ext = ".miobject"
+	}
 	// Prisma3D preflight must precede the generic ZIP importer
 	if (ext = ".prisma" || ext = ".proj" || ext = ".pobject" || ext = ".pclip" || ext = ".zip")
 	{

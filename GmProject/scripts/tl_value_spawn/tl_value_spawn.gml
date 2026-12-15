@@ -34,6 +34,8 @@ function tl_value_spawn()
 	{
 		for (var v = e_value.ENV_SKY_MOON_PHASE; v <= e_value.ENV_GODRAY_DENSITY; v++)
 			value[v] = tl_value_default(v)
+		for (var v = e_value.ENV_WEATHER_MODE; v <= e_value.ENV_WEATHER_WETNESS; v++)
+			value[v] = tl_value_default(v)
 	}
 	
 	// Disable SSAO on particles by default

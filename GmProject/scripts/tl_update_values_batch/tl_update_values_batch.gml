@@ -86,8 +86,11 @@ function tl_update_values_batch(transitions = false)
 
 	// Camera
 	if (value_type[e_value_type.CAMERA])
+	{
 		for (var vid = e_value.CAM_FOV; vid <= e_value.CAM_ROTATE_ANGLE_Z; vid++)
 			tl_update_values_ease(vid, true)
+		tl_update_values_ease(e_value.CAM_LENS_SQUEEZE, true)
+	}
 
 	// Camera effects
 	if (value_type[e_value_type.CAMERA_EFFECT])
@@ -107,12 +110,18 @@ function tl_update_values_batch(transitions = false)
 
 		if (camera_effect_type = e_cam_fx.LENS_DIRT)
 			tl_update_values_ease(e_value.TEXTURE_OBJ, true)
+		if (camera_effect_type = e_cam_fx.SHAKE)
+			tl_update_values_ease(e_value.CAM_FX_SHAKE_SEED, true)
 	}
 
 	// Background
 	if (value_type[e_value_type.ENVIRONMENT])
+	{
 		for (var vid = e_value.ENV_IMAGE_SHOW; vid <= e_value.ENV_BRIGHTNESS; vid++)
 			tl_update_values_ease(vid, true)
+		for (var vid = e_value.ENV_WEATHER_MODE; vid <= e_value.ENV_WEATHER_WETNESS; vid++)
+			tl_update_values_ease(vid, true)
+	}
 
 	// Texture
 	if (value_type[e_value_type.MATERIAL_TEXTURE] || value_type[e_value_type.ITEM])

@@ -208,16 +208,25 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 					matrix = matrix_multiply(matrix_create(vec3(0), vec3(0), scale_ratio), matrix)
 				}
 				
-				if (value[e_value.LOOK_AT_TARGET] != null)
+				if (instance_exists(value[e_value.LOOK_AT_TARGET]) && value[e_value.LOOK_AT_TARGET] != id)
 				{
-					var lookmat, lookrot, lookpos;
-					lookmat = matrix_copy(matrix)
-					matrix_remove_scale(lookmat)
-					lookpos = matrix_position(value[e_value.LOOK_AT_TARGET].matrix)
-					lookrot = point_direction_3d(matrix_position(matrix), lookpos)
-					lookrot = vec3_add(lookrot, vec3(value[e_value.LOOK_AT_OFFSET_X], value[e_value.LOOK_AT_OFFSET_Y], value[e_value.LOOK_AT_OFFSET_Z]))
-					matrix_remove_rotation(matrix)
-					matrix = matrix_multiply(matrix_create(vec3(0), point_lerp(matrix_rotation_global(lookmat), lookrot, value[e_value.LOOK_AT_BLEND]), vec3(1)), matrix)
+					if (type = e_tl_type.CAMERA)
+					{
+						cinematic_aim_base = matrix_copy(matrix)
+						matrix = camera_cinematic_aim(cinematic_aim_base, matrix_position(value[e_value.LOOK_AT_TARGET].matrix),
+							vec3(value[e_value.LOOK_AT_OFFSET_X], value[e_value.LOOK_AT_OFFSET_Y], value[e_value.LOOK_AT_OFFSET_Z]), value[e_value.LOOK_AT_BLEND])
+					}
+					else
+					{
+							var lookmat, lookrot, lookpos;
+							lookmat = matrix_copy(matrix)
+							matrix_remove_scale(lookmat)
+							lookpos = matrix_position(value[e_value.LOOK_AT_TARGET].matrix)
+							lookrot = point_direction_3d(matrix_position(matrix), lookpos)
+							lookrot = vec3_add(lookrot, vec3(value[e_value.LOOK_AT_OFFSET_X], value[e_value.LOOK_AT_OFFSET_Y], value[e_value.LOOK_AT_OFFSET_Z]))
+							matrix_remove_rotation(matrix)
+							matrix = matrix_multiply(matrix_create(vec3(0), point_lerp(matrix_rotation_global(lookmat), lookrot, value[e_value.LOOK_AT_BLEND]), vec3(1)), matrix)
+					}
 				}
 				
 				if (value[e_value.ROT_TARGET] != null || value[e_value.POS_TARGET] != null || value[e_value.SCALE_TARGET] != null || value[e_value.LOOK_AT_TARGET] != null || value[e_value.MODIFIER_SHAKE])

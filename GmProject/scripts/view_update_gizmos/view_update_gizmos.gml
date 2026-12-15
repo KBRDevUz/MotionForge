@@ -27,6 +27,7 @@ function view_update_gizmos(view, cam)
 	cam_to = point3D_copy(view.surface_cam_to)
 	cam_up = point3D_copy(view.surface_cam_up)
 	cam_fov = view.surface_cam_fov
+	cam_lens_squeeze = view.surface_cam_lens_squeeze
 	cam_near = view.surface_cam_near
 	cam_far = view.surface_cam_far
 	cam_far_prev = cam_far

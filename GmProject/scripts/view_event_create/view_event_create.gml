@@ -42,6 +42,7 @@ function view_event_create()
 	surface_cam_to = point3D(0)
 	surface_cam_up = point3D(0)
 	surface_cam_fov = 45
+	surface_cam_lens_squeeze = 1
 	surface_cam_near = 0
 	surface_cam_far = 0
 	surface_proj_matrix = array_copy_1d(MAT_IDENTITY)
