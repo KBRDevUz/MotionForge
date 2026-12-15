@@ -434,6 +434,8 @@ int main(int argc,char** argv)
     assert(shape.value("normals").toArray().at(0).toArray()==A({0,1,0}));
     const auto skin=shape.value("skin").toObject();
     assert(skin.value("bones").toArray().at(0)==findTimeline(scene,"jointA").value("model_part_name"));
+    assert(findTimeline(scene,"jointA").value("name").toString().startsWith("Bone: "));
+    assert(findTimeline(scene,"jointB").value("name").toString().startsWith("Bone: "));
     assert(skin.value("bind_matrices").toArray().at(0).toArray()==identity(8,32,16));
     assert(skin.value("weights").toArray().at(1).toArray()==A({0,.25,1,.75}));
     assert(skin.value("weights").toArray().at(2).toArray()==A({1,1}));

@@ -718,6 +718,9 @@ namespace MotionForge::Prisma
                 const auto scale=scene?Vec3{1,1,1}:nativeScale(vector(node.transform,"localScale",1));
                 QJsonObject out{{"name",partNames.at(id)},{"position",array(position)},{"rotation",array(rotation)},
                     {"scale",array(scale)},{"show_position",true},{"backfaces",true}};
+                // Preserve authored skeletal hierarchy as editable native model parts.
+                if(node.componentProperties.count("PBone"))
+                    out.insert("description","Prisma3D bone: edit the matching Bone timeline to pose this joint.");
                 QJsonArray parts,shapes;
                 for(const auto& bucket:geometry[id])
                 {
@@ -736,7 +739,8 @@ namespace MotionForge::Prisma
                 {
                     const auto& node=entry.second;
                     const auto parent=timelineIds.find(node.parent);
-                    QJsonObject timeline{{"id",timelineIds.at(node.id)},{"name",text(node.name)},{"type",hasGeometry?"model_part":"folder"},
+                    const bool bone=node.componentProperties.count("PBone")>0;
+                    QJsonObject timeline{{"id",timelineIds.at(node.id)},{"name",bone?QString("Bone: ")+text(node.name):text(node.name)},{"type",hasGeometry?"model_part":"folder"},
                         {"parent",parent==timelineIds.end()?root:parent->second},{"has_temp",hasGeometry},{"prisma_source_id",text(node.id)}};
                     if(hasGeometry)
                     {
