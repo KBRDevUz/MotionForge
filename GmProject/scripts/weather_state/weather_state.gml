@@ -143,6 +143,37 @@ function weather_wind_strength(seconds, speed, gust, seed)
 	return 1 + gust * 0.5 * (1 + sin(seconds * frequency + phase))
 }
 
+/*
+ * Height-dependent surface-to-sky shear. Bounded so calm weather and low-end
+ * hardware remain deterministic; the same value is used by both rain streak
+ * inclination and the displacement of each particle.
+ */
+function weather_wind_shear(height, ground, cell)
+{
+	return 0.65 + 0.65 * clamp((height - ground) / max(1, cell * 6), 0, 1)
+}
+
+// Dimensionless optical haze from weather and authored surface moisture.
+// Wind disperses the low layer, while two slow, seed-stable oscillations
+// prevent visibly periodic frame-to-frame fog pulsing. Zero for a dry clear sky.
+function weather_fog_haze(mode, intensity, wetness, wind, seconds, seed)
+{
+	var cover, moisture, damp, retention, phase, variation;
+	cover = weather_cloud_amount(mode, weather_number(intensity, 0, 0, 1))
+	moisture = weather_number(wetness, 0, 0, 1)
+	damp = cover * 0.47 + moisture * 0.32
+	if (mode = "drizzle" || mode = "rain" || mode = "downpour" || mode = "storm")
+		damp += 0.1 * weather_number(intensity, 0, 0, 1)
+	if (mode = "snow" || mode = "blizzard")
+		damp += 0.14 * weather_number(intensity, 0, 0, 1)
+	if (damp <= 0)
+		return 0
+	retention = 1 - 0.35 * clamp(weather_number(wind, 0, 0, 100) / 8, 0, 1)
+	phase = weather_hash(seed + 911) * 2 * pi
+	variation = 1 + sin(seconds * 0.12 + phase) * 0.055 + sin(seconds * 0.039 + phase * 1.9) * 0.035
+	return clamp(damp * retention * variation, 0, 0.9)
+}
+
 // Each strike is indexed by absolute timeline time, so seeks and reverse playback agree
 function weather_flash(seconds, interval, seed)
 {
