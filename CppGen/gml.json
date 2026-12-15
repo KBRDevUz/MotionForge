@@ -393,6 +393,7 @@
         "file_delete": { "return": "bool", "args": [ "string" ] },
         "file_exists": { "return": "bool", "args": [ "string" ] },
         "motionforge_prisma_inspect": { "return": "string", "args": [ "string" ] },
+        "motionforge_shader_import": { "return": "string", "args": [] },
         "motionforge_prisma_extract": { "return": "string", "args": [ "string" ] },
         "motionforge_prisma_convert": { "return": "string", "args": [ "string", "real", "string" ] },
         "motionforge_blockbench_convert": { "return": "string", "args": [ "string", "real" ] },
