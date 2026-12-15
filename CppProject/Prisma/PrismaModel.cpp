@@ -191,21 +191,32 @@ namespace MotionForge::Prisma
                 // Some Prisma exports store only a basename or changed-case path.
                 // Search only beneath the extracted project, and accept ONLY one match:
                 // choosing an arbitrary texture/sound with the same name is unsafe.
-                QString found;
+                QString foundExact,foundBasename;
+                bool ambiguousExact=false,ambiguousBasename=false;
                 int checked=0;
+                const QString convertedRoot=QDir(output).canonicalPath();
                 QDirIterator assets(root,QDir::Files,QDirIterator::Subdirectories);
                 while(assets.hasNext() && checked++<20000)
                 {
                     const QString candidate=assets.next();
                     const QFileInfo info(candidate);
-                    const QString relativePath=QDir(root).relativeFilePath(candidate);
-                    if(relativePath.compare(value,Qt::CaseInsensitive)!=0 &&
-                       info.fileName().compare(QFileInfo(value).fileName(),Qt::CaseInsensitive)!=0) continue;
                     const QString canonical=info.canonicalFilePath();
-                    if(!canonical.startsWith(root+"/")) continue;
-                    if(!found.isEmpty() && found!=canonical) return {};
-                    found=canonical;
+                    if(!canonical.startsWith(root+"/") ||
+                       (!convertedRoot.isEmpty() && canonical.startsWith(convertedRoot+"/"))) continue;
+                    const QString relativePath=QDir(root).relativeFilePath(candidate);
+                    if(relativePath.compare(value,Qt::CaseInsensitive)==0)
+                    {
+                        if(!foundExact.isEmpty() && foundExact!=canonical) ambiguousExact=true;
+                        foundExact=canonical;
+                    }
+                    else if(info.fileName().compare(QFileInfo(value).fileName(),Qt::CaseInsensitive)==0)
+                    {
+                        if(!foundBasename.isEmpty() && foundBasename!=canonical) ambiguousBasename=true;
+                        foundBasename=canonical;
+                    }
                 }
+                const QString found=!ambiguousExact && !foundExact.isEmpty() ? foundExact :
+                    (!ambiguousBasename && !ambiguousExact ? foundBasename : QString());
                 if(!found.isEmpty()) warn("relinked_media_path",value+" -> "+QDir(root).relativeFilePath(found));
                 return found;
             }
