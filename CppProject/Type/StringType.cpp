@@ -288,7 +288,7 @@ namespace CppProject
 		}
 		else
 		{
-			if (appThreadData->ompActive)
+			if (appThreadData && appThreadData->ompActive)
 				return ompThreadData;
 			else
 				return appThreadData;
