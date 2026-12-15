@@ -119,7 +119,7 @@ namespace MotionForge::Prisma
         struct Builder
         {
             QString projectDir,output,prefix,sourceName;
-            bool scene=false,standaloneClip=false;
+            bool scene=false,standaloneClip=false,bundledSource=false;
             Texture white;
             GeometryDocument document;
             AnimationProject animation;
@@ -136,6 +136,7 @@ namespace MotionForge::Prisma
             std::set<AnimationTarget> animatedTargets;
             std::map<std::string,std::string> materialShaders;
             QHash<QString,Texture> textures;
+            QHash<QString,QString> textureResourceIds;
             QHash<QString,QString> copied;
             QJsonArray warnings,resourceList,timelineList,partIds,sourceNodes,sourceMaterials,sourceClips;
             QSet<QString> warningSet,visited,active;
@@ -176,13 +177,49 @@ namespace MotionForge::Prisma
             QString resolve(const std::string& relative)
             {
                 if(relative.empty()) return {};
-                const QString value=text(relative);
-                if(QDir::isAbsolutePath(value) || value.contains('\\') || value.contains(':')) return {};
+                // Prisma exports may contain Windows separators even inside ZIP files.
+                // Normalize them, but never permit absolute or parent-directory escapes.
+                QString value=text(relative);
+                value.replace('\\', '/');
+                value=QDir::cleanPath(value);
+                if(value==".." || value.startsWith("../") || QDir::isAbsolutePath(value) || value.contains(':')) return {};
                 const auto root=QDir(projectDir).canonicalPath();
+                if(root.isEmpty()) return {};
                 const QFileInfo file(QDir(projectDir).filePath(value));
                 const auto path=file.canonicalFilePath();
-                if(root.isEmpty() || path.isEmpty() || !path.startsWith(root+"/") || !file.isFile()) return {};
-                return path;
+                if(!path.isEmpty() && path.startsWith(root+"/") && file.isFile()) return path;
+
+                // Some Prisma exports store only a basename or changed-case path.
+                // Search only beneath the extracted project, and accept ONLY one match:
+                // choosing an arbitrary texture/sound with the same name is unsafe.
+                QString foundExact,foundBasename;
+                bool ambiguousExact=false,ambiguousBasename=false;
+                int checked=0;
+                const QString convertedRoot=QDir(output).canonicalPath();
+                QDirIterator assets(root,QDir::Files,QDirIterator::Subdirectories);
+                while(assets.hasNext() && checked++<20000)
+                {
+                    const QString candidate=assets.next();
+                    const QFileInfo info(candidate);
+                    const QString canonical=info.canonicalFilePath();
+                    if(!canonical.startsWith(root+"/") ||
+                       (!convertedRoot.isEmpty() && canonical.startsWith(convertedRoot+"/"))) continue;
+                    const QString relativePath=QDir(root).relativeFilePath(candidate);
+                    if(relativePath.compare(value,Qt::CaseInsensitive)==0)
+                    {
+                        if(!foundExact.isEmpty() && foundExact!=canonical) ambiguousExact=true;
+                        foundExact=canonical;
+                    }
+                    else if(info.fileName().compare(QFileInfo(value).fileName(),Qt::CaseInsensitive)==0)
+                    {
+                        if(!foundBasename.isEmpty() && foundBasename!=canonical) ambiguousBasename=true;
+                        foundBasename=canonical;
+                    }
+                }
+                const QString found=!ambiguousExact && !foundExact.isEmpty() ? foundExact :
+                    (!ambiguousBasename && !ambiguousExact ? foundBasename : QString());
+                if(!found.isEmpty()) warn("relinked_media_path",value+" -> "+QDir(root).relativeFilePath(found));
+                return found;
             }
             QString preserve(const QString& path,const QString& category="source")
             {
@@ -220,6 +257,11 @@ namespace MotionForge::Prisma
                 Texture result{prefix+"_texture_"+QString::number(textures.size())+".png",image.width(),image.height()};
                 geometryRequire(image.save(QDir(output).filePath(result.name)),"Cannot save native texture");
                 textures.insert(path,result);
+                // Native texture resources can be reassigned on the material timeline.
+                // Keep the embedded mesh texture as the default visual fallback.
+                const QString resourceId=prefix+"_texture_resource_"+QString::number(textureResourceIds.size());
+                textureResourceIds.insert(result.name,resourceId);
+                resourceList.append(QJsonObject{{"id",resourceId},{"type","texture"},{"filename",result.name}});
                 return result;
             }
             Material material(const std::string& id)
@@ -298,7 +340,8 @@ namespace MotionForge::Prisma
                 QImage image(1,1,QImage::Format_ARGB32);image.fill(Qt::white);
                 geometryRequire(image.save(QDir(output).filePath(white.name)),"Cannot create base texture");
                 QString selected=input;
-                if(QFileInfo(input).isDir())
+                bundledSource=QFileInfo(input).isDir();
+                if(bundledSource)
                 {
                     QStringList projects,objects,clipFiles;
                     QDirIterator files(input,QDir::Files,QDirIterator::Subdirectories);
@@ -526,8 +569,13 @@ namespace MotionForge::Prisma
                 const auto rgb=QColor::fromRgbF(channel(0),channel(1),channel(2)).name();
                 const double alpha=std::clamp(scalar(material.id,"default","alpha",time,material.alpha,true),0.,1.)*channel(3);
                 const double roughness=scalar(material.id,"default","roughness",time,1-scalar(material.id,"default","glossiness",time,1-material.roughness,true),true);
-                return {{"RGB_MUL",rgb},{"ALPHA",alpha},{"ROUGHNESS",std::clamp(roughness,0.,1.)},
+                QJsonObject values{{"RGB_MUL",rgb},{"ALPHA",alpha},{"ROUGHNESS",std::clamp(roughness,0.,1.)},
                     {"METALLIC",std::clamp(scalar(material.id,"default","metallic",time,material.metallic,true),0.,1.)},{"EMISSIVE",material.emissive}};
+                const QString diffuseId=textureResourceIds.value(material.texture.name);
+                if(!diffuseId.isEmpty()) values.insert("TEXTURE_OBJ",diffuseId);
+                const QString normalId=textureResourceIds.value(material.normal.name);
+                if(!normalId.isEmpty()) values.insert("TEXTURE_NORMAL_OBJ",normalId);
+                return values;
             }
             void appendTimeline(QJsonObject object,const std::string& target,const std::function<QJsonObject(double)>& values,bool material=false)
             {
@@ -779,6 +827,28 @@ namespace MotionForge::Prisma
                 QString result=modelPath;
                 if(scene)
                 {
+                    // Archive exports sometimes contain audio not linked from a
+                    // PAudioClipTag (including Prisma templates with missing tags).
+                    // Make existing sounds available as resources; never invent playback
+                    // timing or attach a sound to the wrong animation automatically.
+                    if(bundledSource)
+                    {
+                        int unlinkedAudio=0, inspected=0;
+                        QDirIterator media(projectDir,QDir::Files,QDirIterator::Subdirectories);
+                        while(media.hasNext() && inspected++<20000 && unlinkedAudio<256)
+                        {
+                            const QString candidate=media.next();
+                            const QFileInfo info(candidate);
+                            if(!QStringList{"mp3","wav","ogg","flac","aac","m4a","opus","wma"}.contains(info.suffix().toLower())) continue;
+                            const QString canonical=info.canonicalFilePath();
+                            if(canonical.isEmpty() || copied.contains(canonical)) continue;
+                            const QString filename=preserve(canonical,"unlinked_audio");
+                            resourceList.append(QJsonObject{{"id",prefix+"_unlinked_sound_"+QString::number(unlinkedAudio++)},
+                                {"type","sound"},{"filename",filename}});
+                        }
+                        if(unlinkedAudio)
+                            warn("unlinked_audio_preserved",QString::number(unlinkedAudio)+" audio assets were retained in the resource library; Prisma did not provide reliable timeline associations");
+                    }
                     const auto resource=prefix+"_model",modelTemplate=prefix+"_template",root=prefix+"_root";
                     QJsonArray templates;
                     if(triangles>0)

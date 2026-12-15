@@ -295,6 +295,7 @@ namespace MotionForge::Prisma
     }
     QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps)
     {
+        (void)parent; // Legacy API parameter; output now follows the original file.
         try
         {
             validateTargetFps(targetFps);
@@ -302,7 +303,10 @@ namespace MotionForge::Prisma
             auto z=openArchive(filename,normalized);
             const auto entries=inventory(z.get());
             const auto scan=scanArchive(z.get(),entries);
-            QTemporaryDir output(QDir(parent).filePath("MotionForge-Prisma-XXXXXX"));
+            // Keep imported content alongside its source, not in the app working directory.
+            // A unique child directory prevents overwriting user files.
+            const QFileInfo sourceInfo(filename);
+            QTemporaryDir output(QDir(sourceInfo.absolutePath()).filePath(sourceInfo.completeBaseName()+"-MotionForge-XXXXXX"));
             require(output.isValid(),"Cannot create extraction directory");
             for (const auto& entry:entries)
             {
@@ -336,6 +340,7 @@ namespace MotionForge::Prisma
     }
     QString convertFile(const QString& filename,const QString& parent,double targetFps)
     {
+        (void)parent; // Legacy API parameter; output now follows the original file.
         if(!documentType(ext(filename))) return extractFile(filename,parent,true,targetFps);
         try
         {
@@ -345,7 +350,10 @@ namespace MotionForge::Prisma
             const auto bytes=source.readAll();
             require(source.error()==QFile::NoError,"Cannot snapshot native document");
             Scan scan;addDocument(scan,QFileInfo(filename).fileName(),bytes);
-            QTemporaryDir output(QDir(parent).filePath("MotionForge-Prisma-XXXXXX"));
+            // Keep imported content alongside its source, not in the app working directory.
+            // A unique child directory prevents overwriting user files.
+            const QFileInfo sourceInfo(filename);
+            QTemporaryDir output(QDir(sourceInfo.absolutePath()).filePath(sourceInfo.completeBaseName()+"-MotionForge-XXXXXX"));
             require(output.isValid(),"Cannot create conversion directory");
             require(QDir().mkpath(QDir(output.path()).filePath("content")),"Cannot create source snapshot directory");
             const auto name=safeName(QFileInfo(filename).fileName());

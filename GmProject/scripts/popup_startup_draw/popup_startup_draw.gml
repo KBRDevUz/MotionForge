@@ -218,11 +218,46 @@ function popup_startup_draw()
 			popup_close()
 		}
 	}
-	dy += 32 + 12
-	
+	dy += 32 + 8
+
+	// Three explicit source workflows; each selected file is imported directly.
+	// No follow-up file picker is needed for a successfully converted Prisma scene.
+	if (draw_button_label("startup/import_mineimator", buttonx, dy, buttonwidth, icons.FILE, e_button.NORMAL))
+	{
+		var minefile = file_dialog_open("Mine-imator|*.miproject;*.miobject;*.mimodel;*.miparticles;*.mproj;*.object", "", "", text_get("startup/import_mineimator"))
+		if (minefile != "")
+		{
+			if (asset_load(minefile))
+				popup_close()
+		}
+	}
+	dy += 32 + 4
+
+	if (draw_button_label("startup/import_prisma", buttonx, dy, buttonwidth, icons.FILE, e_button.NORMAL))
+	{
+		var prismafile = file_dialog_open("Prisma3D|*.prisma;*.proj;*.pobject;*.pclip", "", "", text_get("startup/import_prisma"))
+		if (prismafile != "")
+		{
+			if (asset_load(prismafile))
+				popup_close()
+		}
+	}
+	dy += 32 + 4
+
+	if (draw_button_label("startup/import_blockbench", buttonx, dy, buttonwidth, icons.FILE, e_button.NORMAL))
+	{
+		var blockfile = file_dialog_open("Blockbench|*.bbmodel", "", "", text_get("startup/import_blockbench"))
+		if (blockfile != "")
+		{
+			if (asset_load(blockfile))
+				popup_close()
+		}
+	}
+	dy += 32 + 4
+
 	if (draw_button_label("startup/tutorials", buttonx, dy, buttonwidth, icons.TUTORIALS, e_button.NORMAL))
 		open_url(link_tutorials)
-	dy += 32 + 12
+	dy += 32 + 4
 
 	if (trial_version)
 	{

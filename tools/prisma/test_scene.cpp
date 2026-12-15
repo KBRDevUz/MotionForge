@@ -163,6 +163,12 @@ namespace
             if(timeline.contains("parent")) assert(timelines.contains(timeline.value("parent").toString()));
             if(timeline.value("has_temp").toBool()) assert(templates.contains(timeline.value("temp").toString()));
             if(timeline.contains("part_of")) assert(timelines.contains(timeline.value("part_of").toString()));
+            for(const auto& field:{"TEXTURE_OBJ","TEXTURE_NORMAL_OBJ"})
+            {
+                const auto ref=timeline.value("default_values").toObject().value(field);
+                if(!ref.isUndefined() && !ref.isNull())
+                    assert(resources.contains(ref.toString()));
+            }
             for(const auto& part:timeline.value("parts").toArray()) assert(timelines.contains(part.toString()));
         }
     }
