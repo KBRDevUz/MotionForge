@@ -407,7 +407,11 @@ int main(int argc,char** argv)
     assert(close(frame(rig,"30").value("ROT_X").toDouble(),20) && close(frame(rig,"30").value("ROT_Y").toDouble(),40));
     assert(close(frame(rig,"30").value("ROT_Z").toDouble(),30) && close(frame(rig,"30").value("SCA_Y").toDouble(),4));
     assert(frame(rig,"30").value("TRANSITION").toString()=="linear");
-    assert(close(frame(findType(scene,"camera"),"60").value("CAM_FOV").toDouble(),90));
+    const auto importedCamera=findType(scene,"camera");
+    assert(importedCamera.value("default_values").toObject().value("CAM_SIZE_USE_PROJECT").toBool());
+    const auto prismaCamera=importedCamera.value("prisma_camera").toObject();
+    assert(prismaCamera.value("sourceOutputWidth").toDouble()==1280 && prismaCamera.value("sourceOutputHeight").toDouble()==720);
+    assert(close(frame(importedCamera,"60").value("CAM_FOV").toDouble(),90));
     assert(close(frame(findType(scene,"point_light"),"60").value("LIGHT_RANGE").toDouble(),112));
     const auto nativeTemplate=scene.value("templates").toArray().at(0).toObject();
     assert(nativeTemplate.value("model_tex").isNull() && nativeTemplate.value("model_tex_normal").isNull());

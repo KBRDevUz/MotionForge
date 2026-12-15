@@ -762,9 +762,11 @@ namespace MotionForge::Prisma
                         QJsonObject child{{"id",timelineIds.at(node.id)+"_camera"},{"name",text(node.name)+" / camera"},{"type","camera"},
                             {"parent",timelineIds.at(node.id)},{"has_temp",false},
                             {"prisma_camera",QJsonObject{{"orthographic",orthographic},{"orthographicSize",number(p,"orthographicSize",5)},
+                                {"sourceOutputWidth",number(document.projectSettings,"width",1280)},
+                                {"sourceOutputHeight",number(document.projectSettings,"height",720)},
                                 {"backgroundRaw",text(property(p,"background"))}}}};
                         appendTimeline(child,node.id,[&](double t){return QJsonObject{{"CAM_FOV",nativeLimit(scalar(node.id,"camera","fieldOfView",t,number(p,"fieldOfView",60)),1.,170.,node.id,"fieldOfView")},
-                            {"CAM_SIZE_USE_PROJECT",false},{"CAM_WIDTH",number(document.projectSettings,"width",1280)},
+                            {"CAM_SIZE_USE_PROJECT",true},{"CAM_WIDTH",number(document.projectSettings,"width",1280)},
                             {"CAM_HEIGHT",number(document.projectSettings,"height",720)}};});
                     }
                     const auto light=node.componentProperties.find("PLight");
