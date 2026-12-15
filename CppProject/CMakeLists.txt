@@ -51,6 +51,9 @@ else()
 endif()
 
 project(MotionForge LANGUAGES CXX)
+if(WIN32)
+	enable_language(RC)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,6 +64,14 @@ get_filename_component(REPO_DIR
 	"${CMAKE_CURRENT_SOURCE_DIR}/.."
 	ABSOLUTE
 )
+
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${REPO_DIR}/VERSION")
+file(READ "${REPO_DIR}/VERSION" MOTIONFORGE_VERSION)
+string(STRIP "${MOTIONFORGE_VERSION}" MOTIONFORGE_VERSION)
+if(NOT MOTIONFORGE_VERSION MATCHES "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$")
+	message(FATAL_ERROR "VERSION must contain a semantic version such as 0.1.0-alpha.1")
+endif()
+message(STATUS "MotionForge version = ${MOTIONFORGE_VERSION}")
 
 # Third-party source and Qt installation roots
 if(NOT DEFINED DEV_DIR)
@@ -310,6 +321,8 @@ list(SORT D3D_SHADER_FILES)
 
 # Assemble embedded
 set(ASSET_RESOURCE_ENTRIES ${GM_SPRITE_RESOURCE_ENTRIES})
+list(APPEND ASSET_RESOURCE_ENTRIES
+	"${ASSET_SOURCE_DIR}/Icons/appicon.png|Icons/appicon.png")
 foreach(SHADER_FILE IN LISTS SHADER_FILES)
 	get_filename_component(SHADER_NAME "${SHADER_FILE}" NAME)
 	list(APPEND ASSET_RESOURCE_ENTRIES
@@ -407,6 +420,7 @@ endif()
 target_compile_definitions(${PROJECT_NAME} PRIVATE
 	"BUILD_FOLDER=QString(\"${CMAKE_BINARY_DIR}\"\)"
 	"PROJECT_NAME=\"${PROJECT_NAME}\""
+	"MOTIONFORGE_VERSION=\"${MOTIONFORGE_VERSION}\""
 	"ASSETS_DIR=\"${ASSET_SOURCE_DIR}\""
 	"GM_SHADERS_DIR=\"${GM_SHADERS_DIR}\""
 	"DEBUG_MODE=$<IF:$<CONFIG:Debug>,1,0>"

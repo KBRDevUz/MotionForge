@@ -1,4 +1,6 @@
-# Usage: .\Setup.ps1 [Qt|OpenSSL|FFmpeg|Libzip|OpenAL|Zstd|VisualStudio|CppGen|Release] [x64|x86]
+# Usage: .\Setup.ps1 [Sources|Qt|OpenSSL|FFmpeg|Libzip|OpenAL|Zstd|VisualStudio|CppGen|Release] [x64|x86]
+#   Sources:
+#       Extracts bundled dependency headers/sources without rebuilding Qt
 #   Qt|OpenSSL|FFmpeg|Libzip|OpenAL|Zstd:
 #       Unzips or downloads external libraries into DEV_DIR, then builds them
 #   VisualStudio:
@@ -29,9 +31,9 @@ if (-not $env:DEV_DIR) {
 }
 
 $actionKey = $Action.ToLowerInvariant()
-$validActions = @("qt", "openssl", "ffmpeg", "libzip", "openal", "zstd", "visualstudio", "cppgen", "release")
+$validActions = @("sources", "qt", "openssl", "ffmpeg", "libzip", "openal", "zstd", "visualstudio", "cppgen", "release")
 if ($actionKey -notin $validActions) {
-    throw "Unknown action '$Action'. Use Qt, OpenSSL, FFmpeg, Libzip, OpenAL, Zstd, VisualStudio, CppGen or Release."
+    throw "Unknown action '$Action'. Use Sources, Qt, OpenSSL, FFmpeg, Libzip, OpenAL, Zstd, VisualStudio, CppGen or Release."
 }
 
 $architectureKey = $Architecture.ToLowerInvariant()
@@ -703,6 +705,10 @@ function Build-Qt {
 }
 
 switch ($actionKey) {
+    "sources" {
+        Ensure-GeneratedSources
+        Ensure-SourceArchive "OpenSSL" "FFmpeg" "OpenAL" "Libzip" "Zstd"
+    }
     "qt" {
         Ensure-GeneratedSources
         Ensure-SourceArchive "OpenSSL" "FFmpeg" "OpenAL" "Libzip" "Zstd"

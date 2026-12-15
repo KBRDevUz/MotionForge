@@ -1,0 +1,168 @@
+name: MotionForge Windows x64 release
+
+on:
+  push:
+    branches:
+      - 'build/windows-*'
+      - 'release/motionforge-v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the matching release branch after a successful build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motionforge-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      DEV_DIR: D:\mf-deps
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact: ${{ steps.version.outputs.artifact }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify release identity and build tools
+        id: version
+        shell: pwsh
+        env:
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($script in @('Setup.ps1', 'WinUtils.ps1', 'tools/release/package-windows.ps1', 'tools/release/publish-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $pwd $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "PowerShell syntax errors in ${script}: $errors" }
+          }
+          $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$') {
+            throw 'VERSION is not an allowed release version'
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'branch' -and $env:GITHUB_REF_NAME.StartsWith('release/motionforge-') -and $env:GITHUB_REF_NAME -ne "release/motionforge-v$version") {
+            throw 'The release branch must match VERSION exactly'
+          }
+          [Environment]::SetEnvironmentVariable('DEV_DIR', $env:DEV_DIR, 'User')
+          . .\WinUtils.ps1
+          Import-VisualStudioEnvironment -TargetArchitecture x64
+          $msvc = (Get-Item (Get-Command cl.exe).Source).VersionInfo.FileVersion -replace '[^0-9.]', ''
+          Require-Command -Name perl.exe
+          Require-Command -Name python.exe
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact=MotionForge-$version-windows-x64-$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_OUTPUT
+          "msvc=$msvc" >> $env:GITHUB_OUTPUT
+          $subject = (& git log -1 --format=%s).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the source commit subject' }
+          $publish = ($env:GITHUB_EVENT_NAME -eq 'push' -and $subject -eq "Release MotionForge v$version") -or
+            ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:MANUAL_PUBLISH -eq 'true')
+          "publish=$($publish.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          Write-Host "Building MotionForge $version at $env:GITHUB_SHA with MSVC $msvc"
+
+      - name: Build the current GML translator
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . .\WinUtils.ps1
+          $cmake = Get-VisualStudioCMake
+          & $cmake -S CppGen -B build-cppgen -G (Get-VisualStudioGenerator) -A x64
+          if ($LASTEXITCODE -ne 0) { throw 'CppGen configuration failed' }
+          & $cmake --build build-cppgen --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw 'CppGen build failed' }
+
+      - name: Extract bundled dependency sources and headers
+        shell: pwsh
+        run: .\Setup.ps1 Sources x64
+
+      # Cache the static Qt installation, license texts and the source headers CMake consumes.
+      # Build objects and Git history are deliberately excluded; no partial restore keys.
+      - name: Restore matching static Qt
+        id: qt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:\mf-deps\Qt\5.15.19\install
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+          key: motionforge-qt51519-static-x64-msvc${{ steps.version.outputs.msvc }}-${{ hashFiles('Setup.ps1', 'WinUtils.ps1', 'CppProject/External/Win64/libssl.lib', 'CppProject/External/Win64/libcrypto.lib') }}
+
+      - name: Build official static Qt 5.15.19 when uncached
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: .\Setup.ps1 Qt x64
+
+      # Save this expensive dependency before compiling MotionForge, so a source
+      # compilation failure does not force a second Qt build on the next run.
+      - name: Save completed static Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:\mf-deps\Qt\5.15.19\install
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      - name: Compile and install MotionForge Release
+        shell: pwsh
+        run: .\Setup.ps1 Release x64
+
+      - name: Verify executable, icon and portable package
+        shell: pwsh
+        run: .\tools\release\package-windows.ps1
+
+      - name: Upload verified portable ZIP and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.version.outputs.artifact }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  publish:
+    name: Tag the verified commit and publish prerelease
+    needs: build
+    if: >-
+      github.repository == 'KBRDevUz/MotionForge' &&
+      startsWith(github.ref, 'refs/heads/release/motionforge-v') &&
+      needs.build.outputs.publish == 'true' &&
+      (github.event_name == 'push' || inputs.publish == true)
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the verified source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download this run's verified artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+
+      - name: Create immutable tag and prerelease assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+        run: .\tools\release\publish-windows.ps1

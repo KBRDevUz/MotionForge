@@ -5,8 +5,9 @@ function popup_about_draw()
 	
 	// Logo
 	gpu_set_tex_filter(true)
-	draw_label("MotionForge", dx + dw / 2, dy + 42, fa_center, fa_middle, c_text_main, 1, font_heading_big)
-	draw_label("Based on Mine-imator / MI SU", dx + dw / 2, dy + 65, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+	draw_label("MotionForge", dx + dw / 2, dy + 32, fa_center, fa_middle, c_text_main, 1, font_heading_big)
+	draw_label("Based on Mine-imator / MI SU", dx + dw / 2, dy + 53, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+	draw_label(text_get("about/motionforge_founder", "Khamroqulov Doniyor (kbrdev)"), dx + dw / 2, dy + 72, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
 	gpu_set_tex_filter(false)
 	
 	// Program info
@@ -65,7 +66,7 @@ function popup_about_draw()
 	// Created by
 	var devlink = "https://www.stuffbydavid.com";
 	dy += 12
-	draw_label(text_get("about/created_by"), dx, dy, fa_left, fa_bottom, c_text_tertiary, a_text_tertiary, font_subheading)
+	draw_label(text_get("about/upstream_created_by"), dx, dy, fa_left, fa_bottom, c_text_tertiary, a_text_tertiary, font_subheading)
 	dy += 26
 	draw_button_text("David Andrei", dx, dy, open_url, devlink, devlink, font_label)
 	

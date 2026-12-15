@@ -329,6 +329,8 @@
 		"continue": "Continue"
 	},
 	"about/": {
+		"motionforge_founder": "Project founder: %1",
+		"upstream_created_by": "MINE-IMATOR CREATOR",
 		"caption": "About",
 		"version": "Version %1",
 		"release_date": ", released %1",
