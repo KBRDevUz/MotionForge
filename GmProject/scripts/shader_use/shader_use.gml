@@ -29,7 +29,7 @@ function shader_use()
 	if (!is_undefined(uniform_handle[e_uniform.TIME]) && uniform_handle[e_uniform.TIME] > -1)
 	{
 		// The same deterministic gust clock animates precipitation and
-		// wind-sensitive mesh vertices (foliage, cloth proxies and flags).
+		// wind-sensitive mesh vertices (foliage, flags and tagged models).
 		var windgust = 1;
 		if (render_weather_enabled && render_background && app.env_wind && app.setting_wind_enable)
 			windgust += clamp((weather_wind_strength(weather_seconds(),
@@ -41,7 +41,8 @@ function shader_use()
 		render_set_uniform(e_uniform.WIND_SPEED, app.env_wind * app.env_wind_speed)
 		render_set_uniform(e_uniform.WIND_STRENGTH, app.env_wind_strength * app.setting_wind_enable * windgust)
 
-		render_set_uniform_vec2(e_uniform.WIND_DIRECTION, sin(degtorad(app.env_wind_direction)), cos(degtorad(app.env_wind_direction)))
+		// Match rain, snow and clouds: a 0-degree wind moves along +X.
+		render_set_uniform_vec2(e_uniform.WIND_DIRECTION, lengthdir_x(1, app.env_wind_direction), lengthdir_y(1, app.env_wind_direction))
 		render_set_uniform(e_uniform.WIND_DIRECTIONAL_SPEED, app.env_wind * app.env_wind_directional_speed * .1 * app.env_time)
 		render_set_uniform(e_uniform.WIND_DIRECTIONAL_STRENGTH, app.env_wind * app.env_wind_directional_strength * app.setting_wind_enable * windgust)
 	}
