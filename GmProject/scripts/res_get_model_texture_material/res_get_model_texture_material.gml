@@ -5,6 +5,9 @@ function res_get_model_texture_material(name)
 	if (!ready)
 		return null
 	
+	if (type = e_res_type.TEXTURE)
+		return texture
+	
 	if (model_texture_material_map != null)
 	{
 		if (ds_map_exists(model_texture_material_map, name))
