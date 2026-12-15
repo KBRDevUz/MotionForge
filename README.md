@@ -31,6 +31,9 @@ Current compatibility work covers typed transform properties in preflight, separ
 See [dynamic weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md), and [Blockbench import](docs/blockbench-import.md) for controls, persistence, supported behavior and practical limits. These additions retain the native C++/GML architecture. Focused tests and clean GML translation validate code/data contracts; native desktop rendering and interaction remain separate release checks.
 
 ## Upstream credits
+
+MotionForge was founded by **Khamroqulov Doniyor (kbrdev)**. MotionForge's branding and new development are distinct from the original upstream project's authorship.
+
 Original Mine-imator by David Andrei and contributors; Simply Upscaled Build by YogaindoCR and contributors. See the imported source history, upstream notices and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - https://github.com/stuffbydavid/Mine-imator
 - https://github.com/YogaindoCR/Mine-imator-2.0.2-Simply-Upscaled-Build

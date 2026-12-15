@@ -15,7 +15,11 @@
 #include "Render/TexturePage.hpp"
 #include "Render/VertexBufferRenderer.hpp"
 
+#include <cstring>
+#include <iostream>
+
 #include <QDesktopWidget>
+#include <QIcon>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
@@ -33,6 +37,15 @@ extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = US
 
 int main(int argc, char* argv[])
 {
+	for (int a = 1; a < argc; a++)
+	{
+		if (std::strcmp(argv[a], "--version") == 0)
+		{
+			std::cout << "MotionForge " << MOTIONFORGE_VERSION << std::endl;
+			return 0;
+		}
+	}
+
 	CppProject::AppHandler* app = new CppProject::AppHandler(argc, argv);
 	int result = app->Run();
 	delete app;
@@ -110,6 +123,8 @@ namespace CppProject
 			// Create application
 			new QApplication(argc, argv);
 			QCoreApplication::setApplicationName(PROJECT_NAME);
+			QCoreApplication::setApplicationVersion(MOTIONFORGE_VERSION);
+			QApplication::setWindowIcon(QIcon(":/Icons/appicon.png"));
 
 			// Initialize HTTPS certificates while startup loads the application assets
 			QThread* sslThread = QThread::create([]
