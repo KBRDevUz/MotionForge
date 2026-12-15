@@ -125,6 +125,7 @@ namespace MotionForge::Updates
             if (done || !reply) return;
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const auto networkError = reply->error();
+            const QUrl requestUrl = reply->url();
             const QByteArray replyRateLimitRemaining = reply->rawHeader("X-RateLimit-Remaining");
             const auto redirected = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
             const auto next = reply->url().resolved(redirected);
@@ -139,9 +140,21 @@ namespace MotionForge::Updates
                 send(next);
                 return;
             }
+            // Public GitHub releases must work even when an old, revoked or
+            // insufficient token was saved on this Windows account.
+            if ((status == 401 || (status == 403 && replyRateLimitRemaining != "0")) &&
+                !retriedPublic && !accessToken.isEmpty() && canAuthorize(requestUrl))
+            {
+                retriedPublic = true;
+                accessToken.clear();
+                received = 0;
+                data.clear();
+                send(requestUrl);
+                return;
+            }
             if (status == 401)
             {
-                complete({}, "GitHub rejected the supplied API token (HTTP 401). Remove the token and retry public release access, or replace it with a valid read-only token.");
+                complete({}, "GitHub rejected the API request (HTTP 401). Public access was also attempted where possible.");
                 return;
             }
             if (status == 404)
@@ -207,6 +220,7 @@ namespace MotionForge::Updates
         int redirects = 0;
         bool apiMetadata = false;
         bool done = false;
+        bool retriedPublic = false;
         std::function<void(qint64, qint64)> progress;
         std::function<void(const QByteArray&, const QString&)> finished;
     };
