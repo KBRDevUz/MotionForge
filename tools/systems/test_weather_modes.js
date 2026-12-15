@@ -30,7 +30,7 @@ const context = vm.createContext({
 for (const name of ['weather_number', 'weather_hash', 'weather_mode', 'weather_rain_mode', 'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze'])
   vm.runInContext(extract(name), context, {filename: name + '.gml'});
 
-const modes = ['clear', 'rain', 'snow', 'hail', 'storm', 'drizzle', 'downpour', 'blizzard', 'overcast'];
+const modes = ['clear', 'rain', 'snow', 'hail', 'storm', 'drizzle', 'downpour', 'blizzard', 'overcast', 'mist', 'fog'];
 for (const mode of modes) {
   assert.equal(context.weather_mode(mode), mode);
   for (const intensity of [-1, 0, 0.25, 0.75, 1, 2, NaN]) {
@@ -45,8 +45,12 @@ assert.equal(context.weather_cloud_amount('clear', 1), 0);
 assert.ok(context.weather_cloud_amount('storm', 1) > context.weather_cloud_amount('rain', 1));
 assert.ok(context.weather_cloud_amount('blizzard', 1) > context.weather_cloud_amount('snow', 1));
 for (const mode of ['rain', 'storm', 'drizzle', 'downpour']) assert.equal(context.weather_rain_mode(mode), true);
-for (const mode of ['snow', 'hail', 'blizzard', 'overcast', 'clear']) assert.equal(context.weather_rain_mode(mode), false);
+for (const mode of ['snow', 'hail', 'blizzard', 'overcast', 'mist', 'fog', 'clear']) assert.equal(context.weather_rain_mode(mode), false);
 assert.equal(context.weather_cloud_scale(), 2.5);
+assert.ok(context.weather_cloud_amount('fog', 1) > context.weather_cloud_amount('mist', 1));
+assert.ok(context.weather_fog_haze('fog', 1, 0, 0, 3, 1) > context.weather_fog_haze('mist', 1, 0, 0, 3, 1));
+assert.equal(context.weather_fog_haze('fog', 0, 0, 0, 3, 1), 0);
+assert.equal(context.weather_fog_haze('mist', 0, 0, 0, 3, 1), 0);
 context.render_background = false;
 assert.equal(context.weather_cloud_scale(), 1);
 context.render_background = true;
@@ -83,6 +87,11 @@ assert.ok(cloud.includes('clouddrift = block_size') && cloud.includes('weather_w
 const weather = fs.readFileSync(path.join(root, 'GmProject/scripts/render_weather/render_weather.gml'), 'utf8');
 assert.ok(weather.includes('weather_wind_shear(') && weather.includes('setting_wind_enable') &&
           weather.includes('max(1, fallSpeed)'), 'precipitation must obey wind toggle and variable fall speed');
+assert.ok(weather.includes('env_weather = "fog"') && weather.includes('env_weather = "mist"'),
+          'mist and fog must not create snow or rain geometry');
+const menu = fs.readFileSync(path.join(root, 'GmProject/scripts/tab_weather/tab_weather.gml'), 'utf8');
+assert.ok(menu.includes('environment/weather/mist') && menu.includes('environment/weather/fog'),
+          'mist and fog must be selectable from Environment weather controls');
 const shaders = fs.readFileSync(path.join(root, 'GmProject/scripts/shader_use/shader_use.gml'), 'utf8');
 const fallback = fs.readFileSync(path.join(root, 'GmProject/scripts/shader_high_fog_fallback_set/shader_high_fog_fallback_set.gml'), 'utf8');
 assert.ok(shaders.includes('weather_fog_haze(') && shaders.includes('app.env_fog_show') &&
@@ -97,4 +106,4 @@ for (const renderer of ['render_world_sky_clouds', 'render_world_sky_clouds_fast
   const draws = code.split('\n').filter(line => line.includes('vbuffer_render(env_sky_clouds_vbuffer,'));
   assert.ok(draws.length > 0 && draws.every(line => line.includes('weather_cloud_scale()')), 'color and depth cloud geometry must agree');
 }
-console.log('PASS: all weather modes, deterministic wind-dispersed haze, cloud advection, precipitation shear and shader fog integration');
+console.log('PASS: all eleven weather modes, dry/clear fallback, fog/mist presets, deterministic wind-dispersed haze, cloud advection and shader fog integration');
