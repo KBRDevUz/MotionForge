@@ -225,10 +225,13 @@ test('cancelled asset browser does not checkpoint or allocate storage', () => {
   assert.equal(s.count('checkpoint'), 0); assert.equal(s.count('workspace'), 0);
 });
 for (const entry of ['project_load', 'asset_load']) {
-  test(entry + ': declining foreign conversion preserves scene and history', () => {
-    const s = scenario({draft: true, emptyFolder: true, confirmations: [false, false]}); const before = identity(s.c);
-    assert.equal(s.c[entry]('/input/scene.prisma'), false); preserved(s, before);
-    assert.equal(s.count('checkpoint'), 1); assert.equal(s.count('convert'), 0); assert.equal(s.count('workspace'), 0);
+  test(entry + ': Prisma import converts automatically without extra dialogs', () => {
+    const s = scenario();
+    assert.equal(s.c[entry]('/input/scene.prisma'), true);
+    assert.equal(s.count('checkpoint'), 1);
+    assert.equal(s.count('convert'), 1);
+    assert.equal(s.count('question'), 0);
+    assert.equal(s.count('asset-browser'), 0);
   });
   test(entry + ': checkpoint failure blocks conversion before scene mutation', () => {
     const s = scenario({checkpointFail: true}); const before = identity(s.c);

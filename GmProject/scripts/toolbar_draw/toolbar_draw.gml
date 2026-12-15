@@ -45,6 +45,20 @@ function toolbar_draw()
 	toolbar_draw_button("toolbar/view", dx, dy, content_capwid)
 	dx += content_capwid + padding
 	
+	// Direct access to Preferences in the main window
+	if (window_state = "")
+	{
+		content_capwid = string_width(text_get("toolbar/edit/preferences")) + 16
+		if (toolbar_draw_button("toolbar/edit/preferences", dx, dy, content_capwid, false))
+		{
+			if (settings.show)
+				tab_close(settings)
+			else
+				tab_show(settings, true)
+		}
+		dx += content_capwid + padding
+	}
+
 	// Help
 	content_capwid = string_width(text_get("toolbar/help")) + 16
 	toolbar_draw_button("toolbar/help", dx, dy, content_capwid)

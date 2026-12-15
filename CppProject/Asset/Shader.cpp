@@ -1,5 +1,9 @@
 #include "Shader.hpp"
 
+#include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
+
 #include "Generated/Scripts.hpp"
 #include "AppHandler.hpp"
 #include "AppWindow.hpp"
@@ -172,6 +176,18 @@ namespace CppProject
 		vsName = ":" + vsName;
 		fsName = ":" + fsName;
 	#endif
+
+		// Read user-approved shader overrides from the application data folder.
+		// Bundled shaders remain untouched; removing the pair restores the default.
+		const QString customDirectory = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("Shaders");
+		const QString userVs = QDir(customDirectory).filePath(name + ".vsh");
+		const QString userFs = QDir(customDirectory).filePath(name + ".fsh");
+		if (QFileInfo::exists(userVs) && QFileInfo::exists(userFs) &&
+			!QFileInfo(userVs).isSymLink() && !QFileInfo(userFs).isSymLink())
+		{
+			vsName = userVs;
+			fsName = userFs;
+		}
 
 		// Reset shader
 		deleteAndReset(batchBufferData);

@@ -44,7 +44,7 @@ namespace MotionForge::Updates
 
         struct Preferences
         {
-            bool beta = false;
+            bool beta = true;
             bool startup = false;
             QDateTime lastAttempt;
         };
@@ -60,7 +60,7 @@ namespace MotionForge::Updates
             if (preferenceFile().isEmpty()) return {};
             QSettings settings(preferenceFile(), QSettings::IniFormat);
             Preferences result;
-            result.beta = settings.value("channel", "stable").toString() == "beta";
+            result.beta = settings.value("channel", "beta").toString() == "beta";
             result.startup = settings.value("check_at_startup", false).toBool();
             result.lastAttempt = QDateTime::fromString(settings.value("last_attempt_utc").toString(), Qt::ISODate);
             return result;
@@ -171,7 +171,7 @@ namespace MotionForge::Updates
                 auto* title = paragraph("Updates", this);
                 title->setObjectName("dialogTitle");
                 headingText->addWidget(title);
-                auto* subtitle = paragraph("MotionForge " + version + " · GitHub releases", this);
+                auto* subtitle = paragraph("Installed: " + version + " · Official GitHub releases", this);
                 subtitle->setObjectName("dialogSubtitle");
                 headingText->addWidget(subtitle);
                 heading->addLayout(headingText, 1);
@@ -204,13 +204,13 @@ namespace MotionForge::Updates
                 layout->addWidget(startup);
                 layout->addWidget(paragraph("Startup checks only notify you. Downloads and installation always start from this window. Beta includes alpha, beta and release-candidate versions.", this));
 
-                auto* access = new QGroupBox("Private GitHub repository access (optional)", this);
+                auto* access = new QGroupBox("Advanced: GitHub API token (optional)", this);
                 auto* accessLayout = new QVBoxLayout(access);
-                accessLayout->addWidget(paragraph("If GitHub reports that the repository is private or unavailable, use your own token with Contents: read access to KBRDevUz/MotionForge. No token is included with MotionForge.", access));
+                accessLayout->addWidget(paragraph("MotionForge releases are public; a token is not required. If GitHub API rate limits your connection, you can optionally supply a fine-grained read-only token. Do not enter a token unless needed.", access));
                 token = new QLineEdit(access);
                 token->setEchoMode(QLineEdit::Password);
                 token->setMaxLength(2048);
-                token->setPlaceholderText("GitHub repository-read token");
+                token->setPlaceholderText("Optional GitHub token (rate-limit fallback)");
                 bool stored = false;
                 token->setText(QString::fromUtf8(credential(&stored)));
                 accessLayout->addWidget(token);
@@ -237,7 +237,7 @@ namespace MotionForge::Updates
                 if (!windowsX64())
                     layout->addWidget(paragraph("Automatic installation currently supports Windows x64. Release checks remain available on this system.", this));
 
-                status = paragraph("Choose a channel, then check GitHub for updates.", this);
+                status = paragraph("Beta includes alpha builds. Click Check for updates to compare against the latest release.", this);
                 status->setObjectName("statusPanel");
                 status->setMinimumHeight(56);
                 layout->addWidget(status);

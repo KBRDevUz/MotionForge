@@ -4,6 +4,8 @@ function action_env_weather(mode)
 {
 	mode = weather_mode(mode)
 	if (!history_undo && !history_redo)
+		mode = weather_toggle_mode(env_weather, mode)
+	if (!history_undo && !history_redo)
 	{
 		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
 		{

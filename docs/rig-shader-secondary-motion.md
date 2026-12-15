@@ -87,3 +87,7 @@ g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o test-
 ```
 
 The application must pass an actual Windows GPU/UI, model-import, project round-trip and undo/redo acceptance test before these are promoted to user-facing features. No release or tag is implied by this source-only foundation.
+
+## Importing registered shader overrides
+
+The editor provides **File > Shader > Import shader**. Select a `.vsh` or `.fsh` file with the matching other stage beside it. At present the pair's basename must match a shader identifier already registered by MotionForge; this is a runtime source override, **not** an arbitrary third-party shader-pack loader or a new material-node system. The imported pair is stored in the per-user application data `Shaders` directory, not over the bundled shader resources. MotionForge recompiles the target shader, refreshes its live uniform handles, and attempts to restore the previous source if loading fails. Remove the per-user override pair to return to the built-in shader source. Test DX11 and OpenGL separately before production renders.

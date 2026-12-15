@@ -19,6 +19,12 @@ function tab_settings_program()
 	}
 	tab_next()
 	
+	// Render-frame preview visibility (also switchable with P during export)
+	tab_control(34)
+	if (draw_checkbox("export_movie/preview_toggle", dx, dy, setting_export_preview, null))
+		setting_export_preview = !setting_export_preview
+	tab_next()
+
 	// Minecraft assets version
 	tab_control_menu()
 	draw_button_menu("settings/minecraft_version", e_menu.LIST, dx, dy, dw, 24, setting_minecraft_assets_version, setting_minecraft_assets_version, action_setting_minecraft_assets_version, false, null, null, "", c_white, c_white)

@@ -20,14 +20,19 @@ function extract(name) {
 }
 
 const context = vm.createContext({
-  is_real: value => typeof value === 'number', abs: Math.abs,
+  is_real: value => typeof value === 'number', is_string: value => typeof value === 'string',
+  string_pos: (needle, haystack) => haystack.indexOf(needle) + 1,
+  string_split_escaped: (value, sep) => value.split(sep), array_length: value => value.length,
+  abs: Math.abs,
   sin: Math.sin, cos: Math.cos, floor: Math.floor, pi: Math.PI, min: Math.min, max: Math.max,
   mod_fix: (value, bound) => ((value % bound) + bound) % bound,
   clamp: (value, lo, hi) => Math.max(lo, Math.min(hi, value)),
   render_weather_enabled: true, render_background: true,
   app: {env_weather: 'storm', env_weather_intensity: 1},
 });
-for (const name of ['weather_number', 'weather_hash', 'weather_mode', 'weather_rain_mode', 'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze'])
+for (const name of ['weather_number', 'weather_hash', 'weather_mode_contains', 'weather_family', 'weather_mode_valid',
+  'weather_mode', 'weather_toggle_mode', 'weather_has_precipitation', 'weather_rain_mode',
+  'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze'])
   vm.runInContext(extract(name), context, {filename: name + '.gml'});
 
 const modes = ['clear', 'rain', 'snow', 'hail', 'storm', 'drizzle', 'downpour', 'blizzard', 'overcast', 'mist', 'fog'];
@@ -41,6 +46,15 @@ for (const mode of modes) {
 }
 assert.equal(context.weather_mode('unsupported-mode'), 'clear');
 assert.equal(context.weather_mode(null), 'clear');
+assert.equal(context.weather_mode('rain+snow'), 'rain+snow');
+assert.equal(context.weather_toggle_mode('rain', 'snow'), 'rain+snow');
+assert.equal(context.weather_toggle_mode('rain+snow', 'rain'), 'snow');
+assert.equal(context.weather_toggle_mode('rain+snow', 'downpour'), 'snow+downpour');
+assert.equal(context.weather_toggle_mode('rain+snow', 'clear'), 'clear');
+assert.equal(context.weather_has_precipitation('fog'), false);
+assert.equal(context.weather_has_precipitation('rain+fog'), true);
+assert.equal(context.weather_rain_mode('snow+rain'), true);
+assert.ok(context.weather_cloud_amount('rain+snow', 1) > context.weather_cloud_amount('rain', 1));
 assert.equal(context.weather_cloud_amount('clear', 1), 0);
 assert.ok(context.weather_cloud_amount('storm', 1) > context.weather_cloud_amount('rain', 1));
 assert.ok(context.weather_cloud_amount('blizzard', 1) > context.weather_cloud_amount('snow', 1));
@@ -95,8 +109,9 @@ assert.ok(cloud.includes('size * 8'), 'cloud layer draw-count bound must resist 
 const weather = fs.readFileSync(path.join(root, 'GmProject/scripts/render_weather/render_weather.gml'), 'utf8');
 assert.ok(weather.includes('weather_wind_shear(') && weather.includes('setting_wind_enable') &&
           weather.includes('max(1, fallSpeed)'), 'precipitation must obey wind toggle and variable fall speed');
-assert.ok(weather.includes('env_weather = "fog"') && weather.includes('env_weather = "mist"'),
-          'mist and fog must not create snow or rain geometry');
+assert.ok(weather.includes('weather_has_precipitation(env_weather)') &&
+          weather.includes('modeindex < array_length(modes)'),
+          'fog and mist must not create precipitation geometry, while selected precipitation layers render together');
 const menu = fs.readFileSync(path.join(root, 'GmProject/scripts/tab_weather/tab_weather.gml'), 'utf8');
 assert.ok(menu.includes('environment/weather/mist') && menu.includes('environment/weather/fog'),
           'mist and fog must be selectable from Environment weather controls');

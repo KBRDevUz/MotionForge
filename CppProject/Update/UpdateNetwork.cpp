@@ -125,6 +125,8 @@ namespace MotionForge::Updates
             if (done || !reply) return;
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const auto networkError = reply->error();
+            const QUrl requestUrl = reply->url();
+            const QByteArray replyRateLimitRemaining = reply->rawHeader("X-RateLimit-Remaining");
             const auto redirected = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
             const auto next = reply->url().resolved(redirected);
             reply->disconnect(this);
@@ -138,14 +140,35 @@ namespace MotionForge::Updates
                 send(next);
                 return;
             }
-            if (status == 401 || status == 404)
+            // Public GitHub releases must work even when an old, revoked or
+            // insufficient token was saved on this Windows account.
+            if ((status == 401 || (status == 403 && replyRateLimitRemaining != "0")) &&
+                !retriedPublic && !accessToken.isEmpty() && canAuthorize(requestUrl))
             {
-                complete({}, "This GitHub repository is private or unavailable. Enter a token with read access to KBRDevUz/MotionForge (Contents: read), or check its permissions.");
+                retriedPublic = true;
+                accessToken.clear();
+                received = 0;
+                data.clear();
+                send(requestUrl);
+                return;
+            }
+            if (status == 401)
+            {
+                complete({}, "GitHub rejected the API request (HTTP 401). Public access was also attempted where possible.");
+                return;
+            }
+            if (status == 404)
+            {
+                complete({}, "GitHub returned HTTP 404 for the release API. Check the configured repository and release page.");
                 return;
             }
             if (status == 403 || status == 429)
             {
-                complete({}, "GitHub denied the request or its rate limit was reached. Check repository access and try again later.");
+                const bool rateLimited = status == 429 ||
+                    replyRateLimitRemaining == "0";
+                complete({}, rateLimited
+                    ? "GitHub API rate limit reached. Wait for the limit to reset or optionally enter a read-only GitHub token under Advanced."
+                    : "GitHub refused the release request (HTTP 403). Check GitHub availability, network filtering and token permissions.");
                 return;
             }
             if (status != 200 || networkError != QNetworkReply::NoError)
@@ -197,6 +220,7 @@ namespace MotionForge::Updates
         int redirects = 0;
         bool apiMetadata = false;
         bool done = false;
+        bool retriedPublic = false;
         std::function<void(qint64, qint64)> progress;
         std::function<void(const QByteArray&, const QString&)> finished;
     };

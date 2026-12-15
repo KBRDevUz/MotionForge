@@ -1,11 +1,18 @@
 #include "Generated/Scripts.hpp"
 
 #include "Asset/TextFile.hpp"
+#include "Asset/Shader.hpp"
 #include "AppHandler.hpp"
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
 
+#include <QDir>
 #include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QFileDialog>
 #include <QInputDialog>
 
@@ -53,16 +60,100 @@ namespace CppProject
 		return MotionForge::Prisma::inspectFile(filename.QStr());
 	}
 
-	StringType motionforge_prisma_convert(StringType filename, RealType targetFps)
+	StringType motionforge_prisma_convert(StringType filename, RealType targetFps, StringType projectsDirectory)
 	{
+		// Keep Prisma imports with the application instead of asking users to
+		// find a generated scene in a second file picker.
+		const QString destination = QDir(projectsDirectory.QStr()).absolutePath();
+		if (!QDir().mkpath(destination))
+			return "Prisma3D import failed: cannot create the configured Projects/prisma3d folder. Check folder permissions.";
+		return MotionForge::Prisma::convertFile(filename.QStr(), destination, targetFps);
+	}
+
+
+	StringType motionforge_shader_import()
+	{
+		// An imported pair overrides only a known MotionForge shader; never
+		// execute arbitrary script files or modify the shipped shader resources.
 		QFileDialog dialog;
 		dialog.setModal(true);
-		dialog.setWindowTitle("Import Prisma3D scene");
-		dialog.setFileMode(QFileDialog::Directory);
-		dialog.setOption(QFileDialog::ShowDirsOnly, true);
+		dialog.setWindowTitle("Import shader (.vsh + .fsh)");
+		dialog.setFileMode(QFileDialog::ExistingFile);
+		dialog.setNameFilters({"Shader source (*.vsh *.fsh)"});
 		if (!App->ExecDialog(&dialog) || dialog.selectedFiles().isEmpty())
 			return "";
-		return MotionForge::Prisma::convertFile(filename.QStr(), dialog.selectedFiles().first(), targetFps);
+
+		const QFileInfo chosen(dialog.selectedFiles().first());
+		const QString name = chosen.completeBaseName();
+		const QRegularExpression safeName("^[A-Za-z_][A-Za-z_0-9]{0,79}$");
+		if (!safeName.match(name).hasMatch())
+			return "Invalid shader name. Only letters, numbers and underscores are allowed.";
+		Shader* target = nullptr;
+		for (Shader* shader : Shader::allShaders)
+			if (shader && shader->name == name)
+			{
+				target = shader;
+				break;
+			}
+		if (!target)
+			return "This shader name is not registered by MotionForge. For now, import a .vsh/.fsh pair matching an existing shader identifier.";
+
+		const QString sourceVs = chosen.dir().filePath(name + ".vsh");
+		const QString sourceFs = chosen.dir().filePath(name + ".fsh");
+		const auto readSource = [](const QString& filename) -> QByteArray
+		{
+			QFileInfo info(filename);
+			if (!info.isFile() || info.isSymLink() || info.size() <= 0 || info.size() > 1024 * 1024)
+				return {};
+			QFile file(filename);
+			return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+		};
+		const QByteArray vs = readSource(sourceVs);
+		const QByteArray fs = readSource(sourceFs);
+		if (vs.isEmpty() || fs.isEmpty())
+			return "A shader needs two readable stages with the same name: .vsh and .fsh (up to 1 MiB each).";
+
+		const QString root = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("Shaders");
+		if (!QDir().mkpath(root))
+			return "Cannot create the user shader directory.";
+		const QString destinationVs = QDir(root).filePath(name + ".vsh");
+		const QString destinationFs = QDir(root).filePath(name + ".fsh");
+		if (QFileInfo(destinationVs).isSymLink() || QFileInfo(destinationFs).isSymLink())
+			return "Linked shader files cannot be replaced.";
+
+		const bool oldVs = QFileInfo::exists(destinationVs);
+		const bool oldFs = QFileInfo::exists(destinationFs);
+		const QByteArray backupVs = oldVs ? readSource(destinationVs) : QByteArray{};
+		const QByteArray backupFs = oldFs ? readSource(destinationFs) : QByteArray{};
+		if ((oldVs && backupVs.isEmpty()) || (oldFs && backupFs.isEmpty()))
+			return "Existing shader overrides cannot be backed up safely.";
+		const auto writeStage = [](const QString& filename, const QByteArray& data) -> bool
+		{
+			QSaveFile file(filename);
+			file.setDirectWriteFallback(false);
+			return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+		};
+		const auto rollback = [&]
+		{
+			if (oldVs) writeStage(destinationVs, backupVs);
+			else QFile::remove(destinationVs);
+			if (oldFs) writeStage(destinationFs, backupFs);
+			else QFile::remove(destinationFs);
+		};
+
+		if (!writeStage(destinationVs, vs) || !writeStage(destinationFs, fs))
+		{
+			rollback();
+			return "Cannot save the shader sources. Previous shaders were restored.";
+		}
+		target->Load(false);
+		if (!target->IsLoaded())
+		{
+			rollback();
+			target->Load(false);
+			return "Shader compilation failed. The original shader has been restored.";
+		}
+		return "OK";
 	}
 
 	StringType motionforge_prisma_extract(StringType filename)

@@ -2,9 +2,8 @@
 
 function render_weather()
 {
-	// Fog and mist only affect atmosphere and sky, never spawn snow/rain geometry.
-	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather = "overcast" ||
-		env_weather = "fog" || env_weather = "mist" || env_weather_intensity <= 0)
+	// Only precipitation layers generate geometry; atmosphere-only layers do not.
+	if (!render_weather_enabled || !render_background || !weather_has_precipitation(env_weather) || env_weather_intensity <= 0)
 		return 0
 
 	// Weather does not contribute to picking or shadow-map caches
@@ -15,30 +14,28 @@ function render_weather()
 		return 0
 
 	var rain, hail, drizzle, blizzard, cell, cx, cy, cz, seconds, windx, windy, windtime, gustspeed, gust, speed, count, amount, ground, groundcell, flash, key;
-	rain = weather_rain_mode(env_weather)
-	hail = (env_weather = "hail")
-	drizzle = (env_weather = "drizzle")
-	blizzard = (env_weather = "blizzard")
+	var modes, mode, layers, modeindex;
+	modes = string_split_escaped(env_weather, "+")
+	layers = 0
+	for (var mi = 0; mi < array_length(modes); mi++)
+	{
+		if (weather_has_precipitation(modes[mi]))
+			layers++
+	}
 	cell = block_size * 4
 	cx = floor(cam_from[X] / cell)
 	cy = floor(cam_from[Y] / cell)
 	cz = floor(cam_from[Z] / cell)
 	seconds = weather_seconds()
-	speed = block_size * (rain ? (drizzle ? 8 : (env_weather = "downpour" ? 25 : 18)) : (hail ? 24 : (blizzard ? 4.5 : 2.2)))
 	gustspeed = weather_number(env_wind_directional_speed, 0.2, 0, 10)
-	gust = clamp(env_weather_gust + (blizzard ? 0.75 : 0), 0, 3)
-	windtime = weather_wind_time(seconds, gustspeed, gust, env_weather_seed)
 	windx = (env_wind && setting_wind_enable) ? lengthdir_x(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
 	windy = (env_wind && setting_wind_enable) ? lengthdir_y(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
-	amount = weather_particle_amount(env_weather_density, env_weather_intensity)
-	amount = min(12, amount * (drizzle ? 0.45 : ((blizzard || env_weather = "downpour") ? 1.3 : 1)))
-	count = ceil(amount)
 	ground = weather_ground_height()
 	groundcell = floor(ground / cell)
 	flash = weather_lightning_at_frame()
 	key = env_weather + "|" + string(env_weather_density) + "|" + string(env_weather_intensity) + "|" +
 		string(cx) + "|" + string(cy) + "|" + string(cz) + "|" + string(timeline_marker) + "|" + string(project_tempo) + "|" +
-		string(windx) + "|" + string(windy) + "|" + string(gust) + "|" + string(gustspeed) + "|" + string(env_weather_seed) + "|" +
+		string(windx) + "|" + string(windy) + "|" + string(env_weather_gust) + "|" + string(gustspeed) + "|" + string(env_weather_seed) + "|" +
 		string(env_ground_show) + "|" + string(ground) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
 
 	submit_batch()
@@ -49,14 +46,32 @@ function render_weather()
 		weather_render_free()
 		vbuffer_start()
 
-		// 5 x 5 x 3 cells and at most 900 particles, without per-particle instances
+        // Keep the total precipitation geometry budget bounded even when several
+        // weather families are enabled together (up to 900 particles overall).
+        for (modeindex = 0; modeindex < array_length(modes); modeindex++)
+        {
+            mode = modes[modeindex]
+            if (!weather_has_precipitation(mode))
+                continue
+            rain = weather_rain_mode(mode)
+            hail = (mode = "hail")
+            drizzle = (mode = "drizzle")
+            blizzard = (mode = "blizzard")
+            speed = block_size * (rain ? (drizzle ? 8 : (mode = "downpour" ? 25 : 18)) : (hail ? 24 : (blizzard ? 4.5 : 2.2)))
+            gust = clamp(env_weather_gust + (blizzard ? 0.75 : 0), 0, 3)
+            windtime = weather_wind_time(seconds, gustspeed, gust, env_weather_seed)
+            amount = weather_particle_amount(env_weather_density, env_weather_intensity)
+            amount = min(12, amount * (drizzle ? 0.45 : ((blizzard || mode = "downpour") ? 1.3 : 1)))
+            amount /= max(1, layers)
+            count = ceil(amount)
+
 		for (var gx = cx - 2; gx <= cx + 2; gx++)
 		for (var gy = cy - 2; gy <= cy + 2; gy++)
 		for (var gz = cz - 1; gz <= cz + 1; gz++)
 		for (var i = 0; i < count; i++)
 		{
 			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash, settled, fallSpeed, shear, flutter, phase;
-			seed = gx * 104729 + gy * 130363 + gz * 155921 + i * 193939 + env_weather_seed * 8191
+			seed = gx * 104729 + gy * 130363 + gz * 155921 + i * 193939 + env_weather_seed * 8191 + modeindex * 318947
 			// Separate fall speeds, altitude shear and phase offsets keep individual
 			// flakes/drops from sliding as a synchronized sheet across the scene.
 			fallSpeed = speed * (hail ? (0.88 + 0.24 * weather_hash(seed + 229)) :
@@ -137,6 +152,7 @@ function render_weather()
 			dyw = rain ? windy * shear * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, fallSpeed) : 0
 			weather_add_segment(xx, yy, zz, xx - dxw, yy - dyw, zz + len, wid)
 		}
+		}
 		render_weather_vbuffer = vbuffer_done()
 
 		if (flash > 0)
@@ -175,7 +191,7 @@ function render_weather()
 	render_set_texture(null, 0)
 	render_set_uniform_int(e_uniform.IS_GROUND, 0)
 	render_set_uniform_int(e_uniform.IS_SKY, 0)
-	render_set_uniform_color(e_uniform.BLEND_COLOR, rain ? make_color_rgb(178, 202, 224) : c_white, 1)
+	render_set_uniform_color(e_uniform.BLEND_COLOR, weather_rain_mode(env_weather) ? make_color_rgb(205, 218, 230) : c_white, 1)
 	if (!render_fast_pass)
 	{
 		render_set_material_textures_none()

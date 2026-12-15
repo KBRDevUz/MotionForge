@@ -7,13 +7,13 @@ The implementation reads both observed Prisma3D generations. It is a compatibili
 ## Import a project or object
 
 1. Use **Import Asset**, or drop the source file into MotionForge.
-2. Review the native-format analysis, then choose scene import.
-3. MotionForge writes a uniquely named `<source-name>-MotionForge-*` bundle beside the original Prisma file, regardless of the process working directory. Keep the bundle and its dependencies together.
+2. MotionForge identifies the Prisma3D format and converts it directly without a Yes/No prompt or a second file/folder chooser.
+3. MotionForge writes a uniquely named `<source-name>-MotionForge-*` bundle under the configured Projects folder at `Projects/prisma3d/`, regardless of the process working directory. No second output-folder chooser is shown. Keep the bundle and its dependencies together.
 4. The prepared `.miobject` continues through the normal asset insertion and history path. Inspect the resulting hierarchy, scrub the animation, and review `motionforge-conversion-report.json` for approximations or unresolved content.
 
 An archive should contain one `.proj`, or, when no project exists, one `.pobject` or one `.pclip`. Ambiguous bundles are rejected rather than selecting an arbitrary document. For a standalone `.proj` or `.pobject`, keep the original referenced assets and subdirectories next to the document. Dependency resolution remains inside that document's directory. A standalone object does not contain the owning project's complete material table, so unavailable material definitions use reported fallbacks.
 
-If scene conversion is declined, archive import offers extraction without conversion. This preserves every supported archive entry, including video and fonts, and writes an inventory manifest. Extraction does not insert scene objects.
+The low-level archive extraction API remains available for diagnostic tools, but the regular Import Asset flow now imports an editable native scene automatically. Unsupported or ambiguous sources are reported without silently extracting unrelated ZIP content.
 
 A standalone `.pclip` creates animation target folders identified by source IDs. It does not contain the original meshes, materials, or complete hierarchy, and it does not automatically bind to a previously imported rig. Use the matching project for reconstruction of the original scene; the clip's unresolved paths remain available for inspection.
 
