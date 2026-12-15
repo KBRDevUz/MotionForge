@@ -368,7 +368,20 @@ source_group("QtGenerated" REGULAR_EXPRESSION "[/\\\\]Qt5[^/\\\\]*_Import\\.cpp$
 source_group("QtGenerated" FILES ${RESOURCE_SOURCES})
 
 if(WIN32)
-	set(APP_ICON_RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/Asset/Icons/appicon.rc")
+	# Always generate native file properties from VERSION, not an independent constant.
+	string(REGEX REPLACE "-.*$" "" MOTIONFORGE_NUMERIC_VERSION "${MOTIONFORGE_VERSION}")
+	string(REPLACE "." ";" MOTIONFORGE_NUMERIC_PARTS "${MOTIONFORGE_NUMERIC_VERSION}")
+	list(GET MOTIONFORGE_NUMERIC_PARTS 0 MOTIONFORGE_VERSION_MAJOR)
+	list(GET MOTIONFORGE_NUMERIC_PARTS 1 MOTIONFORGE_VERSION_MINOR)
+	list(GET MOTIONFORGE_NUMERIC_PARTS 2 MOTIONFORGE_VERSION_PATCH)
+	set(MOTIONFORGE_VERSION_REVISION 0)
+	if(MOTIONFORGE_VERSION MATCHES "-[0-9A-Za-z.-]*\\.([0-9]+)$")
+		set(MOTIONFORGE_VERSION_REVISION "${CMAKE_MATCH_1}")
+	endif()
+	set(APP_ICON_PATH "${ASSET_SOURCE_DIR}/Icons/appicon.ico")
+	file(TO_CMAKE_PATH "${APP_ICON_PATH}" APP_ICON_WIN_PATH)
+	set(APP_ICON_RESOURCE "${CMAKE_CURRENT_BINARY_DIR}/appicon-generated.rc")
+	configure_file("${ASSET_SOURCE_DIR}/Icons/appicon.rc" "${APP_ICON_RESOURCE}" @ONLY)
 	source_group("CppProject/Asset/Icons" FILES "${APP_ICON_RESOURCE}")
 endif()
 

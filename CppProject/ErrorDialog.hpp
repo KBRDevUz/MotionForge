@@ -1,11 +1,19 @@
 #pragma once
-#include "Common.hpp"
+
 #include <QDialog>
+#include <QString>
 
 namespace CppProject
 {
-	struct ErrorDialog : QDialog
+	class ErrorDialog : public QDialog
 	{
-		ErrorDialog(QString error);
+	public:
+		explicit ErrorDialog(const QString& error, const QString& logFile, QWidget* parent = nullptr);
+		bool RestartRequested() const { return restartRequested; }
+
+		static void ShowRestartFailure(const QString& failure, const QString& originalError);
+
+	private:
+		bool restartRequested = false;
 	};
 }
