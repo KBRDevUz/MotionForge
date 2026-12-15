@@ -28,7 +28,19 @@ function res_save()
 	}
 
 	if (fn != newfn)
-		file_copy_lib(fn, newfn)
+	{
+		// Imported Prisma archives can preserve sounds in content/ subfolders.
+		// Create the destination parents before copying linked native resources.
+		var relative = string_replace_all(filename, "\\", "/");
+		if (string_pos("..", relative) = 0 && string_pos(":", relative) = 0 &&
+			string_copy(relative, 1, 1) != "/")
+		{
+			var subdir = filename_dir(relative);
+			if (subdir != "")
+				directory_create_lib(save_folder + "/" + subdir)
+			file_copy_lib(fn, newfn)
+		}
+	}
 	
 	// Save model's own textures
 	if (type = e_res_type.MODEL)
