@@ -136,6 +136,7 @@ namespace MotionForge::Prisma
             std::set<AnimationTarget> animatedTargets;
             std::map<std::string,std::string> materialShaders;
             QHash<QString,Texture> textures;
+            QHash<QString,QString> textureResourceIds;
             QHash<QString,QString> copied;
             QJsonArray warnings,resourceList,timelineList,partIds,sourceNodes,sourceMaterials,sourceClips;
             QSet<QString> warningSet,visited,active;
@@ -256,6 +257,11 @@ namespace MotionForge::Prisma
                 Texture result{prefix+"_texture_"+QString::number(textures.size())+".png",image.width(),image.height()};
                 geometryRequire(image.save(QDir(output).filePath(result.name)),"Cannot save native texture");
                 textures.insert(path,result);
+                // Native texture resources can be reassigned on the material timeline.
+                // Keep the embedded mesh texture as the default visual fallback.
+                const QString resourceId=prefix+"_texture_resource_"+QString::number(textureResourceIds.size());
+                textureResourceIds.insert(result.name,resourceId);
+                resourceList.append(QJsonObject{{"id",resourceId},{"type","texture"},{"filename",result.name}});
                 return result;
             }
             Material material(const std::string& id)
@@ -563,8 +569,13 @@ namespace MotionForge::Prisma
                 const auto rgb=QColor::fromRgbF(channel(0),channel(1),channel(2)).name();
                 const double alpha=std::clamp(scalar(material.id,"default","alpha",time,material.alpha,true),0.,1.)*channel(3);
                 const double roughness=scalar(material.id,"default","roughness",time,1-scalar(material.id,"default","glossiness",time,1-material.roughness,true),true);
-                return {{"RGB_MUL",rgb},{"ALPHA",alpha},{"ROUGHNESS",std::clamp(roughness,0.,1.)},
+                QJsonObject values{{"RGB_MUL",rgb},{"ALPHA",alpha},{"ROUGHNESS",std::clamp(roughness,0.,1.)},
                     {"METALLIC",std::clamp(scalar(material.id,"default","metallic",time,material.metallic,true),0.,1.)},{"EMISSIVE",material.emissive}};
+                const QString diffuseId=textureResourceIds.value(material.texture.name);
+                if(!diffuseId.isEmpty()) values.insert("TEXTURE_OBJ",diffuseId);
+                const QString normalId=textureResourceIds.value(material.normal.name);
+                if(!normalId.isEmpty()) values.insert("TEXTURE_NORMAL_OBJ",normalId);
+                return values;
             }
             void appendTimeline(QJsonObject object,const std::string& target,const std::function<QJsonObject(double)>& values,bool material=false)
             {
