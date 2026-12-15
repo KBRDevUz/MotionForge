@@ -39,7 +39,7 @@ namespace CppProject
 
 		if (!World::saves.contains(root) && !World::AddSave(root))
 		{
-			error("worldimporterror");
+			script_execute(ScopeAny(global::_app->id), { ID_error, "worldimporterror" });
 			return;
 		}
 
