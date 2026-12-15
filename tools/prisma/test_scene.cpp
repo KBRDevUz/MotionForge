@@ -411,6 +411,8 @@ int main(int argc,char** argv)
     assert(close(frame(findType(scene,"point_light"),"60").value("LIGHT_RANGE").toDouble(),112));
     const auto nativeTemplate=scene.value("templates").toArray().at(0).toObject();
     assert(nativeTemplate.value("model_tex").isNull() && nativeTemplate.value("model_tex_normal").isNull());
+    assert(nativeTemplate.value("model_use_blend_color").toBool());
+    assert(nativeTemplate.value("model_blend_color").toString()=="#ffffff");
     QString modelName;
     for(const auto& resource:scene.value("resources").toArray())
         if(resource.toObject().value("type").toString()=="model") modelName=resource.toObject().value("filename").toString();
@@ -420,6 +422,7 @@ int main(int argc,char** argv)
     const auto materialPart=hiddenPart.value("parts").toArray().at(0).toObject();
     const auto shape=materialPart.value("shapes").toArray().at(0).toObject();
     assert(shape.value("color_blend").toString()=="#ffffff" && shape.value("color_alpha").toDouble()==1);
+    assert(shape.value("use_model_color").toBool());
     const auto vertices=shape.value("vertices").toArray();
     assert(vertices.at(0).toArray()==A({0,0,0,0,.5}));
     assert(vertices.at(1).toArray()==A({16,0,16,1,0}));

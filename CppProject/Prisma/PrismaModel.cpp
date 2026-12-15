@@ -699,7 +699,7 @@ namespace MotionForge::Prisma
                     QJsonObject shape{{"type","motionforge_mesh"},{"description","Prisma mesh "+text(source->id)+" / "+QString::number(group.first)},
                         {"from",array(lo)},{"to",array(hi)},{"uv",QJsonArray{0,0}},{"texture",mat.texture.name},
                         {"texture_size",QJsonArray{mat.texture.width,mat.texture.height}},{"color_blend",scene?QString("#ffffff"):materialValues(mat,0).value("RGB_MUL").toString()},
-                        {"color_alpha",scene?1.:materialValues(mat,0).value("ALPHA").toDouble()},{"bend",false},{"vertices",vertices},{"normals",normals}};
+                        {"color_alpha",scene?1.:materialValues(mat,0).value("ALPHA").toDouble()},{"use_model_color",scene},{"bend",false},{"vertices",vertices},{"normals",normals}};
                     if(!mat.normal.name.isEmpty()) shape.insert("texture_normal",mat.normal.name);
                     if(skin) shape.insert("skin",QJsonObject{{"bones",boneNames},{"bind_matrices",bindMatrices},{"weights",weights}});
                     const QString name=partNames.at(node.id)+"_material_"+QString::number(group.first);
@@ -855,7 +855,8 @@ namespace MotionForge::Prisma
                     {
                         resourceList.append(QJsonObject{{"id",resource},{"type","model"},{"filename",modelName}});
                         templates.append(QJsonObject{{"id",modelTemplate},{"name","Prisma3D / "+sourceName},{"type","model"},{"model",resource},
-                            {"model_tex",QJsonValue::Null},{"model_tex_material",QJsonValue::Null},{"model_tex_normal",QJsonValue::Null}});
+                            {"model_tex",QJsonValue::Null},{"model_tex_material",QJsonValue::Null},{"model_tex_normal",QJsonValue::Null},
+                            {"model_use_blend_color",true},{"model_blend_color","#ffffff"}});
                     }
                     buildTimelines(root,modelTemplate,triangles>0);
                     for(const auto& target:bindings)
