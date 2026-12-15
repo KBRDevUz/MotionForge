@@ -37,8 +37,20 @@ function camera_control_move(cam, lockx, locky, lockmouse = true)
 
 	elapsed = delta_time / (1000000 / 60)
 	// Bound sudden cursor warps and focus-return jumps to prevent erratic camera tilt.
-	mx = -clamp(display_mouse_get_x() - lockx, -96, 96) / 8 * setting_look_sensitivity
-	my = -clamp(display_mouse_get_y() - locky, -96, 96) / 8 * setting_look_sensitivity
+	mx = display_mouse_get_x() - lockx
+	my = display_mouse_get_y() - locky
+	// Mouse warps and idle high-DPI rounding must not rotate the camera.
+	if (mouse_right_pressed || mouse_still > 1)
+	{
+		mx = 0
+		my = 0
+	}
+	if (abs(mx) <= 2)
+		mx = 0
+	if (abs(my) <= 2)
+		my = 0
+	mx = -clamp(mx, -96, 96) / 8 * setting_look_sensitivity
+	my = -clamp(my, -96, 96) / 8 * setting_look_sensitivity
 	
 	if (lockmouse)
 		display_mouse_set(lockx, locky)
