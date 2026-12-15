@@ -1,0 +1,88 @@
+#include "../../CppProject/Rig/RigCore.hpp"
+#include "../../CppProject/SecondaryMotion/SecondaryMotion.hpp"
+#include "../../CppProject/ShaderSystem/ShaderMaterial.hpp"
+#include <cassert>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+static bool near(double a,double b,double tol=1e-5){return std::abs(a-b)<tol;}
+template<class F> static void rejects(F fn){bool threw=false;try{fn();}catch(const std::invalid_argument&){threw=true;}assert(threw);}
+int main(){
+ using namespace MotionForge;
+ {
+  std::vector<Rig::Bone> rig{
+    {"root",-1,{1,0,0},{}},
+    {"spine",0,{0,2,0},{}},
+    {"head",1,{0,1,0},{}}
+  };
+  auto pose=Rig::forward(rig);
+  assert(pose.positions.size()==3&&near(pose.positions[2].x,1)&&near(pose.positions[2].y,3));
+  rejects([&]{rig[1].parent=2;Rig::forward(rig);});
+ }
+ {
+  std::vector<Rig::Vec3> joints{{0,0,0},{1,0,0},{2,0,0}};
+  auto reached=Rig::inversePositions(joints,{1,1,0});
+  assert(near(Rig::norm(reached[2]-Rig::Vec3{1,1,0}),0,0.002));
+  assert(near(Rig::norm(reached[0]-Rig::Vec3{0,0,0}),0));
+  assert(near(Rig::norm(reached[1]-reached[0]),1));
+  assert(near(Rig::norm(reached[2]-reached[1]),1));
+  auto far=Rig::inversePositions(joints,{100,0,0});
+  assert(near(far[2].x,2));
+  rejects([&]{Rig::inversePositions({{0,0,0},{0,0,0}},{2,0,0});});
+ }
+ {
+  std::vector<Rig::Influence> weights{{0,1}};
+  Rig::paint(weights,1,.25);
+  assert(weights.size()==2&&near(weights[0].weight,.75)&&near(weights[1].weight,.25));
+  Rig::paint(weights,2,.8);
+  double sum=0;for(auto w:weights)sum+=w.weight;
+  assert(near(sum,1));
+  assert(near(Rig::brush({5,0,0},{0,0,0},10,1),.5));
+  Rig::Matrix id{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+  Rig::Matrix shifted=id;shifted[12]=10;
+  const auto result=Rig::skin({1,0,0},{{0,.25},{1,.75}},{id,shifted});
+  assert(near(result.x,8.5));
+  rejects([&]{Rig::skin({1,0,0},{{2,1}},{id,shifted});});
+  rejects([&]{Rig::paint(weights,0,-.5);});
+ }
+ {
+  SecondaryMotion::Scene hair;
+  hair.settings.fps=30;
+  hair.settings.gravity={0,0,-9.81};
+  hair.particles={
+   {{0,0,2},{0,0,2},0,true},
+   {{0,0,1},{0,0,1},1,false},
+   {{0,0,0},{0,0,0},1,false}
+  };
+  hair.links={{0,1,1,1},{1,2,1,1}};
+  auto a=SecondaryMotion::bake(hair,15);
+  auto b=SecondaryMotion::bake(hair,15);
+  assert(a.size()==16&&b.size()==16);
+  for(std::size_t f=0;f<a.size();++f)
+   for(std::size_t p=0;p<a[f].size();++p){
+    assert(near(a[f][p].x,b[f][p].x)&&near(a[f][p].y,b[f][p].y)
+      &&near(a[f][p].z,b[f][p].z));
+    assert(std::isfinite(a[f][p].z));
+   }
+  assert(near(a.back()[0].z,2));
+  hair.settings.wind={2,0,0};
+  auto blown=SecondaryMotion::bake(hair,15);
+  assert(blown.back()[2].x>0);
+  hair.colliders.push_back({{0,0,0},.5});
+  auto collided=SecondaryMotion::bake(hair,15);
+  for(const auto& frame:collided)assert(Rig::norm(frame[2]-Rig::Vec3{0,0,0})>=.5-1e-6);
+  hair.links[0].rest=0;
+  rejects([&]{SecondaryMotion::bake(hair,2);});
+ }
+ {
+  auto m=Shaders::smooth();Shaders::validate(m);
+  m=Shaders::stylized();Shaders::validate(m);
+  m.roughness=std::nan("");
+  rejects([&]{Shaders::validate(m);});
+  m=Shaders::vanilla();m.normalStrength=9;
+  rejects([&]{Shaders::validate(m);});
+ }
+ std::cout<<"Rig, IK/FK positions, weight brush, bounded secondary motion and material contracts passed\n";
+}
