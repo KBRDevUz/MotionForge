@@ -1,82 +1,13 @@
 name: MotionForge native systems and updater tests
+# PAUSED by owner request: no automated or manual builds until all eight
+# MotionForge editor/Prisma/weather/rig/fullscreen bugs are fixed and reviewed.
 on:
-  push:
-    paths:
-      - 'CppProject/Rig/**'
-      - 'CppProject/SecondaryMotion/**'
-      - 'CppProject/ShaderSystem/**'
-      - 'tools/rig/**'
-      - 'CppProject/Physics/**'
-      - 'CppProject/Blockbench/**'
-      - 'CppProject/Update/**'
-      - 'CppProject/Recovery/**'
-      - 'CppProject/UI/**'
-      - 'CppProject/Launch/**'
-      - 'CppProject/Gml/LaunchFunc.cpp'
-      - 'CppProject/Function/Window.cpp'
-      - 'CppProject/Gml/RecoveryFunc.cpp'
-      - 'CppProject/InterfaceScale.hpp'
-      - 'CppProject/AppHandler.*'
-      - 'CppProject/ErrorDialog.*'
-      - 'CppProject/AppWindow.*'
-      - 'CppProject/Function/Util.cpp'
-      - 'CppProject/Gml/WindowFunc.cpp'
-      - 'CppProject/Render/GLWidget.cpp'
-      - 'CppProject/Gml/UpdateFunc.cpp'
-      - 'CppProject/Function/Physics.cpp'
-      - 'CppProject/Gml/FileFunc.cpp'
-      - 'CppGen/**'
-      - 'GmProject/**'
-      - 'tools/physics/**'
-      - 'tools/blockbench/**'
-      - 'tools/camera/**'
-      - 'tools/systems/**'
-      - 'tools/updater/**'
-      - 'tools/ui/**'
-      - 'tools/recovery/**'
-      - 'tools/release/**'
-      - '.github/workflows/motionforge-systems-tests.yml'
-  pull_request:
-    paths:
-      - 'CppProject/Rig/**'
-      - 'CppProject/SecondaryMotion/**'
-      - 'CppProject/ShaderSystem/**'
-      - 'tools/rig/**'
-      - 'CppProject/Physics/**'
-      - 'CppProject/Blockbench/**'
-      - 'CppProject/Update/**'
-      - 'CppProject/Recovery/**'
-      - 'CppProject/UI/**'
-      - 'CppProject/Launch/**'
-      - 'CppProject/Gml/LaunchFunc.cpp'
-      - 'CppProject/Function/Window.cpp'
-      - 'CppProject/Gml/RecoveryFunc.cpp'
-      - 'CppProject/InterfaceScale.hpp'
-      - 'CppProject/AppHandler.*'
-      - 'CppProject/ErrorDialog.*'
-      - 'CppProject/AppWindow.*'
-      - 'CppProject/Function/Util.cpp'
-      - 'CppProject/Gml/WindowFunc.cpp'
-      - 'CppProject/Render/GLWidget.cpp'
-      - 'CppProject/Gml/UpdateFunc.cpp'
-      - 'CppProject/Function/Physics.cpp'
-      - 'CppProject/Gml/FileFunc.cpp'
-      - 'CppGen/**'
-      - 'GmProject/**'
-      - 'tools/physics/**'
-      - 'tools/blockbench/**'
-      - 'tools/camera/**'
-      - 'tools/systems/**'
-      - 'tools/updater/**'
-      - 'tools/ui/**'
-      - 'tools/recovery/**'
-      - 'tools/release/**'
-      - '.github/workflows/motionforge-systems-tests.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   windows-installer:
+    if: ${{ false }}
     name: Windows installer fixture
     runs-on: windows-2022
     timeout-minutes: 15
@@ -106,6 +37,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   systems-native:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
