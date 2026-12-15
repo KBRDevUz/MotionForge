@@ -1,4 +1,6 @@
 {
+	"alertview": "View",
+	"alertdownload": "Download",
 	"file/": {
 		"language": "English",
 		"locale": "en-US",
