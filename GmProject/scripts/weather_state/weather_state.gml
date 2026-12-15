@@ -215,13 +215,26 @@ function weather_update_lighting()
 			env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(67, 77, 92), clouds * 0.68)
 		// Existing fog follows the prevailing sky and storm color without
 		// overwriting the user's saved fog color or enabling fog against their choice.
-		if (env_fog_show)
+		if (env_fog_show && !env_fog_color_custom)
 			env_fog_color_final = merge_color(env_fog_color_final, env_sky_color_final, clouds * 0.65)
 		// These values are rebuilt from authored sunlight every update
 		env_light_data[4] *= 1 - clouds * 0.75
 		env_light_data[5] *= 1 - clouds * 0.75
 		env_light_data[6] *= 1 - clouds * 0.75
 	}
+	// Natural mist is pale during daylight and blue-grey at night. Never
+	// overwrite custom fog/object colors; these are derived render colors only.
+	if ((env_weather = "fog" || env_weather = "mist") && env_fog_show && !env_fog_color_custom)
+	{
+		var fogtint, wind, haze;
+		wind = (env_wind && setting_wind_enable) ? env_wind_directional_strength : 0
+		haze = weather_fog_haze(env_weather, env_weather_intensity, env_weather_wetness,
+			wind, weather_seconds(), env_weather_seed)
+		fogtint = merge_color(make_color_rgb(194, 203, 209), make_color_rgb(91, 103, 125), env_night_alpha)
+		env_fog_color_final = merge_color(env_fog_color_final, fogtint, clamp(haze * 0.65, 0, 0.6))
+	}
+	if (env_fog_show && !env_fog_custom_object_color)
+		env_fog_object_color_final = env_fog_color_final
 	var flash = clamp(weather_lightning_at_frame(), 0, 1);
 	if (flash <= 0)
 		return 0
