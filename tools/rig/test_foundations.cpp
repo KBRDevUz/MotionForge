@@ -124,6 +124,17 @@ int main(){
   hair.bends.clear();
   hair.links[0].rest=0;
   rejects([&]{SecondaryMotion::bake(hair,2);});
+  const auto strand=SecondaryMotion::strand({0,0,2},{0,0,-.2},8,.5);
+  assert(strand.particles.size()==9&&strand.links.size()==8&&strand.bends.size()==7);
+  auto strandFrames=SecondaryMotion::bake(strand,20);
+  assert(strandFrames.size()==21);
+  assert(near(strandFrames.back()[0].z,2));
+  const auto cloth=SecondaryMotion::clothGrid(6,5,{0,0,2},{5,0,0},{0,0,-4});
+  assert(cloth.triangles.size()==40&&cloth.scene.particles.size()==30);
+  assert(cloth.scene.links.size()>30&&!cloth.scene.bends.empty());
+  auto clothFrames=SecondaryMotion::bake(cloth.scene,6);
+  assert(clothFrames.size()==7&&near(clothFrames.back()[0].z,2));
+  rejects([&]{SecondaryMotion::clothGrid(65,2,{0,0,0},{1,0,0},{0,0,1});});
  }
  {
   auto m=Shaders::smooth();Shaders::validate(m);
