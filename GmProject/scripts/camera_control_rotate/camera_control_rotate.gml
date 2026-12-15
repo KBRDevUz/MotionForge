@@ -6,8 +6,10 @@
 function camera_control_rotate(cam, lockx, locky, lockmouse = true)
 {
 	var mx, my;
-	mx = -((display_mouse_get_x() - lockx) / 4)
-	my = ((display_mouse_get_y() - locky) / 4)
+	// Ignore large one-frame cursor jumps caused by focus changes or mouse warping.
+	// Normal drag deltas remain unchanged; extreme jumps cannot flip the viewport.
+	mx = -clamp(display_mouse_get_x() - lockx, -96, 96) / 4
+	my = clamp(display_mouse_get_y() - locky, -96, 96) / 4
 	if (lockmouse)
 		display_mouse_set(lockx, locky)
 	
