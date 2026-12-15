@@ -173,6 +173,8 @@ function weather_update_lighting()
 	{
 		env_ambient_color_final = merge_color(env_ambient_color_final, make_color_rgb(45, 52, 65), clouds * 0.55)
 		env_sky_color_final = merge_color(env_sky_color_final, make_color_rgb(31, 37, 49), clouds * 0.85)
+		if (env_sky_clouds_show)
+			env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(67, 77, 92), clouds * 0.68)
 		// Existing fog follows the prevailing sky and storm color without
 		// overwriting the user's saved fog color or enabling fog against their choice.
 		if (env_fog_show)
