@@ -76,6 +76,13 @@ for (const mode of modes) {
   }
 }
 
+// The derived atmosphere must respect custom authored fog colors, including
+// the object/Realistic pass, and keep fog weather purely a render-time effect.
+assert.ok(source.includes('!env_fog_color_custom') &&
+          source.includes('!env_fog_custom_object_color') &&
+          source.includes('fogtint = merge_color('),
+          'fog/mist coloring must preserve custom fog colors and night tint');
+
 const enums = fs.readFileSync(path.join(root, 'GmProject/scripts/enums/enums.gml'), 'utf8');
 assert.ok(enums.indexOf('ENV_WEATHER_SNOW_RATE,') > enums.indexOf('CAM_FX_SHAKE_SEED,'), 'new serialized channels must be appended');
 const cloud = fs.readFileSync(path.join(root, 'GmProject/scripts/env_sky_update/env_sky_update.gml'), 'utf8');
