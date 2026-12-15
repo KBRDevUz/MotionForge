@@ -44,6 +44,10 @@ assert 'version' not in title.lower()
 material = read("GmProject/scripts/tab_frame_editor_material/tab_frame_editor_material.gml")
 fullscreen = read("CppProject/AppWindow.cpp")
 assert 'importedshape.type = "motionforge_mesh"' in material
+materialmaps = read("GmProject/scripts/tab_frame_editor_texture_material/tab_frame_editor_texture_material.gml")
+normalmaps = read("GmProject/scripts/tab_frame_editor_texture_normal/tab_frame_editor_texture_normal.gml")
+assert 'sliders = true' in materialmaps and 'tl_edit.model_part.shape_list' in materialmaps
+assert 'e_temp_type.MODEL_PART' not in materialmaps and 'e_temp_type.MODEL_PART' not in normalmaps
 assert 'setting_advanced_mode && !prisma_material' in material
 assert fullscreen.index('releaseAndReset(d3dRTV);') < fullscreen.index('d3dSwapchain->ResizeBuffers(')
 assert fullscreen.index('d3dSwapchain->ResizeBuffers(') < fullscreen.index('surface->Resize(InterfaceSize());')

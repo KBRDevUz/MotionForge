@@ -19,7 +19,7 @@ function tab_frame_editor_texture_material()
 				content_name = "frame_editor/" + tl_type_name_list[|tl_edit.type] + "_tex_material"
 				
 				var modelfile = tl_edit.temp.model_file;
-				if (tl_edit.type = e_temp_type.MODEL_PART)
+				if (tl_edit.type = e_tl_type.MODEL_PART)
 					modelfile = tl_edit.model_part
 				
 				with (tl_edit.temp)
@@ -31,6 +31,21 @@ function tab_frame_editor_texture_material()
 				if (tex = null || texobj = mc_res || texobj = null ||
 					(texobj.type = e_res_type.PACK && !texobj.pack_has_materials))
 					sliders = true
+
+				// Prisma3D imports carry editable native scalar materials.
+				// A resource-pack preview must not hide roughness or metallic controls.
+				if (tl_edit.type = e_tl_type.MODEL_PART && tl_edit.model_part != null &&
+					tl_edit.model_part.shape_list != null)
+				{
+					for (var si = 0; si < ds_list_size(tl_edit.model_part.shape_list); si++)
+					{
+						if (tl_edit.model_part.shape_list[|si].type = "motionforge_mesh")
+						{
+							sliders = true
+							break
+						}
+					}
+				}
 				
 				break
 			}
