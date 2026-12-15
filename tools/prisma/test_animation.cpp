@@ -220,8 +220,8 @@ int main(int argc,char** argv)
         pack.array(0);pack.array(0);pack.array(1);pack.array(3);pack.text("owner");pack.array(1);pack.array(14);
         pack.text("clip-id");pack.text("Test clip");pack.number(0);pack.number(0);pack.number(3.3);pack.number(0);
         pack.array(0);pack.array(3);pack.number(0);pack.number(0);pack.number(0);
-        pack.boolean(true);pack.number(0);pack.nil();pack.array(3);pack.number(1);pack.number(1);pack.number(1);pack.number(1);
-        pack.number(0);
+        pack.number(0);pack.boolean(true);pack.number(0);pack.nil();
+        pack.array(3);pack.number(1);pack.number(1);pack.number(1);pack.number(1);
         const auto parsedVariant=readProjectAnimation(pack.data);
         assert(parsedVariant.modern && parsedVariant.placements.size()==1 && close(parsedVariant.placements[0].duration,3.3));
     }

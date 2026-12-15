@@ -41,4 +41,10 @@ assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
 assert 'if (mouse_right_pressed)' in camera and 'if (mouse_right_pressed)' in rotate
 assert 'var cap = "MotionForge"' in title
 assert 'version' not in title.lower()
-print("PASS: Prisma auto-import, shader submenu, Settings, frame preview, weather layers, camera and caption wiring")
+material = read("GmProject/scripts/tab_frame_editor_material/tab_frame_editor_material.gml")
+fullscreen = read("CppProject/AppWindow.cpp")
+assert 'importedshape.type = "motionforge_mesh"' in material
+assert 'setting_advanced_mode && !prisma_material' in material
+assert fullscreen.index('releaseAndReset(d3dRTV);') < fullscreen.index('d3dSwapchain->ResizeBuffers(')
+assert fullscreen.index('d3dSwapchain->ResizeBuffers(') < fullscreen.index('surface->Resize(InterfaceSize());')
+print("PASS: Prisma auto-import, editable materials, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")

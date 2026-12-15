@@ -20,8 +20,27 @@ function tab_frame_editor_material()
 	if (tl_edit.value_type[e_value_type.MATERIAL_COLOR])
 		tab_frame_editor_color(tab.material.tbx_mix_percent)
 	
-	// Only show more settings in 'Advanced mode'
-	if (!setting_advanced_mode)
+	// Imported Prisma3D mesh materials must remain editable in normal mode.
+	// Their roughness/metallic/normal settings are otherwise hidden behind
+	// Advanced mode, making an imported material appear read-only.
+	var prisma_material = false;
+	if (tl_edit.type = e_tl_type.MODEL_PART && tl_edit.model_part != null &&
+		tl_edit.model_part.shape_list != null)
+	{
+		for (var shapeindex = 0; shapeindex < ds_list_size(tl_edit.model_part.shape_list); shapeindex++)
+		{
+			var importedshape = tl_edit.model_part.shape_list[|shapeindex];
+			if (importedshape.type = "motionforge_mesh")
+			{
+				prisma_material = true
+				break
+			}
+		}
+	}
+
+	// General-purpose UI still follows Advanced mode; Prisma materials show
+	// their own surface controls without changing global user preferences.
+	if (!setting_advanced_mode && !prisma_material)
 		return 0
 	
 	// Surface properties
