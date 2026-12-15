@@ -99,3 +99,9 @@ Before release, validate the following in the native application in Quick, Stand
 | Open an older MotionForge project | Legacy rain/snow settings load; missing new controls use defaults. |
 
 GPU visual parity, full editor playback and exported-audio validation remain application checks.
+
+## Combined weather modes
+
+The Environment weather buttons now toggle independent layers. **Clear** resets all layers. Rain variants (Rain, Drizzle, Downpour, Storm), snow variants (Snow, Blizzard), and low-atmosphere variants (Fog, Mist) remain mutually exclusive within their respective families. **Rain + Snow** and **Hail + Snow** can render together; fog/mist and cloud cover can accompany precipitation. Up to five distinct labels can be serialized in `ENV_WEATHER_MODE` as a plus-separated string. The combined particle budget is divided among active precipitation families so a mixture does not multiply the old worst-case particle count. Weather selection remains keyframeable with Environment timelines.
+
+These are artistic layer combinations, not a thermodynamic weather simulation. Fog and Mist do not add rainfall geometry. Rendering and migration should be verified in native DX11/OpenGL scenes.
