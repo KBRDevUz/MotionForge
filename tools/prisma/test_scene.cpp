@@ -377,7 +377,7 @@ int main(int argc,char** argv)
             prop("fieldOfView","60",curves(A{curve(60,90)}))}}},"rig"),
         node("light",A{A{"PLight",A{prop("lightType","Point"),prop("range","3",curves(A{curve(3,7)}))}}},"rig"),
         node("plane",A{A{"Primitives.PrimitivePlane",A{prop("Segments","{\"x\":1,\"y\":1}")}}},"rig")};
-    const A materials{A{"matA","Tint",A{prop("texture","wide.png"),prop("color","{\"r\":0.25,\"g\":0.5,\"b\":1,\"a\":0.5}"),
+    const A materials{A{"matA","Tint",A{prop("texture","assets\\\\WIDE.PNG"),prop("color","{\"r\":0.25,\"g\":0.5,\"b\":1,\"a\":0.5}"),
         prop("alpha","0",curves(A{curve(0,1)}))}},A{"matB","Other",A{prop("color","{\"r\":1,\"g\":0,\"b\":0,\"a\":1}")}}};
     const auto source=document(A{A{1280,720,30,0,30},nodes,materials,A{mesh()}});
     const auto sourcePath=directory.filePath("test.proj");write(sourcePath,source);
