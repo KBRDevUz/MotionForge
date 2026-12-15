@@ -8,9 +8,10 @@ This document describes the repository as audited on **15 December 2026**:
 
 | Snapshot | Role in this document |
 | --- | --- |
-| Main commit [`a7a51232f4ccf96685bc4919ec0d2d3f5c622585`][main-commit], tree `5ac4430e24bc2b4292f1a0f12f64be80b9c5c841` | Baseline for architecture descriptions, including the updater merged through [PR #5][pr5] |
+| Architecture source checkpoint [`a7a51232f4ccf96685bc4919ec0d2d3f5c622585`][main-commit], tree `5ac4430e24bc2b4292f1a0f12f64be80b9c5c841` | Baseline for architecture descriptions, including the updater merged through [PR #5][pr5] |
 | Historical main [`9e620114e1ac92487c4ffa5e7b53b402e881affc`][historical-commit], tree `f75d7dbde00fab8c0a33481cbc37804f20a28291` | Earlier bootstrap checkpoint before the updater integration |
 | Build-only commit [`2bd5d5009a07b7166b4d45b7884db04ac8a93df9`][buildonly-commit] | Same source tree as the audited main commit; provides the corresponding Windows build evidence |
+| Verified Windows checkpoint [`894de2ffdbb1d0ee5aee5dfae611be447c2d9f3b`][guard-commit], tree `9f1111a06a9f64c18a2d0875085c1150682a425b` | Includes the subsequent compilation and string-runtime repairs; complete Windows build and package gates passed. Main `66d76270…` later merged the identical tree |
 | Build and test observations | Evidence for the particular commit, configuration and checks named below; not a guarantee of desktop, driver or file-format compatibility |
 
 The inspected main tree has no Rust source or Cargo manifest. Its current build graph is C++/GML with PowerShell, shell, Python and JavaScript support tooling. Historical implementation descriptions should be checked against the pinned snapshots above before reuse. Relative links in this document navigate the checkout; the source citations resolve to fixed GitHub commits.
@@ -169,7 +170,7 @@ Qt setup also requests bundled PNG/JPEG, zlib, HarfBuzz, PCRE and double-convers
 
 | Platform/configuration | Implemented build path | Verification level established by this audit |
 | --- | --- | --- |
-| Windows x64 | PowerShell setup, Visual Studio generator, `External/Win64`, static Qt, Direct3D/OpenGL source paths | Historical bootstrap and the audited updater tree both failed during native compilation; Qt build/cache and cache reuse succeeded. The separately approved repair remains subject to a new complete Windows build |
+| Windows x64 | PowerShell setup, Visual Studio generator, `External/Win64`, static Qt, Direct3D/OpenGL source paths | Full native Release compilation/linking/installation, clean version-process exit, embedded icon/metadata checks, portable ZIP verification and artifact upload passed at `894de2ff…`. Desktop/GPU rendering and live updater migration remain unverified |
 | Windows x86 | Explicit `x86` setup option, Win32 CMake platform and `External/Win32` | Build configuration and binaries present; no completed x86 application build/run established |
 | Linux | Shell setup, Clang CMake configuration, `External/Linux`, OpenGL source path | Focused Linux component tests and clean translation passed; no full editor or GPU validation established |
 | macOS x86_64 | Shell/Xcode path, deployment target 10.15, platform archives/frameworks | Source configuration inspected; full application build and rendering unverified |
@@ -181,11 +182,30 @@ Deployment targets and architecture branches express build intent. They are not 
 
 ## Verification and packaging boundaries
 
+### Successful Windows checkpoint
+
+At **07:57 Asia/Tashkent on 15 December 2026** (02:57 UTC), Windows [run 49449597114][windows-guard] at `894de2ffdbb1d0ee5aee5dfae611be447c2d9f3b` completed native Release compilation, linking, installation, executable/icon/package verification and artifact upload successfully. Its publication job was skipped because the commit requested a build only. This is a verified build artifact; a later authorized release build is a separate publication checkpoint. [Successful build job][windows-guard-job]
+
+| Checkpoint artifact property | Recorded value |
+| --- | --- |
+| Portable ZIP | `MotionForge-0.1.0-alpha.1-windows-x64.zip` |
+| Portable ZIP size | 30,931,377 bytes |
+| Portable ZIP SHA-256 | `f2733318d7a98586f666ebbe0b67a019d1f0154f0c6c3a0839794bbb5e755e76` |
+| GitHub Actions artifact | [`16838490141`][windows-guard-artifact], named `MotionForge-0.1.0-alpha.1-windows-x64-894de2f` |
+| Actions wrapper size | 30,933,246 bytes |
+| Actions wrapper SHA-256 | `73a7aecf3567bb8db6b16b84093b3feb81defaf4a8a821fa33099d501d9e0f39` |
+
+The Actions download wraps four outputs: the portable ZIP, update manifest, package-verification report and checksum list. Its wrapper digest is therefore different from the installable ZIP's digest. These values identify the successful checkpoint artifact; any subsequent release build must be verified against its own manifest and checksums. [Successful build job][windows-guard-job] [Package output contract][package]
+
+The completed package gate establishes the x64 PE format, version resources, all required embedded icon images, required runtime content, file/installation hashes and ZIP integrity. The bounded `--version` check printed `MotionForge 0.1.0-alpha.1` and exited normally. It did not initialize the main editor/GPU, render a scene, export a movie or perform a live update/migration. Those remain explicit runtime validation limits. [Package checks][package] [PE/ZIP verifier][package-verifier]
+
+### Component checks and earlier integration failures
+
 The historical main checkpoint passed focused systems CI ([run 49441031300][systems-run]) and Prisma/clean-translation CI ([run 49441031344][prisma-run]). The audited main source tree also passed systems/updater CI ([run 49442537309][updater-systems-run]) and Prisma/clean-translation CI ([run 49442537174][updater-prisma-run]) before it was merged. These exercise native data/geometry/animation/physics conversions, selected weather/camera contracts and a clean CppGen pass. They do not start the complete desktop editor or prove Direct3D/OpenGL image parity. [Systems workflow][systems-workflow] [Prisma workflow][prisma-workflow]
 
 At the **07:28 Asia/Tashkent checkpoint on 15 December 2026** (02:28 UTC), both observed Windows builds had failed during native Release compilation. Historical bootstrap [run 49440932768][windows-bootstrap] built commit `3f5018d5980500488be843c71bb4a54f33d2d976` with tree `f75d7d…`; it successfully built and cached static Qt. Build-only [run 49444402178][windows-buildonly] built `2bd5d5…`, whose `5ac4430…` tree is identical to audited main `a7a5123…`; it successfully reused that cache and then reported the same root compiler failures. Package verification and publication were skipped. No completed Windows executable/package or GPU result is established by these observations.
 
-The first compiler diagnostic in both runs was a native-to-generated signature mismatch: `Asset/Sound.cpp:570` calls `error("errorloadaudio")`, while the generated `CppProject::error` declaration requires a different argument list. A second group starts at `PrismaGeometry.hpp:252`, where the local name `slots` conflicts with Qt's keyword macro; the application force-includes `Common.hpp`, which includes `QApplication`. Qt 5.15.19's header defines that macro, and a read-only preprocessing check confirmed the corresponding expansion with the available Qt 5.15.15 headers. These failures demonstrate integration conditions that the smaller component test builds did not exercise. After those results, separately approved build repair [`c71cc081`][repair-commit] changed three files: route the audio and analogous world-import error calls through the native script dispatcher, and rename the colliding Prisma local identifier. Those follow-up edits are outside the pinned main snapshot. Focused syntax/type checks and the existing Prisma geometry tests passed locally. Windows [run 49447363722][windows-repair] is evaluating the complete build and package gates; its result is not yet established. [Historical job diagnostics][windows-bootstrap-job] [Audited-tree job diagnostics][windows-buildonly-job] [Audio call site][sound] [Geometry header][prisma-geometry] [Forced include][cmake] [Qt keyword definitions][qt-keywords]
+The first compiler diagnostic in both runs was a native-to-generated signature mismatch: `Asset/Sound.cpp:570` calls `error("errorloadaudio")`, while the generated `CppProject::error` declaration requires a different argument list. A second group starts at `PrismaGeometry.hpp:252`, where the local name `slots` conflicts with Qt's keyword macro; the application force-includes `Common.hpp`, which includes `QApplication`. Qt 5.15.19's header defines that macro, and a read-only preprocessing check confirmed the corresponding expansion with the available Qt 5.15.15 headers. These failures demonstrate integration conditions that the smaller component test builds did not exercise. After those results, separately approved build repair [`c71cc081`][repair-commit] changed three files: route the audio and analogous world-import error calls through the native script dispatcher, and rename the colliding Prisma local identifier. Those follow-up edits are outside the pinned main snapshot. Focused syntax/type checks and the existing Prisma geometry tests passed locally. Windows [run 49447363722][windows-repair] subsequently compiled, linked and installed the Release executable successfully. The package step then failed: `--version` printed the expected `MotionForge 0.1.0-alpha.1` text but exited with Windows status `0xC0000005` (access violation). Artifact upload and publication were skipped. At that intermediate checkpoint, the native build was successful but clean process exit and a verified portable package were still unresolved. A read-only reproduction identified a string-runtime null dereference during destruction before application initialization; a one-line guard passed a focused sanitizer check in a scratch copy. The user subsequently authorized necessary minimal build/startup/exit repairs. The one-line string-runtime guard was published as [`894de2ff`][guard-commit], based on main `9211595c…` after the documentation and three compilation repairs were merged. Windows [run 49449597114][windows-guard] then passed the complete build and strict package checks, resolving the recorded version-exit failure. No package gate was weakened. [Historical job diagnostics][windows-bootstrap-job] [Audited-tree job diagnostics][windows-buildonly-job] [Audio call site][sound] [Geometry header][prisma-geometry] [Forced include][cmake] [Qt keyword definitions][qt-keywords]
 
 The Windows workflow defines a verification sequence after a successful compile: executable version metadata, a 15-second `--version` exit check, x64 PE headers, actual embedded icon resources, required runtime files, per-file installation hashes, ZIP consistency and archive checksums. These checks establish specific package properties when they pass; they do not exercise the main window, a GPU frame, export correctness or an authenticated updater session. [Windows workflow][windows-workflow] [Package checks][package] [PE/ZIP verifier][package-verifier]
 
@@ -206,7 +226,7 @@ The updater adds a small native subsystem under `CppProject/Update` and two regi
 
 The installation contract uses a ZIP with one `MotionForge/` root, an external `update-manifest.json` describing the archive and an internal `installation-manifest.json` mapping shipped files to SHA-256 values. Installation prepares a separate directory, preserves the running installation, migrates the designated portable-data folders and records recovery information before committing the staged directory. The source implements bounded checks and file preservation rules; a live Windows update/migration remains a separate validation requirement. [Updater core][update-core] [Updater network][update-network] [Updater dialog][update-dialog] [Updater bridge][update-bridge] [Update contract][update-guide]
 
-The feature reuses Qt Network and libzip and adds Windows Credential Manager calls through the Windows system API. It does not introduce an independent update service, overwrite the running executable or establish an offline publisher-signature mechanism. Component/translation CI passed at the identical source tree in [systems run 49442537309][updater-systems-run] and [Prisma/translation run 49442537174][updater-prisma-run]. Those results do not establish Windows Credential Manager behavior, live private-repository authentication or a completed Windows application build.
+The feature reuses Qt Network and libzip and adds Windows Credential Manager calls through the Windows system API. It does not introduce an independent update service, overwrite the running executable or establish an offline publisher-signature mechanism. Component/translation CI passed at the identical source tree in [systems run 49442537309][updater-systems-run] and [Prisma/translation run 49442537174][updater-prisma-run]. Those component results do not establish Windows Credential Manager behavior or live private-repository authentication/migration. The separately completed Windows build/package checkpoint is recorded above and does not itself exercise those live updater paths.
 
 ## Change boundaries for maintainers
 
@@ -294,3 +314,9 @@ These follow directly from the translation, resource, packaging and platform mec
 
 [repair-commit]: https://github.com/KBRDevUz/MotionForge/commit/c71cc081aacd196745dcc35bbf30514b626e4a8f
 [windows-repair]: https://github.com/KBRDevUz/MotionForge/actions/runs/49447363722
+
+[guard-commit]: https://github.com/KBRDevUz/MotionForge/commit/894de2ffdbb1d0ee5aee5dfae611be447c2d9f3b
+[windows-guard]: https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114
+
+[windows-guard-job]: https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114/job/152219466096
+[windows-guard-artifact]: https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114/artifacts/16838490141
