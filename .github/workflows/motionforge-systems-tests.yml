@@ -2,6 +2,10 @@ name: MotionForge native systems and updater tests
 on:
   push:
     paths:
+      - 'CppProject/Rig/**'
+      - 'CppProject/SecondaryMotion/**'
+      - 'CppProject/ShaderSystem/**'
+      - 'tools/rig/**'
       - 'CppProject/Physics/**'
       - 'CppProject/Blockbench/**'
       - 'CppProject/Update/**'
@@ -34,6 +38,10 @@ on:
       - '.github/workflows/motionforge-systems-tests.yml'
   pull_request:
     paths:
+      - 'CppProject/Rig/**'
+      - 'CppProject/SecondaryMotion/**'
+      - 'CppProject/ShaderSystem/**'
+      - 'tools/rig/**'
       - 'CppProject/Physics/**'
       - 'CppProject/Blockbench/**'
       - 'CppProject/Update/**'
@@ -104,6 +112,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install focused native test dependencies
         run: sudo apt-get update && sudo apt-get install -y qtbase5-dev libzip-dev
+      - name: Validate experimental rig, weight, shader and secondary motion cores
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/motionforge-rig-foundations
+          /tmp/motionforge-rig-foundations
+      - name: Validate rig JSON bridge boundaries
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-rig-json
+          /tmp/motionforge-rig-json
       - name: Build and run fixed-step physics tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/motionforge-physics-test

@@ -26,6 +26,17 @@ The historical audit below remains pinned to its stated source checkpoint. The f
 
 The reported Prisma3D `Variant: Value() const on invalid type Integer` failure is still under investigation. Successful converter and focused loader probes do not establish that the complete interactive import is fixed.
 
+## Experimental foundations (not yet editor features)
+
+| Prototype | Source-verified implementation | Current limitation |
+| --- | --- | --- |
+| FK / IK | Parent-first skeleton FK, quaternion rotation reconstruction, positional FABRIK solver, optional two-segment pole and IK/FK blending | No in-editor IK handles, bone-rotation keyframe writer, constraints editor, imported-mob compatibility matrix or timeline serialization |
+| Skin weights | Generic 4-influence weights, brush falloff, CPU vertex skinning, add/erase and heuristic automatic weights | No in-editor Weight Painting brush, topology editor, color-overlay display or non-destructive skin asset workflow |
+| Hair, chain and cloth | Bounded fixed-step strands and rectangular cloth grid topology, structural and bending links, moving pinned points, wind, gravity, sphere/ground contacts and deterministic sample baking | No bound mesh deformation in the editor, self-collision, advanced cloth collision, bend/twist rods or animated-mob hair attachment in scene format |
+| Shader materials | Native JSON material preset and parameter validation | No new GPU program, real shader pack import, PBR editor or renderer material binding |
+
+These are callable from the generated native `motionforge_rig_evaluate(string)` bridge and covered by focused tests. They should **not** be presented as fully supported graphical features or compatibility with every Minecraft mob. The existing renderer's built-in shader stages and model workflows remain distinct. Technical detail: [docs/rig-shader-secondary-motion.md](docs/rig-shader-secondary-motion.md).
+
 ## How to read the status labels
 
 | Status | Meaning in this document |
