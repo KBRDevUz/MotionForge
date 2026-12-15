@@ -30,6 +30,25 @@ int main(){
   assert(near(Rig::norm(reached[2]-reached[1]),1));
   auto far=Rig::inversePositions(joints,{100,0,0});
   assert(near(far[2].x,2));
+  std::vector<Rig::Bone> limb{
+    {"hip",-1,{0,0,0},{}},
+    {"knee",0,{1,0,0},{}},
+    {"foot",1,{1,0,0},{}}
+  };
+  const auto baseline=Rig::forward(limb);
+  auto fk=Rig::inverseRig(limb,{0,1,2},{1,1,0},0);
+  const auto unchanged=Rig::forward(fk);
+  assert(near(Rig::norm(unchanged.positions.back()-baseline.positions.back()),0));
+  auto pose=Rig::inverseRig(limb,{0,1,2},{1,1,0},1);
+  auto solved=Rig::forward(pose);
+  assert(Rig::norm(solved.positions.back()-Rig::Vec3{1,1,0})<.005);
+  auto polePose=Rig::inverseRig(limb,{0,1,2},{1,1,0},1,{0,0,5},true);
+  auto bent=Rig::forward(polePose);
+  assert(bent.positions[1].z>0.1);
+  assert(Rig::norm(bent.positions.back()-Rig::Vec3{1,1,0})<.005);
+  auto blended=Rig::inverseRig(limb,{0,1,2},{1,1,0},.5);
+  assert(Rig::forward(blended).positions.back().y>0);
+  rejects([&]{Rig::inverseRig(limb,{0,2},{1,1,0});});
   rejects([&]{Rig::inversePositions({{0,0,0},{0,0,0}},{2,0,0});});
  }
  {
@@ -46,6 +65,22 @@ int main(){
   assert(near(result.x,8.5));
   rejects([&]{Rig::skin({1,0,0},{{2,1}},{id,shifted});});
   rejects([&]{Rig::paint(weights,0,-.5);});
+  std::vector<Rig::Bone> generic{
+    {"mob_root",-1,{0,0,0},{}},
+    {"front_left",0,{1,1,-1},{}},
+    {"front_right",0,{1,-1,-1},{}},
+    {"rear_left",0,{-1,1,-1},{}},
+    {"rear_right",0,{-1,-1,-1},{}},
+    {"wing",0,{0,0,2},{}}
+  };
+  auto autoWeight=Rig::automaticWeights({1,1,-1},generic);
+  assert(autoWeight.size()<=4&&autoWeight[0].bone==1);
+  double totalAuto=0;for(auto w:autoWeight)totalAuto+=w.weight;
+  assert(near(totalAuto,1));
+  Rig::erase(autoWeight,1,.5);
+  double totalErased=0;for(auto w:autoWeight)totalErased+=w.weight;
+  assert(near(totalErased,1));
+  rejects([&]{std::vector<Rig::Influence> sole{{0,1}};Rig::erase(sole,0,1);});
  }
  {
   SecondaryMotion::Scene hair;
