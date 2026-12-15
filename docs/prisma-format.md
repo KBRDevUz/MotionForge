@@ -15,7 +15,7 @@ The executable definitions are in `CppProject/Prisma/PrismaDocument.hpp`, `Prism
 
 The legacy project also has valid MessagePack records after its main root. Readers validate those records instead of treating the first root as the whole file or rejecting all trailing bytes. Geometry metadata can retain their JSON representation; the original file is preserved in the bundle.
 
-MessagePack strings often contain JSON, such as a vector string `{"x":0,"y":1,"z":0}` or a reference string `{"id":"example-id"}`. Those are still strings at the outer MessagePack layer. Booleans, integers, floats, nil, arrays, maps, binary values, and extension values are handled without executing source code. Diagnostic JSON tags nonfinite numbers, binary/extensions, and non-string map keys instead of silently discarding them.
+MessagePack strings often contain JSON, such as a vector string `{"x":0,"y":1,"z":0}` or a reference string `{"id":"example-id"}`. Those are still strings at the outer MessagePack layer. Booleans, integers, floats, nil, arrays, maps, binary values, and extension values are handled without executing source code. Diagnostic JSON tags nonfinite numbers, binary/extensions, and non-string map keys instead of silently discarding them. Preflight and geometry parsing share property-value decoding, including typed transform maps. Synthetic fixtures verify this additional representation without claiming that every source release emits it.
 
 ## Project, object, node, and material tables
 
@@ -29,6 +29,8 @@ MessagePack strings often contain JSON, such as a vector string `{"x":0,"y":1,"z
 Only the first five project-settings fields are used by conversion: `[width, height, fps, startFrame, endFrame, ...]`. The supplied legacy settings contain nine fields and the modern settings ten. Remaining values include color arrays and other project settings; their full structure is preserved. A negative start/end value acts as an unspecified range in the observed modern project. The final modern project field correlates with authoring/project metadata and must **not** be treated as animation duration. Clip key times, durations, placements, and a valid project frame range determine imported duration.
 
 Node records begin `[id, name, components, parentID, visible, ...]`. Legacy IDs are generally integers and modern IDs strings. The reader normalizes IDs to strings for lookup without generating a different identity. Each component begins `[componentType, properties, ...]`; properties begin `[propertyName, propertyValue, ...]`.
+
+MessagePack integer IDs retain their full integer text. Separately, resource references embedded in JSON are parsed by Qt's JSON reader: numeric IDs must be integral and have absolute value at most `9007199254740991` (the safe double-precision integer range). Larger IDs must be encoded as strings. Unsafe numeric references fail rather than silently rounding to an unrelated resource.
 
 `PTransform` supplies `localPosition`, `localEulerAnglesHint`, and `localScale`. `PMeshRenderer` supplies references such as `pMesh`, `materials`, and `skinBones`. A modern project's root node and the root of its corresponding `.pobject` can share an ID. They are one live scene node: project values take precedence, while missing component defaults and child geometry come from the object. Unrelated duplicate child/mesh IDs are rejected.
 
@@ -98,7 +100,7 @@ An animated property has `[name, staticValue, animation]`, where `animation` is 
 [frame, value, inTangent, outTangent]
 ```
 
-The public animation API normalizes time to seconds: `time = frame / sourceFPS`. A tangent becomes `sourceTangent * sourceFPS`, because its original unit is value per source frame. These tracks occur both on node components and material properties. A material track must remain bound to its material ID, not a node with a similar numeric name.
+The public animation API normalizes time to seconds: `time = frame / sourceFPS`. A tangent becomes `sourceTangent * sourceFPS`, because its original unit is value per source frame. These tracks occur both on node components and material properties. Material and node animation bindings occupy separate namespaces, so equal source IDs cannot redirect a material curve onto a node or a node curve onto a material.
 
 ### Modern clips
 
@@ -120,9 +122,12 @@ Typical paths are `transform.localPosition`, `transform.localEulerAnglesHint`, `
 - Keys are stably sorted. For exactly duplicate times, the last source key wins and a diagnostic is generated.
 - A single key is constant. This handles the observed `-9999` default-key time without creating thousands of seconds of animation. Other negative-time keys can supply a value before frame zero; imported duration is determined from nonnegative keys/ranges.
 - Recognized Unity wrap values are default/once/clamp, loop `2`, ping-pong `4`, and clamp-forever `8`. Unknown retained wrap values use clamp evaluation with a warning.
-- Float32 boundary tolerance is at most `0.00001` seconds and is reduced for very short segments. It prevents a step at an intended integer frame from being delayed by binary float representation.
+- Each serialized float32 timestamp retains half of its adjacent representable spacing, normalized to seconds. The evaluator combines that source-precision bound with its small numerical fallback and caps the window at half of the adjacent key interval. This handles longer timelines and adjacent-frame steps without merging neighboring key windows.
+- Endpoint tolerance is applied before loop or ping-pong wrapping using source precision and double arithmetic error only. It does not reuse the interior heuristic for intentionally off-grid bounds. An intended first/last frame stays at that endpoint; samples genuinely outside its precision window retain the source wrap behavior.
 
 The native scene contains sampled values at destination frames, with linear interpolation between them. The original curves remain in the source bundle for later reprocessing.
+
+Duration bounds retain the same source precision: clip and placement tolerances use seconds, while project end-frame tolerance uses source-frame units. Every endpoint contributes independently to the destination range. This avoids a spurious frame from a rounded float32 endpoint without allowing that tolerance to erase a distinct, more precise float64 endpoint. The output frame limit is checked after resolving those bounds; the original duration remains in metadata.
 
 ## Placed clip groups and audio
 
@@ -160,6 +165,8 @@ One tag is `PAudioClipTag`, with properties `audioClip` (relative asset path) an
 | `Primitives.PrimitivePlane` | `Segments` JSON vec2; no source vertex table in observed project | Unit XZ plane reconstruction is an explicit dimensional inference |
 | `PSky` | `TimeOfDay`, `Intensity`, `Shadow`, `Skybox`, `SkyboxExposure`, `IsTimedSkybox`, `Angle` | Preserved metadata; environment parity not implemented |
 
+Native perspective FOV is limited to 1–170°. The native `LIGHT_SPOT_RADIUS` value is a full projection FOV with a 1–150° editor range. Treating source `Angle` as that full cone is an inference, since the supplied light is directional; conversion emits `spot_angle_interpretation` until a representative spotlight is verified. The observed `Shadow` value is numeric rather than boolean, so it is preserved and diagnosed instead of being mapped to an invented native control. Point lights do not consume angle curves, and the directional fallback does not consume range or angle curves.
+
 Unknown component fields and additional records are retained through the reader and original files. A known component name does not mean all its properties have a native equivalent.
 
 ## Limits and malformed data
@@ -181,7 +188,7 @@ Positions and bind values must be finite and within the supported coordinate ran
 
 ## Evidence and tests
 
-The two supplied archives contain 390 mesh records in total. The legacy project provides 115 animated properties, 343 scalar curves, and 2,264 keys. The six modern clips provide 83 animated properties, 243 scalar curves, and 3,044 keys. These are source-record totals, not counts of independently instantiated objects or final native keys. Shared roots must be merged, and destination sampling changes key counts.
+The two supplied archives contain 390 mesh records in total. The legacy project provides 115 animation property records, 343 scalar curves, and 2,264 keys. Twenty property records are wholly keyless, leaving 95 properties with keys. The six modern clips provide 83 nonempty animation properties, 243 scalar curves, and 3,044 keys. Source, mapped, unmapped and empty property counts are reported separately. These are source-record totals, not counts of independently instantiated objects or final native keys. Shared roots must be merged, and destination sampling changes key counts.
 
 Focused tests live under `tools/prisma/`: document/geometry validation, animation parser/evaluator behavior, skin transforms, archive protection, and native output serialization. User source files are used only in the private verification workspace. Structural tests and successful preparation do not establish rendered or audible parity.
 

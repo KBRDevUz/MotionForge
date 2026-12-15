@@ -32,6 +32,15 @@ namespace
             std::memcpy(&bits,&value,sizeof(bits));
             for(int shift=56;shift>=0;shift-=8) byte(static_cast<unsigned>(bits>>shift));
         }
+        void number32(double value)
+        {
+            byte(0xca);
+            const float scalar=static_cast<float>(value);
+            std::uint32_t bits;
+            std::memcpy(&bits,&scalar,sizeof(bits));
+            for(int shift=24;shift>=0;shift-=8) byte(bits>>shift);
+        }
+        void time(double value,bool float32) {if(float32) number32(value);else number(value);}
         void text(const std::string& value)
         {
             assert(value.size()<256);
@@ -48,7 +57,7 @@ namespace
         void nil() {byte(0xc0);}
         void boolean(bool value) {byte(value?0xc3:0xc2);}
     };
-    void curves(Pack& pack,const std::vector<AnimationCurve>& value,bool modern)
+    void curves(Pack& pack,const std::vector<AnimationCurve>& value,bool modern,bool floatTimes=false)
     {
         pack.array(modern?2:1);pack.array(value.size());
         for(const auto& curve:value)
@@ -57,31 +66,32 @@ namespace
             for(const auto& key:curve.keys)
             {
                 pack.array(modern?7:4);
-                pack.number(key.time);pack.number(key.value);pack.number(key.inTangent);pack.number(key.outTangent);
+                pack.time(key.time,floatTimes);
+                pack.number(key.value);pack.number(key.inTangent);pack.number(key.outTangent);
                 if(modern) {pack.integer(static_cast<int>(key.weightedMode));pack.number(key.inWeight);pack.number(key.outWeight);}
             }
             pack.integer(curve.preWrap);pack.integer(curve.postWrap);
         }
         if(modern) pack.nil();
     }
-    Bytes clip(const AnimationCurve& curve,const std::string& path="joint/transform.localPosition")
+    Bytes clip(const AnimationCurve& curve,const std::string& path="joint/transform.localPosition",bool floatTimes=false,double duration=1)
     {
         Pack pack;
         pack.array(9);pack.text("clip-id");pack.text("Test clip");pack.map(1);pack.text(path);
-        curves(pack,{curve},true);
-        pack.number(1);pack.text("");pack.boolean(false);pack.array(0);pack.number(999999);pack.nil();
+        curves(pack,{curve},true,floatTimes);
+        pack.time(duration,floatTimes);pack.text("");pack.boolean(false);pack.array(0);pack.number(999999);pack.nil();
         return pack.data;
     }
-    Bytes project(bool modern,const AnimationCurve& curve,double modifier=0)
+    Bytes project(bool modern,const AnimationCurve& curve,double modifier=0,bool floatTimes=false,double endFrame=30,double duration=1)
     {
         Pack pack(modern);
         pack.array(modern?5:4);
-        pack.array(5);pack.integer(1280);pack.integer(720);pack.number(30);pack.number(0);pack.number(30);
+        pack.array(5);pack.integer(1280);pack.integer(720);pack.number(30);pack.number(0);pack.time(endFrame,floatTimes);
         if(modern)
         {
             pack.array(0);pack.array(0);
             pack.array(1);pack.array(3);pack.text("owner");pack.array(1);pack.array(15);
-            pack.text("clip-id");pack.text("Test clip");pack.number(0);pack.number(0);pack.number(1);pack.number(0);
+            pack.text("clip-id");pack.text("Test clip");pack.number(0);pack.number(0);pack.time(duration,floatTimes);pack.number(0);
             pack.array(1);pack.array(2);pack.text("PAudioClipTag");pack.array(2);
             pack.array(3);pack.text("audioClip");pack.text("./res/music.mp3");pack.text("AudioClip");
             pack.array(3);pack.text("audioVolume");pack.text("0.75");pack.text("Single");
@@ -94,10 +104,10 @@ namespace
         {
             pack.array(1);pack.array(6);pack.integer(7);pack.text("Joint");pack.array(1);
             pack.array(2);pack.text("PTransform");pack.array(1);pack.array(3);
-            pack.text("localPosition");pack.text("{\"x\":0,\"y\":0,\"z\":0}");curves(pack,{curve},false);
+            pack.text("localPosition");pack.text("{\"x\":0,\"y\":0,\"z\":0}");curves(pack,{curve},false,floatTimes);
             pack.integer(-1);pack.boolean(true);pack.boolean(false);
             pack.array(1);pack.array(3);pack.integer(3);pack.text("Material");pack.array(1);pack.array(3);
-            pack.text("alpha");pack.text("1");curves(pack,{curve},false);
+            pack.text("alpha");pack.text("1");curves(pack,{curve},false,floatTimes);
             pack.array(0);
         }
         return pack.data;
@@ -161,11 +171,46 @@ int main(int argc,char** argv)
     assert(close(evaluateCurve(wrapped,-0.25),0.75) && close(evaluateCurve(wrapped,1.25),0.25));
     wrapped.preWrap=wrapped.postWrap=4;
     assert(close(evaluateCurve(wrapped,-0.25),0.25) && close(evaluateCurve(wrapped,1.25),0.75));
+    // Source float32 endpoints must be recognized before a loop can wrap them
+    const AnimationCurve loopSource{{{0.1,2,0,0},{1.3,7,0,0}},2,2};
+    auto parsedLoop=readAnimationClip(clip(loopSource,"joint/transform.localPosition",true));
+    const auto& loop=parsedLoop.channels[0].curves[0];
+    assert(close(evaluateCurve(loop,3./30),2));
+    assert(close(evaluateCurve(loop,39./30),7));
+    assert(evaluateCurve(loop,0.1-1./30)>6.9);
+    assert(evaluateCurve(loop,1.3+1./30)<2.1);
+
+    // Deliberately off-grid endpoints must still wrap outside their source rounding intervals
+    const AnimationCurve offGridSource{{{0.100001,2,0,0},{1.299999,7,0,0}},2,2};
+    for(bool floatTimes:{false,true})
+    {
+        const auto offGridClip=readAnimationClip(clip(offGridSource,"joint/transform.localPosition",floatTimes));
+        const auto& offGrid=offGridClip.channels[0].curves[0];
+        assert(close(evaluateCurve(offGrid,0.1),7));
+        assert(close(evaluateCurve(offGrid,1.3),2));
+    }
+
+    // Float32 precision decreases with absolute time, even when keys are one frame apart
+    const double infinity=std::numeric_limits<double>::infinity();
+    const AnimationCurve lateStep{{{511.2,0,0,0},{512.2,1,infinity,0},{513.2,1,0,0}},8,8};
+    auto parsedLate=readAnimationClip(clip(lateStep,"joint/transform.localPosition",true));
+    const auto& late=parsedLate.channels[0].curves[0];
+    assert(close(evaluateCurve(late,15366./30),1));
+    assert(close(evaluateCurve(late,15365./30),0));
+    const AnimationCurve adjacentStep{{{128+1./60,0,0,0},{128+2./60,1,infinity,0},{128+3./60,1,0,0}},8,8};
+    auto parsedAdjacent=readAnimationClip(clip(adjacentStep,"joint/transform.localPosition",true));
+    const auto& adjacent=parsedAdjacent.channels[0].curves[0];
+    assert(close(evaluateCurve(adjacent,7682./60),1));
+    assert(close(evaluateCurve(adjacent,(7682.-0.5)/60),0));
+    assert(late.keys[1].timeTolerance>0 && adjacent.keys[1].timeTolerance>0);
     assert(close(evaluateCurve(AnimationCurve{},0,7),7));
     assert(rejected([&]{evaluateCurve(smooth,std::numeric_limits<double>::quiet_NaN());}));
 
     auto parsed=readAnimationClip(clip(smooth));
     assert(parsed.id=="clip-id" && parsed.channels.size()==1 && parsed.keyCount==2);
+    assert(parsed.durationTolerance==0 && parsed.channels[0].curves[0].keys[1].timeTolerance==0);
+    const auto floatDuration=readAnimationClip(clip(smooth,"joint/transform.localPosition",true,512.2));
+    assert(floatDuration.duration>512.2 && floatDuration.duration-floatDuration.durationTolerance<512.2);
     const auto& channel=parsed.channels[0];
     assert(channel.target=="joint" && channel.component=="transform" && channel.property=="localPosition");
     assert(close(evaluateChannel(channel,0.25)[0],0.15625));
@@ -192,6 +237,12 @@ int main(int argc,char** argv)
     assert(close(evaluateChannel(normalized,0.5)[0],15));
     assert(legacy.legacyClip.channels[1].materialTarget && legacy.legacyClip.channels[1].target=="3");
     assert(primary(legacy,{}).size()==1);
+    AnimationCurve lateFrames{{{0,0,0,0},{15366.3,1,0,0}},8,8};
+    const auto floatLegacy=readProjectAnimation(project(false,lateFrames,0,true));
+    const auto& finalKey=floatLegacy.legacyClip.channels[0].curves[0].keys.back();
+    assert(close(floatLegacy.legacyClip.duration,finalKey.time));
+    assert(close(floatLegacy.legacyClip.durationTolerance,finalKey.timeTolerance));
+    assert(finalKey.timeTolerance>0 && finalKey.timeTolerance<0.0001);
 
     auto modern=readProjectAnimation(project(true,smooth));
     assert(modern.modern && modern.placements.size()==1 && modern.warnings.empty());
@@ -199,6 +250,10 @@ int main(int argc,char** argv)
     assert(placement.owner=="owner" && placement.clip=="clip-id" && placement.duration==1);
     assert(placement.tags.at("PAudioClipTag").at("audioClip")=="./res/music.mp3");
     assert(!placement.rawJson.empty() && placement.commonTiming);
+    const auto floatProject=readProjectAnimation(project(true,smooth,0,true,512.2,512.2));
+    assert(floatProject.endFrame>512.2 && floatProject.endFrame-floatProject.endFrameTolerance<512.2);
+    const auto& floatPlacement=floatProject.placements[0];
+    assert(floatPlacement.duration>512.2 && floatPlacement.duration-floatPlacement.durationTolerance<512.2);
     auto modified=readProjectAnimation(project(true,smooth,0.1333333));
     assert(!modified.placements[0].commonTiming && !modified.warnings.empty());
     assert(modified.placements[0].start==0 && modified.placements[0].sourceStart==0);

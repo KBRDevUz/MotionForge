@@ -18,6 +18,8 @@ namespace MotionForge::Prisma
         double time=0,value=0,inTangent=0,outTangent=0;
         unsigned weightedMode=0;
         double inWeight=0,outWeight=0;
+        // Half a source float32 timestamp step, normalized to seconds
+        double timeTolerance=0;
     };
     struct AnimationCurve
     {
@@ -35,7 +37,7 @@ namespace MotionForge::Prisma
     struct AnimationClip
     {
         std::string id,name,tag;
-        double duration=0;
+        double duration=0,durationTolerance=0;
         std::vector<AnimationChannel> channels;
         std::size_t keyCount=0,duplicateKeys=0,weightedKeys=0;
         std::vector<std::string> warnings;
@@ -46,14 +48,14 @@ namespace MotionForge::Prisma
         std::map<std::string,Properties> tags;
         // The supplied projects use shared global clip time with zero starts
         // Unproven placement modifiers are retained below, never applied as guessed offsets
-        double start=0,sourceStart=0,duration=0;
+        double start=0,sourceStart=0,duration=0,durationTolerance=0;
         std::array<double,8> rawTiming{}; // Original fields 2,3,4,5,8,10,13,14
         bool commonTiming=true;
     };
     struct AnimationProject
     {
         bool modern=false;
-        double fps=30,startFrame=0,endFrame=-1;
+        double fps=30,startFrame=0,endFrame=-1,endFrameTolerance=0;
         AnimationClip legacyClip;
         std::vector<ClipPlacement> placements;
         std::vector<std::string> warnings;
@@ -84,6 +86,15 @@ namespace MotionForge::Prisma
         const double value=r.numeric(token);
         geometryRequire(std::abs(value)<=limit,"Animation value exceeds supported range");
         return value;
+    }
+    inline double animationFloatTolerance(const Token& token,double value)
+    {
+        // Source units; integer and float64 records keep their original precision
+        if(token.type!=Token::Float || token.end-token.start!=5) return 0;
+        const float scalar=static_cast<float>(value);
+        const double previous=std::nextafter(scalar,-std::numeric_limits<float>::infinity());
+        const double next=std::nextafter(scalar,std::numeric_limits<float>::infinity());
+        return std::max(value-previous,next-value)*0.5;
     }
     inline double animationTangent(Reader& r,const Token& token,double timeScale)
     {
@@ -117,7 +128,10 @@ namespace MotionForge::Prisma
                 const auto data=r.fields(key,16);
                 geometryRequire(data.size()==4 || data.size()==7,"Unsupported native keyframe layout");
                 AnimationKey value;
-                value.time=animationNumber(r,data[0],10000000.)*timeScale;
+                const double sourceTime=animationNumber(r,data[0],10000000.);
+                value.time=sourceTime*timeScale;
+                geometryRequire(std::isfinite(value.time),"Invalid normalized animation time");
+                value.timeTolerance=animationFloatTolerance(data[0],sourceTime)*timeScale;
                 value.value=animationNumber(r,data[1]);
                 value.inTangent=animationTangent(r,data[2],timeScale);
                 value.outTangent=animationTangent(r,data[3],timeScale);
@@ -161,6 +175,7 @@ namespace MotionForge::Prisma
         clip.id=reader.value(root[0]);clip.name=reader.value(root[1]);clip.tag=reader.value(root[4]);
         geometryRequire(!clip.id.empty(),"Missing animation clip ID");
         clip.duration=animationNumber(reader,root[3],10000000.);
+        clip.durationTolerance=animationFloatTolerance(root[3],clip.duration);
         geometryRequire(clip.duration>=0,"Invalid animation duration");
         for(const auto& entry:reader.pairs(root[2],20000))
         {
@@ -206,7 +221,13 @@ namespace MotionForge::Prisma
             channel.rawPath=target+"/"+channel.component+"."+channel.property;
             channel.curves=readAnimationCurves(reader,propertyFields[2],1./fps,clip);
             for(const auto& curve:channel.curves)
-                if(!curve.keys.empty()) clip.duration=std::max(clip.duration,curve.keys.back().time);
+                for(const auto& key:curve.keys)
+                {
+                    // Preserve the strictest lower bound when legacy duration is synthesized from keys
+                    const double minimum=std::max(clip.duration-clip.durationTolerance,key.time-key.timeTolerance);
+                    clip.duration=std::max(clip.duration,key.time);
+                    clip.durationTolerance=std::max(0.,clip.duration-minimum);
+                }
             clip.channels.push_back(std::move(channel));
         }
     }
@@ -229,12 +250,15 @@ namespace MotionForge::Prisma
         {
             out.startFrame=std::max(0.,animationNumber(reader,settings[3],10000000.));
             out.endFrame=animationNumber(reader,settings[4],10000000.);
+            out.endFrameTolerance=animationFloatTolerance(settings[4],out.endFrame);
         }
         if(legacy)
         {
             auto& clip=out.legacyClip;
             clip.id="legacy-project";clip.name="Prisma3D project animation";
             clip.duration=std::max(0.,out.endFrame/out.fps);
+            if(out.endFrame>=0) clip.durationTolerance=out.endFrameTolerance/out.fps;
+            geometryRequire(std::isfinite(clip.duration) && std::isfinite(clip.durationTolerance),"Invalid normalized animation duration");
             for(const auto& node:reader.fields(root[1],100000))
             {
                 const auto fields=reader.fields(node,32);
@@ -275,6 +299,7 @@ namespace MotionForge::Prisma
                     const std::array<unsigned,8> indices={2,3,4,5,8,10,13,14};
                     for(std::size_t i=0;i<indices.size();++i) placement.rawTiming[i]=animationNumber(reader,data[indices[i]],10000000.);
                     placement.duration=placement.rawTiming[2];
+                    placement.durationTolerance=animationFloatTolerance(data[4],placement.duration);
                     geometryRequire(placement.duration>=0,"Invalid clip placement duration");
                     // Offset, speed, looping and blending meanings are not established by the samples
                     placement.commonTiming=placement.rawTiming[0]==0 && placement.rawTiming[1]==0 &&
@@ -303,6 +328,13 @@ namespace MotionForge::Prisma
         const double u=1-t;
         return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;
     }
+    inline double animationTimeTolerance(const AnimationKey& key,double duration)
+    {
+        // Retain the small existing boundary tolerance, but account for source precision
+        // Long float32 timelines can lose more than 0.00001 seconds in a single timestamp
+        // Neighboring key windows must not overlap
+        return std::min(duration*0.5,std::max(std::min(0.00001,duration*0.0001),key.timeTolerance));
+    }
     inline double evaluateCurve(const AnimationCurve& curve,double time,double fallback=0)
     {
         geometryRequire(std::isfinite(time),"Invalid animation evaluation time");
@@ -312,6 +344,13 @@ namespace MotionForge::Prisma
         const double first=keys.front().time,last=keys.back().time,span=last-first;
         if(time<first || time>last)
         {
+            // Recognize the intended endpoint frame before wrap mode can move it to the other end
+            const auto& endpoint=time<first?keys.front():keys.back();
+            const double duration=time<first?keys[1].time-first:last-keys[keys.size()-2].time;
+            // Outside the curve, use only source precision and arithmetic roundoff, not the interior heuristic
+            const double roundoff=4*std::numeric_limits<double>::epsilon()*std::max(std::abs(time),std::abs(endpoint.time));
+            const double tolerance=std::min(duration*0.5,endpoint.timeTolerance+roundoff);
+            if(std::abs(time-endpoint.time)<=tolerance) return endpoint.value;
             const int wrap=time<first?curve.preWrap:curve.postWrap;
             if(span>0 && (wrap==2 || wrap==4))
             {
@@ -330,9 +369,8 @@ namespace MotionForge::Prisma
         const double duration=right.time-left.time;
         geometryRequire(duration>0,"Unordered animation keys");
         // A float32 source time can be just beyond its exact frame boundary
-        const double tolerance=std::min(0.00001,duration*0.0001);
-        if(right.time-time<=tolerance) return right.value;
-        if(time-left.time<=tolerance) return left.value;
+        if(right.time-time<=animationTimeTolerance(right,duration)) return right.value;
+        if(time-left.time<=animationTimeTolerance(left,duration)) return left.value;
         if(std::isinf(left.outTangent) || std::isinf(right.inTangent)) return left.value;
         const double t=(time-left.time)/duration;
         double result;

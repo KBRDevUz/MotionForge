@@ -203,7 +203,7 @@ g++ -std=c++17 -fPIC -Wall -Wextra -Werror \
 build/prisma-tests/archive
 ```
 
-The suites exercise decoder bounds, malformed input, polygon triangulation, curve interpolation, FPS conversion, basis/TRS conversion, material alpha/UVs, per-corner normals and skinning, scene serialization, archive safety, and rollback. They use synthetic fixtures; users' private scenes are not part of the repository.
+The suites exercise decoder bounds, malformed input, polygon triangulation, curve interpolation, FPS conversion, basis/TRS conversion, material alpha/UVs, per-corner normals and skinning, scene serialization, archive safety, and rollback. Regression cases include typed transform maps through preflight and scene conversion, float32 loop endpoints and late/adjacent-frame steps, precise subframe endpoint preservation, separate node/material animation bindings, camera/light limits, honest unmapped-channel counts, and resource-reference integrity. They use synthetic fixtures; users' private scenes are not part of the repository.
 
 The same converter has a command-line entry point:
 

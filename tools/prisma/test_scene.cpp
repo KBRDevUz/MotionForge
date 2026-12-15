@@ -8,6 +8,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QTemporaryDir>
 #include <array>
 #include <cassert>
@@ -122,6 +123,49 @@ namespace
             if(item.toObject().value("type").toString()==type) return item.toObject();
         assert(false);return {};
     }
+    O findChild(const O& scene,const QString& source,const QString& type)
+    {
+        const auto parent=findTimeline(scene,source).value("id");
+        for(const auto& item:scene.value("timelines").toArray())
+        {
+            const auto timeline=item.toObject();
+            if(timeline.value("parent")==parent && timeline.value("type")==type) return timeline;
+        }
+        assert(false);return {};
+    }
+    O findMaterial(const O& scene,const QString& source,int slot)
+    {
+        const auto parent=findTimeline(scene,source).value("id");
+        for(const auto& item:scene.value("timelines").toArray())
+        {
+            const auto timeline=item.toObject();
+            if(timeline.value("parent")==parent && timeline.value("model_part_name").toString().endsWith("_material_"+QString::number(slot))) return timeline;
+        }
+        assert(false);return {};
+    }
+    void checkReferences(const O& scene)
+    {
+        QSet<QString> all,resources,templates,timelines;
+        const auto collect=[&](const char* name,QSet<QString>& ids){
+            for(const auto& item:scene.value(name).toArray())
+            {
+                const auto id=item.toObject().value("id").toString();
+                assert(!id.isEmpty() && !all.contains(id));
+                all.insert(id);ids.insert(id);
+            }
+        };
+        collect("resources",resources);collect("templates",templates);collect("timelines",timelines);
+        for(const auto& item:scene.value("templates").toArray())
+            assert(resources.contains(item.toObject().value("model").toString()));
+        for(const auto& item:scene.value("timelines").toArray())
+        {
+            const auto timeline=item.toObject();
+            if(timeline.contains("parent")) assert(timelines.contains(timeline.value("parent").toString()));
+            if(timeline.value("has_temp").toBool()) assert(templates.contains(timeline.value("temp").toString()));
+            if(timeline.contains("part_of")) assert(timelines.contains(timeline.value("part_of").toString()));
+            for(const auto& part:timeline.value("parts").toArray()) assert(timelines.contains(part.toString()));
+        }
+    }
     O findPart(const A& parts,const QString& name)
     {
         for(const auto& item:parts)
@@ -138,6 +182,13 @@ namespace
         for(const auto& item:report.value("warnings").toArray())
             if(item.toObject().value("code").toString()==code) return true;
         return false;
+    }
+    void checkAnimationCounts(const O& report)
+    {
+        for(const auto* key:{"sourceAnimationChannels","mappedAnimationChannels","unmappedAnimationChannels","emptyAnimationChannels"})
+            assert(report.value(key).isDouble() && report.value(key).toDouble()>=0);
+        assert(report.value("sourceAnimationChannels").toDouble()==report.value("mappedAnimationChannels").toDouble()+
+            report.value("unmappedAnimationChannels").toDouble()+report.value("emptyAnimationChannels").toDouble());
     }
     O frame(const O& timeline,const char* key) {return timeline.value("keyframes").toObject().value(key).toObject();}
     TransformMatrix multiply(const TransformMatrix& a,const TransformMatrix& b)
@@ -171,6 +222,131 @@ namespace
             for(unsigned i=0;i<16;++i) assert(close(changed[i],native[i]));
         }
     }
+    void testCameraLights(const QDir& directory)
+    {
+        const A emptyCurve{A{},8,8};
+        const A nodes{
+            node("root",A{A{"PCamera",A{prop("fieldOfView","160",curves(A{curve(160,180)}))}}}),
+            node("point",A{A{"PLight",A{prop("lightType","Point"),
+                prop("Range","3",curves(A{curve(3,7)})),prop("Angle","30",curves(A{curve(30,60)})),
+                prop("color","{\"r\":1,\"g\":1,\"b\":1}",curves(A{emptyCurve,emptyCurve,emptyCurve}))}}}),
+            node("sun",A{A{"PLight",A{prop("lightType","Directional"),prop("intensity","1",curves(A{curve(1,2)})),
+                prop("Range","10",curves(A{curve(10,20)})),prop("Angle","30",curves(A{curve(30,60)})),prop("Shadow","0.5")}}}),
+            node("spot",A{A{"PLight",A{prop("lightType","Spot"),prop("Angle","30",curves(A{curve(30,180)})),
+                prop("range","4",curves(A{curve(4,9)})),prop("Range","3",curves(A{curve(3,7)}))}}}),
+            node("unknown",A{A{"PLight",A{prop("lightType","Area")}}})};
+        const A materials{A{"unused","Unused",A{prop("alpha","0",curves(A{curve(0,1)}))}}};
+        const auto path=directory.filePath("camera-light.proj"),output=directory.filePath("camera-light-output");
+        const auto source=document(A{A{1280,720,30,0,30},nodes,materials,A{}});write(path,source);
+        const auto scene=json(prepareScene(path,output,30));
+        const auto report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+        checkReferences(scene);checkAnimationCounts(report);
+        assert(report.value("mappedAnimationChannels").toInt()==6);
+        assert(report.value("unmappedAnimationChannels").toInt()==4);
+        assert(report.value("emptyAnimationChannels").toInt()==1 && report.value("sourceAnimationChannels").toInt()==11);
+        for(const auto& diagnostic:report.value("warnings").toArray())
+            assert(diagnostic.toObject().value("code").toString()!="unmapped_animation" ||
+                diagnostic.toObject().value("detail").toString()!="point/light.color");
+        assert(report.value("cameras").toInt()==1 && report.value("lights").toInt()==4);
+        const auto camera=findChild(scene,"root","camera"),point=findChild(scene,"point","point_light");
+        const auto sun=findChild(scene,"sun","point_light"),spot=findChild(scene,"spot","spot_light");
+        assert(close(frame(camera,"0").value("CAM_FOV").toDouble(),160));
+        assert(close(frame(camera,"30").value("CAM_FOV").toDouble(),170));
+        assert(close(frame(point,"30").value("LIGHT_RANGE").toDouble(),112));
+        assert(!frame(point,"30").contains("LIGHT_SPOT_RADIUS"));
+        assert(close(frame(sun,"30").value("LIGHT_STRENGTH").toDouble(),2));
+        assert(close(frame(sun,"30").value("LIGHT_RANGE").toDouble(),160000));
+        assert(!frame(sun,"30").contains("LIGHT_SPOT_RADIUS"));
+        assert(close(frame(spot,"0").value("LIGHT_SPOT_RADIUS").toDouble(),30));
+        assert(close(frame(spot,"15").value("LIGHT_SPOT_RADIUS").toDouble(),105));
+        assert(close(frame(spot,"30").value("LIGHT_SPOT_RADIUS").toDouble(),150));
+        assert(close(frame(spot,"30").value("LIGHT_RANGE").toDouble(),112)); // Last source Range/range channel wins
+        assert(warning(report,"overlapping_animation") && warning(report,"clamped_native_value"));
+        assert(warning(report,"directional_light_approximation") && warning(report,"spot_angle_interpretation"));
+        assert(warning(report,"unsupported_light_type") && warning(report,"light_shadow_control_preserved"));
+        assert(warning(report,"unmapped_animation_target"));
+        assert(read(path)==source);
+    }
+    void testAnimationNamespaces(const QDir& directory)
+    {
+        // Node IDs and material IDs overlap in real legacy files; one must not animate the other
+        const A rgb{curve(1,0),curve(0,1),curve(0,0)};
+        const A nodes{
+            node("shared",A{A{"PLight",A{prop("lightType","Point"),prop("color","{\"r\":1,\"g\":0,\"b\":0}",curves(rgb))}}}),
+            node("materialOnly",A{A{"PTransform",A{prop("localPosition",vec(2,3,4))}}}),
+            node("surface",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),
+                prop("materials","{\"ids\":[\"shared\",\"materialOnly\"]}"),prop("isSkinned","False")}}})};
+        const A materials{
+            A{"shared","Static blue",A{prop("color","{\"r\":0,\"g\":0,\"b\":1,\"a\":1}")}},
+            A{"materialOnly","Fading white",A{prop("alpha","0",curves(A{curve(0,1)}))}}};
+        const auto path=directory.filePath("namespaces.proj"),output=directory.filePath("namespaces-output");
+        write(path,document(A{A{1280,720,30,0,30},nodes,materials,A{mesh()}}));
+        const auto scene=json(prepareScene(path,output,30)),report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+        checkReferences(scene);checkAnimationCounts(report);
+        const auto blue=findMaterial(scene,"surface",0),alpha=findMaterial(scene,"surface",1);
+        assert(blue.value("default_values").toObject().value("RGB_MUL").toString()=="#0000ff");
+        assert(blue.value("keyframes").toObject().isEmpty());
+        assert(frame(findChild(scene,"shared","point_light"),"30").value("LIGHT_COLOR").toString()=="#00ff00");
+        assert(close(frame(alpha,"0").value("ALPHA").toDouble(),0));
+        assert(close(frame(alpha,"30").value("ALPHA").toDouble(),1));
+        assert(findTimeline(scene,"materialOnly").value("keyframes").toObject().isEmpty());
+        assert(report.value("mappedAnimationChannels").toInt()==2 && report.value("unmappedAnimationChannels").toInt()==0);
+    }
+    void testReferenceIds(const QDir& directory)
+    {
+        const auto makeSource=[](const QString& reference,const QString& meshId){
+            return document(A{A{1280,720,30,0,0},
+                A{node("camera_0",A{A{"PMeshRenderer",A{prop("pMesh",reference),prop("isSkinned","False")}},A{"PCamera",A{}}}),
+                  node("node_0_camera",A{A{"PLight",A{prop("lightType","Point")}}})},A{},A{mesh(false,meshId)}});
+        };
+        int index=0;
+        for(const auto& reference:{QString("{\"id\":1.5}"),QString("{\"id\":9007199254740992}")})
+        {
+            const auto path=directory.filePath("invalid-id-"+QString::number(index)+".proj");
+            const auto source=makeSource(reference,"2");write(path,source);
+            bool rejected=false;
+            try {prepareScene(path,directory.filePath("invalid-id-output-"+QString::number(index)));}
+            catch(const std::exception&) {rejected=true;}
+            assert(rejected && read(path)==source);++index;
+        }
+        // Large IDs are lossless strings, not rounded JSON doubles
+        const auto path=directory.filePath("string-id.proj"),output=directory.filePath("string-id-output");
+        write(path,makeSource("{\"id\":\"9007199254740993\"}","9007199254740993"));
+        const auto scene=json(prepareScene(path,output));checkReferences(scene);
+        const auto report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+        checkAnimationCounts(report);
+        assert(report.value("triangles").toInt()==2 && report.value("missingAssets").toInt()==0);
+        assert(findChild(scene,"camera_0","camera").value("id").toString().endsWith("_node_0_camera"));
+    }
+    void testEndpointFrames(const QDir& directory)
+    {
+        const float floatEnd=512.2f;
+        const double exactEnd=512.20000002;
+        QByteArray wide;encode(wide,double(floatEnd));
+        QByteArray narrow;narrow.append(char(0xca));
+        std::uint32_t bits;std::memcpy(&bits,&floatEnd,sizeof(bits));
+        for(int shift=24;shift>=0;shift-=8) narrow.append(static_cast<char>(bits>>shift));
+        for(int test=0;test<3;++test)
+        {
+            const double end=test==1?exactEnd:double(floatEnd);
+            A scalars{curve(0,1,end,true)};
+            if(test==2) scalars.append(curve(0,1,exactEnd,true));
+            const O channels{{"node/transform.localPosition",curves(scalars,true)}};
+            auto source=document(A{"clip","Endpoint",channels,end,"",false,A{},999999,QJsonValue::Null},true);
+            if(test!=1) source.replace(wide,narrow);
+            const auto path=directory.filePath("endpoint-"+QString::number(test)+".pclip");
+            const auto output=directory.filePath("endpoint-output-"+QString::number(test));write(path,source);
+            const auto scene=json(prepareScene(path,output,30));
+            const auto report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+            checkAnimationCounts(report);
+            // The float32 endpoint rounds to frame 15366, but a real fractional float64 endpoint needs frame 15367
+            const int expected=test==0?15366:15367;
+            assert(report.value("destinationEndFrame").toInt()==expected);
+            const auto target=findTimeline(scene,"node");
+            assert(close(frame(target,QString::number(expected).toUtf8().constData()).value("POS_X").toDouble(),16));
+            assert(read(path)==source);
+        }
+    }
 }
 
 int main(int argc,char** argv)
@@ -200,6 +376,7 @@ int main(int argc,char** argv)
     const auto sourcePath=directory.filePath("test.proj");write(sourcePath,source);
     const auto output=directory.filePath("converted");const auto scenePath=prepareScene(sourcePath,output,60);
     const auto scene=json(scenePath),report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+    checkAnimationCounts(report);
     assert(scenePath.endsWith(".miobject") && scene.value("format").toInt()==36);
     assert(report.value("destinationEndFrame").toInt()==60 && report.value("sourceFps").toInt()==30 && report.value("destinationFps").toInt()==60);
     assert(report.value("skinnedMeshNodes").toInt()==2 && report.value("runtimeSkinNodes").toInt()==1 && report.value("triangles").toInt()==8);
@@ -274,6 +451,7 @@ int main(int argc,char** argv)
     const auto modernOutput=directory.filePath("modern-output");
     const auto modernScene=json(prepareScene(QDir(modernRoot).filePath("project.proj"),modernOutput));
     const auto modernReport=json(QDir(modernOutput).filePath("motionforge-conversion-report.json"));
+    checkAnimationCounts(modernReport);
     assert(modernReport.value("triangles").toInt()==2 && modernReport.value("missingAssets").toInt()==0);
     assert(warning(modernReport,"asset_mesh_fallback"));
     const auto defaults=findTimeline(modernScene,"object").value("default_values").toObject();
@@ -291,7 +469,9 @@ int main(int argc,char** argv)
     write(clipPath,document(A{"clip","Unmapped",O{{"joint/custom.value",curves(A{curve(0,2,1,true)},true)}},1,"",false,A{},999999,QJsonValue::Null},true));
     const auto unsupported=directory.filePath("unmapped-output");prepareScene(clipPath,unsupported,30);
     const auto unsupportedReport=json(QDir(unsupported).filePath("motionforge-conversion-report.json"));
+    checkAnimationCounts(unsupportedReport);
     assert(!unsupportedReport.value("animationPrepared").toBool() && !unsupportedReport.value("animationImported").toBool());
     assert(unsupportedReport.value("destinationKeyframes").toInt()==0);
-    std::cout<<"Prisma scene hierarchy, TRS, resampling, material, UV, normals, skin bindings, cameras, asset fallback and standalone clip tests passed\n";
+    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testEndpointFrames(directory);
+    std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }

@@ -70,10 +70,7 @@ namespace MotionForge::Prisma
             geometryRequire(v.size()>=2,"Invalid property record");
             const auto name=r.value(v[0]);
             geometryRequire(!name.empty(),"Missing property name");
-            const auto& value=v[1];
-            const auto text=(value.type==Token::String || value.type==Token::Integer || value.type==Token::Nil ||
-                value.type==Token::Boolean || value.type==Token::Float) ? r.value(value) : r.json(value);
-            geometryRequire(out.emplace(name,text).second,"Duplicate component property");
+            geometryRequire(out.emplace(name,r.propertyValue(v[1])).second,"Duplicate component property");
         }
         return out;
     }

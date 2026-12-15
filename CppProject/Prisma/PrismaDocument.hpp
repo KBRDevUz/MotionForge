@@ -313,6 +313,12 @@ namespace MotionForge::Prisma
             jsonValue(t,out,limit,0);
             return out;
         }
+        std::string propertyValue(const Token& t)
+        {
+            if(t.type==Token::String || t.type==Token::Integer || t.type==Token::Nil ||
+               t.type==Token::Boolean || t.type==Token::Float) return value(t);
+            return json(t);
+        }
     };
     inline Document readDocument(const Bytes& bytes,Kind kind)
     {
@@ -363,9 +369,9 @@ namespace MotionForge::Prisma
                         const auto v=reader.fields(field,32);
                         if (v.size()<2) throw std::runtime_error("Invalid transform field");
                         const auto key=reader.value(v[0]);
-                        if (key=="localPosition") record.position=reader.value(v[1]);
-                        else if (key=="localEulerAnglesHint") record.rotation=reader.value(v[1]);
-                        else if (key=="localScale") record.scale=reader.value(v[1]);
+                        if (key=="localPosition") record.position=reader.propertyValue(v[1]);
+                        else if (key=="localEulerAnglesHint") record.rotation=reader.propertyValue(v[1]);
+                        else if (key=="localScale") record.scale=reader.propertyValue(v[1]);
                     }
                 }
                 doc.objects.push_back(std::move(record));
