@@ -176,8 +176,12 @@ namespace MotionForge::Prisma
             QString resolve(const std::string& relative)
             {
                 if(relative.empty()) return {};
-                const QString value=text(relative);
-                if(QDir::isAbsolutePath(value) || value.contains('\\') || value.contains(':')) return {};
+                // Prisma exports may contain Windows separators even inside ZIP files.
+                // Normalize them, but never permit absolute or parent-directory escapes.
+                QString value=text(relative);
+                value.replace('\\', '/');
+                value=QDir::cleanPath(value);
+                if(value==".." || value.startsWith("../") || QDir::isAbsolutePath(value) || value.contains(':')) return {};
                 const auto root=QDir(projectDir).canonicalPath();
                 const QFileInfo file(QDir(projectDir).filePath(value));
                 const auto path=file.canonicalFilePath();
