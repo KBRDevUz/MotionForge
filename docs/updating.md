@@ -4,7 +4,7 @@ MotionForge checks releases from **[KBRDevUz/MotionForge](https://github.com/KBR
 
 ## Channels and checks
 
-**Stable** offers ordinary releases. **Beta** includes ordinary releases and prereleases, including alpha, beta and release-candidate builds. Versions are compared using semantic-version precedence; `0.2.0-beta.1` follows `0.1.0`, and `0.2.0` follows `0.2.0-beta.1`. Switching from Beta to Stable does not downgrade an installed version.
+New installations default to **Beta** while MotionForge is in alpha; existing saved channel preferences are respected. **Stable** offers ordinary releases. **Beta** includes ordinary releases and prereleases, including alpha, beta and release-candidate builds. Versions are compared using semantic-version precedence; `0.2.0-beta.1` follows `0.1.0`, and `0.2.0` follows `0.2.0-beta.1`. Switching from Beta to Stable does not downgrade an installed version.
 
 Choose **Check for updates** to query GitHub. A release is offered only when it is newer than the installed version and includes both the expected Windows archive and its update manifest. Drafts, invalid versions, incomplete releases and releases for other platforms are ignored. A GitHub access failure is displayed as an error, never as an up-to-date result.
 
@@ -14,7 +14,7 @@ The release list is bounded to ten pages of one hundred releases. If that limit 
 
 ## Private repository access
 
-The repository can be private. GitHub may return `404` for a private repository when no suitable credential is supplied. In the update window, enter a personal token restricted to **KBRDevUz/MotionForge**, with **Contents: read** permission. The updater does not need repository write permission. Token creation and access requirements are documented in [GitHub's release-asset API reference](https://docs.github.com/en/rest/releases/assets).
+The official repository is currently public, so no token is required for release checks and downloads. A saved token rejected with HTTP 401 (or permission-related HTTP 403) is retried once anonymously. GitHub API rate limiting and a genuine HTTP 404 are reported distinctly. If the repository ever becomes private, GitHub may return `404` without a suitable credential. In the update window, enter a personal token restricted to **KBRDevUz/MotionForge**, with **Contents: read** permission. The updater does not need repository write permission. Token creation and access requirements are documented in [GitHub's release-asset API reference](https://docs.github.com/en/rest/releases/assets).
 
 The token field is masked. Checking a release can use the entered token for the current session. **Save access setting** with **Remember in Windows Credential Manager** stores it under the current Windows account, using the credential target `MotionForge/GitHub/KBRDevUz/MotionForge`. Without Remember, the token remains in memory for that session; saving this choice removes any previously remembered credential. **Forget token** removes both the saved credential and the current session value. Other operating systems support session-only tokens.
 
