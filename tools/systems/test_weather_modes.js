@@ -22,7 +22,7 @@ function extract(name) {
 const context = vm.createContext({
   is_real: value => typeof value === 'number', is_string: value => typeof value === 'string',
   string_pos: (needle, haystack) => haystack.indexOf(needle) + 1,
-  string_split: (value, sep) => value.split(sep), array_length: value => value.length,
+  string_split_escaped: (value, sep) => value.split(sep), array_length: value => value.length,
   abs: Math.abs,
   sin: Math.sin, cos: Math.cos, floor: Math.floor, pi: Math.PI, min: Math.min, max: Math.max,
   mod_fix: (value, bound) => ((value % bound) + bound) % bound,
