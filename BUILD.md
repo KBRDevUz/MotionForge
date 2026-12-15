@@ -42,6 +42,22 @@ To change the third-party source code location, set the `DEV_DIR` environment va
 9. Generate Release build in `install\`
     * Run `.\Setup.ps1 Release`
 
+## Windows release packaging
+
+`VERSION` is the release version used by the native build, GitHub updater and package filenames. The checked-in Windows resource `CppProject/Asset/Icons/appicon.rc` must carry matching text versions and a four-part numeric version. Changing the application version does not change the existing project or object file-format identifiers.
+
+The `MotionForge Windows x64 release` workflow builds the current CppGen translator, extracts the bundled dependency sources, restores or builds the matching static Qt 5.15.19 installation, then compiles and installs the complete native application. Its Qt cache includes the source headers and license files needed by subsequent application builds and packaging. Intermediate commits on `build/windows-*` or `release/motionforge-v*` branches build artifacts without publishing a release.
+
+After a local Windows Release build, prepare and verify the portable package with:
+
+```powershell
+.\tools\release\package-windows.ps1
+```
+
+The script verifies the executable's x64 PE header, embedded icon and version resources, runs `MotionForge.exe --version`, checks the ZIP contents and writes `dist/`. The package includes a complete file-hash inventory in `installation-manifest.json`; `update-manifest.json` identifies the release package for the updater. `SHA256SUMS.txt` and `package-verification.json` accompany the ZIP. These checks verify packaging and bounded startup; interactive GPU and project compatibility checks remain necessary.
+
+To publish an approved version, use the matching `release/motionforge-v<VERSION>` branch with the exact commit subject `Release MotionForge v<VERSION>`. The workflow creates the tag and GitHub release only after the build and package checks pass, and only while the branch still points to the verified commit. Tags and already published assets are not replaced. Prerelease versions are published in the Beta update channel. A manually dispatched publish also checks the branch and package identity.
+
 ## Building MotionForge (Mac OS Intel)
 1. Open terminal (⌘+Space and type terminal)
 2. Set up environment and `DEV_DIR` variable
@@ -255,6 +271,22 @@ python3 tools/systems/test_integration.py
 `motionforge-systems-tests.yml` runs these suites and builds the standalone Blockbench converter. The existing native/GML workflow also performs clean translation of the complete editor whenever GML changes. The two native entry points registered in `CppGen/gml.json` are `motionforge_physics_bake(string)` and `motionforge_blockbench_convert(string, real)`; both have native implementations.
 
 Before release, use the normal native build instructions above and verify on Windows DirectX and OpenGL: load an older project, animate weather forward/backward, render the same frame twice, bake/undo/redo a falling body and linked chain, save/reopen them, apply camera moves and tracking, check squeezed camera framing and shadows, and import a real textured/animated `.bbmodel`. Script translation and standalone tests do not replace these application checks.
+
+## GitHub updater verification
+
+The updater's archive and migration tests use Qt 5 Core and libzip without starting the editor or contacting GitHub:
+
+```sh
+mkdir -p build/updater-tests
+g++ -std=c++17 -fPIC -Wall -Wextra -Werror \
+    tools/updater/test_updater.cpp CppProject/Update/UpdateCore.cpp \
+    $(pkg-config --cflags --libs Qt5Core libzip) -o build/updater-tests/updater
+build/updater-tests/updater
+```
+
+The suite verifies version/channel selection, release and file checksums, unsafe ZIP paths, cancellation, source changes during copying, recovery snapshots, unchanged original installations and the real `recent.midata` project-list schema. The native systems workflow runs this suite. The native entry points `motionforge_updates_open(bool)` and `motionforge_updates_startup()` are registered in `CppGen/gml.json` and implemented in `CppProject/Gml/UpdateFunc.cpp`.
+
+A full Windows build also compiles the Qt network/dialog code and Windows Credential Manager integration. A live authenticated update, credential persistence and interactive desktop rendering require Windows runtime validation; the standalone archive tests do not establish those results. See [the updater guide](docs/updating.md) for the release asset contract and recovery behavior.
 
 ## Guide coverage
 This guide has been tested on the following systems. If you run into troubles or errors, please [open a Github issue](https://github.com/KBRDevUz/MotionForge/issues) with details.

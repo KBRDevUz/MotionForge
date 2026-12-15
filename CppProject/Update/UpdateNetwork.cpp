@@ -1,0 +1,280 @@
+#include "UpdateNetwork.hpp"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPointer>
+#include <QSaveFile>
+#include <QTimer>
+#include <memory>
+#include <stdexcept>
+
+namespace MotionForge::Updates
+{
+    // A transfer never forwards a repository credential to a release CDN
+    class Transfer final : public QObject
+    {
+    public:
+        Transfer(QNetworkAccessManager& network, const QUrl& url, const QByteArray& token,
+                 qint64 limit, qint64 exactSize, const QString& filename, bool metadata,
+                 std::function<void(qint64, qint64)> progress,
+                 std::function<void(const QByteArray&, const QString&)> finished, QObject* parent)
+            : QObject(parent), manager(network), accessToken(token), maximum(limit), expected(exactSize),
+              apiMetadata(metadata), progress(std::move(progress)), finished(std::move(finished))
+        {
+            if (!filename.isEmpty())
+            {
+                output = std::make_unique<QSaveFile>(filename);
+                output->setDirectWriteFallback(false);
+            }
+            timer.setSingleShot(true);
+            connect(&timer, &QTimer::timeout, this, [this] { complete({}, "The GitHub request timed out. Please try again."); });
+            // Bound the complete request, including redirects, as well as idle transfer time
+            timer.start(output ? 30 * 60 * 1000 : 90 * 1000);
+            QTimer::singleShot(0, this, [this, url]
+            {
+                if (accessToken.size() > 2048)
+                {
+                    complete({}, "The GitHub token is too long.");
+                    return;
+                }
+                for (const auto c : accessToken)
+                    if (uchar(c) < 33 || uchar(c) > 126)
+                    {
+                        complete({}, "The GitHub token contains unsupported characters.");
+                        return;
+                    }
+                if (output && !output->open(QIODevice::WriteOnly))
+                    complete({}, "Cannot create the temporary update download.");
+                else send(url);
+            });
+        }
+
+        ~Transfer() override
+        {
+            if (reply)
+            {
+                reply->disconnect(this);
+                reply->abort();
+            }
+        }
+
+        void cancel() { complete({}, "Update cancelled. The current installation was not changed."); }
+
+    private:
+        void send(const QUrl& url)
+        {
+            if (done) return;
+            if (!allowedDownloadUrl(url) || (apiMetadata && (!canAuthorize(url) || url.path() != releasesUrl().path())))
+            {
+                complete({}, "GitHub redirected to an unsupported update address.");
+                return;
+            }
+            QNetworkRequest request(url);
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+            request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+            request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+            request.setTransferTimeout(30000);
+            request.setRawHeader("User-Agent", "MotionForge-Updater");
+            request.setRawHeader("Accept", apiMetadata ? "application/vnd.github+json" : "application/octet-stream");
+            request.setRawHeader("Accept-Encoding", "identity");
+            request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+            if (canAuthorize(url) && !accessToken.isEmpty()) request.setRawHeader("Authorization", "Bearer " + accessToken);
+            reply = manager.get(request);
+            reply->setReadBufferSize(256 * 1024);
+            connect(reply, &QNetworkReply::readyRead, this, [this] { consume(); });
+            connect(reply, &QNetworkReply::finished, this, [this] { responseFinished(); });
+        }
+
+        void consume()
+        {
+            if (done || !reply) return;
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (!status) return;
+            const qint64 bound = status == 200 ? maximum : 65536;
+            while (reply && reply->bytesAvailable() > 0)
+            {
+                const QByteArray bytes = reply->read(65536);
+                if (bytes.isEmpty()) break;
+                if (bytes.size() > bound - received)
+                {
+                    complete({}, "The GitHub response exceeded its allowed size.");
+                    return;
+                }
+                received += bytes.size();
+                if (status == 200)
+                {
+                    if (output)
+                    {
+                        if (output->write(bytes) != bytes.size())
+                        {
+                            complete({}, "Cannot write the update download. Check free disk space.");
+                            return;
+                        }
+                    }
+                    else data.append(bytes);
+                    if (progress) progress(received, expected > 0 ? expected : maximum);
+                }
+            }
+        }
+
+        void responseFinished()
+        {
+            consume();
+            if (done || !reply) return;
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const auto networkError = reply->error();
+            const auto redirected = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+            const auto next = reply->url().resolved(redirected);
+            reply->disconnect(this);
+            reply->deleteLater();
+            reply = nullptr;
+            if (networkError == QNetworkReply::NoError && (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && !redirected.isEmpty())
+            {
+                if (++redirects > 5) { complete({}, "GitHub returned too many update redirects."); return; }
+                received = 0;
+                data.clear();
+                send(next);
+                return;
+            }
+            if (status == 401 || status == 404)
+            {
+                complete({}, "This GitHub repository is private or unavailable. Enter a token with read access to KBRDevUz/MotionForge (Contents: read), or check its permissions.");
+                return;
+            }
+            if (status == 403 || status == 429)
+            {
+                complete({}, "GitHub denied the request or its rate limit was reached. Check repository access and try again later.");
+                return;
+            }
+            if (status != 200 || networkError != QNetworkReply::NoError)
+            {
+                complete({}, "Could not download a complete response from GitHub. Check your connection and try again.");
+                return;
+            }
+            if (expected > 0 && received != expected)
+            {
+                complete({}, "The downloaded asset size does not match the GitHub release.");
+                return;
+            }
+            if (output && !output->commit())
+            {
+                complete({}, "Cannot finish saving the update download.");
+                return;
+            }
+            complete(data, {});
+        }
+
+        void complete(const QByteArray& bytes, const QString& error)
+        {
+            if (done) return;
+            done = true;
+            timer.stop();
+            if (reply)
+            {
+                reply->disconnect(this);
+                reply->abort();
+                reply->deleteLater();
+                reply = nullptr;
+            }
+            if (output && !error.isEmpty()) output->cancelWriting();
+            output.reset();
+            const auto callback = std::move(finished);
+            deleteLater();
+            if (callback) callback(bytes, error);
+        }
+
+        QNetworkAccessManager& manager;
+        QPointer<QNetworkReply> reply;
+        QTimer timer;
+        QByteArray accessToken;
+        QByteArray data;
+        std::unique_ptr<QSaveFile> output;
+        qint64 maximum = 0;
+        qint64 expected = 0;
+        qint64 received = 0;
+        int redirects = 0;
+        bool apiMetadata = false;
+        bool done = false;
+        std::function<void(qint64, qint64)> progress;
+        std::function<void(const QByteArray&, const QString&)> finished;
+    };
+
+    GitHubClient::GitHubClient(QObject* parent) : QObject(parent), manager(this) {}
+    GitHubClient::~GitHubClient()
+    {
+        // Disconnect an active reply before member callbacks and the manager are destroyed
+        delete transfer;
+        transfer = nullptr;
+    }
+
+    void GitHubClient::check(const QString& version, bool beta, const QByteArray& token,
+                            std::function<void(std::optional<Release>, const QString&)> finished)
+    {
+        cancel();
+        installedVersion = version;
+        includeBeta = beta;
+        accessToken = token;
+        releases.clear();
+        checked = std::move(finished);
+        checkPage(1);
+    }
+
+    void GitHubClient::checkPage(int page)
+    {
+        transfer = new Transfer(manager, releasesUrl(page), accessToken, 4 * 1024 * 1024, -1, {}, true, {},
+            [this, page](const QByteArray& bytes, const QString& error)
+            {
+                transfer = nullptr;
+                if (!error.isEmpty()) { auto callback = std::move(checked); if (callback) callback({}, error); return; }
+                try
+                {
+                    releases += parseReleases(bytes);
+                    if (QJsonDocument::fromJson(bytes).array().size() == 100)
+                    {
+                        if (page >= 10) throw std::runtime_error("More than 1,000 releases were returned. Please check the GitHub release page manually.");
+                        checkPage(page + 1);
+                        return;
+                    }
+                    const auto release = newestRelease(releases, installedVersion, includeBeta);
+                    auto callback = std::move(checked);
+                    if (callback) callback(release, {});
+                }
+                catch (const std::exception& exception)
+                {
+                    auto callback = std::move(checked);
+                    if (callback) callback({}, QString::fromUtf8(exception.what()));
+                }
+            }, this);
+    }
+
+    void GitHubClient::manifest(const Release& release, const QByteArray& token,
+                               std::function<void(std::optional<Manifest>, const QString&)> finished)
+    {
+        transfer = new Transfer(manager, assetUrl(release.manifest.id), token, MaxManifestBytes,
+            release.manifest.size, {}, false, {},
+            [this, release, finished](const QByteArray& bytes, const QString& error)
+            {
+                transfer = nullptr;
+                if (!error.isEmpty()) { finished({}, error); return; }
+                try { finished(parseManifest(bytes, release), {}); }
+                catch (const std::exception& exception) { finished({}, QString::fromUtf8(exception.what())); }
+            }, this);
+    }
+
+    void GitHubClient::download(const Release& release, const Manifest& manifest, const QByteArray& token,
+                               const QString& filename, std::function<void(qint64, qint64)> progress,
+                               std::function<void(const QString&)> finished)
+    {
+        transfer = new Transfer(manager, assetUrl(release.package.id), token, manifest.size,
+            manifest.size, filename, false, std::move(progress),
+            [this, finished](const QByteArray&, const QString& error) { transfer = nullptr; finished(error); }, this);
+    }
+
+    void GitHubClient::cancel()
+    {
+        if (transfer) transfer->cancel();
+        transfer = nullptr;
+    }
+}

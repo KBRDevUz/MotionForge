@@ -10,6 +10,7 @@ MotionForge is an independent animation-editor development project built on the 
 - Physics baking: fixed-step gravity, sphere/box collisions, static colliders and linked chains, written to editable native keyframes with undo.
 - Cinematic cameras: movement presets, target tracking, native paths, seeded shake and lens squeeze, integrated with existing timeline controls.
 - Blockbench `.bbmodel` import: format 3.2–5.0 hierarchy, cubes/meshes, textures and selected numeric animation clips become editable native objects.
+- GitHub update checks in Settings with Stable and Beta channels, verified Windows packages and a separate new installation that retains the previous version and a recovery copy of user data.
 - Performance improvements with output-correctness checks.
 
 The application target is now **MotionForge** (`MotionForge.exe` on Windows). Existing .miproject, .miobject, .mimodel and render-preset formats are retained. The internal GameMaker project filename remains `GmProject/Mine-imator.yyp` to preserve toolchain compatibility.
@@ -17,6 +18,14 @@ The application target is now **MotionForge** (`MotionForge.exe` on Windows). Ex
 ## Build
 
 Follow [BUILD.md](BUILD.md) for native C++ build prerequisites. The original GML project can be used for upstream development, but MotionForge's native features require the C++ target.
+
+## Windows downloads and updates
+
+Portable Windows x64 packages are published in [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases). Extract the complete ZIP and run `MotionForge/MotionForge.exe`. The repository is currently private, so downloads require an authorized GitHub account.
+
+Open **Settings → Program → Updates (Stable / Beta)** to select an update channel and check for a newer version. Stable excludes prereleases; Beta also includes alpha and other prerelease builds. Startup checks are optional. Downloading and installing require an explicit action in the update window.
+
+The updater verifies release metadata, package size, SHA-256 checksums and the contents of the extracted package before preparing a separate version folder. It retains the running installation and copies user data with a recovery report. Save the current project before installing. See [the update guide](docs/updating.md) for private-repository access, copied data, custom-file conflicts and rollback.
 
 ## Prisma3D workflow
 

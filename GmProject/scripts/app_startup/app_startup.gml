@@ -45,6 +45,7 @@ function app_startup()
 		return false
 	
 	startup_error = false
+	motionforge_updates_startup()
 	
 	return true
 }
