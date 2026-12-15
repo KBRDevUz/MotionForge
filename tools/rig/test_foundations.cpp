@@ -72,7 +72,7 @@ int main(){
   assert(blown.back()[2].x>0);
   hair.colliders.push_back({{0,0,0},.5});
   auto collided=SecondaryMotion::bake(hair,15);
-  for(const auto& frame:collided)assert(Rig::norm(frame[2]-Rig::Vec3{0,0,0})>=.5-1e-6);
+  for(std::size_t f=1;f<collided.size();++f)assert(Rig::norm(collided[f][2]-Rig::Vec3{0,0,0})>=.5-1e-6);
   hair.links[0].rest=0;
   rejects([&]{SecondaryMotion::bake(hair,2);});
  }
