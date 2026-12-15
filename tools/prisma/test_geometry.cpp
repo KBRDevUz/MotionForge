@@ -123,6 +123,15 @@ int main(int argc,char** argv)
         return 0;
     }
     MeshFixture fixture;
+    // B5/B6 exports add a fourth .pobject field of shared asset IDs.
+    for(const std::uint8_t revision:{std::uint8_t(0xb5),std::uint8_t(0xb6)})
+    {
+        auto modernFixture=fixture;modernFixture.modern=true;
+        auto bytes=modernFixture.bytes();bytes[2]=0x81;bytes[3]=revision;
+        assert(bytes[4]==0x93);bytes[4]=0x94;bytes.push_back(0x90);
+        const auto converted=readGeometry(bytes,Kind::Object);
+        assert(converted.modern && converted.meshes.size()==1 && converted.meshes.at("0").triangleCount==1);
+    }
     auto d=fixture.read();
     const auto& triangle=d.meshes.at("0").triangles.at(0);
     assert(triangle.size()==3 && triangle[1].x==1 && triangle[1].u==1 && triangle[2].y==1 && triangle[2].v==1);
