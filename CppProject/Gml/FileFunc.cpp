@@ -5,6 +5,8 @@
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QDirIterator>
 #include <QFileDialog>
 #include <QInputDialog>
@@ -55,14 +57,12 @@ namespace CppProject
 
 	StringType motionforge_prisma_convert(StringType filename, RealType targetFps)
 	{
-		QFileDialog dialog;
-		dialog.setModal(true);
-		dialog.setWindowTitle("Import Prisma3D scene");
-		dialog.setFileMode(QFileDialog::Directory);
-		dialog.setOption(QFileDialog::ShowDirsOnly, true);
-		if (!App->ExecDialog(&dialog) || dialog.selectedFiles().isEmpty())
-			return "";
-		return MotionForge::Prisma::convertFile(filename.QStr(), dialog.selectedFiles().first(), targetFps);
+		// Keep Prisma imports with the application instead of asking users to
+		// find a generated scene in a second file picker.
+		const QString destination = QDir(QCoreApplication::applicationDirPath()).filePath("Projects/prisma3d");
+		if (!QDir().mkpath(destination))
+			return "Prisma3D import failed: cannot create Projects/prisma3d next to MotionForge. Check folder permissions.";
+		return MotionForge::Prisma::convertFile(filename.QStr(), destination, targetFps);
 	}
 
 	StringType motionforge_prisma_extract(StringType filename)
