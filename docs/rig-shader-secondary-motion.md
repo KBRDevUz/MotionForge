@@ -9,7 +9,7 @@ This document tracks the **experimental foundation**, not a completed editor fea
 | FK | Parent-first skeleton evaluation, quaternion transforms and validation in `CppProject/Rig/RigCore.hpp` | Native MotionForge rig editor, scene serialization and animation UI wiring |
 | IK | FABRIK joint-position solver with fixed root, reachable/unreachable target handling and bounds | Rotation reconstruction, pole vectors, limits, IK/FK blending, animator controls |
 | Weight Painting | Falloff function, four-bone influence blending/normalization, CPU linear blend vertex positions | Painting brush UI, topology-aware propagation, mesh-edit history, material normal/tangent deformation |
-| Hair / chains | Pinned particles, distance links, gravity, wind, sphere/ground collision and deterministic frame sampling | Strand mesh generation, scalp attachment to animated rig, robust self-collision, angular/bend/twist constraints, UI and timeline baking |
+| Hair / chains | Pinned particles, distance and optional second-neighbor bending links, animated attachment anchors, gravity, wind, sphere/ground collision and deterministic frame sampling | Strand mesh generation, scalp attachment to animated rig, robust self-collision, angular/bend/twist constraints, UI and timeline baking |
 | Cloth | Same particle-and-edge foundation can describe a cloth lattice | Cloth faces, bending, thickness, triangle collision and full garment binding |
 | Shader configuration | Validated material modes and parameters in `CppProject/ShaderSystem/ShaderMaterial.hpp` | GPU shader compilation, renderer pass integration, editable materials, PBR textures and external shader packs |
 
@@ -38,11 +38,11 @@ Compatibility gates for each mob:
 
 ## Physics quality gates
 
-Use fixed-step deterministic simulation with authored anchors and bounds. Require vertex budgets, collision layers, stiffness/damping settings, finite-value guards, rollback on failed bake, and non-destructive playback. A rope should support twist and bending; hair should follow an animated head and collide with body proxies; cloth should conserve shape without excessive stretching. The current link solver covers **only basic distance constraints**.
+Use fixed-step deterministic simulation with authored anchors and bounds. Require vertex budgets, collision layers, stiffness/damping settings, finite-value guards, rollback on failed bake, and non-destructive playback. A rope should support twist and bending; hair should follow an animated head and collide with body proxies; cloth should conserve shape without excessive stretching. The current solver covers **distance constraints and optional second-neighbor distance-based bending**, not angular/twist mechanics or production cloth simulation. Animated root-anchor samples can drive a strand from an external bone pose, but the editor currently does not supply these samples automatically.
 
 ## Validation
 
-`tools/rig/test_foundations.cpp` exercises parent-child poses, IK reachability, four-bone weights, brush intensity, deterministic pinned strands, wind, collisions, and shader parameter rejection.
+`tools/rig/test_foundations.cpp` exercises parent-child poses, IK reachability, four-bone weights, brush intensity, deterministic pinned strands, animated head-anchor following, bend validation, wind, collisions, and shader parameter rejection.
 
 Compile independently of Qt using:
 
