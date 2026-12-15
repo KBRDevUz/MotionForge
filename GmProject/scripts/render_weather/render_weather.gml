@@ -228,7 +228,7 @@ function weather_add_settled_snow(xx, yy, zz, age, weight)
 {
 	// Deposited flakes stay visible during the impact cycle instead of shrinking away.
 	// Long-term accumulation is controlled by the authored ground snow-cover rate.
-	var radius = block_size * 0.06 * weight;
+	var radius = block_size * 0.06 * max(0.85, 1 - age * 0.15) * weight;
 	vbuffer_add_triangle_real(xx-radius, yy-radius, zz, xx+radius, yy-radius, zz, xx+radius, yy+radius, zz, 0,0, 1,0, 1,1)
 	vbuffer_add_triangle_real(xx-radius, yy-radius, zz, xx+radius, yy+radius, zz, xx-radius, yy+radius, zz, 0,0, 1,1, 0,1)
 }
