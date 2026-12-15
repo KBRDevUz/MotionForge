@@ -26,9 +26,16 @@ function tab_weather()
 	draw_togglebutton("environment/weather_sky_variants", dx, dy)
 	tab_next()
 
+	// Fog and mist are weather presets with no precipitation particles.
+	tab_control_togglebutton()
+	togglebutton_add("environment/weather/mist", null, "mist", env_weather = "mist", action_env_weather)
+	togglebutton_add("environment/weather/fog", null, "fog", env_weather = "fog", action_env_weather)
+	draw_togglebutton("environment/weather_atmosphere_variants", dx, dy)
+	tab_next()
+
 	if (env_weather != "clear")
 	{
-		if (env_weather != "overcast")
+		if (env_weather != "overcast" && env_weather != "fog" && env_weather != "mist")
 		{
 			tab_control_togglebutton()
 			togglebutton_add("environment/weather_density/low", null, 0, env_weather_density = 0, action_env_weather_density)
