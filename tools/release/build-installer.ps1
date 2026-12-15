@@ -1,4 +1,7 @@
-param([string] $CompilerPath = '')
+param(
+    [string] $CompilerPath = '',
+    [switch] $FixtureOnly
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $IsWindows) { throw 'The Windows installer build requires PowerShell 7 on Windows' }
@@ -7,23 +10,7 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $package = Join-Path $repo 'install\MotionForge'
 $dist = Join-Path $repo 'dist'
 $build = Join-Path $repo 'build-installer'
-$version = (Get-Content -LiteralPath (Join-Path $repo 'VERSION') -Raw).Trim()
-if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$') { throw 'VERSION is invalid' }
-$exe = Join-Path $package 'MotionForge.exe'
 $icon = Join-Path $repo 'CppProject\Asset\Icons\appicon.ico'
-foreach ($path in @($exe, (Join-Path $package 'installation-manifest.json'), (Join-Path $dist 'SHA256SUMS.txt'))) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Build and verify the portable package before the installer' }
-}
-$metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-if ($metadata.ProductName -ne 'MotionForge' -or $metadata.ProductVersion -ne $version) { throw 'Payload version does not match VERSION' }
-$buildInfo = Get-Content -LiteralPath (Join-Path $package 'build-info.json') -Raw | ConvertFrom-Json
-if ($buildInfo.version -ne $version -or $buildInfo.source_commit -notmatch '^[0-9a-f]{40}$') { throw 'Payload build identity is invalid' }
-$verification = & python (Join-Path $PSScriptRoot 'verify-windows-package.py') --folder $package --icon $icon
-if ($LASTEXITCODE -ne 0) { throw 'Installer payload verification failed' }
-if ((Test-Path -LiteralPath (Join-Path $package 'Uninstall.exe')) -or
-    @(Get-ChildItem -LiteralPath $package -Filter 'unins*.exe' -File).Count -ne 0) {
-    throw 'The portable payload must not contain an uninstaller from an existing installation'
-}
 
 if (-not $CompilerPath) {
     $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
@@ -43,7 +30,6 @@ if ($compilerInfo.FileMajorPart -lt 6 -or ($compilerInfo.FileMajorPart -eq 6 -an
     throw 'Inno Setup 6.3 or newer is required'
 }
 New-Item -ItemType Directory -Path $build -Force | Out-Null
-New-Item -ItemType Directory -Path $dist -Force | Out-Null
 . (Join-Path $repo 'WinUtils.ps1')
 Import-VisualStudioEnvironment -TargetArchitecture x64
 
@@ -84,6 +70,30 @@ $fixtureVersion = '0.0.0-installertest.' + [Guid]::NewGuid().ToString('N')
 $fixtureSetup = Build-Setup $fixture (Join-Path $build 'fixture-output') $fixtureVersion '0.0.0.0'
 $fixtureReport = Join-Path $build 'fixture-verification.json'
 & (Join-Path $PSScriptRoot 'verify-installer.ps1') -Installer $fixtureSetup -Payload $fixture -Version $fixtureVersion -Report $fixtureReport
+
+if ($FixtureOnly) {
+    Write-Host "Verified installer fixture with Inno Setup $($compilerInfo.FileVersion): $fixtureReport"
+    return
+}
+
+# The full installer still requires the verified portable package and its exact release identity
+$version = (Get-Content -LiteralPath (Join-Path $repo 'VERSION') -Raw).Trim()
+if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$') { throw 'VERSION is invalid' }
+$exe = Join-Path $package 'MotionForge.exe'
+foreach ($path in @($exe, (Join-Path $package 'installation-manifest.json'), (Join-Path $dist 'SHA256SUMS.txt'))) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Build and verify the portable package before the installer' }
+}
+$metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+if ($metadata.ProductName -ne 'MotionForge' -or $metadata.ProductVersion -ne $version) { throw 'Payload version does not match VERSION' }
+$buildInfo = Get-Content -LiteralPath (Join-Path $package 'build-info.json') -Raw | ConvertFrom-Json
+if ($buildInfo.version -ne $version -or $buildInfo.source_commit -notmatch '^[0-9a-f]{40}$') { throw 'Payload build identity is invalid' }
+$verification = & python (Join-Path $PSScriptRoot 'verify-windows-package.py') --folder $package --icon $icon
+if ($LASTEXITCODE -ne 0) { throw 'Installer payload verification failed' }
+if ((Test-Path -LiteralPath (Join-Path $package 'Uninstall.exe')) -or
+    @(Get-ChildItem -LiteralPath $package -Filter 'unins*.exe' -File).Count -ne 0) {
+    throw 'The portable payload must not contain an uninstaller from an existing installation'
+}
+New-Item -ItemType Directory -Path $dist -Force | Out-Null
 
 $numeric = "$($metadata.FileMajorPart).$($metadata.FileMinorPart).$($metadata.FileBuildPart).$($metadata.FilePrivatePart)"
 $installer = Build-Setup $package $dist $version $numeric

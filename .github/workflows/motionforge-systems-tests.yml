@@ -66,6 +66,35 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-installer:
+    name: Windows installer fixture
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Parse Windows packaging scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($script in @('WinUtils.ps1', 'tools/release/build-installer.ps1', 'tools/release/verify-installer.ps1', 'tools/release/publish-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $pwd $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "PowerShell syntax errors in ${script}: $errors" }
+          }
+      - name: Compile Setup and exercise installation and uninstall
+        shell: pwsh
+        run: .\tools\release\build-installer.ps1 -FixtureOnly
+      - name: Retain installer fixture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-installer-fixture-${{ github.sha }}
+          path: |
+            build-installer/**/*.json
+            build-installer/**/*.log
+          if-no-files-found: warn
+          retention-days: 7
   systems-native:
     runs-on: ubuntu-latest
     timeout-minutes: 15

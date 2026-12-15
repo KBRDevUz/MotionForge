@@ -41,6 +41,14 @@ Build the portable package first, then run from PowerShell 7 on Windows:
 
 The second script uses MSVC and Inno Setup 6.3 or newer. It accepts `-CompilerPath` when `ISCC.exe` is not installed at a standard location. The GitHub `windows-2022` runner image currently includes Inno Setup; the build records the compiler version actually used.
 
+To check the installer toolchain independently while the application or Qt is still building, run:
+
+```powershell
+.\tools\release\build-installer.ps1 -FixtureOnly
+```
+
+This compiles the same uninstall launcher and runs the same isolated fixture installation/uninstallation test, then returns before reading `VERSION` or requiring a portable package. Its report is `build-installer/fixture-verification.json`; diagnostic logs remain beside that report. It does not create release files in `dist`. Running without `-FixtureOnly` retains all full-package identity, payload and installer checks.
+
 The build compiles the uninstall launcher, tests a small isolated fixture installer, then compiles and tests the full installer. Windows smoke tests reject an occupied destination, compare every installed payload file with its source, check quoted Open with commands and unchanged defaults, and run `Uninstall.exe`. They then verify that project/data files, including a modified bundled Data file, remain intact. The tests use fresh temporary directories and refuse to touch an existing registration for the same version.
 
 `installer-verification.json` records the result and installer checksum. `SHA256SUMS.txt` includes both installer files and the existing portable artifacts. These are packaging and installation tests; GPU rendering, live import behavior and desktop interaction are separate validation tasks.

@@ -108,6 +108,21 @@ class InstallerContract(unittest.TestCase):
             self.assertIn("'/SP-'", call)
             self.assertIn("'/SUPPRESSMSGBOXES'", call)
 
+    def test_fixture_only_runs_shared_smoke_before_full_payload_requirements(self):
+        build = (ROOT / "tools/release/build-installer.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch] $FixtureOnly", build)
+        gate = re.search(r"if \(\$FixtureOnly\) \{.*?^\}", build, re.M | re.S)
+        self.assertIsNotNone(gate)
+        self.assertRegex(gate[0], r"\breturn\b")
+        before, after = build[:gate.start()], build[gate.end():]
+        self.assertIn("& cl.exe @compilerArguments", before)
+        self.assertIn("$fixtureSetup = Build-Setup $fixture", before)
+        self.assertIn("-Installer $fixtureSetup -Payload $fixture -Version $fixtureVersion", before)
+        for required in ("'VERSION'", "'installation-manifest.json'", "'build-info.json'", "'verify-windows-package.py'", "'SHA256SUMS.txt'"):
+            self.assertNotIn(required, before)
+            self.assertIn(required, after)
+        self.assertIn("$installer = Build-Setup $package $dist $version $numeric", after)
+
 
 if __name__ == "__main__":
     unittest.main()
