@@ -6,6 +6,8 @@ The main-branch snapshot audited here is **[`a7a51232f4ccf96685bc4919ec0d2d3f5c6
 
 **The GitHub updater is included in this snapshot:** [pull request #5][updater-pr] merged into main on **15 December 2026 at 07:27:25 Asia/Tashkent (02:27:25 UTC)**. The resulting tree is identical to the updater tree examined before the merge. Source references below are pinned to this final audited main snapshot. Integration does not establish a published release or a completed live Windows update.
 
+**Subsequent Windows build evidence:** four minimal compilation/exit repairs were integrated after that source snapshot. Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully built and packaged commit [`894de2ff`](https://github.com/KBRDevUz/MotionForge/commit/894de2ffdbb1d0ee5aee5dfae611be447c2d9f3b), including a clean `--version` exit, x64 executable/resource checks and ZIP verification. This establishes the bounded native build/package result; it does not change the desktop, GPU, importer-fidelity or live-update qualifications below. See [Architecture](ARCHITECTURE.md#validation-and-platform-status) and the [release notes](docs/releases/0.1.0-alpha.1.md).
+
 ## How to read the status labels
 
 | Status | Meaning in this document |
@@ -235,7 +237,7 @@ Correctness requires comparisons that cover the states which enable and disable 
 
 ## 9. GitHub updater
 
-**Status: Fully implemented for the bounded Windows code path described below.** The updater is integrated into the audited main snapshot through [merged PR #5][updater-pr]. This code-level status does not establish a completed Windows application build, a published release or a successful update between installed versions.
+**Status: Fully implemented for the bounded Windows code path described below.** The updater is integrated into the audited main snapshot through [merged PR #5][updater-pr]. The subsequent successful Windows build is recorded above. Neither code-level integration nor package publication establishes a successful live update between installed versions.
 
 The Settings dialog supports Stable/Beta channels, manual checks, optional startup checks, explicit downloads and an optional private-repository token. Beta includes stable releases and semantic prereleases; switching channels does not downgrade. Tokens can remain in memory or be stored by Windows Credential Manager. Network code restricts credential-bearing requests to the fixed repository API and strips credentials on asset-storage redirects. Sources: [Updater dialog][update-dialog], [network implementation][update-network].
 

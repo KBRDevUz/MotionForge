@@ -51,7 +51,8 @@ if ($process.ExitCode -ne 0 -or $stdout -ne "MotionForge $version" -or $stderr) 
 }
 $process.Dispose()
 
-foreach ($name in @('README.md', 'BUILD.md', 'THIRD_PARTY_NOTICES.md', 'VERSION')) {
+foreach ($name in @('README.md', 'ABOUT.md', 'FEATURES.md', 'ARCHITECTURE.md', 'LICENSE_AUDIT.md',
+        'THIRD_PARTY_NOTICES.md', 'ATTRIBUTION.md', 'ROADMAP.md', 'BUILD.md', 'RENDER.md', 'AGENTS.md', 'VERSION')) {
     Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $package -Force
 }
 Get-ChildItem -LiteralPath $repo -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)(\.|$)' } |

@@ -57,6 +57,26 @@ grant for all later 2.x, MI SU, asset and contributor changes. The current
 audited tree has no application-wide LICENSE. This attribution does not fill
 that permission gap.
 
+### Inherited GameMaker installer terms
+
+The Windows GameMaker project retains two identical, unversioned end-user
+agreements: [`options/windows/License.txt`](https://github.com/KBRDevUz/MotionForge/blob/a7a51232f4ccf96685bc4919ec0d2d3f5c622585/GmProject/options/windows/License.txt)
+and [`options/windows/installer/license.txt`](https://github.com/KBRDevUz/MotionForge/blob/a7a51232f4ccf96685bc4919ec0d2d3f5c622585/GmProject/options/windows/installer/license.txt).
+Both match the [inherited MI SU installer text](https://github.com/YogaindoCR/Mine-imator-2.0.2-Simply-Upscaled-Build/blob/0cec786f56bc880461a6dca681d5da601c83bbb0/GmProject/options/windows/installer/license.txt),
+Git blob `e24657f6f89ae53b21b308eef571855df18705ce`. The text identifies
+**YoYo Games Ltd's rights in GameMaker** and permits conditional personal or
+commercial application use while restricting redistribution, modification and
+reverse engineering except as expressly permitted. It is not an established
+source-code or modified-fork redistribution grant.
+
+The [GameMaker Windows options](https://github.com/KBRDevUz/MotionForge/blob/894de2ffdbb1d0ee5aee5dfae611be447c2d9f3b/GmProject/options/windows/options_windows.yy)
+select the installer copy. The inspected native CMake installation and portable
+package rules do not select either file, and a GameMaker runtime was not
+established as part of the native executable. Applicability/adoption for a
+MotionForge deliverable is **UNVERIFIED**. This attribution does not adopt,
+replace or remove the agreement, or substitute it for component licenses;
+see [LICENSE_AUDIT.md](LICENSE_AUDIT.md) for the evidence and open questions.
+
 ### Additional tone-mapping sources
 
 The following references are explicitly named in
