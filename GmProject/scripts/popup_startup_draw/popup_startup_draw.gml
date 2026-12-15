@@ -271,7 +271,9 @@ function popup_startup_draw()
 	// Icon buttons
 	var iconcount, iconx;
 	iconcount = 5
-	dy = content_y + content_height - (36 + 24)
+	// Keep footer controls beneath the optional upgrade/import buttons.
+	// The old 60px bottom offset overlapped the expanded import menu.
+	dy = content_y + content_height - (24 + 12)
 	iconx = dx + floor((panelwidth - (iconcount * 24 + (iconcount - 1) * 12)) / 2)
 	
 	if (draw_button_icon("startup/about", iconx, dy, 24, 24, false, icons.INFO, null, false, "toolbar/help/about"))
