@@ -144,4 +144,70 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
 inline std::vector<std::vector<Vec3>> bake(Scene scene,unsigned frames){
  return bakeAnchored(std::move(scene),frames,{});
 }
+
+// Procedural topology helpers. They create editable simulation data, but they
+// do not replace the editor's render-mesh and skinning/binding pipelines.
+struct ClothGrid{
+ Scene scene;
+ unsigned columns=0, rows=0;
+ std::vector<std::array<std::size_t,3>> triangles;
+};
+inline ClothGrid clothGrid(unsigned columns,unsigned rows,Vec3 origin,Vec3 right,Vec3 down){
+ Rig::check(columns>=2&&rows>=2&&columns<=64&&rows<=64
+  &&static_cast<std::uint64_t>(columns)*rows<=4096,"Cloth grid must be 2..64 by 2..64");
+ Rig::check(finite(origin)&&finite(right)&&finite(down)&&norm(right)>1e-6&&norm(down)>1e-6
+  &&norm(right)<1e6&&norm(down)<1e6,"Invalid cloth extent");
+ ClothGrid output;
+ output.columns=columns;output.rows=rows;
+ const unsigned count=columns*rows;
+ output.scene.particles.reserve(count);
+ output.triangles.reserve(std::size_t(columns-1)*(rows-1)*2);
+ auto id=[columns](unsigned x,unsigned y){return std::size_t(y)*columns+x;};
+ for(unsigned y=0;y<rows;++y){
+  for(unsigned x=0;x<columns;++x){
+   Vec3 position=origin+right*(double(x)/(columns-1))+down*(double(y)/(rows-1));
+   bool pinned=y==0;
+   output.scene.particles.push_back({position,position,pinned?0.0:1.0,pinned});
+  }
+ }
+ auto connect=[&](unsigned x,unsigned y,unsigned x2,unsigned y2,double stiffness,bool bend){
+  std::size_t a=id(x,y),b=id(x2,y2);
+  double distance=norm(output.scene.particles[a].position-output.scene.particles[b].position);
+  Rig::check(distance>1e-8,"Degenerate cloth edge");
+  if(bend)output.scene.bends.push_back({a,b,distance,stiffness});
+  else output.scene.links.push_back({a,b,distance,stiffness});
+ };
+ for(unsigned y=0;y<rows;++y)for(unsigned x=0;x<columns;++x){
+  if(x+1<columns)connect(x,y,x+1,y,1,false);
+  if(y+1<rows)connect(x,y,x,y+1,1,false);
+  if(x+1<columns&&y+1<rows){
+   connect(x,y,x+1,y+1,.65,false);
+   connect(x+1,y,x,y+1,.65,false);
+   output.triangles.push_back({id(x,y),id(x+1,y),id(x,y+1)});
+   output.triangles.push_back({id(x+1,y),id(x+1,y+1),id(x,y+1)});
+  }
+  if(x+2<columns)connect(x,y,x+2,y,.3,true);
+  if(y+2<rows)connect(x,y,x,y+2,.3,true);
+ }
+ validate(output.scene);
+ return output;
+}
+// Strand or segmented chain with an anchored root and optional bend links.
+// Use many strands in parallel for hair, and fewer rigidly connected particles
+// for a hanging chain. Per-segment meshes are left to the renderer.
+inline Scene strand(Vec3 root,Vec3 step,unsigned segments,double bending=.25){
+ Rig::check(segments>=1&&segments<=127&&finite(root)&&finite(step)
+  &&norm(step)>1e-8&&std::isfinite(bending)&&bending>=0&&bending<=1,
+  "Invalid hair or chain strand");
+ Scene out;
+ for(unsigned i=0;i<=segments;++i){
+  Vec3 position=root+step*double(i);
+  bool pinned=i==0;
+  out.particles.push_back({position,position,pinned?0.0:1.0,pinned});
+  if(i>0)out.links.push_back({i-1,i,norm(step),1});
+  if(i>1)out.bends.push_back({i-2,i,norm(step)*2,bending});
+ }
+ validate(out);
+ return out;
+}
 }
