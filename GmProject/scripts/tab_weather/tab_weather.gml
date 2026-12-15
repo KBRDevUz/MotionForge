@@ -28,24 +28,30 @@ function tab_weather()
 
 	if (env_weather != "clear")
 	{
-		tab_control_togglebutton()
-		togglebutton_add("environment/weather_density/low", null, 0, env_weather_density = 0, action_env_weather_density)
-		togglebutton_add("environment/weather_density/medium", null, 1, env_weather_density = 1, action_env_weather_density)
-		togglebutton_add("environment/weather_density/high", null, 2, env_weather_density = 2, action_env_weather_density)
-		draw_togglebutton("environment/weather_density", dx, dy)
-		tab_next()
+		if (env_weather != "overcast")
+		{
+			tab_control_togglebutton()
+			togglebutton_add("environment/weather_density/low", null, 0, env_weather_density = 0, action_env_weather_density)
+			togglebutton_add("environment/weather_density/medium", null, 1, env_weather_density = 1, action_env_weather_density)
+			togglebutton_add("environment/weather_density/high", null, 2, env_weather_density = 2, action_env_weather_density)
+			draw_togglebutton("environment/weather_density", dx, dy)
+			tab_next()
+		}
 
 		tab_control_dragger()
 		draw_dragger("environment/weather_intensity", dx, dy, dragger_width, env_weather_intensity * 100, 0.1, 0, 100, 100, 1, tab.environment.tbx_weather_intensity, action_env_weather_intensity)
 		tab_next()
 
-		tab_control_dragger()
-		draw_dragger("environment/weather_gust", dx, dy, dragger_width, env_weather_gust * 100, 0.1, 0, 300, 0, 1, tab.environment.tbx_weather_gust, action_env_weather_gust, null, true, false, "environment/weather_gust_tip")
-		tab_next()
+		if (env_weather != "overcast")
+		{
+			tab_control_dragger()
+			draw_dragger("environment/weather_gust", dx, dy, dragger_width, env_weather_gust * 100, 0.1, 0, 300, 0, 1, tab.environment.tbx_weather_gust, action_env_weather_gust, null, true, false, "environment/weather_gust_tip")
+			tab_next()
 
-		tab_control_dragger()
-		draw_dragger("environment/weather_seed", dx, dy, dragger_width, env_weather_seed, 0.1, 0, 65535, 0, 1, tab.environment.tbx_weather_seed, action_env_weather_seed)
-		tab_next()
+			tab_control_dragger()
+			draw_dragger("environment/weather_seed", dx, dy, dragger_width, env_weather_seed, 0.1, 0, 65535, 0, 1, tab.environment.tbx_weather_seed, action_env_weather_seed)
+			tab_next()
+		}
 	}
 
 	if (env_weather = "storm")

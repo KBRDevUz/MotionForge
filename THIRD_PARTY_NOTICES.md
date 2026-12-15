@@ -220,6 +220,22 @@ independent derivation or a new application-wide license. Existing dependency
 conditions and the unresolved contribution/application permissions continue to
 apply.
 
+### Inno Setup — Alpha.2 Windows packaging
+
+Optional Windows Setup packages are compiled with the official
+[Inno Setup](https://jrsoftware.org/isinfo.php) tool. Inno Setup is by
+**Jordan Russell**, with portions by **Martijn Laan**, and retains its own
+[Inno Setup License](https://github.com/jrsoftware/issrc/blob/main/license.txt).
+The MotionForge installer script and launcher do not establish authorship of
+Inno Setup's compiler or generated installer/uninstaller runtime. Existing
+runtime copyright notices and website addresses must remain intact; modified
+upstream versions must be identified as modified. The exact compiler version
+used for a package is recorded in `installer-verification.json`.
+
+This acknowledgement supplements the historical audit rather than declaring
+that Inno Setup was part of its original snapshot. Inno Setup's permissions do
+not resolve the separate application, dependency or asset findings above.
+
 ### Unverified asset, runtime and tool permissions
 
 The Minecraft resource archives, render textures, splash images, sprites,

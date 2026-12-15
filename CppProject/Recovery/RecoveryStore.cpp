@@ -295,6 +295,11 @@ namespace MotionForge::Recovery
         QJsonArray records;
         for (const auto& item : retained) records.append(record(item));
         const QByteArray index = QJsonDocument(QJsonObject{{"schema", 1}, {"project_key", key}, {"snapshots", records}}).toJson();
+        if (index.size() > MaxIndexBytes)
+        {
+            fail(error, "Recovery index metadata exceeds its size limit; previous snapshots were retained");
+            return {};
+        }
         // Publish the completed snapshot before deleting any previously valid one
         if (!atomicWrite(group + "/index.json", index, error)) return {};
         for (int i = keep - 1; i < previous.size(); ++i)

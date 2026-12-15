@@ -1,0 +1,113 @@
+"""Static installer safety contract. Actual installation is tested by verify-installer.ps1."""
+
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "tools/release/motionforge-installer.iss"
+PRESERVED = {"Data", "Projects", "Skins", "Packs", "Particles", "Schematics"}
+EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "prisma", "proj", "pobject", "pclip"}
+
+
+def fields(line):
+    """Split Inno entries while preserving doubled quote escapes in values."""
+    parts, current, quoted, index = [], [], False, 0
+    while index < len(line):
+        char = line[index]
+        if char == '"':
+            if quoted and index + 1 < len(line) and line[index + 1] == '"':
+                current.append('"')
+                index += 2
+                continue
+            quoted = not quoted
+        elif char == ";" and not quoted:
+            parts.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+        index += 1
+    if quoted:
+        raise ValueError("Unclosed Inno quoted value")
+    parts.append("".join(current).strip())
+    return dict(part.split(":", 1) for part in parts if part)
+
+
+def sections():
+    result, section = {}, ""
+    for raw in SCRIPT.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith((";", "#")):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+            result[section] = []
+        elif section:
+            result[section].append(line)
+    return result
+
+
+class InstallerContract(unittest.TestCase):
+    def setUp(self):
+        self.sections = sections()
+
+    def test_per_user_separate_version_and_no_recursive_uninstall_deletion(self):
+        setup = dict(line.split("=", 1) for line in self.sections["Setup"])
+        self.assertEqual(setup["PrivilegesRequired"], "lowest")
+        self.assertEqual(setup["DefaultDirName"], r"{localappdata}\Programs\MotionForge\{#AppVersion}")
+        self.assertEqual(setup["UsePreviousAppDir"], "no")
+        self.assertEqual(setup["AppId"], "{#InstallId}")
+        self.assertNotIn("UninstallDelete", self.sections)
+        code = "\n".join(self.sections["Code"])
+        self.assertIn("PrepareToInstall", code)
+        self.assertIn("not TargetIsEmpty(WizardDirValue)", code)
+        self.assertNotRegex(code, r"(?i)DelTree|DeleteFile|RemoveDir")
+
+    def test_mutable_folders_have_preservation_flags(self):
+        files = [{k.strip(): v.strip() for k, v in fields(line).items()} for line in self.sections["Files"]]
+        general = next(item for item in files if item["Source"] == r"{#PackageDir}\*")
+        for folder in PRESERVED:
+            entry = next(item for item in files if item["DestDir"] == "{app}\\" + folder)
+            self.assertIn("uninsneveruninstall", entry["Flags"].split())
+            self.assertIn("\\" + folder, general["Excludes"].split(","))
+            self.assertIn("\\" + folder + "\\*", general["Excludes"].split(","))
+
+    def test_optional_openwith_only_and_version_owned_keys(self):
+        tasks = [{k.strip(): v.strip() for k, v in fields(line).items()} for line in self.sections["Tasks"]]
+        for task in tasks:
+            self.assertIn("unchecked", task["Flags"].split())
+        registry = [{k.strip(): v.strip() for k, v in fields(line).items()} for line in self.sections["Registry"]]
+        extensions = set()
+        for entry in registry:
+            self.assertEqual(entry["Root"], "HKCU")
+            self.assertIn("Tasks", entry)
+            self.assertNotIn("UserChoice", entry["Subkey"])
+            if entry["Subkey"].startswith("Software\\Classes\\."):
+                match = re.fullmatch(r"Software\\Classes\\\.([a-z]+)\\OpenWithProgids", entry["Subkey"])
+                self.assertIsNotNone(match, "Do not write extension defaults")
+                extensions.add(match[1])
+                self.assertEqual(entry["ValueName"], "{#FileProgId}")
+                self.assertIn("uninsdeletevalue", entry["Flags"].split())
+        self.assertEqual(extensions, EXTENSIONS)
+        command = next(entry for entry in registry if entry["Subkey"].endswith("\\shell\\open\\command"))
+        self.assertEqual(command["ValueData"], '"{app}\\MotionForge.exe" --open "%1"')
+
+    def test_shell_formats_match_native_parser(self):
+        parser = (ROOT / "CppProject/Launch/OpenRequest.hpp").read_text(encoding="utf-8")
+        block = re.search(r"supported = \{(.*?)\};", parser, re.S)[1]
+        self.assertEqual(set(re.findall(r'"([a-z]+)"', block)), EXTENSIONS)
+
+    def test_guard_dialogs_cannot_block_silent_setup(self):
+        code = "\n".join(self.sections["Code"])
+        self.assertNotRegex(code, r"\bMsgBox\s*\(")
+        self.assertIn("SuppressibleMsgBox", code)
+        smoke = (ROOT / "tools/release/verify-installer.ps1").read_text(encoding="utf-8")
+        setup_calls = re.findall(r"Invoke-Program \$Installer @\((.*?)\)", smoke)
+        self.assertEqual(len(setup_calls), 2)
+        for call in setup_calls:
+            self.assertIn("'/SP-'", call)
+            self.assertIn("'/SUPPRESSMSGBOXES'", call)
+
+
+if __name__ == "__main__":
+    unittest.main()

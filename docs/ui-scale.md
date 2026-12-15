@@ -16,9 +16,15 @@ Scale and reset controls appear at the top of Appearance, including on displays 
 
 ## Scope
 
-Scaling applies to MotionForge's custom editor interface and its detached editor windows. Native operating system dialogs, window borders and title bars follow the operating system's settings. Scene transforms, model dimensions and the project's image/video export resolution are unchanged. The editor viewport changes size along with the surrounding interface; its interactive preview may therefore use a different resolution.
+Scaling applies to MotionForge's custom editor interface and its detached editor windows. MotionForge's update and recovery dialogs follow the current theme and interface scale; native operating system file pickers, window borders and title bars follow the operating system's settings. Scene transforms, model dimensions and the project's image/video export resolution are unchanged. The editor viewport changes size along with the surrounding interface; its interactive preview may therefore use a different resolution.
 
 The custom interface renders into a logical framebuffer and is presented across the window's physical bounds. Pointer hit testing and cursor warping use the same conversion, including fractional scales and odd window dimensions. DirectX and OpenGL use the same logical sizing policy. Headless scene rendering remains independent of UI scale.
+
+## Fullscreen and loading
+
+Press **F11** in the main editor window, or use **Settings → Interface → Fullscreen**, to use the full display. Press F11 again to restore the previous window size or maximized state. The switch is applied between frames and waits for an active pointer drag to finish. Modal dialogs retain their own keyboard behavior. Exiting while fullscreen saves the previous windowed geometry so a later launch does not inherit a fullscreen-sized window rectangle.
+
+The startup loading card and resource loading bars use the editor's current theme and display the loader's actual stage and progress. Progress is bounded between 0% and 100%; long resource names are clipped separately from the stage label. The completed startup bar is presented before the editor opens.
 
 ## Preferences and verification
 
@@ -30,6 +36,7 @@ Focused tests can be run from the repository root:
 g++ -std=c++17 -Wall -Wextra -pedantic tools/ui/test_interface_scale.cpp -o /tmp/motionforge-ui-scale-test
 /tmp/motionforge-ui-scale-test
 node tools/ui/test_interface_scale.js
+node tools/ui/test_loading.js
 ```
 
 These tests cover DPI choices, fitting after resize, framebuffer/pointer coordinate round trips, control hit tests and GML preference behavior. They do not replace a Windows GUI smoke test of both DirectX and OpenGL: check 75%, 100%, 125%, 150%, 200% and Auto; resize the window; click and drag controls near every edge; inspect detached windows; restart; and verify an export keeps its chosen resolution.

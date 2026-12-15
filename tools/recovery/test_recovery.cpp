@@ -250,6 +250,29 @@ namespace
         CHECK(f.store.list(true, &f.error).isEmpty());
     }
 
+    void indexSizeLimitPreservesPrevious()
+    {
+        Fixture f;
+        // Long Windows-style project paths can make a 100-entry index exceed its read limit
+        const QString source = f.temp.path() + "/" + QString(16000, 'a');
+        const QString projectFile = source + "/scene.miproject";
+        QString previous;
+        QByteArray previousIndex;
+        int saved = 0;
+        for (; saved < MaxSnapshotsPerProject; ++saved)
+        {
+            const auto path = f.store.write(project(), projectFile, source, "test", MaxSnapshotsPerProject, &f.error);
+            if (path.isEmpty()) break;
+            previous = path;
+            previousIndex = get(QFileInfo(path).absolutePath() + "/index.json");
+        }
+        CHECK(saved > 0 && saved < MaxSnapshotsPerProject);
+        CHECK(f.error.contains("size limit"));
+        CHECK(get(QFileInfo(previous).absolutePath() + "/index.json") == previousIndex);
+        CHECK(f.store.inspect(previous, nullptr, nullptr, &f.error));
+        CHECK(f.store.list(false, &f.error).size() == saved);
+    }
+
     void restoreSeparateCopy()
     {
         Fixture f;
@@ -360,6 +383,7 @@ int main(int argc, char** argv)
         {"retention preserves changed and unknown files", retentionAndTampering},
         {"invalid input, lock conflict and damaged index preserve snapshots", failedSnapshotPreservesPrevious},
         {"index commit failure preserves all previous snapshots", indexCommitFailurePreservesPrevious},
+        {"index size limit cannot publish an unreadable index", indexSizeLimitPreservesPrevious},
         {"only valid clean-exit markers suppress startup offers", cleanSessionMarkers},
         {"restore copies current assets without editing originals", restoreSeparateCopy},
         {"cancel removes only the incomplete owned workspace", cancelledRestoreCleansOnlyWorkspace},
