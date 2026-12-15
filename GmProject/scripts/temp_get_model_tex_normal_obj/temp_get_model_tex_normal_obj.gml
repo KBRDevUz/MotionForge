@@ -8,7 +8,8 @@ function temp_get_model_tex_normal_obj(texobj)
 		texobj = res_eval(texobj, e_texture_channel.NORMAL)
 
 	if (texobj = null || texobj = 0 || texobj.type = e_tl_type.CAMERA || // Check if empty or a camera
-		(texobj.model_texture = null && texobj.model_texture_normal_map = null)) // Not a valid model texture, use the library setting
+		(texobj.model_texture = null && texobj.model_texture_normal_map = null &&
+		 !(texobj.type = e_res_type.TEXTURE && texobj.texture != null))) // Accept native Prisma normal textures
 	{
 		// Animatable block in scenery, use scenery's library setting(If it's a pack)
 		if (object_index = obj_timeline && type = e_tl_type.SPECIAL_BLOCK && block_timeline)
