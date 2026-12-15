@@ -5,7 +5,6 @@
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileDialog>
@@ -55,13 +54,13 @@ namespace CppProject
 		return MotionForge::Prisma::inspectFile(filename.QStr());
 	}
 
-	StringType motionforge_prisma_convert(StringType filename, RealType targetFps)
+	StringType motionforge_prisma_convert(StringType filename, RealType targetFps, StringType projectsDirectory)
 	{
 		// Keep Prisma imports with the application instead of asking users to
 		// find a generated scene in a second file picker.
-		const QString destination = QDir(QCoreApplication::applicationDirPath()).filePath("Projects/prisma3d");
+		const QString destination = QDir(projectsDirectory.QStr()).absolutePath();
 		if (!QDir().mkpath(destination))
-			return "Prisma3D import failed: cannot create Projects/prisma3d next to MotionForge. Check folder permissions.";
+			return "Prisma3D import failed: cannot create the configured Projects/prisma3d folder. Check folder permissions.";
 		return MotionForge::Prisma::convertFile(filename.QStr(), destination, targetFps);
 	}
 
