@@ -15,7 +15,7 @@ function render_weather()
 
 	var rain, hail, drizzle, blizzard, cell, cx, cy, cz, seconds, windx, windy, windtime, gustspeed, gust, speed, count, amount, ground, groundcell, flash, key;
 	var modes, mode, layers, modeindex;
-	modes = string_split(env_weather, "+")
+	modes = string_split_escaped(env_weather, "+")
 	layers = 0
 	for (var mi = 0; mi < array_length(modes); mi++)
 	{
