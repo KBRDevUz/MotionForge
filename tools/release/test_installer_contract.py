@@ -123,6 +123,16 @@ class InstallerContract(unittest.TestCase):
             self.assertIn(required, after)
         self.assertIn("$installer = Build-Setup $package $dist $version $numeric", after)
 
+    def test_compiler_version_uses_running_engine_not_exe_metadata(self):
+        build = (ROOT / "tools/release/build-installer.ps1").read_text(encoding="utf-8")
+        self.assertNotRegex(build, r"GetVersionInfo\(\$CompilerPath\)")
+        self.assertIn("$compilerOutput = @(& $CompilerPath $compilerProbe 2>&1)", build)
+        self.assertIn("Output=no", build)
+        self.assertIn("Compiler engine version:", build)
+        self.assertIn("if (-not $engineMatch.Success)", build)
+        self.assertIn("[version]$compilerVersion -lt [version]'6.3.0'", build)
+        self.assertIn("inno_setup_version = $compilerVersion", build)
+
 
 if __name__ == "__main__":
     unittest.main()

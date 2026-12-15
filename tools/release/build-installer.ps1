@@ -13,23 +13,45 @@ $build = Join-Path $repo 'build-installer'
 $icon = Join-Path $repo 'CppProject\Asset\Icons\appicon.ico'
 
 if (-not $CompilerPath) {
-    $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-    if ($null -ne $command) { $CompilerPath = $command.Source }
     foreach ($candidate in @(
         (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+        (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
         (Join-Path $env:ProgramFiles 'Inno Setup 7\ISCC.exe'),
         (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 7\ISCC.exe'))) {
         if (-not $CompilerPath -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $CompilerPath = $candidate }
+    }
+    if (-not $CompilerPath) {
+        $command = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue
+        if ($null -ne $command) { $CompilerPath = $command.Source }
     }
 }
 if (-not $CompilerPath -or -not (Test-Path -LiteralPath $CompilerPath -PathType Leaf)) {
     throw 'Install official Inno Setup 6.3+ or supply -CompilerPath. GitHub windows-2022 runners normally include it.'
 }
-$compilerInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($CompilerPath)
-if ($compilerInfo.FileMajorPart -lt 6 -or ($compilerInfo.FileMajorPart -eq 6 -and $compilerInfo.FileMinorPart -lt 3)) {
-    throw 'Inno Setup 6.3 or newer is required'
-}
+$CompilerPath = [IO.Path]::GetFullPath($CompilerPath)
 New-Item -ItemType Directory -Path $build -Force | Out-Null
+# ISCC's executable resource (or a PATH shim) is not the compiler engine version.
+# Inno 6 lacks --version; a real output-disabled compile reports its loaded engine.
+$compilerProbe = Join-Path $build 'compiler-check.iss'
+@'
+[Setup]
+AppName=MotionForge compiler compatibility check
+AppVersion=0
+CreateAppDir=no
+Uninstallable=no
+Output=no
+'@ | Set-Content -LiteralPath $compilerProbe -Encoding utf8NoBOM
+Write-Host "Inno Setup compiler: $CompilerPath"
+$compilerOutput = @(& $CompilerPath $compilerProbe 2>&1)
+$compilerExitCode = $LASTEXITCODE
+$compilerOutput | Set-Content -LiteralPath (Join-Path $build 'compiler-check.log') -Encoding utf8NoBOM
+$compilerOutput | Out-Host
+if ($compilerExitCode -ne 0) { throw 'Inno Setup compiler probe failed; see build-installer/compiler-check.log' }
+$engineMatch = [regex]::Match(($compilerOutput -join "`n"), '(?m)^Compiler engine version:\s+.*?\b(\d+\.\d+\.\d+(?:\.\d+)?)\b')
+if (-not $engineMatch.Success) { throw 'Inno Setup did not report its compiler engine version' }
+$compilerVersion = $engineMatch.Groups[1].Value
+if ([version]$compilerVersion -lt [version]'6.3.0') { throw "Inno Setup 6.3 or newer is required; found $compilerVersion" }
+
 . (Join-Path $repo 'WinUtils.ps1')
 Import-VisualStudioEnvironment -TargetArchitecture x64
 
@@ -72,7 +94,7 @@ $fixtureReport = Join-Path $build 'fixture-verification.json'
 & (Join-Path $PSScriptRoot 'verify-installer.ps1') -Installer $fixtureSetup -Payload $fixture -Version $fixtureVersion -Report $fixtureReport
 
 if ($FixtureOnly) {
-    Write-Host "Verified installer fixture with Inno Setup $($compilerInfo.FileVersion): $fixtureReport"
+    Write-Host "Verified installer fixture with Inno Setup ${compilerVersion}: $fixtureReport"
     return
 }
 
@@ -110,7 +132,7 @@ $reportName = 'installer-verification.json'
     asset = $installerName
     sha256 = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
     size = (Get-Item -LiteralPath $installer).Length
-    inno_setup_version = $compilerInfo.FileVersion
+    inno_setup_version = $compilerVersion
     fixture_smoke_passed = (Get-Content -LiteralPath $fixtureReport -Raw | ConvertFrom-Json).passed
     installed_package = $installed
     uninstaller = 'Uninstall.exe launches the generated unins000.exe from the same installation'

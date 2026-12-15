@@ -39,7 +39,7 @@ Build the portable package first, then run from PowerShell 7 on Windows:
 .\tools\release\build-installer.ps1
 ```
 
-The second script uses MSVC and Inno Setup 6.3 or newer. It accepts `-CompilerPath` when `ISCC.exe` is not installed at a standard location. The GitHub `windows-2022` runner image currently includes Inno Setup; the build records the compiler version actually used.
+The second script uses MSVC and Inno Setup 6.3 or newer. It accepts `-CompilerPath` when `ISCC.exe` is not installed at a standard location. The GitHub `windows-2022` runner image currently includes Inno Setup. A small output-disabled compiler probe reads and records the loaded engine version, because `ISCC.exe` file metadata and PATH shims do not reliably identify that version. Its log is `build-installer/compiler-check.log`.
 
 To check the installer toolchain independently while the application or Qt is still building, run:
 
