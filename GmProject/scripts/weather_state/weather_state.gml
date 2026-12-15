@@ -3,7 +3,8 @@
 function weather_mode(mode)
 {
 	if (mode = "rain" || mode = "snow" || mode = "hail" || mode = "storm" ||
-		mode = "drizzle" || mode = "downpour" || mode = "blizzard" || mode = "overcast")
+		mode = "drizzle" || mode = "downpour" || mode = "blizzard" || mode = "overcast" ||
+		mode = "fog" || mode = "mist")
 		return mode
 	return "clear"
 }
@@ -92,6 +93,8 @@ function weather_cloud_amount(mode, intensity)
 		case "snow": amount = 0.4; break
 		case "hail": amount = 0.6; break
 		case "overcast": amount = 0.75; break
+		case "mist": amount = 0.16; break
+		case "fog": amount = 0.36; break
 		case "downpour": amount = 0.85; break
 		case "blizzard": amount = 0.9; break
 		case "storm": amount = 1; break
@@ -143,6 +146,41 @@ function weather_wind_strength(seconds, speed, gust, seed)
 	return 1 + gust * 0.5 * (1 + sin(seconds * frequency + phase))
 }
 
+/*
+ * Height-dependent surface-to-sky shear. Bounded so calm weather and low-end
+ * hardware remain deterministic; the same value is used by both rain streak
+ * inclination and the displacement of each particle.
+ */
+function weather_wind_shear(height, ground, cell)
+{
+	return 0.65 + 0.65 * clamp((height - ground) / max(1, cell * 6), 0, 1)
+}
+
+// Dimensionless optical haze from weather and authored surface moisture.
+// Wind disperses the low layer, while two slow, seed-stable oscillations
+// prevent visibly periodic frame-to-frame fog pulsing. Zero for a dry clear sky.
+function weather_fog_haze(mode, intensity, wetness, wind, seconds, seed)
+{
+	var cover, moisture, damp, retention, phase, variation;
+	cover = weather_cloud_amount(mode, weather_number(intensity, 0, 0, 1))
+	moisture = weather_number(wetness, 0, 0, 1)
+	damp = cover * 0.47 + moisture * 0.32
+	if (mode = "drizzle" || mode = "rain" || mode = "downpour" || mode = "storm")
+		damp += 0.1 * weather_number(intensity, 0, 0, 1)
+	if (mode = "snow" || mode = "blizzard")
+		damp += 0.14 * weather_number(intensity, 0, 0, 1)
+	if (mode = "mist")
+		damp += 0.42 * weather_number(intensity, 0, 0, 1)
+	if (mode = "fog")
+		damp += 0.78 * weather_number(intensity, 0, 0, 1)
+	if (damp <= 0)
+		return 0
+	retention = 1 - 0.35 * clamp(weather_number(wind, 0, 0, 100) / 8, 0, 1)
+	phase = weather_hash(seed + 911) * 2 * pi
+	variation = 1 + sin(seconds * 0.12 + phase) * 0.055 + sin(seconds * 0.039 + phase * 1.9) * 0.035
+	return clamp(damp * retention * variation, 0, 0.9)
+}
+
 // Each strike is indexed by absolute timeline time, so seeks and reverse playback agree
 function weather_flash(seconds, interval, seed)
 {
@@ -177,13 +215,26 @@ function weather_update_lighting()
 			env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(67, 77, 92), clouds * 0.68)
 		// Existing fog follows the prevailing sky and storm color without
 		// overwriting the user's saved fog color or enabling fog against their choice.
-		if (env_fog_show)
+		if (env_fog_show && !env_fog_color_custom)
 			env_fog_color_final = merge_color(env_fog_color_final, env_sky_color_final, clouds * 0.65)
 		// These values are rebuilt from authored sunlight every update
 		env_light_data[4] *= 1 - clouds * 0.75
 		env_light_data[5] *= 1 - clouds * 0.75
 		env_light_data[6] *= 1 - clouds * 0.75
 	}
+	// Natural mist is pale during daylight and blue-grey at night. Never
+	// overwrite custom fog/object colors; these are derived render colors only.
+	if ((env_weather = "fog" || env_weather = "mist") && env_fog_show && !env_fog_color_custom)
+	{
+		var fogtint, wind, haze;
+		wind = (env_wind && setting_wind_enable) ? env_wind_directional_strength : 0
+		haze = weather_fog_haze(env_weather, env_weather_intensity, env_weather_wetness,
+			wind, weather_seconds(), env_weather_seed)
+		fogtint = merge_color(make_color_rgb(194, 203, 209), make_color_rgb(91, 103, 125), env_night_alpha)
+		env_fog_color_final = merge_color(env_fog_color_final, fogtint, clamp(haze * 0.65, 0, 0.6))
+	}
+	if (env_fog_show && !env_fog_custom_object_color)
+		env_fog_object_color_final = env_fog_color_final
 	var flash = clamp(weather_lightning_at_frame(), 0, 1);
 	if (flash <= 0)
 		return 0

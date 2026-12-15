@@ -22,6 +22,7 @@ FUNCTIONS = (
     "weather_particle_amount",
     "weather_wind_time",
     "weather_wind_strength",
+    "weather_wind_shear",
     "weather_flash",
     "weather_snow_cover",
     "weather_impact_age",
@@ -131,6 +132,13 @@ int main() {
         assert(h == weather_hash(seed + 2147483647.0));
         assert(h == weather_hash(seed));
     }
+
+    // Wind speeds up with height, but stays bounded even below terrain.
+    assert(abs(weather_wind_shear(-1000, 0, 64) - 0.65) < 1e-12);
+    assert(abs(weather_wind_shear(0, 0, 64) - 0.65) < 1e-12);
+    assert(abs(weather_wind_shear(192, 0, 64) - 0.975) < 1e-12);
+    assert(abs(weather_wind_shear(384, 0, 64) - 1.30) < 1e-12);
+    assert(abs(weather_wind_shear(1000000, 0, 64) - 1.30) < 1e-12);
 
     // Compare the analytic displacement to numerical integration of velocity
     for (double speed : {0.0, 0.1, 0.8, 2.7}) {

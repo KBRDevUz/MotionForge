@@ -2,7 +2,9 @@
 
 function render_weather()
 {
-	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather = "overcast" || env_weather_intensity <= 0)
+	// Fog and mist only affect atmosphere and sky, never spawn snow/rain geometry.
+	if (!render_weather_enabled || !render_background || env_weather = "clear" || env_weather = "overcast" ||
+		env_weather = "fog" || env_weather = "mist" || env_weather_intensity <= 0)
 		return 0
 
 	// Weather does not contribute to picking or shadow-map caches
@@ -26,8 +28,8 @@ function render_weather()
 	gustspeed = weather_number(env_wind_directional_speed, 0.2, 0, 10)
 	gust = clamp(env_weather_gust + (blizzard ? 0.75 : 0), 0, 3)
 	windtime = weather_wind_time(seconds, gustspeed, gust, env_weather_seed)
-	windx = env_wind ? lengthdir_x(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
-	windy = env_wind ? lengthdir_y(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
+	windx = (env_wind && setting_wind_enable) ? lengthdir_x(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
+	windy = (env_wind && setting_wind_enable) ? lengthdir_y(block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100), env_wind_direction) : 0
 	amount = weather_particle_amount(env_weather_density, env_weather_intensity)
 	amount = min(12, amount * (drizzle ? 0.45 : ((blizzard || env_weather = "downpour") ? 1.3 : 1)))
 	count = ceil(amount)
@@ -53,22 +55,27 @@ function render_weather()
 		for (var gz = cz - 1; gz <= cz + 1; gz++)
 		for (var i = 0; i < count; i++)
 		{
-			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash, settled, fallSpeed;
+			var seed, xx, yy, zz, px, py, pz, wid, len, dxw, dyw, weight, splash, settled, fallSpeed, shear, flutter, phase;
 			seed = gx * 104729 + gy * 130363 + gz * 155921 + i * 193939 + env_weather_seed * 8191
-			// Individual snowflakes fall at different speeds; rainfall retains its defined rate.
-			fallSpeed = (!rain && !hail) ? speed * (0.65 + weather_hash(seed + 229) * 0.7) : speed
-			px = weather_hash(seed + 47) + windtime * windx / cell
-			py = weather_hash(seed + 79) + windtime * windy / cell
+			// Separate fall speeds, altitude shear and phase offsets keep individual
+			// flakes/drops from sliding as a synchronized sheet across the scene.
+			fallSpeed = speed * (hail ? (0.88 + 0.24 * weather_hash(seed + 229)) :
+				(rain ? (0.78 + 0.44 * weather_hash(seed + 229)) : (0.65 + 0.7 * weather_hash(seed + 229))))
+			shear = weather_wind_shear((gz + 0.5) * cell, ground, cell)
+			flutter = 0.015 + 0.02 * weather_hash(seed + 271)
+			phase = weather_hash(seed + 313) * 2 * pi
+			px = weather_hash(seed + 47) + windtime * windx * shear / cell
+			py = weather_hash(seed + 79) + windtime * windy * shear / cell
 			pz = weather_hash(seed + 127) - seconds * fallSpeed / cell
 			if (!rain && !hail)
 			{
-				px += sin(seconds * 1.4 + seed * 0.001) * 0.025
-				py += cos(seconds * 1.1 + seed * 0.001) * 0.025
+				px += sin(seconds * (0.55 + weather_hash(seed + 347)) + phase) * flutter
+				py += cos(seconds * (0.44 + weather_hash(seed + 379)) + phase) * flutter
 			}
 			xx = (gx + px - floor(px)) * cell
 			yy = (gy + py - floor(py)) * cell
 			zz = (gz + pz - floor(pz)) * cell
-			weight = sqrt(clamp(amount - i, 0, 1))
+			weight = sqrt(clamp(amount - i, 0, 1)) * (0.78 + weather_hash(seed + 421) * 0.42)
 			splash = -1
 			settled = -1
 
@@ -95,8 +102,10 @@ function render_weather()
 						var landed, landwind;
 						landed = seconds - (age - falltime)
 						landwind = weather_wind_time(landed, gustspeed, gust, env_weather_seed)
-						px = weather_hash(seed + 47) + landwind * windx / cell + sin(landed * 1.4 + seed * 0.001) * 0.025
-						py = weather_hash(seed + 79) + landwind * windy / cell + cos(landed * 1.1 + seed * 0.001) * 0.025
+						px = weather_hash(seed + 47) + landwind * windx * shear / cell +
+							sin(landed * (0.55 + weather_hash(seed + 347)) + phase) * flutter
+						py = weather_hash(seed + 79) + landwind * windy * shear / cell +
+							cos(landed * (0.44 + weather_hash(seed + 379)) + phase) * flutter
 						xx = (gx + px - floor(px)) * cell
 						yy = (gy + py - floor(py)) * cell
 						settled = q
@@ -123,9 +132,9 @@ function render_weather()
 			}
 
 			wid = block_size * (rain ? (drizzle ? 0.007 : 0.012) : 0.034) * weight
-			len = block_size * (rain ? (drizzle ? 0.16 : 0.38) : 0.065)
-			dxw = rain ? windx * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, speed) : 0
-			dyw = rain ? windy * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, speed) : 0
+			len = block_size * (rain ? (drizzle ? 0.16 : 0.38) : 0.065) * (0.72 + 0.5 * weather_hash(seed + 463))
+			dxw = rain ? windx * shear * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, fallSpeed) : 0
+			dyw = rain ? windy * shear * weather_wind_strength(seconds, gustspeed, gust, env_weather_seed) * len / max(1, fallSpeed) : 0
 			weather_add_segment(xx, yy, zz, xx - dxw, yy - dyw, zz + len, wid)
 		}
 		render_weather_vbuffer = vbuffer_done()
