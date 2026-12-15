@@ -51,6 +51,19 @@ For cameras, validate native path/tracking combinations, parented rigs, late-upd
 
 Exercise the integrated updater's authenticated GitHub checks and Windows Credential Manager under a real Windows account, then perform a full update between two compatible versions. Test interrupted downloads, cancellation, custom-file conflicts, settings migration, recent projects, external asset references and rollback. Schema changes need explicit migration/version policies; retaining an old directory does not by itself prove every new-version project remains compatible with an older application.
 
+### Rig, shader and secondary-motion integration gates
+
+Native experimental FK/IK, weight painting math, shader material definitions and deformable hair/cloth/chain simulation primitives exist, but are not a released visual editing workflow. Before claiming broad mob compatibility:
+
+1. Add native bone/mesh adapters and explicit bind/inverse-bind matrices for Minecraft, Blockbench and Prisma3D source variants.
+2. Validate independent rigs for biped, quadruped, winged, many-legged and arbitrary custom hierarchies, using real model files and reversible conversions.
+3. Add an editor paint brush with per-vertex coloring, undo/redo, resource copies and a safe file format.
+4. Integrate IK/FK handles, pole-vector and joint limits into the timeline, with rotation-space keyframes and deterministic export.
+5. Bind hair strands to moving head/scalp bone matrices; support multiple strand sections, self-collision proxies, stable bends and renderer mesh updates.
+6. Add cloth surface deformation and material/texture UV output, live previews and controlled baking to editable animation.
+7. Connect shader presets to DirectX/OpenGL GPU programs with documented material settings, fallback modes and device reset validation.
+8. Prove old project round trips, memory limits, importer behavior, GUI startup and Windows/GPU rendering before promoting prototype status.
+
 ## Phase 2 — Improve the creation workflow
 
 | Proposed area | Work appropriate to the current architecture | Acceptance criteria |

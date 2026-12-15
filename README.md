@@ -4,6 +4,17 @@ MotionForge is a Minecraft-focused desktop scene creation and animation project 
 
 **Project creator and integration lead:** Khamroqulov Doniyor (**kbrdev**), as identified by the project owner and the repository's attribution. **Repository owner and current maintainer account:** [KBRDevUz](https://github.com/KBRDevUz). These roles describe MotionForge's direction and stewardship; they do not imply authorship or ownership of every inherited component. See [About](ABOUT.md) and [Attribution](ATTRIBUTION.md).
 
+## Experimental rig and shader APIs (Alpha.2)
+
+The Alpha.2 source also contains an **experimental native tool API** for future rigging, shaders, mesh weights and secondary motion. It is **not** a finished editor feature:
+
+- C++ FK skeleton evaluation, IK/FK blending with position targets and an optional two-segment pole, and topology-independent initial skin weights.
+- CPU 4-influence weight painting primitives and skin-vertex transforms.
+- Procedural pinned hair/chain strands and cloth grids, deterministic position-based motion, gravity/wind and primitive collisions.
+- Basic shader material presets (vanilla/smooth/stylized) and validated material parameters.
+
+The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON requests, but there are no integrated visual paint brushes, live rigging handles, skin animation editors, production hair/cloth render meshes or new GPU shader packs in this release. These are infrastructure **for later features**, not a promise of full mob compatibility. See [the rig and shader technical guide](docs/rig-shader-secondary-motion.md).
+
 ## Development status
 
 MotionForge is an **early integration project**. The current development version is `0.1.0-alpha.2`; the previously published prerelease is [`v0.1.0-alpha.1`](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.1). Windows x64 is the current packaging target. Native macOS and Linux build paths are present, but the existence of those paths is not proof that current MotionForge desktop builds work on those platforms.

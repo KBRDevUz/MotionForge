@@ -15,6 +15,41 @@ This document tracks the **experimental foundation**, not a completed editor fea
 
 The existing native physics engine in `CppProject/Physics` is a different object-translation system. These prototype modules are C++17 header-only and currently **not connected** to the application or exporter. They must not be described as shipped user-facing features.
 
+## Native JSON API (experimental)
+
+The CppGen native function `motionforge_rig_evaluate(requestJson)` returns a JSON string with `ok` and either result fields or an `error` string. It **does not modify the scene or history**. The caller must handle applying and baking the data. Source: `CppProject/Rig/RigJson.cpp`.
+
+Supported `op` values:
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| `fk` | `bones`: unique parent-first IDs, parent index, translation and optional quaternion `[w,x,y,z]` | `pose`: world position and rotation for each bone |
+| `ik` | `bones`, direct-child `chain` indices, `target`, optional `blend` (0..1), `pole` for 3-joint chains, `iterations` | `rotations`: local bone rotations, plus `pose` |
+| `auto_weights` | `bones`, `vertices` (up to 4096 xyz points) | normalized 4-influence `weights` per vertex |
+| `paint` | `weights` (bone index and weight pairs), `bone`, `strength`, `mode` (`add` or `erase`) | edited normalized influences |
+| `shader` | `preset` (`vanilla`, `smooth`, `stylized`) and optional numeric parameters | validated `material` settings; no GPU pass is installed |
+| `secondary` | `particles`, optional `links`, `bends`, `colliders`, `anchors`, `settings`, `frames` | `frames`: arrays of simulated xyz positions |
+
+Example FK call:
+
+```json
+{"op":"fk","bones":[
+  {"id":"root","parent":-1,"translation":[0,0,0]},
+  {"id":"head","parent":0,"translation":[0,1,0]}
+]}
+```
+
+Example secondary-motion call:
+
+```json
+{"op":"secondary","frames":2,
+ "particles":[{"position":[0,0,2],"pinned":true},{"position":[0,0,1]}],
+ "links":[{"a":0,"b":1,"rest":1}],
+ "settings":{"fps":30,"gravity":[0,0,-9.81],"wind":[0.3,0,0]}}
+```
+
+The bridge limits requests to 2 MiB. Native geometry and frames are bounded by the rig and secondary solver limits. Returned frame locations are **not** editable keyframes until a future GML timeline operation consumes and validates them. The renderer currently does not bind this API's shader material output.
+
 ## Mob compatibility strategy
 
 Do not hardcode player/humanoid skeleton names. Each mob or imported model needs a validated hierarchy and bind pose. Preserve existing geometry, UVs, source weights and bone IDs. Provide adaptable rig templates for bipeds, quadrupeds, multi-legged creatures, flyers and arbitrary custom models, but do not claim compatibility without tested source fixtures.
