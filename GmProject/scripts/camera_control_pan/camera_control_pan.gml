@@ -3,8 +3,9 @@
 function camera_control_pan(cam)
 {
 	var mx, my, move, mat, vert;
-	mx = -((mouse_x - mouse_previous_x) / 8) * (.075 * (cam_work_zoom/50))
-	my = ((mouse_y - mouse_previous_y) / 8) * (.075 * (cam_work_zoom/50))
+	// Clamp mouse-wrap discontinuities to avoid jumping/skewing during pan.
+	mx = -clamp(mouse_x - mouse_previous_x, -96, 96) / 8 * (.075 * (cam_work_zoom/50))
+	my = clamp(mouse_y - mouse_previous_y, -96, 96) / 8 * (.075 * (cam_work_zoom/50))
 	move = 4 * setting_move_speed
 	
 	app_mouse_wrap(content_x, content_y, content_width, content_height)
