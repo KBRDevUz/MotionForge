@@ -385,7 +385,8 @@ namespace MotionForge::Prisma
         geometryRequire(out.modern || old,"Unknown geometry version");
         const auto root=r.fields(r.next(),32);
         geometryRequire(kind!=Kind::Clip,"Clip has no mesh table");
-        geometryRequire(kind==Kind::Object ? out.modern && (root.size()==3 || root.size()==4) : root.size()==(out.modern?5u:4u),"Invalid geometry root");\n        if(kind==Kind::Object && root.size()==4) geometryRequire(root[3].type==Token::Array,"Invalid object reference table");
+        geometryRequire(kind==Kind::Object ? out.modern && (root.size()==3 || root.size()==4) : root.size()==(out.modern?5u:4u),"Invalid geometry root");
+        if(kind==Kind::Object && root.size()==4) geometryRequire(root[3].type==Token::Array,"Invalid object reference table");
         if(kind==Kind::Project)
         {
             out.settingsJson=r.json(root[0]);

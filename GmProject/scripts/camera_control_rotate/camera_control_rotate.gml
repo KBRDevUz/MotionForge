@@ -10,15 +10,15 @@ function camera_control_rotate(cam, lockx, locky, lockmouse = true)
 	// Normal drag deltas remain unchanged; extreme jumps cannot flip the viewport.
 	mx = display_mouse_get_x() - lockx
 	my = display_mouse_get_y() - locky
-	// Mouse warps and idle high-DPI rounding must not rotate the camera.
-	if (mouse_right_pressed || mouse_still > 1)
+	// Suppress the initial click-to-lock warp only; do not disable held-right-button orbit.
+	if (mouse_right_pressed)
 	{
 		mx = 0
 		my = 0
 	}
-	if (abs(mx) <= 2)
+	if (abs(mx) < 1)
 		mx = 0
-	if (abs(my) <= 2)
+	if (abs(my) < 1)
 		my = 0
 	mx = -clamp(mx, -96, 96) / 4
 	my = clamp(my, -96, 96) / 4

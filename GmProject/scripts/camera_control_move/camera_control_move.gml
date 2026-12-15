@@ -39,15 +39,15 @@ function camera_control_move(cam, lockx, locky, lockmouse = true)
 	// Bound sudden cursor warps and focus-return jumps to prevent erratic camera tilt.
 	mx = display_mouse_get_x() - lockx
 	my = display_mouse_get_y() - locky
-	// Mouse warps and idle high-DPI rounding must not rotate the camera.
-	if (mouse_right_pressed || mouse_still > 1)
+	// Suppress the initial click-to-lock warp only; do not disable held-right-button orbit.
+	if (mouse_right_pressed)
 	{
 		mx = 0
 		my = 0
 	}
-	if (abs(mx) <= 2)
+	if (abs(mx) < 1)
 		mx = 0
-	if (abs(my) <= 2)
+	if (abs(my) < 1)
 		my = 0
 	mx = -clamp(mx, -96, 96) / 8 * setting_look_sensitivity
 	my = -clamp(my, -96, 96) / 8 * setting_look_sensitivity

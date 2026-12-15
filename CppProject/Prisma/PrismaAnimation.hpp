@@ -291,7 +291,9 @@ namespace MotionForge::Prisma
                 {
                     geometryRequire(out.placements.size()<10000,"Animation placement budget exceeded");
                     const auto data=reader.fields(reference,32);
-                    // Modern projects in Prisma3D B5/B6 use 14 fields (no last\n                    // optional timing value); earlier 8218 exports use 15.\n                    geometryRequire(data.size()==14 || data.size()==15,"Unsupported animation placement layout");
+                    // Modern projects in Prisma3D B5/B6 use 14 fields (no last
+                    // optional timing value); earlier 8218 exports use 15.
+                    geometryRequire(data.size()==14 || data.size()==15,"Unsupported animation placement layout");
                     ClipPlacement placement;
                     placement.owner=owner;placement.clip=reader.value(data[0]);placement.name=reader.value(data[1]);
                     geometryRequire(!placement.owner.empty() && !placement.clip.empty(),"Missing clip placement ID");

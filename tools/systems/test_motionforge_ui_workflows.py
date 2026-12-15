@@ -37,7 +37,8 @@ assert 'export_movie/preview_toggle' in settings
 assert 'setting_export_preview' in preview
 assert 'weather_has_precipitation(env_weather)' in weather
 assert 'weather_mode_contains(env_weather, "rain")' in weather_ui
-assert 'mouse_still > 1' in camera and 'mouse_still > 1' in rotate
+assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
+assert 'if (mouse_right_pressed)' in camera and 'if (mouse_right_pressed)' in rotate
 assert 'var cap = "MotionForge"' in title
 assert 'version' not in title.lower()
 print("PASS: Prisma auto-import, shader submenu, Settings, frame preview, weather layers, camera and caption wiring")
