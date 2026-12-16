@@ -97,7 +97,8 @@ namespace
         CHECK(document.contains("_motionforge_recovery"));
         document.remove("_motionforge_recovery");
         CHECK(document == QJsonDocument::fromJson(bytes).object());
-        CHECK(f.store.list(true, &f.error).size() == 1);
+        CHECK(f.store.list(true, &f.error).isEmpty());
+        CHECK(Store(f.root, session()).list(true, &f.error).size() == 1);
         CHECK(f.store.list(false, &f.error).size() == 1);
         const auto first = f.store.workspace(&f.error), second = f.store.workspace(&f.error);
         CHECK(!first.isEmpty() && !second.isEmpty() && first != second);
@@ -234,20 +235,21 @@ namespace
     {
         Fixture f;
         f.save();
-        CHECK(f.store.list(true, &f.error).size() == 1);
+        Store startup(f.root, session());
+        CHECK(startup.list(true, &f.error).size() == 1);
         CHECK(f.store.markClean(&f.error));
-        CHECK(f.store.list(true, &f.error).isEmpty());
+        CHECK(startup.list(true, &f.error).isEmpty());
         CHECK(f.store.list(false, &f.error).size() == 1);
         const QString marker = f.root + "/sessions/" + f.id + ".closed";
         const auto valid = get(marker);
         put(marker, "{truncated");
-        CHECK(f.store.list(true, &f.error).size() == 1);
+        CHECK(startup.list(true, &f.error).size() == 1);
         auto changed = QJsonDocument::fromJson(valid).object();
         changed.insert("session", session());
         put(marker, QJsonDocument(changed).toJson());
-        CHECK(f.store.list(true, &f.error).size() == 1);
+        CHECK(startup.list(true, &f.error).size() == 1);
         put(marker, valid);
-        CHECK(f.store.list(true, &f.error).isEmpty());
+        CHECK(startup.list(true, &f.error).isEmpty());
     }
 
     void indexSizeLimitPreservesPrevious()

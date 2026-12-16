@@ -489,6 +489,7 @@ namespace MotionForge::Updates
             const auto assets = object.value("assets").toArray();
             if (assets.size() > 128) continue;
             const QString package = "MotionForge-" + version.text + "-windows-x64.zip";
+            const QString setup = "MotionForge-" + version.text + "-windows-x64-Setup.exe";
             bool duplicate = false;
             for (const auto& assetValue : assets)
             {
@@ -499,6 +500,11 @@ namespace MotionForge::Updates
                 {
                     duplicate |= release.package.id > 0;
                     release.package = asset;
+                }
+                else if (asset.name == setup)
+                {
+                    duplicate |= release.setup.id > 0;
+                    release.setup = asset;
                 }
                 else if (asset.name == "update-manifest.json" && asset.size <= MaxManifestBytes)
                 {
@@ -563,6 +569,16 @@ namespace MotionForge::Updates
     {
         require(id > 0, "Invalid GitHub asset ID");
         return QUrl("https://api.github.com" + RepoApi + "/assets/" + QString::number(id));
+    }
+
+    QUrl publicAssetUrl(const Release& release, const Asset& asset)
+    {
+        require(parseVersion(release.version).valid && release.tag == 'v' + release.version, "Invalid release version");
+        require(asset.name == release.manifest.name || asset.name == release.package.name || asset.name == release.setup.name, "Invalid release asset");
+        QUrl url("https://github.com");
+        url.setPath(RepoWeb + release.tag + "/" + asset.name);
+        require(allowedDownloadUrl(url), "Invalid release download address");
+        return url;
     }
 
     QUrl releasePage(const Release& release)

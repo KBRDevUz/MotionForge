@@ -5,7 +5,7 @@ function render_weather()
 	// Only precipitation layers generate geometry; atmosphere-only layers do not.
 	if (!render_weather_enabled || !render_background)
 		return 0
-	if (!weather_has_precipitation(env_weather) || env_weather_intensity <= 0)
+	if ((!weather_has_precipitation(env_weather) || env_weather_intensity <= 0) && (!env_ground_show || weather_ground_wetness() <= 0.02))
 	{
 		weather_render_free()
 		if (render_weather_vbuffer != null)
@@ -45,7 +45,7 @@ function render_weather()
 	key = env_weather + "|" + string(env_weather_density) + "|" + string(env_weather_intensity) + "|" +
 		string(cx) + "|" + string(cy) + "|" + string(cz) + "|" + string(timeline_marker) + "|" + string(project_tempo) + "|" +
 		string(windx) + "|" + string(windy) + "|" + string(env_weather_gust) + "|" + string(gustspeed) + "|" + string(env_weather_seed) + "|" +
-		string(env_ground_show) + "|" + string(ground) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
+		string(env_ground_show) + "|" + string(ground) + "|" + string(weather_ground_wetness()) + "|" + string(weather_ground_ice()) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
 
 	submit_batch()
 	if (render_weather_key != key)
@@ -54,6 +54,27 @@ function render_weather()
 			vbuffer_destroy(render_weather_vbuffer)
 		render_weather_vbuffer = null
 		weather_render_clear_frame()
+		// Bounded deterministic puddle cells. Terrain collision is limited to the built-in ground plane.
+		if (env_ground_show && weather_ground_wetness() > 0.02)
+		{
+			var wet = weather_ground_wetness();
+			var celllevel = weather_water_level(wet);
+			var puddles = false;
+			for (var puddlecellx = cx * 4 - 10; puddlecellx <= cx * 4 + 10; puddlecellx++)
+			for (var puddlecelly = cy * 4 - 10; puddlecelly <= cy * 4 + 10; puddlecelly++)
+			{
+				if (weather_hash(puddlecellx * 104729 + puddlecelly * 130363 + env_weather_seed * 8191) >= wet * 0.65)
+					continue
+				if (!puddles)
+				{
+					vbuffer_start()
+					puddles = true
+				}
+				weather_add_puddle(puddlecellx * block_size, puddlecelly * block_size, ground, celllevel)
+			}
+			if (puddles)
+				render_weather_puddle_vbuffer = vbuffer_done()
+		}
 		// Prepare native particle sprite buffers before opening the hail/fallback batch
 		if (render_weather_rain_type = null && weather_rain_mode(env_weather))
 			render_weather_rain_type = weather_particle_type("Rain")
@@ -114,7 +135,7 @@ function render_weather()
 			{
 				var falltime, impacttime, age, q;
 				falltime = cell / fallSpeed
-				impacttime = hail ? 0.28 : (rain ? 0.08 : 3)
+				impacttime = hail ? 0.28 : (rain ? 0.08 : (app.env_weather_climate[3] <= 0 ? 24 : 5))
 				age = weather_impact_age(seconds, seed, falltime, impacttime)
 				if (age < falltime)
 					zz = ground + (falltime - age) * fallSpeed + (hail ? block_size * 0.03 * weight : 0)
@@ -234,6 +255,18 @@ function render_weather()
 		vbuffer_render(render_weather_vbuffer)
 	submit_batch()
 
+	if (render_weather_puddle_vbuffer != null)
+	{
+		var frozen = clamp(weather_ground_ice() / max(0.001, weather_ground_wetness()), 0, 1);
+		render_set_uniform_color(e_uniform.BLEND_COLOR, merge_color(make_color_rgb(66, 105, 155), make_color_rgb(179, 217, 239), frozen), 0.88 + frozen * 0.12)
+		if (!render_fast_pass)
+			render_set_uniform(e_uniform.ROUGHNESS, lerp(0.08, 0.34, frozen))
+		vbuffer_render(render_weather_puddle_vbuffer)
+		submit_batch()
+		if (!render_fast_pass)
+			render_set_uniform(e_uniform.ROUGHNESS, 1)
+	}
+
 	// The same native sprite renderer used by timeline Particle Spawners is
 	// also used for the deterministic environment samples in every camera pass
 	if (ds_list_size(render_weather_particle_list) > 0)
@@ -324,5 +357,25 @@ function weather_add_splash(xx, yy, zz, age, weight)
 		dy = yy + lengthdir_y(radius + thickness, (edge + 1) * 60)
 		vbuffer_add_triangle_real(ax, ay, zz, bx, by, zz, dx, dy, zz, 0,0, 1,0, 1,1)
 		vbuffer_add_triangle_real(ax, ay, zz, dx, dy, zz, cx, cy, zz, 0,0, 1,1, 0,1)
+	}
+}
+
+// Voxel-shaped water level preview, not a serialized block or a terrain simulation.
+function weather_add_puddle(xx, yy, ground, level)
+{
+	var radius, top;
+	radius = block_size * 0.48
+	top = ground + block_size * (8 - level) / 8
+	vbuffer_add_triangle_real(xx-radius, yy-radius, top, xx+radius, yy-radius, top, xx+radius, yy+radius, top, 0,0, 1,0, 1,1)
+	vbuffer_add_triangle_real(xx-radius, yy-radius, top, xx+radius, yy+radius, top, xx-radius, yy+radius, top, 0,0, 1,1, 0,1)
+	for (var edge = 0; edge < 4; edge++)
+	{
+		var ax, ay, bx, by;
+		ax = xx + lengthdir_x(radius * sqrt(2), 45 + edge * 90)
+		ay = yy + lengthdir_y(radius * sqrt(2), 45 + edge * 90)
+		bx = xx + lengthdir_x(radius * sqrt(2), 45 + (edge + 1) * 90)
+		by = yy + lengthdir_y(radius * sqrt(2), 45 + (edge + 1) * 90)
+		vbuffer_add_triangle_real(ax, ay, ground, bx, by, ground, bx, by, top, 0,0, 1,0, 1,1)
+		vbuffer_add_triangle_real(ax, ay, ground, bx, by, top, ax, ay, top, 0,0, 1,1, 0,1)
 	}
 }

@@ -3,10 +3,10 @@
 function macros()
 {
 	// Versions
-	#macro mineimator_version			"2.1 Pre-release 1"				// Base Mine-imator version
-	#macro mineimator_version_sub		"MotionForge"					// Mod name and version (e.g. "Community Build 1.0.0")
-	#macro mineimator_version_extra		"0.1.0 Alpha 1"				// Additional suffix (e.g. "Alpha 1" or "Pre-release 2")
-	#macro mineimator_version_date		"2026.12.15"
+	#macro mineimator_version			"MotionForge" // Product label only; version_get reads native VERSION
+	#macro mineimator_version_sub		""
+	#macro mineimator_version_extra		""
+	#macro mineimator_version_date		""
 	#macro minecraft_assets_version		"1.21.5" // 26.4
 	
 	// File formats

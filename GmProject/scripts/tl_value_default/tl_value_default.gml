@@ -16,6 +16,7 @@ function tl_value_default(valueid)
 		case e_value.ENV_WEATHER_WETNESS: return app.env_weather_wetness
 		case e_value.ENV_WEATHER_SNOW_RATE: return app.env_weather_snow_rate
 		case e_value.ENV_WEATHER_SNOW_START: return app.env_weather_snow_start
+		case e_value.ENV_WEATHER_TEMPERATURE: return app.env_weather_temperature
 		case e_value.CAM_LENS_SQUEEZE: return 1
 		case e_value.CAM_FX_SHAKE_SEED: return 0
 		case e_value.SCA_X:

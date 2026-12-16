@@ -3,7 +3,13 @@
 #include "Asset/Buffer.hpp"
 #include "../Recovery/RecoveryStore.hpp"
 
-#include <QInputDialog>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QSettings>
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QStandardPaths>
@@ -94,7 +100,13 @@ namespace CppProject
     StringType motionforge_recovery_choose(BoolType startup)
     {
         if (App->headless) return "";
-        const auto snapshots = recoveryStore().list(startup, &recoveryError());
+        auto snapshots = recoveryStore().list(startup, &recoveryError());
+        QSettings prompts("MotionForge", "RecoveryPrompts");
+        if (startup)
+        {
+            snapshots.erase(std::remove_if(snapshots.begin(), snapshots.end(), [&](const auto& snapshot)
+            { return prompts.value(snapshot.id, false).toBool(); }), snapshots.end());
+        }
         if (snapshots.isEmpty())
         {
             if (!startup || !recoveryError().isEmpty())
@@ -117,19 +129,33 @@ namespace CppProject
             choices.append(QString::number(i + 1) + ". " + name + " — " +
                 snapshot.created.toLocalTime().toString("yyyy-MM-dd HH:mm:ss") + " (" + snapshot.reason + ")");
         }
-        QInputDialog dialog;
+        QDialog dialog;
         dialog.setWindowTitle("MotionForge project recovery");
-        dialog.setLabelText(startup ?
-            "MotionForge found snapshots from a session that did not finish normally.\nChoose one to recover as an unsaved copy. The original project is kept.\nAssets are copied from their current project folder, which must remain available." :
-            "Choose a recent snapshot to recover as an unsaved copy. The original project is kept.\nAssets are copied from their current project folder, which must remain available.");
-        dialog.setComboBoxItems(choices);
-        dialog.setComboBoxEditable(false);
-        dialog.setTextValue(choices.first());
-        dialog.setOkButtonText("Recover selected");
-        dialog.setCancelButtonText(startup ? "Later" : "Cancel");
+        auto* layout = new QVBoxLayout(&dialog);
+        auto* label = new QLabel(startup ?
+            "MotionForge found unsaved snapshots from a prior interrupted session. Choose one to recover as a separate project, or dismiss this startup suggestion. All snapshots remain available in Recovery." :
+            "Choose a snapshot to recover as a separate unsaved copy. Original project files are kept.", &dialog);
+        label->setWordWrap(true);
+        layout->addWidget(label);
+        auto* combo = new QComboBox(&dialog);
+        combo->addItems(choices);
+        combo->setCurrentIndex(0);
+        layout->addWidget(combo);
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        buttons->button(QDialogButtonBox::Ok)->setText("Recover selected");
+        buttons->button(QDialogButtonBox::Cancel)->setText(startup ? "Dismiss suggestion" : "Cancel");
+        QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        layout->addWidget(buttons);
         dialog.resize(700, dialog.sizeHint().height());
-        if (!App->ExecDialog(&dialog)) return "";
-        const int selected = choices.indexOf(dialog.textValue());
+        const bool accepted = App->ExecDialog(&dialog) == QDialog::Accepted;
+        if (startup)
+        {
+            for (const auto& snapshot : snapshots) prompts.setValue(snapshot.id, true);
+            prompts.sync();
+        }
+        if (!accepted) return "";
+        const int selected = combo->currentIndex();
         return selected >= 0 && selected < count ? snapshots[selected].path : QString();
     }
 

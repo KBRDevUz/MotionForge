@@ -16,6 +16,7 @@ function action_view_object(view = null, target = null)
 		return 0
 
 	tl_focus = target
+	cam_work_focus_tl = null
 	cam_work_angle_xy = cam_work_angle_look_xy
 	cam_work_angle_z = -cam_work_angle_look_z
 	cam_work_angle_goal_xy = cam_work_angle_xy
@@ -46,7 +47,7 @@ function action_view_object(view = null, target = null)
 		cam_work_zoom_goal = (halfsize[Z] + max(halfsize[X] / (fovtan * aspect), halfsize[Y] / fovtan, clip_near)) * 1.25
 	}
 	else
-		cam_work_focus = target.world_pos
+		cam_work_focus = point3D_copy(target.world_pos)
 
 	cam_work_zoom_goal = max(block_size, cam_work_zoom_goal)
 	cam_work_focus_last = point3D_copy(cam_work_focus)

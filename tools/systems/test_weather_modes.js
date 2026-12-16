@@ -32,7 +32,7 @@ const context = vm.createContext({
 });
 for (const name of ['weather_number', 'weather_hash', 'weather_mode_contains', 'weather_family', 'weather_mode_valid',
   'weather_mode', 'weather_toggle_mode', 'weather_has_precipitation', 'weather_rain_mode',
-  'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze'])
+  'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze', 'weather_effective_temperature', 'weather_climate_step', 'weather_water_level'])
   vm.runInContext(extract(name), context, {filename: name + '.gml'});
 
 const modes = ['clear', 'rain', 'snow', 'hail', 'storm', 'drizzle', 'downpour', 'blizzard', 'overcast', 'mist', 'fog'];
@@ -148,3 +148,25 @@ for (const renderer of ['render_world_sky_clouds', 'render_world_sky_clouds_fast
   assert.ok(draws.length > 0 && draws.every(line => line.includes('weather_cloud_scale()')), 'color and depth cloud geometry must agree');
 }
 console.log('PASS: all eleven weather modes, dry/clear fallback, fog/mist presets, deterministic wind-dispersed haze, cloud advection and shader fog integration');
+
+// Real production climate-step functions: no dependency on playback order.
+const climate = context.weather_climate_step;
+let snowy = climate([0, 0, 0, 20], 'snow', 1, 20, 0, 0, 0, 120);
+assert.ok(snowy[0] > 0 && snowy[3] < 0);
+let colder = climate(snowy, 'clear', 0, -5, 0, 0, 120, 600);
+assert.equal(colder[0], snowy[0], 'cold weather retains deposited snow');
+let summer = climate(colder, 'clear', 0, 30, 0, 0, 600, 1200);
+assert.equal(summer[0], 0, 'summer clears snow');
+let rainy = climate([0, 0, 0, 20], 'rain', 1, 20, 0, 0, 0, 60);
+assert.ok(rainy[1] > 0);
+let deeper = climate(rainy, 'storm', 1, 20, 0, 0, 60, 180);
+assert.ok(deeper[1] > rainy[1]);
+assert.equal(context.weather_water_level(0), 7);
+assert.ok(context.weather_water_level(deeper[1]) < context.weather_water_level(rainy[1]));
+let frozen = climate(deeper, 'clear', 0, -10, 0, 0, 180, 360);
+assert.ok(frozen[2] > 0);
+let melted = climate(frozen, 'clear', 0, 30, 0, 0, 360, 1200);
+assert.equal(melted[2], 0);
+assert.equal(melted[1], 0);
+assert.deepEqual(climate([0, 0, 0, 20], 'snow', 1, 20, 0, 0, 0, 120), snowy);
+console.log('Climate accumulation, freeze/thaw, water-level and drying tests passed');

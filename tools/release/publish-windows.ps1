@@ -90,7 +90,7 @@ if ($installer.schema -ne 1 -or $installer.version -ne $version -or $installer.s
 }
 $installed = $installer.installed_package
 $associationExtensions = @('.miproject', '.mproj', '.miobject', '.mani', '.mimodel', '.bbmodel', '.prisma', '.proj', '.pobject', '.pclip')
-if ($installed.schema -ne 1 -or $installed.version -ne $version -or $installed.passed -cne $true -or
+if ($installed.schema -ne 1 -or $installed.version -ne $version -or $installed.passed -cne $true -or $installed.inplace_upgrade_verified -cne $true -or
     $installed.payload_files_verified -lt 1 -or $installed.occupied_destination_preserved -cne $true -or
     $installed.original_defaults_preserved -cne $true -or $installed.uninstall_launcher_verified -cne $true -or
     $installed.user_data_files_preserved -lt 8 -or

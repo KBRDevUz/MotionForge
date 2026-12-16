@@ -64,7 +64,7 @@ function shader_use()
 		if (render_weather_enabled && render_background && app.env_fog_show)
 		{
 			windpower = (app.env_wind && app.setting_wind_enable) ? app.env_wind_directional_strength : 0
-			foghaze = weather_fog_haze(app.env_weather, app.env_weather_intensity, app.env_weather_wetness,
+			foghaze = weather_fog_haze(app.env_weather, app.env_weather_intensity, app.env_weather_climate[1],
 				windpower, weather_seconds(), app.env_weather_seed)
 		}
 		// Fog always uses the authored distance, size and height as its baseline.

@@ -142,7 +142,7 @@ namespace MotionForge::Updates
             }
             // Public GitHub releases must work even when an old, revoked or
             // insufficient token was saved on this Windows account.
-            if ((status == 401 || (status == 403 && replyRateLimitRemaining != "0")) &&
+            if ((status == 401 || status == 404 || (status == 403 && replyRateLimitRemaining != "0")) &&
                 !retriedPublic && !accessToken.isEmpty() && canAuthorize(requestUrl))
             {
                 retriedPublic = true;
@@ -276,7 +276,7 @@ namespace MotionForge::Updates
     void GitHubClient::manifest(const Release& release, const QByteArray& token,
                                std::function<void(std::optional<Manifest>, const QString&)> finished)
     {
-        transfer = new Transfer(manager, assetUrl(release.manifest.id), token, MaxManifestBytes,
+        transfer = new Transfer(manager, (token.isEmpty() ? publicAssetUrl(release, release.manifest) : assetUrl(release.manifest.id)), token, MaxManifestBytes,
             release.manifest.size, {}, false, {},
             [this, release, finished](const QByteArray& bytes, const QString& error)
             {
@@ -291,9 +291,33 @@ namespace MotionForge::Updates
                                const QString& filename, std::function<void(qint64, qint64)> progress,
                                std::function<void(const QString&)> finished)
     {
-        transfer = new Transfer(manager, assetUrl(release.package.id), token, manifest.size,
+        transfer = new Transfer(manager, (token.isEmpty() ? publicAssetUrl(release, release.package) : assetUrl(release.package.id)), token, manifest.size,
             manifest.size, filename, false, std::move(progress),
             [this, finished](const QByteArray&, const QString& error) { transfer = nullptr; finished(error); }, this);
+    }
+
+    void GitHubClient::downloadSetup(const Release& release, const QByteArray& token,
+                                     const QString& filename, std::function<void(qint64, qint64)> progress,
+                                     std::function<void(const QString&)> finished)
+    {
+        if (release.setup.id <= 0 || release.setup.size <= 0 || release.setup.digest.size() != 64)
+        {
+            finished("This release has no independently checksummed Windows Setup. Use its release page instead.");
+            return;
+        }
+        transfer = new Transfer(manager, (token.isEmpty() ? publicAssetUrl(release, release.setup) : assetUrl(release.setup.id)),
+            token, release.setup.size, release.setup.size, filename, false, std::move(progress),
+            [this, release, filename, finished](const QByteArray&, const QString& error)
+            {
+                transfer = nullptr;
+                if (!error.isEmpty()) { finished(error); return; }
+                try
+                {
+                    if (sha256File(filename) != release.setup.digest) { finished("Setup SHA-256 mismatch. Nothing was run."); return; }
+                    finished({});
+                }
+                catch (const std::exception& exception) { finished(QString::fromUtf8(exception.what())); }
+            }, this);
     }
 
     void GitHubClient::cancel()

@@ -7,7 +7,7 @@ function shader_high_fog_fallback_set()
 	if (render_weather_enabled && render_background && app.env_fog_show)
 	{
 		fogwind = (app.env_wind && app.setting_wind_enable) ? app.env_wind_directional_strength : 0
-		foghaze = weather_fog_haze(app.env_weather, app.env_weather_intensity, app.env_weather_wetness,
+		foghaze = weather_fog_haze(app.env_weather, app.env_weather_intensity, app.env_weather_climate[1],
 			fogwind, weather_seconds(), app.env_weather_seed)
 	}
 	fogheight = ((app.env_fog_height + block_size * 3 * foghaze) / 1000) * (1 + max(app.env_sunrise_alpha, app.env_sunset_alpha))

@@ -229,3 +229,7 @@ The following are release-blocking evidence gaps for claiming a legally cleared 
 | **Final package evidence** | An inventory of the exact deliverable, its complete applicable licenses/notices, source/relinking delivery mechanism and supporting records. A successful compile, smoke test, package hash or CI artifact proves none of these permissions by itself. |
 
 The audit has added factual attribution while preserving existing notices. It has **not** granted missing permissions, elected a new license for the project, asserted sole MotionForge ownership of inherited work, certified a final legal notice bundle, or resolved the evidence gaps above. A repository owner's decision to publish a tag or release does not change these licensing findings.
+
+## Alpha.6 follow-up (2026-12-16)
+
+The Alpha.4 and Alpha.5 binary packaging gates are complete, but this does not establish inherited-source or bundled dependency redistribution rights. No new author authorization, exact dependency provenance, source-to-binary correspondence or static-link relinking materials have been supplied in this development review. The legal/distribution checklist therefore remains open; do not mark it complete based on the existence of a public release or a successful technical build. Preserve notices and obtain the applicable upstream grants and compliance materials before wider distribution or commercial use.

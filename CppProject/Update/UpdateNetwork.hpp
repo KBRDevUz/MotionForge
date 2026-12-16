@@ -21,6 +21,9 @@ namespace MotionForge::Updates
         void download(const Release& release, const Manifest& manifest, const QByteArray& token,
                       const QString& filename, std::function<void(qint64, qint64)> progress,
                       std::function<void(const QString&)> finished);
+        void downloadSetup(const Release& release, const QByteArray& token,
+                           const QString& filename, std::function<void(qint64, qint64)> progress,
+                           std::function<void(const QString&)> finished);
         void cancel();
 
     private:

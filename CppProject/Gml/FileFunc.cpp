@@ -15,6 +15,14 @@
 #include <QStandardPaths>
 #include <QFileDialog>
 #include <QInputDialog>
+#include <QHash>
+#include <QDialogButtonBox>
+#include <QComboBox>
+#include <QVBoxLayout>
+#include <QLabel>
+#include <memory>
+#define ZIP_STATIC
+#include <zip.h>
 
 namespace CppProject
 {
@@ -77,29 +85,17 @@ namespace CppProject
 		// execute arbitrary script files or modify the shipped shader resources.
 		QFileDialog dialog;
 		dialog.setModal(true);
-		dialog.setWindowTitle("Import shader (.vsh + .fsh)");
+		dialog.setWindowTitle("Import shader pair or shader-pack ZIP");
 		dialog.setFileMode(QFileDialog::ExistingFile);
-		dialog.setNameFilters({"Shader source (*.vsh *.fsh)"});
+		dialog.setNameFilters({"Shader sources and shader packs (*.vsh *.fsh *.zip)"});
 		if (!App->ExecDialog(&dialog) || dialog.selectedFiles().isEmpty())
 			return "";
 
 		const QFileInfo chosen(dialog.selectedFiles().first());
-		const QString name = chosen.completeBaseName();
 		const QRegularExpression safeName("^[A-Za-z_][A-Za-z_0-9]{0,79}$");
-		if (!safeName.match(name).hasMatch())
-			return "Invalid shader name. Only letters, numbers and underscores are allowed.";
+		QString name;
 		Shader* target = nullptr;
-		for (Shader* shader : Shader::allShaders)
-			if (shader && shader->name == name)
-			{
-				target = shader;
-				break;
-			}
-		if (!target)
-			return "This shader name is not registered by MotionForge. For now, import a .vsh/.fsh pair matching an existing shader identifier.";
-
-		const QString sourceVs = chosen.dir().filePath(name + ".vsh");
-		const QString sourceFs = chosen.dir().filePath(name + ".fsh");
+		QByteArray vs, fs;
 		const auto readSource = [](const QString& filename) -> QByteArray
 		{
 			QFileInfo info(filename);
@@ -108,8 +104,99 @@ namespace CppProject
 			QFile file(filename);
 			return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
 		};
-		const QByteArray vs = readSource(sourceVs);
-		const QByteArray fs = readSource(sourceFs);
+
+		if (chosen.suffix().compare("zip", Qt::CaseInsensitive) == 0)
+		{
+			if (!chosen.isFile() || chosen.isSymLink() || chosen.size() > 512LL * 1024 * 1024)
+				return "Invalid shader pack ZIP (maximum 512 MiB).";
+			int zipError = 0;
+			std::unique_ptr<zip_t, decltype(&zip_discard)> archive(zip_open(chosen.absoluteFilePath().toUtf8().constData(), ZIP_RDONLY, &zipError), zip_discard);
+			if (!archive) return "Cannot read shader pack ZIP.";
+			const auto count = zip_get_num_entries(archive.get(), 0);
+			if (count < 0 || count > 20000) return "Too many entries in shader pack.";
+			QHash<QString, zip_uint64_t> entries;
+			bool minecraftPass = false;
+			for (zip_int64_t i = 0; i < count; ++i)
+			{
+				zip_stat_t stat;
+				zip_stat_init(&stat);
+				if (zip_stat_index(archive.get(), i, 0, &stat) != 0 || !(stat.valid & ZIP_STAT_NAME) || !(stat.valid & ZIP_STAT_SIZE))
+					return "Invalid shader pack entry.";
+				const QString entry = QString::fromUtf8(stat.name);
+				if (entry.startsWith("shaders/gbuffers_") || entry.startsWith("shaders/composite") || entry == "shaders/final.fsh" || entry == "shaders/shaders.properties")
+					minecraftPass = true;
+				if (!entry.startsWith("shaders/") || stat.size == 0 || stat.size > 1024 * 1024) continue;
+				if (entries.contains(entry)) return "Duplicate shader pack entry.";
+				entries.insert(entry, i);
+			}
+			QStringList names, prefixes;
+			QList<Shader*> targets;
+			for (Shader* shader : Shader::allShaders)
+			{
+				if (!shader || !safeName.match(shader->name).hasMatch() || shader->name.startsWith("common_")) continue;
+				for (const QString& directory : {QString("shaders/motionforge/"), QString("shaders/")})
+				{
+					const QString prefix = directory + shader->name;
+					if (entries.contains(prefix + ".vsh") && entries.contains(prefix + ".fsh"))
+					{
+						names.append(shader->name);
+						prefixes.append(prefix);
+						targets.append(shader);
+						break;
+					}
+				}
+			}
+			if (names.isEmpty()) return minecraftPass ?
+				"Minecraft OptiFine/Iris shader pack detected. Its gbuffers/composite/final pass ABI is not compatible with MotionForge yet. An adapted registered MotionForge shader pair in shaders/motionforge/ is required." :
+				"No compatible registered MotionForge shader pairs were found in shaders/ or shaders/motionforge/.";
+			QDialog selection;
+			selection.setWindowTitle("Choose compatible shader-pack pass");
+			auto* layout = new QVBoxLayout(&selection);
+			auto* label = new QLabel("Only adapted MotionForge passes are supported. Minecraft-specific passes are not installed.", &selection);
+			label->setWordWrap(true);
+			layout->addWidget(label);
+			auto* combo = new QComboBox(&selection);
+			combo->addItems(names);
+			layout->addWidget(combo);
+			auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &selection);
+			QObject::connect(buttons, &QDialogButtonBox::accepted, &selection, &QDialog::accept);
+			QObject::connect(buttons, &QDialogButtonBox::rejected, &selection, &QDialog::reject);
+			layout->addWidget(buttons);
+			if (App->ExecDialog(&selection) != QDialog::Accepted) return "";
+			const int selected = combo->currentIndex();
+			name = names[selected];
+			target = targets[selected];
+			const auto readEntry = [&](const QString& entry) -> QByteArray {
+				const auto index = entries.value(entry);
+				zip_stat_t stat;
+				zip_stat_init(&stat);
+				if (zip_stat_index(archive.get(), index, 0, &stat) != 0 || stat.size == 0 || stat.size > 1024 * 1024) return {};
+				std::unique_ptr<zip_file_t, decltype(&zip_fclose)> file(zip_fopen_index(archive.get(), index, 0), zip_fclose);
+				if (!file) return {};
+				QByteArray result(int(stat.size), '\0');
+				zip_int64_t offset = 0;
+				while (offset < zip_int64_t(stat.size)) {
+					const auto read = zip_fread(file.get(), result.data() + offset, stat.size - offset);
+					if (read <= 0) return {};
+					offset += read;
+				}
+				return result;
+			};
+			vs = readEntry(prefixes[selected] + ".vsh");
+			fs = readEntry(prefixes[selected] + ".fsh");
+		}
+		else
+		{
+			name = chosen.completeBaseName();
+			if (!safeName.match(name).hasMatch())
+				return "Invalid shader name. Only letters, numbers and underscores are allowed.";
+			for (Shader* shader : Shader::allShaders)
+				if (shader && shader->name == name) { target = shader; break; }
+			if (!target)
+				return "This shader name is not registered by MotionForge. Select an adapted .vsh/.fsh pair.";
+			vs = readSource(chosen.dir().filePath(name + ".vsh"));
+			fs = readSource(chosen.dir().filePath(name + ".fsh"));
+		}
 		if (vs.isEmpty() || fs.isEmpty())
 			return "A shader needs two readable stages with the same name: .vsh and .fsh (up to 1 MiB each).";
 

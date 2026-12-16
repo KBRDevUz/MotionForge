@@ -71,8 +71,8 @@ function env_sky_update()
 	var cloudweather, cloudlayers, cloudtint;
 	cloudweather = (render_weather_enabled && render_background) ? weather_cloud_amount(env_weather, env_weather_intensity) : 0
 	cloudlayers = 1 + floor(cloudweather * 3)
-	cloudtint = weather_mode_contains(env_weather, "blizzard") ? make_color_rgb(78, 88, 103) : make_color_rgb(24, 29, 39)
-	env_sky_clouds_final = merge_color(env_sky_clouds_final, cloudtint, cloudweather * 0.9)
+	cloudtint = weather_mode_contains(env_weather, "storm") ? c_black : (weather_mode_contains(env_weather, "blizzard") ? make_color_rgb(78, 88, 103) : make_color_rgb(24, 29, 39))
+	env_sky_clouds_final = merge_color(env_sky_clouds_final, cloudtint, cloudweather)
 	env_clouds_alpha = lerp(env_clouds_alpha, 1, cloudweather)
 	if (cloudweather > 0)
 		env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(215, 225, 255), clamp(weather_lightning_at_frame(), 0, 1) * 0.85)

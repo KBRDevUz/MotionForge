@@ -91,3 +91,7 @@ The application must pass an actual Windows GPU/UI, model-import, project round-
 ## Importing registered shader overrides
 
 The editor provides **File > Shader > Import shader**. Select a `.vsh` or `.fsh` file with the matching other stage beside it. At present the pair's basename must match a shader identifier already registered by MotionForge; this is a runtime source override, **not** an arbitrary third-party shader-pack loader or a new material-node system. The imported pair is stored in the per-user application data `Shaders` directory, not over the bundled shader resources. MotionForge recompiles the target shader, refreshes its live uniform handles, and attempts to restore the previous source if loading fails. Remove the per-user override pair to return to the built-in shader source. Test DX11 and OpenGL separately before production renders.
+
+## Shader-pack ZIP compatibility (development)
+
+The same import dialog accepts ZIP archives and recognizes conventional Minecraft `shaders/` layouts. It imports an explicitly selected registered MotionForge-compatible .vsh/.fsh pair from `shaders/motionforge/` or `shaders/` without extracting arbitrary archive paths. Unadapted OptiFine/Iris gbuffers/composite/final shaders are detected and refused with an explanatory error. This is limited adapted-pack support, not compatibility with original Minecraft shader packs. Full pipeline mapping, uniforms, textures, include preprocessing and GPU backend validation remain open.

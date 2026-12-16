@@ -10,6 +10,11 @@
 
 namespace CppProject
 {
+    StringType motionforge_version()
+    {
+        return MOTIONFORGE_VERSION;
+    }
+
     void motionforge_updates_open(BoolType projectSaved)
     {
         if (App->headless) return;
@@ -25,7 +30,7 @@ namespace CppProject
         {
             if (App->headless || App->blocked || QApplication::activeModalWidget()) return;
             QMessageBox notice(QMessageBox::Information, "MotionForge update available",
-                "MotionForge " + release.version + " is available. Open Settings > Program > Updates to read the release notes and install a separate copy.",
+                "MotionForge " + release.version + " is available. Open Settings > Program > Updates to read the release notes and install the verified update.",
                 QMessageBox::Ok);
             App->ExecDialog(&notice);
         });

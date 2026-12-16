@@ -272,7 +272,7 @@ test('failed snapshot also restores serialization state and working folders', ()
   assert.deepEqual([...s.buffers], [41]);
 });
 test('empty clean scene and benchmark skip recovery writes', () => {
-  for (const options of [{dirty: false, emptyScene: true}, {benchmark: true}]) {
+  for (const options of [{dirty: false, emptyScene: true}, {dirty: false, emptyScene: false}, {benchmark: true}]) {
     const s = scenario(options);
     assert.equal(s.c.project_recovery_checkpoint('before-open'), true); assert.equal(s.snapshots.length, 0);
   }

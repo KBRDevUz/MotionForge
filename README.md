@@ -17,7 +17,7 @@ The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON re
 
 ## Development status
 
-MotionForge is an **early integration project**. The current Windows prerelease source is `0.1.0-alpha.3`, following the published [`v0.1.0-alpha.2`](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.2). Alpha.3 is distributed only after its exact source commit passes the Windows release build and GitHub publishes the immutable tag and assets. Windows x64 is the current packaging target. Native macOS and Linux build paths are present, but the existence of those paths is not proof that current MotionForge desktop builds work on those platforms.
+MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); Alpha.6 is in development and is not a published release. The latest released build before this work is [Alpha.5](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.5). Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
 
 This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
@@ -34,13 +34,13 @@ The following capabilities are supported by source code and focused tests, withi
 | Scene animation | Inherited Minecraft scene objects, hierarchy, keyframes, cameras, lighting, audio and renderer workflows | Most of the editor and engine are inherited; current desktop behavior still needs application QA |
 | Blockbench import | Convert selected `.bbmodel` geometry, textures, hierarchy and one numeric animation clip into editable native objects | No embedded Blockbench editor, Molang runtime, animation-controller engine or general plugin compatibility |
 | Prisma3D import | Inspect and convert supported project/container/object/clip data, including selected geometry, materials, animation, cameras, lights, skinning and resolved audio | Partial compatibility; unsupported data is retained or diagnosed, not automatically reproduced |
-| Dynamic weather | Nine appearances, wind/gust controls, adjustable lightning, layered storm clouds and built-in ground snow/wetness with snow settling and an authored buildup ramp | Visual weather and ground effects; arbitrary meshes are not snow deposition surfaces; no general fluid simulation |
+| Dynamic weather | Multiple simultaneous appearances, wind/gust, dark storm clouds, keyframed temperature and ground-plane snow/water/ice accumulation | Visual, deterministic ground-plane effects; generated water-level previews are not saved native block objects; no arbitrary-mesh fluid simulation |
 | Physics baking | Gravity, primitive sphere/AABB collisions, static obstacles and distance-linked chains baked into editable position keyframes | Translational, bounded solver; no cloth, soft bodies, contact torque or articulated ragdolls |
 | Cinematic cameras | Native camera paths/tracking, movement presets, deterministic shake and projection squeeze | Squeeze needs matching desqueeze; no claim of complete optical lens simulation |
 | Export preview | Persisted controls for showing or hiding the export preview | No published numerical performance gain is asserted |
 | UI scale and fullscreen | Auto, 75%–300% manual scale, reset to 100%, shared layout/render/input sizing, saved preferences and F11 fullscreen | Applied size is reduced to fit the main window; the loading card and native update dialog follow the editor theme; Windows GUI checks remain separate |
 | Project recovery | Snapshots of unsaved scenes, checkpoints before opening/importing, a recovery chooser, checked restore workspaces, atomic native project writes and a native error/restart dialog | Snapshots retain scene JSON; external assets are copied when restoring, not versioned with every snapshot. Changes after the latest snapshot can be lost; see the recovery guide |
-| GitHub updates | Integrated Stable/Beta checks, package verification and installation into a separate version folder with recovery copies | Full Windows credential, authentication and end-to-end migration validation remains unverified; alpha releases are offered through the Beta channel |
+| GitHub updates | Integrated Stable/Beta checks, verified Setup for installed copies, separate version folder for portable copies | Full Windows credential, authentication and end-to-end migration validation remains unverified; alpha releases are offered through the Beta channel |
 | Windows installation | Per-user Setup, Uninstall.exe and optional Open with registrations for ten native/import formats | Fixture install/uninstall passed on Windows; full editor-payload validation is separate. User data folders are retained, existing default applications are not changed |
 
 See [FEATURES.md](FEATURES.md) for implementation statuses, evidence, supported extensions and limitations. The detailed guides cover [Prisma3D](docs/prisma-import.md), [Blockbench](docs/blockbench-import.md), [weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md), [UI scale](docs/ui-scale.md), [project recovery](docs/recovery.md), [Windows installation](docs/windows-installation.md) and [updates](docs/updating.md).
@@ -58,6 +58,21 @@ See [FEATURES.md](FEATURES.md) for implementation statuses, evidence, supported 
 The production application combines **GameMaker Language (GML)** editor logic with **C++17** native components. **CppGen** translates the GML project into generated C++; **CMake** builds the executable with **Qt** and the native graphics, media and archive dependencies. Direct3D 11 and OpenGL rendering paths are present. The full dependency usage and platform boundaries are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Existing native formats such as `.miproject`, `.miobject` and `.mimodel` are retained. `GmProject/Mine-imator.yyp` is the inherited internal project name, while the native application target is `MotionForge` / `MotionForge.exe`. The present tree contains no Rust application runtime; early Rust experiments in repository history do not describe the current architecture.
+
+## Windows hardware requirements (provisional support baseline)
+
+The values below are support targets, not benchmark-measured requirements. Performance varies substantially with scene complexity, render samples, resolution and imported assets.
+
+| Component | Minimum target | Recommended for animation |
+| --- | --- | --- |
+| OS | Windows 10/11 x64 | Windows 11 x64, current graphics driver |
+| CPU | 64-bit dual-core | 6-core or faster |
+| RAM | 4 GB | 16 GB or more |
+| GPU | Direct3D 11 feature-level 11_0 or desktop OpenGL 4.3 | Dedicated GPU with 4 GB+ VRAM, updated driver |
+| Storage | Space for Setup, application, project/assets and render output | SSD; 10 GB+ free for working projects, more for video |
+| Display | 1280 × 720 | 1920 × 1080 or higher |
+
+Setup enforces Windows 10+ x64 and checks installed physical RAM (3.5 GiB usable for nominal 4 GB). Inno Setup checks available space for the actual package. GPU/driver capability is checked by the native graphics initialization, not guessed by Setup; real GPU support and the recommended target require Windows QA. New installations default to `%LOCALAPPDATA%\Programs\MotionForge`. A detected installation is updated in its own folder; existing project/config/custom data files are preserved. See [installation](docs/windows-installation.md).
 
 ## Development and verification
 

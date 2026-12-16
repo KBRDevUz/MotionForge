@@ -12,8 +12,8 @@ $Installer = [IO.Path]::GetFullPath($Installer)
 $Payload = [IO.Path]::GetFullPath($Payload)
 $Report = [IO.Path]::GetFullPath($Report)
 $versionKey = $Version.Replace('-', '.')
-$installId = "MotionForge.$versionKey"
-$progId = "MotionForge.File.$versionKey"
+$installId = "MotionForge"
+$progId = "MotionForge.File"
 $uninstallKey = "Software\Microsoft\Windows\CurrentVersion\Uninstall\${installId}_is1"
 $classes = 'Software\Classes'
 $extensions = @('.miproject', '.mproj', '.miobject', '.mani', '.mimodel', '.bbmodel', '.prisma', '.proj', '.pobject', '.pclip')
@@ -58,7 +58,7 @@ function Registry-Exists {
     return $true
 }
 
-foreach ($key in @($uninstallKey, "$classes\$progId", "Software\MotionForge\Installations\$versionKey")) {
+foreach ($key in @($uninstallKey, "$classes\$progId", "Software\MotionForge\Installations\Current")) {
     if (Registry-Exists $key) { throw "Test refuses to alter an existing installation or registration: $key" }
 }
 $before = @{}
@@ -140,6 +140,14 @@ try {
     Add-Content -LiteralPath $modified -Value 'User modification retained by uninstall' -Encoding utf8NoBOM
     $preserved[$modified] = (Get-FileHash -LiteralPath $modified).Hash
 
+    # A repeated install must update runtime in place without overwriting modified data.
+    $runtime = Join-Path $target 'MotionForge.exe'
+    Add-Content -LiteralPath $runtime -Value 'Runtime must be replaced'
+    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles', "/LOG=$installLog")
+    if ($code -ne 0 -or (Get-FileHash -LiteralPath $runtime).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Payload 'MotionForge.exe')).Hash) { throw 'In-place upgrade did not replace runtime' }
+    foreach ($path in $preserved.Keys) {
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $preserved[$path]) { throw "Upgrade overwrote user data: $path" }
+    }
     $code = Invoke-Program (Join-Path $target 'Uninstall.exe') @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$uninstallLog") 15000
     if ($code -ne 0) { throw "Uninstall.exe launcher returned exit code $code" }
     $deadline = [DateTime]::UtcNow.AddSeconds(90)
@@ -161,7 +169,7 @@ try {
             throw "Uninstall changed another association for $extension"
         }
     }
-    if ((Registry-Exists "$classes\$progId") -or (Registry-Exists "Software\MotionForge\Installations\$versionKey")) {
+    if ((Registry-Exists "$classes\$progId") -or (Registry-Exists "Software\MotionForge\Installations\Current")) {
         throw 'Version-owned association entries were not removed'
     }
     [ordered]@{
@@ -170,6 +178,7 @@ try {
         passed = $true
         payload_files_verified = $verifiedFiles
         occupied_destination_preserved = $true
+        inplace_upgrade_verified = $true
         original_defaults_preserved = $true
         optional_extensions_verified = $extensions
         uninstall_launcher_verified = $true

@@ -35,23 +35,19 @@ function camera_control_move(cam, lockx, locky, lockmouse = true)
 		}
 	}
 
-	elapsed = delta_time / (1000000 / 60)
-	// Bound sudden cursor warps and focus-return jumps to prevent erratic camera tilt.
+	elapsed = clamp(delta_time / (1000000 / 60), 0, 2)
+	// Reject focus-change or cursor-warp jumps instead of repeatedly clamping them.
+	if (!window_has_focus())
+		return 0
 	mx = display_mouse_get_x() - lockx
 	my = display_mouse_get_y() - locky
-	// Suppress the initial click-to-lock warp only; do not disable held-right-button orbit.
-	if (mouse_right_pressed)
+	if (mouse_right_pressed || mouse_left_pressed || abs(mx) > 96 || abs(my) > 96)
 	{
 		mx = 0
 		my = 0
 	}
-	if (abs(mx) < 1)
-		mx = 0
-	if (abs(my) < 1)
-		my = 0
-	mx = -clamp(mx, -96, 96) / 8 * setting_look_sensitivity
-	my = -clamp(my, -96, 96) / 8 * setting_look_sensitivity
-	
+	mx = -mx / 8 * setting_look_sensitivity
+	my = -my / 8 * setting_look_sensitivity
 	if (lockmouse)
 		display_mouse_set(lockx, locky)
 	
@@ -61,6 +57,7 @@ function camera_control_move(cam, lockx, locky, lockmouse = true)
 	{
 		var move, spd, spdm, xd, yd, zd;
 		
+		cam_work_focus_tl = null
 		cam_work_angle_look_xy += mx
 		cam_work_angle_look_z += my
 		cam_work_angle_look_z = clamp(cam_work_angle_look_z, -pitch_limit, pitch_limit)

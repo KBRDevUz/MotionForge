@@ -1,6 +1,6 @@
 # MotionForge updates
 
-MotionForge checks releases from **[KBRDevUz/MotionForge](https://github.com/KBRDevUz/MotionForge/releases)** through **Settings → Program → Updates (Stable / Beta)**. Automatic installation is available for Windows x64. The application never overwrites its running installation.
+MotionForge checks releases from **[KBRDevUz/MotionForge](https://github.com/KBRDevUz/MotionForge/releases)** through **Settings → Program → Updates (Stable / Beta)**. Automatic installation is available for Windows x64. The running executable is not overwritten by the application. Registered installs hand off to verified Windows Setup; portable copies still use the separate-folder updater.
 
 ## Channels and checks
 
@@ -14,7 +14,7 @@ The release list is bounded to ten pages of one hundred releases. If that limit 
 
 ## Private repository access
 
-The official repository is currently public, so no token is required for release checks and downloads. A saved token rejected with HTTP 401 (or permission-related HTTP 403) is retried once anonymously. GitHub API rate limiting and a genuine HTTP 404 are reported distinctly. If the repository ever becomes private, GitHub may return `404` without a suitable credential. In the update window, enter a personal token restricted to **KBRDevUz/MotionForge**, with **Contents: read** permission. The updater does not need repository write permission. Token creation and access requirements are documented in [GitHub's release-asset API reference](https://docs.github.com/en/rest/releases/assets).
+The official repository is currently public, so no token is required for release checks and downloads. A saved token rejected with HTTP 401, 404 or permission-related HTTP 403 is retried once anonymously. Anonymous asset transfers use the official public release download URL; authorization remains limited to the repository API. GitHub API rate limiting and a genuine HTTP 404 are reported distinctly. If the repository ever becomes private, GitHub may return `404` without a suitable credential. In the update window, enter a personal token restricted to **KBRDevUz/MotionForge**, with **Contents: read** permission. The updater does not need repository write permission. Token creation and access requirements are documented in [GitHub's release-asset API reference](https://docs.github.com/en/rest/releases/assets).
 
 The token field is masked. Checking a release can use the entered token for the current session. **Save access setting** with **Remember in Windows Credential Manager** stores it under the current Windows account, using the credential target `MotionForge/GitHub/KBRDevUz/MotionForge`. Without Remember, the token remains in memory for that session; saving this choice removes any previously remembered credential. **Forget token** removes both the saved credential and the current session value. Other operating systems support session-only tokens.
 
@@ -26,7 +26,9 @@ Channel, startup-check preference and the most recent attempted check are stored
 
 Save the current project before opening Updates. Installation stays disabled while the current project has unsaved changes. Checks and release notes remain available. Close other MotionForge sessions or programs editing this installation's files before updating.
 
-Select **Download and install a separate copy**, then choose an existing parent folder outside the running installation. The updater creates a new `MotionForge-<version>` folder there. If that name is already occupied, it uses a unique suffix instead of replacing the folder. The selected location must have space for the new application, copied user files, a recovery snapshot and a safety margin.
+Select **Download and install update**. Registered installations download the exact Windows Setup asset after validating the release manifest and require its GitHub SHA-256 digest. Close the editor before continuing in the launched Setup; it reuses the detected install directory. Existing user data is retained. If no verified Setup digest is available, installation is refused and the release page remains available.
+
+For portable copies, choose an existing parent folder outside the running installation. The updater creates a new `MotionForge-<version>` folder there. If that name is already occupied, it uses a unique suffix instead of replacing the folder. The selected location must have space for the new application, copied user files, a recovery snapshot and a safety margin.
 
 The complete archive is downloaded to a temporary location and checked against the release manifest's SHA-256 and byte count. Each extracted file is then checked against the archive's installation manifest. Extraction and copying happen in a private staging directory on the destination volume. The completed directory is renamed into place only after verification, migration and the recovery report finish successfully.
 
