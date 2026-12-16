@@ -1,0 +1,344 @@
+{
+  "schema": 5,
+  "id": "example.all-systems-three",
+  "version": "1.0.0",
+  "api_version": 5,
+  "kind": "editor-extensions",
+  "capabilities": [
+    "camera",
+    "timeline",
+    "camera-effect",
+    "material",
+    "light",
+    "physics",
+    "particle",
+    "environment",
+    "render",
+    "audio",
+    "ui"
+  ],
+  "commands": [
+    {
+      "id": "camera-push",
+      "name": "Slow camera push",
+      "description": "Move along the current local Y axis while narrowing FOV.",
+      "target": "camera",
+      "channels": [
+        "position.y",
+        "fov",
+        "lens.squeeze"
+      ],
+      "frames": [
+        [
+          0,
+          0,
+          55,
+          1
+        ],
+        [
+          24,
+          12,
+          48,
+          1.33
+        ],
+        [
+          48,
+          24,
+          38,
+          1.33
+        ]
+      ],
+      "transition": "easeinoutquad"
+    },
+    {
+      "id": "bounce-motion",
+      "name": "Bounce motion",
+      "description": "Local Z motion with a full stretch and settle.",
+      "target": "timeline",
+      "channels": [
+        "position.z",
+        "scale.z"
+      ],
+      "frames": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          8,
+          8,
+          1.15
+        ],
+        [
+          16,
+          0,
+          0.8
+        ],
+        [
+          24,
+          0,
+          1
+        ]
+      ],
+      "transition": "easeinoutquad"
+    },
+    {
+      "id": "focus-pull",
+      "name": "Focus pull",
+      "description": "Animate an existing Depth of Field effect track.",
+      "target": "camera-effect",
+      "channels": [
+        "depth",
+        "range",
+        "blur"
+      ],
+      "frames": [
+        [
+          0,
+          64,
+          40,
+          0.015
+        ],
+        [
+          36,
+          160,
+          60,
+          0.025
+        ]
+      ],
+      "transition": "easeinoutquad",
+      "effect": "dof"
+    },
+    {
+      "id": "bloom-soft",
+      "name": "Soft bloom",
+      "description": "Apply a soft bloom profile to an existing Bloom effect.",
+      "target": "camera-effect",
+      "channels": [
+        "intensity",
+        "radius",
+        "threshold",
+        "transition",
+        "color"
+      ],
+      "frames": [
+        [
+          0,
+          0.75,
+          1,
+          0.85,
+          0.5,
+          "#FFE6D2"
+        ]
+      ],
+      "transition": "linear",
+      "effect": "bloom"
+    },
+    {
+      "id": "handheld",
+      "name": "Handheld camera",
+      "description": "Apply a restrained seeded directional shake to an existing Shake effect.",
+      "target": "camera-effect",
+      "channels": [
+        "mode",
+        "seed",
+        "strength.x",
+        "strength.y",
+        "strength.z",
+        "speed.x",
+        "speed.y",
+        "speed.z"
+      ],
+      "frames": [
+        [
+          0,
+          0,
+          42,
+          0.18,
+          0.12,
+          0.08,
+          0.8,
+          1.1,
+          0.7
+        ]
+      ],
+      "transition": "linear",
+      "effect": "shake"
+    },
+    {
+      "id": "copper-look",
+      "name": "Copper material",
+      "description": "Apply a tint and native metallic/roughness values.",
+      "target": "material",
+      "channels": [
+        "tint",
+        "metallic",
+        "roughness",
+        "emissive",
+        "opacity"
+      ],
+      "frames": [
+        [
+          0,
+          "#B87333",
+          0.75,
+          0.35,
+          0,
+          1
+        ]
+      ],
+      "transition": "linear"
+    },
+    {
+      "id": "light-fade",
+      "name": "Warm light fade",
+      "description": "Animate a native light strength and color.",
+      "target": "light",
+      "channels": [
+        "strength",
+        "color"
+      ],
+      "frames": [
+        [
+          0,
+          0,
+          "#FFD7A8"
+        ],
+        [
+          24,
+          1.5,
+          "#FFD7A8"
+        ],
+        [
+          48,
+          0.5,
+          "#FFAE80"
+        ]
+      ],
+      "transition": "easeinoutquad"
+    },
+    {
+      "id": "rubber-ball",
+      "name": "Rubber ball",
+      "description": "Configure a root body for native physics; bake explicitly afterwards.",
+      "target": "physics",
+      "settings": {
+        "mode": 1,
+        "shape": 1,
+        "mass": 1,
+        "bounce": 0.82,
+        "friction": 0.35,
+        "damping": 0.04,
+        "velocity.x": 0,
+        "velocity.y": 0,
+        "velocity.z": 5,
+        "gravity_scale": 1,
+        "bake_frames": 120
+      }
+    },
+    {
+      "id": "sky-transition",
+      "name": "Evening sky",
+      "description": "Animate native sky and fog settings.",
+      "target": "environment",
+      "channels": [
+        "sky.time",
+        "sky.color",
+        "fog.enabled",
+        "fog.distance"
+      ],
+      "frames": [
+        [
+          0,
+          360,
+          "#97CAFC",
+          1,
+          50
+        ],
+        [
+          120,
+          360,
+          "#E5A06B",
+          1,
+          30
+        ]
+      ],
+      "transition": "linear"
+    },
+    {
+      "id": "cinematic-render",
+      "name": "Soft render profile",
+      "description": "Apply project render fields without changing output paths.",
+      "target": "render",
+      "settings": {
+        "exposure": 1.1,
+        "gamma": 1.05,
+        "glow_intensity": 0.5,
+        "material_maps": 1
+      }
+    },
+    {
+      "id": "quiet-audio",
+      "name": "Quiet audio",
+      "description": "Adjust the selected sound keyframe.",
+      "target": "audio",
+      "settings": {
+        "volume": 0.45,
+        "pitch": 1
+      }
+    },
+    {
+      "id": "night-interface",
+      "name": "Night interface",
+      "description": "High-contrast dark palette and native tool shortcuts.",
+      "target": "ui",
+      "settings": {
+        "base": "dark",
+        "density": "compact",
+        "colors": {
+          "accent": "#90BFFF",
+          "surface.top": "#182230",
+          "surface.middle": "#111925",
+          "surface.bottom": "#0C131D",
+          "input": "#202B3A",
+          "toolbar": "#192432",
+          "text": "#F9FAFF",
+          "secondary": "#C3D1E2",
+          "tertiary": "#A7B9D3",
+          "button.text": "#111925",
+          "border": "#42536B",
+          "overlay": "#101620"
+        },
+        "shortcuts": [
+          {
+            "label": "Home",
+            "action": "home"
+          },
+          {
+            "label": "Render profiles",
+            "action": "render"
+          },
+          {
+            "label": "Particle Studio",
+            "action": "particle"
+          }
+        ]
+      }
+    }
+  ],
+  "presets": [
+    {
+      "name": "Soft sparks",
+      "mode": "plume",
+      "color": "#FFC36C",
+      "rate": 40,
+      "lifetime": 2,
+      "speed": 45,
+      "spread": 12,
+      "size": 0.65,
+      "opacity": 1,
+      "radius": 1
+    }
+  ]
+}

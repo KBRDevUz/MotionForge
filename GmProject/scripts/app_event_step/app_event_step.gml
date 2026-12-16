@@ -41,8 +41,14 @@ function app_event_step()
 			var openfile, openext, opened;
 			openfile = startup_open_pending
 			startup_open_pending = ""
-			recovery_startup_pending = false
 			openext = string_lower(filename_ext(openfile))
+            if (openext = ".mfplugin" || openext = ".mfsettings")
+            {
+                if (is_cpp())
+                    motionforge_plugin_install_file(openfile)
+                return 0
+            }
+            recovery_startup_pending = false
 			if (openext = ".miobject" || openext = ".mimodel" || openext = ".bbmodel" || openext = ".pobject" || openext = ".pclip")
 				opened = asset_load(openfile)
 			else

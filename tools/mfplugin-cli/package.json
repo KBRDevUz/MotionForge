@@ -1,0 +1,1 @@
+{"name":"mfplugin-cli","version":"5.0.0","description":"MotionForge Native Plugin SDK 5 developer CLI","bin":{"mfplugin":"cli.js"},"engines":{"node":">=18"},"scripts":{"test":"node test.js"},"license":"UNLICENSED"}

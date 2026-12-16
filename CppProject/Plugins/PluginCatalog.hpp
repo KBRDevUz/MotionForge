@@ -1,5 +1,5 @@
 #pragma once
-// MotionForge data-only Plugin SDK v1–v4. Runtime code executes only in the bounded numeric VM.
+// MotionForge data-only Plugin SDK v1–v5. Runtime code executes only in the bounded numeric VM.
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -22,7 +22,7 @@
 
 namespace MotionForge::Plugins
 {
-    constexpr int ApiVersion=4, MaxRegistry=512*1024, MaxPackage=256*1024;
+    constexpr int ApiVersion=5, MaxRegistry=512*1024, MaxPackage=256*1024;
     inline constexpr const char* CatalogUrl="https://kbrdevuz.github.io/MotionForgee/api/plugin.json";
     inline void require(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
     inline bool match(const QString& value,const char* pattern)
@@ -51,7 +51,9 @@ namespace MotionForge::Plugins
     inline bool allowedCapability(const QString& name,int api);
     struct Entry
     {
-        QString id,name,author,version,description,website,icon,repository,tag,sha,asset;
+        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey;
+        QStringList keywords;
+        bool native()const{return kind=="native-plugin";}
         QJsonObject raw;
         int api=0; QSet<QString> permissions;
         QUrl download() const
@@ -70,13 +72,16 @@ namespace MotionForge::Plugins
         require(match(e.repository,R"(^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$)") &&
             !e.repository.contains("..") && !e.repository.endsWith('.'),"Invalid plugin repository");
         e.api=o.value("api_version").toInt();
-        e.asset=string(o,"asset",64);
-        require(e.tag=="v"+e.version && e.asset==(e.api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"),"Invalid release asset");
+        e.asset=string(o,"asset",64);e.kind=string(o,"kind",32);
+        if(e.native()){e.publisherKey=string(o,"publisher_key_sha256",64);require(match(e.publisherKey,R"(^[a-f0-9]{64}$)"),"Missing native publisher fingerprint");}
+        else require(!o.contains("publisher_key_sha256"),"Unexpected publisher fingerprint");
+        if(o.contains("keywords")){require(o.value("keywords").isArray()&&o.value("keywords").toArray().size()<=16,"Invalid plugin keywords");for(const auto& word:o.value("keywords").toArray()){require(word.isString()&&!word.toString().isEmpty()&&word.toString().size()<=48,"Invalid plugin keyword");e.keywords.append(word.toString());}}
+        require(e.tag=="v"+e.version && e.asset==(e.api==5&&!e.native()?"motionforge-plugin.mfsettings":e.api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"),"Invalid release asset");
         require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").isDouble() &&
             o.value("api_version").toDouble()==e.api && ((e.api==1 && o.value("kind").toString()=="particle-presets") ||
-            ((e.api==2 || e.api==3 || e.api==4) && o.value("kind").toString()=="editor-extensions")),"Unsupported plugin API or checksum");
+            ((e.api>=2 && e.api<=5) && e.kind=="editor-extensions") || (e.api==5 && e.native())),"Unsupported plugin API or checksum");
         e.permissions=e.api==1?QSet<QString>{"particle"}:capabilities(o.value("capabilities"));
-        for(const auto& c:e.permissions)require(allowedCapability(c,e.api),"Capability requires a newer SDK");
+        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         require(https(e.website) && (e.icon.isEmpty() || (e.icon.size()<=512 && https(e.icon) &&
             QUrl(e.icon).host()=="raw.githubusercontent.com")),"Invalid plugin website or icon");
         e.raw=o;return e;
@@ -339,12 +344,14 @@ namespace MotionForge::Plugins
         if(action.target=="particle")return QStringList{"color","rate","lifetime","speed","spread","size","opacity","radius"}.contains(field);
         return false;
     }
-    inline RuntimeAction runtimeAction(const QJsonObject& o,const QMap<QString,PluginRuntime::Program>& modules)
+    inline RuntimeAction actionMetadata(const QJsonObject& o,bool native)
     {
         RuntimeAction a;
         a.id=string(o,"id",48);a.name=string(o,"name",80);a.description=string(o,"description",512);
-        a.target=string(o,"target",32);a.module=string(o,"module",64);
-        require(match(a.id,R"(^[a-z][a-z0-9-]{1,47}$)") && allowedCapability(a.target,4) && modules.contains(a.module),"Invalid runtime action identity, target or module");
+        a.target=string(o,"target",32);
+        if(native)require(!o.contains("module")&&a.target!="render-output","Native action cannot declare a VM module or render output hook");
+        else a.module=string(o,"module",64);
+        require(match(a.id,R"(^[a-z][a-z0-9-]{1,47}$)") && allowedCapability(a.target,4),"Invalid runtime action identity or target");
         if(clipTarget(a.target))
         {
             exact(o,{"id","name","description","target","module","effect","channels","transition"});
@@ -375,6 +382,11 @@ namespace MotionForge::Plugins
             a.particleMode=string(o,"particle_mode",16);mode(a.particleMode);
         }
         else exact(o,{"id","name","description","target","module"});
+        return a;
+    }
+    inline RuntimeAction runtimeAction(const QJsonObject& o,const QMap<QString,PluginRuntime::Program>& modules)
+    {
+        auto a=actionMetadata(o,false);require(modules.contains(a.module),"Missing runtime module");
         a.program=modules.value(a.module);
         bool hasReport=false,hasOutput=false;
         for(const auto& op:a.program)
@@ -407,9 +419,8 @@ namespace MotionForge::Plugins
         }
         return settings;
     }
-    inline Command runtimeCommand(const RuntimeAction& a,const PluginRuntime::Context& input)
+    inline Command commandFromOutput(const RuntimeAction& a,const PluginRuntime::Output& result)
     {
-        const auto result=PluginRuntime::run(a.program,input);
         if(a.target=="tool")
         {
             require(result.reported&&result.frames.empty()&&result.fields.empty(),"Tool must report one number without scene edits");
@@ -442,13 +453,15 @@ namespace MotionForge::Plugins
         }
         return command(o,4);
     }
-    inline Preset runtimePreset(const RuntimeAction& a,const PluginRuntime::Context& input)
+    inline Command runtimeCommand(const RuntimeAction& a,const PluginRuntime::Context& input){return commandFromOutput(a,PluginRuntime::run(a.program,input));}
+    inline Preset presetFromOutput(const RuntimeAction& a,const PluginRuntime::Output& result)
     {
         require(a.target=="particle","Expected runtime particle action");
-        auto fields=runtimeFields(a,PluginRuntime::run(a.program,input));
+        auto fields=runtimeFields(a,result);
         fields.insert("name",a.name);fields.insert("mode",a.particleMode);
         return preset(fields);
     }
+    inline Preset runtimePreset(const RuntimeAction& a,const PluginRuntime::Context& input){return presetFromOutput(a,PluginRuntime::run(a.program,input));}
     inline QVector<RuntimeAction> runtimeActions(const QJsonValue& value)
     {
         require(value.isObject(),"Missing runtime object");auto object=value.toObject();exact(object,{"modules","actions"});
@@ -478,7 +491,7 @@ namespace MotionForge::Plugins
     };
     inline Package package(const QByteArray& bytes,const Entry& e)
     {
-        require(!bytes.isEmpty() && bytes.size()<=MaxPackage,"Plugin package size exceeded");
+        require(!e.native()&&!bytes.isEmpty() && bytes.size()<=MaxPackage,"Plugin package size exceeded");
         require(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex()==e.sha.toLatin1(),"Plugin checksum mismatch");
         QJsonParseError error;const auto doc=QJsonDocument::fromJson(bytes,&error);const auto o=doc.object();
         require(error.error==QJsonParseError::NoError && doc.isObject() && o.value("schema").toDouble()==e.api &&
@@ -519,12 +532,12 @@ namespace MotionForge::Plugins
         require(!bytes.isEmpty() && bytes.size()<=MaxPackage,"Local package exceeds size limit");
         const auto d=QJsonDocument::fromJson(bytes);require(d.isObject(),"Invalid local package JSON");const auto o=d.object();
         const auto api=o.value("api_version").toInt();
-        require((api==2 || api==3 || api==4) && o.value("api_version").toDouble()==api,"Developer preview requires SDK 2–4");
+        require((api>=2 && api<=5) && o.value("api_version").toDouble()==api,"Developer preview requires SDK 2–5");
         Entry e;e.api=api;e.id=string(o,"id",64);e.version=string(o,"version",32);
         require(match(e.id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)") &&
             match(e.version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid local package identity");
         e.permissions=capabilities(o.value("capabilities"));
-        for(const auto& c:e.permissions)require(allowedCapability(c,e.api),"Capability requires a newer SDK");
+        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         e.sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
         return package(bytes,e);
     }

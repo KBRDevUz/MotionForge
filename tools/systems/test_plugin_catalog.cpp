@@ -85,6 +85,18 @@ int main()
     auto invalidAudio=audio;invalidAudio.insert("settings",QJsonObject{{"pitch",3}});
     blocked=false;try{command(invalidAudio,3);}catch(const std::exception&){blocked=true;}assert(blocked);
 
+    auto v5=v3;v5.insert("schema",5);v5.insert("api_version",5);
+    const auto b5=QJsonDocument(v5).toJson();
+    auto r5=r3;r5.insert("api_version",5);r5.insert("asset","motionforge-plugin.mfsettings");
+    r5.insert("sha256",QString::fromLatin1(QCryptographicHash::hash(b5,QCryptographicHash::Sha256).toHex()));
+    assert(package(b5,entry(r5)).commands.size()==2);
+    r5.insert("asset","motionforge-plugin.mfplugin");blocked=false;
+    try{entry(r5);}catch(const std::exception&){blocked=true;}assert(blocked);
+    r5.insert("kind","native-plugin");r5.insert("publisher_key_sha256",QString(64,'a'));
+    assert(entry(r5).native());blocked=false;
+    try{package(b5,entry(r5));}catch(const std::exception&){blocked=true;}assert(blocked);
+    v5.insert("runtime",QJsonObject{});blocked=false;
+    try{previewPackage(QJsonDocument(v5).toJson());}catch(const std::exception&){blocked=true;}assert(blocked);
     const QJsonObject mod{{"name","camera.js"},{"language","js-subset-1"},{"source","let i=0; while(i<3){frame(i*24,i*8,55-i*5);i=i+1;}"}};
     const QJsonObject act{{"id","compute-camera"},{"name","Compute camera"},{"description","Generated clip"},
         {"target","camera"},{"module","camera.js"},{"channels",QJsonArray{"position.y","fov"}},{"transition","linear"}};

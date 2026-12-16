@@ -469,6 +469,8 @@ if(WIN32)
 		strmiids
 		Avrt
 		Advapi32
+        Bcrypt
+        Userenv
 		d3d11
 		d3dcompiler
 	)
