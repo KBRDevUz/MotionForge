@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QUrlQuery>
 #include <QStorageInfo>
 #include <QTemporaryDir>
 #include <QUuid>
@@ -485,6 +486,7 @@ namespace MotionForge::Updates
             Release release;
             release.version = version.text;
             release.tag = tag;
+            release.notes = object.value("body").toString().left(128 * 1024);
             release.beta = object.value("prerelease").toBool() || !version.prerelease.isEmpty();
             const auto assets = object.value("assets").toArray();
             if (assets.size() > 128) continue;
@@ -565,6 +567,15 @@ namespace MotionForge::Updates
         return QUrl("https://api.github.com" + RepoApi + "?per_page=100&page=" + QString::number(page));
     }
 
+    QUrl releaseNotesUrl(const Release& release)
+    {
+        require(parseVersion(release.version).valid && release.tag == "v" + release.version, "Invalid release notes version");
+        QUrl url("https://api.github.com");
+        url.setPath("/repos/" + QString(Repository) + "/contents/docs/releases/" + release.version + ".md");
+        QUrlQuery query; query.addQueryItem("ref", release.tag); url.setQuery(query);
+        return url;
+    }
+
     QUrl assetUrl(qint64 id)
     {
         require(id > 0, "Invalid GitHub asset ID");
@@ -593,7 +604,13 @@ namespace MotionForge::Updates
     {
         if (!url.isValid() || url.scheme() != "https" || url.host() != "api.github.com" ||
             (url.port(-1) != -1 && url.port(-1) != 443) || !url.userInfo().isEmpty() || url.hasFragment()) return false;
-        return url.path() == RepoApi || QRegularExpression("^" + RepoApi + "/assets/[1-9][0-9]*$").match(url.path()).hasMatch();
+        if (url.path() == RepoApi || QRegularExpression("^" + RepoApi + "/assets/[1-9][0-9]*$").match(url.path()).hasMatch()) return true;
+        const QString prefix = "/repos/" + QString(Repository) + "/contents/docs/releases/";
+        if (!url.path().startsWith(prefix) || !url.path().endsWith(".md")) return false;
+        const auto version = url.path().mid(prefix.size(), url.path().size()-prefix.size()-3);
+        const auto query = QUrlQuery(url).queryItems();
+        return parseVersion(version).valid && !version.contains('/') && query.size()==1 &&
+            query.front().first=="ref" && query.front().second=="v"+version;
     }
 
     bool allowedDownloadUrl(const QUrl& url)

@@ -1,5 +1,6 @@
 function tab_frame_editor_transform()
 {
+    plugin_sdk_button("timeline");
 	dy -= 8
 	
 	// Position
@@ -33,3 +34,4 @@ function tab_frame_editor_transform()
 	// Path point settings
 	tab_frame_editor_path_point()
 }
+

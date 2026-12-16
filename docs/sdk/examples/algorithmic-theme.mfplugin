@@ -1,0 +1,38 @@
+{
+  "schema": 4,
+  "api_version": 4,
+  "id": "example.algorithmic-theme",
+  "version": "1.0.0",
+  "kind": "editor-extensions",
+  "capabilities": [
+    "ui"
+  ],
+  "runtime": {
+    "modules": [
+      {
+        "name": "algorithmic-theme.js",
+        "language": "js-subset-1",
+        "source": "set(\"accent\",9486335); set(\"surface.top\",1581616); set(\"surface.middle\",1120549); set(\"surface.bottom\",791325); set(\"input\",2108218); set(\"toolbar\",1647666); set(\"text\",16382719); set(\"secondary\",12833250); set(\"tertiary\",10992083); set(\"button.text\",1120549); set(\"border\",4346731); set(\"overlay\",1054240);"
+      }
+    ],
+    "actions": [
+      {
+        "id": "algorithmic-theme",
+        "name": "Runtime night theme",
+        "description": "Programmatically assemble a high-contrast native appearance palette.",
+        "target": "ui",
+        "module": "algorithmic-theme.js",
+        "ui": {
+          "base": "dark",
+          "density": "compact",
+          "shortcuts": [
+            {
+              "label": "Extensions",
+              "action": "extensions"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

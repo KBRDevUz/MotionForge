@@ -1,6 +1,7 @@
-function export_done_image()
+function export_done_image(success = true)
 {
-	render_free()
+	if (is_cpp()) motionforge_plugin_render_end()
+    render_free()
 	
 	surface_free(export_surface)
 	
@@ -13,7 +14,7 @@ function export_done_image()
 	render_background = true
 	render_hidden = false
 	
-	if (benchmark_mode)
+	if (!success || benchmark_mode)
 		return 0
 
 	// Alert user

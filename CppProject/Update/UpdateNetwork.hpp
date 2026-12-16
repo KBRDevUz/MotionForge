@@ -16,6 +16,8 @@ namespace MotionForge::Updates
         ~GitHubClient() override;
         void check(const QString& version, bool beta, const QByteArray& token,
                    std::function<void(std::optional<Release>, const QString&)> finished);
+        void notes(const Release& release, const QByteArray& token,
+                   std::function<void(const QString&, const QString&)> finished);
         void manifest(const Release& release, const QByteArray& token,
                       std::function<void(std::optional<Manifest>, const QString&)> finished);
         void download(const Release& release, const Manifest& manifest, const QByteArray& token,

@@ -1,0 +1,28 @@
+{
+  "schema": 4,
+  "api_version": 4,
+  "id": "example.frame-grade",
+  "version": "1.0.0",
+  "kind": "editor-extensions",
+  "capabilities": [
+    "render-output"
+  ],
+  "runtime": {
+    "modules": [
+      {
+        "name": "frame-grade.js",
+        "language": "js-subset-1",
+        "source": "let seconds=read(\"project.frame\")/max(1,read(\"project.tempo\")); set(\"r.r\",1+0.15*sin(seconds));set(\"b.b\",0.92);set(\"g.g\",1); set(\"gamma\",1.05);"
+      }
+    ],
+    "actions": [
+      {
+        "id": "frame-grade",
+        "name": "Animated output grade",
+        "description": "Compute a per-frame RGB matrix for exported images and PNG sequences.",
+        "target": "render-output",
+        "module": "frame-grade.js"
+      }
+    ]
+  }
+}

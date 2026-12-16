@@ -2,10 +2,34 @@
 
 function project_load_update()
 {
-	// Load resources
-	with (obj_resource)
-		if (loaded)
-			res_load()
+    // Resolve present assets and consolidate absent external references.
+    // Missing character models cannot be reconstructed by an importer.
+    var missing_count = 0;
+    var missing_names = "";
+    var missing_seen = ds_map_create();
+    with (obj_resource)
+    {
+        if (!loaded)
+            continue
+        if (is_cpp() && filename != "" &&
+            (type = e_res_type.MODEL || type = e_res_type.TEXTURE || type = e_res_type.SKIN ||
+             type = e_res_type.FONT || (type = e_res_type.SOUND && minecraft_hash = "")) &&
+            motionforge_project_resource_path(load_folder, filename, "") = "")
+        {
+            log("Project resource unavailable (relink in Resources)", filename)
+            if (!ds_map_exists(missing_seen, filename))
+            {
+                missing_seen[?filename] = true
+                missing_count++
+                if (missing_count <= 8)
+                    missing_names += "\n" + filename
+            }
+            res_update_display_name()
+            continue
+        }
+        res_load()
+    }
+    ds_map_destroy(missing_seen)
 	
 	with (mc_res)
 		res_update_colors()
@@ -206,4 +230,9 @@ function project_load_update()
 	tl_update_matrix()
 	
 	project_update_counts()
+    if (missing_count > 0)
+    {
+        message_set_caption("MotionForge - Missing project assets")
+        show_message("Some referenced files are absent or cannot be resolved safely. Existing objects were retained; relink missing files in Resources or open a complete archive.\n" + string(missing_count) + " missing references:" + missing_names)
+    }
 }

@@ -45,20 +45,51 @@ function toolbar_draw()
 	toolbar_draw_button("toolbar/view", dx, dy, content_capwid)
 	dx += content_capwid + padding
 	
-	// Direct access to Preferences in the main window
-	if (window_state = "")
-	{
-		content_capwid = string_width(text_get("toolbar/edit/preferences")) + 16
-		if (toolbar_draw_button("toolbar/edit/preferences", dx, dy, content_capwid, false))
-		{
-			if (settings.show)
-				tab_close(settings)
-			else
-				tab_show(settings, true)
-		}
-		dx += content_capwid + padding
-	}
+	// Global preferences live on Home. The current project remains open.
+    if (window_state = "")
+    {
+        content_capwid = button_label_width("home/title", null)
+        if (draw_button_label("home/title", dx, dy, content_capwid, null, e_button.TOOLBAR))
+        {
+            action_tl_play_break()
+            if (settings.show)
+                tab_close(settings)
+            window_state = "startup"
+        }
+        dx += content_capwid + padding
+    }
 
+    if (window_state = "" && is_cpp())
+    {
+        content_capwid = button_label_width("home/particles", null)
+        if (draw_button_label("home/particles", dx, dy, content_capwid, null, e_button.TOOLBAR))
+        {
+            plugin_sdk_runtime_snapshot();
+            var presetfile = motionforge_particle_preset();
+            if (presetfile != "")
+                asset_load(presetfile)
+        }
+        dx += content_capwid + padding
+    }
+    if (window_state = "" && is_cpp())
+    {
+        content_capwid = button_label_width("home/extensions", null);
+        if (draw_button_label("home/extensions", dx, dy, content_capwid, null, e_button.TOOLBAR))
+            plugin_sdk_open();
+        dx += content_capwid + padding;
+    }
+    if (window_state == "" && is_cpp())
+    {
+        content_capwid = button_label_width("home/project_plugins",null);
+        if (draw_button_label("home/project_plugins",dx,dy,content_capwid,null,e_button.TOOLBAR)) plugin_sdk_manage_project();
+        dx += content_capwid + padding;
+    }
+    if (window_state == "" && is_cpp() && motionforge_plugin_ui_has_tools())
+    {
+        content_capwid = button_label_width("home/plugin_tools",null);
+        if (draw_button_label("home/plugin_tools",dx,dy,content_capwid,null,e_button.TOOLBAR)) plugin_sdk_ui_tools();
+        dx += content_capwid + padding;
+    }
 	// Help
 	content_capwid = string_width(text_get("toolbar/help")) + 16
 	toolbar_draw_button("toolbar/help", dx, dy, content_capwid)
@@ -83,3 +114,5 @@ function toolbar_draw()
 		}
 	}
 }
+
+

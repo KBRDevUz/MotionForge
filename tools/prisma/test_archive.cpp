@@ -72,7 +72,7 @@ int main(int argc,char** argv)
     assert(result.contains("Project files: 1") && result.contains("Videos: 1"));
     result=MotionForge::Prisma::extractFile(path,tmp.path());
     assert(result.startsWith("Prisma3D files extracted"));
-    auto dirs=QDir(tmp.path()).entryList(QStringList{"*-MotionForge-*"},QDir::Dirs);
+    auto dirs=QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs);
     assert(dirs.size()==1);
     QFile extracted(QDir(tmp.path()).filePath(dirs[0]+"/content/video/example.mp4"));
     assert(extracted.open(QIODevice::ReadOnly) && extracted.readAll()==QByteArray(video,sizeof(video)));
@@ -95,10 +95,10 @@ int main(int argc,char** argv)
         auto entries=extras;
         entries.insert(entries.begin(),primary);
         archive(malicious,entries);
-        const auto before=QDir(tmp.path()).entryList(QStringList{"*-MotionForge-*"},QDir::Dirs);
+        const auto before=QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs);
         assert(MotionForge::Prisma::inspectFile(malicious).startsWith("Prisma3D import blocked"));
         assert(MotionForge::Prisma::extractFile(malicious,tmp.path()).startsWith("Prisma3D extraction blocked"));
-        assert(QDir(tmp.path()).entryList(QStringList{"*-MotionForge-*"},QDir::Dirs)==before);
+        assert(QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs)==before);
     };
     assertBlocked({{"same.png","a"},{"SAME.png","b"}});
     assertBlocked({{"folder","a"},{"folder/image.png","b"}});
@@ -143,9 +143,9 @@ int main(int argc,char** argv)
     // A document that passes preflight but has invalid mesh records must roll back its extracted directory
     const unsigned char brokenMesh[]={0x14,0xd3,0x82,0x18,0x93,0xa1,'a',0x90,0x91,0};
     archive(objects,{{"object.pobject",QByteArray(reinterpret_cast<const char*>(brokenMesh),sizeof(brokenMesh))}});
-    const auto beforeFailure=QDir(tmp.path()).entryList(QStringList{"*-MotionForge-*"},QDir::Dirs);
+    const auto beforeFailure=QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs);
     assert(MotionForge::Prisma::convertFile(objects,tmp.path()).startsWith("Prisma3D extraction blocked"));
-    assert(QDir(tmp.path()).entryList(QStringList{"*-MotionForge-*"},QDir::Dirs)==beforeFailure);
+    assert(QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs)==beforeFailure);
     assert(MotionForge::Prisma::convertFile(path,tmp.path(),std::numeric_limits<double>::quiet_NaN()).startsWith("Prisma3D extraction blocked"));
     // A minimal visible mesh exercises the complete static-model conversion.
     QByteArray source;

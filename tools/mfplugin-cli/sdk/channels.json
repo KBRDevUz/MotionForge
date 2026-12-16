@@ -1,0 +1,1322 @@
+{
+  "api_version": 4,
+  "limits": {
+    "max_commands": 32,
+    "max_presets": 32,
+    "max_total_contributions": 32,
+    "max_frames": 128,
+    "max_frame_offset": 3600,
+    "max_channels": 16,
+    "max_package_bytes": 262144,
+    "max_profile_fields": 23
+  },
+  "transitions": [
+    "linear",
+    "instant",
+    "easeinoutquad",
+    "easeinoutcubic",
+    "easeinoutsine"
+  ],
+  "channels": [
+    {
+      "target": "timeline",
+      "name": "position.x",
+      "native": "POS_X",
+      "minimum": -100000,
+      "maximum": 100000,
+      "flag": "TRANSFORM_POS",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "rotation.x",
+      "native": "ROT_X",
+      "minimum": -3600,
+      "maximum": 3600,
+      "flag": "TRANSFORM_ROT",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "position.y",
+      "native": "POS_Y",
+      "minimum": -100000,
+      "maximum": 100000,
+      "flag": "TRANSFORM_POS",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "rotation.y",
+      "native": "ROT_Y",
+      "minimum": -3600,
+      "maximum": 3600,
+      "flag": "TRANSFORM_ROT",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "position.z",
+      "native": "POS_Z",
+      "minimum": -100000,
+      "maximum": 100000,
+      "flag": "TRANSFORM_POS",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "rotation.z",
+      "native": "ROT_Z",
+      "minimum": -3600,
+      "maximum": 3600,
+      "flag": "TRANSFORM_ROT",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "position.x",
+      "native": "POS_X",
+      "minimum": -100000,
+      "maximum": 100000,
+      "flag": "TRANSFORM_POS",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "rotation.x",
+      "native": "ROT_X",
+      "minimum": -3600,
+      "maximum": 3600,
+      "flag": "TRANSFORM_ROT",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "position.y",
+      "native": "POS_Y",
+      "minimum": -100000,
+      "maximum": 100000,
+      "flag": "TRANSFORM_POS",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "rotation.y",
+      "native": "ROT_Y",
+      "minimum": -3600,
+      "maximum": 3600,
+      "flag": "TRANSFORM_ROT",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "position.z",
+      "native": "POS_Z",
+      "minimum": -100000,
+      "maximum": 100000,
+      "flag": "TRANSFORM_POS",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "rotation.z",
+      "native": "ROT_Z",
+      "minimum": -3600,
+      "maximum": 3600,
+      "flag": "TRANSFORM_ROT",
+      "effect": null,
+      "mode": "offset",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "scale.x",
+      "native": "SCA_X",
+      "minimum": 0.01,
+      "maximum": 100,
+      "flag": "TRANSFORM_SCA",
+      "effect": null,
+      "mode": "multiply",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "bend.x",
+      "native": "BEND_ANGLE_X",
+      "minimum": -180,
+      "maximum": 180,
+      "flag": "TRANSFORM_BEND",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "scale.y",
+      "native": "SCA_Y",
+      "minimum": 0.01,
+      "maximum": 100,
+      "flag": "TRANSFORM_SCA",
+      "effect": null,
+      "mode": "multiply",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "bend.y",
+      "native": "BEND_ANGLE_Y",
+      "minimum": -180,
+      "maximum": 180,
+      "flag": "TRANSFORM_BEND",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "scale.z",
+      "native": "SCA_Z",
+      "minimum": 0.01,
+      "maximum": 100,
+      "flag": "TRANSFORM_SCA",
+      "effect": null,
+      "mode": "multiply",
+      "integral": false
+    },
+    {
+      "target": "timeline",
+      "name": "bend.z",
+      "native": "BEND_ANGLE_Z",
+      "minimum": -180,
+      "maximum": 180,
+      "flag": "TRANSFORM_BEND",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "fov",
+      "native": "CAM_FOV",
+      "minimum": 1,
+      "maximum": 170,
+      "flag": "CAMERA",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera",
+      "name": "lens.squeeze",
+      "native": "CAM_LENS_SQUEEZE",
+      "minimum": 0.25,
+      "maximum": 4,
+      "flag": "CAMERA",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "opacity",
+      "native": "ALPHA",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "MATERIAL_COLOR",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "tint",
+      "native": "RGB_MUL",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "MATERIAL_COLOR",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "mix.color",
+      "native": "MIX_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "MATERIAL_COLOR",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "mix.amount",
+      "native": "MIX_PERCENT",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "MATERIAL_COLOR",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "metallic",
+      "native": "METALLIC",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "MATERIAL_SURFACE",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "roughness",
+      "native": "ROUGHNESS",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "MATERIAL_SURFACE",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "emissive",
+      "native": "EMISSIVE",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "MATERIAL_SURFACE",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "subsurface.radius",
+      "native": "SUBSURFACE",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "MATERIAL_SUBSURFACE",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "material",
+      "name": "subsurface.color",
+      "native": "SUBSURFACE_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "MATERIAL_SUBSURFACE",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "light",
+      "name": "strength",
+      "native": "LIGHT_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "LIGHT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "light",
+      "name": "color",
+      "native": "LIGHT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "LIGHT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "amount",
+      "native": "MIX_PERCENT",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "fade",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "color",
+      "native": "MIX_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "CAMERA_EFFECT",
+      "effect": "fade",
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "mode",
+      "native": "CAM_FX_SHAKE_MODE",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "camera-effect",
+      "name": "seed",
+      "native": "CAM_FX_SHAKE_SEED",
+      "minimum": 0,
+      "maximum": 1000000,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "camera-effect",
+      "name": "strength.x",
+      "native": "CAM_FX_SHAKE_STRENGTH_X",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "strength.y",
+      "native": "CAM_FX_SHAKE_STRENGTH_Y",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "strength.z",
+      "native": "CAM_FX_SHAKE_STRENGTH_Z",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "speed.x",
+      "native": "CAM_FX_SHAKE_SPEED_X",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "speed.y",
+      "native": "CAM_FX_SHAKE_SPEED_Y",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "speed.z",
+      "native": "CAM_FX_SHAKE_SPEED_Z",
+      "minimum": 0,
+      "maximum": 100,
+      "flag": "CAMERA_EFFECT",
+      "effect": "shake",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "depth",
+      "native": "CAM_FX_DOF_DEPTH",
+      "minimum": 0,
+      "maximum": 100000,
+      "flag": "CAMERA_EFFECT",
+      "effect": "dof",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "range",
+      "native": "CAM_FX_DOF_RANGE",
+      "minimum": 0,
+      "maximum": 100000,
+      "flag": "CAMERA_EFFECT",
+      "effect": "dof",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "fade",
+      "native": "CAM_FX_DOF_FADE_SIZE",
+      "minimum": 0,
+      "maximum": 100000,
+      "flag": "CAMERA_EFFECT",
+      "effect": "dof",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "blur",
+      "native": "CAM_FX_DOF_BLUR_SIZE",
+      "minimum": 0,
+      "maximum": 0.1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "dof",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "ratio",
+      "native": "CAM_FX_DOF_BLUR_RATIO",
+      "minimum": -1,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "dof",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "intensity",
+      "native": "CAM_FX_BLOOM_INTENSITY",
+      "minimum": 0,
+      "maximum": 5,
+      "flag": "CAMERA_EFFECT",
+      "effect": "bloom",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "radius",
+      "native": "CAM_FX_BLOOM_RADIUS",
+      "minimum": 0,
+      "maximum": 8,
+      "flag": "CAMERA_EFFECT",
+      "effect": "bloom",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "threshold",
+      "native": "CAM_FX_BLOOM_THRESHOLD",
+      "minimum": 0,
+      "maximum": 8,
+      "flag": "CAMERA_EFFECT",
+      "effect": "bloom",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "transition",
+      "native": "CAM_FX_BLOOM_TRANSITION",
+      "minimum": 0,
+      "maximum": 8,
+      "flag": "CAMERA_EFFECT",
+      "effect": "bloom",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "ratio",
+      "native": "CAM_FX_BLOOM_RATIO",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "bloom",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "color",
+      "native": "CAM_FX_BLOOM_BLEND",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "CAMERA_EFFECT",
+      "effect": "bloom",
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "strength",
+      "native": "CAM_FX_GRAIN_STRENGTH",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "grain",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "saturation",
+      "native": "CAM_FX_GRAIN_SATURATION",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "grain",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "size",
+      "native": "CAM_FX_GRAIN_SIZE",
+      "minimum": 0.01,
+      "maximum": 10,
+      "flag": "CAMERA_EFFECT",
+      "effect": "grain",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "strength",
+      "native": "CAM_FX_VIGNETTE_STRENGTH",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "vignette",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "radius",
+      "native": "CAM_FX_VIGNETTE_RADIUS",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "vignette",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "softness",
+      "native": "CAM_FX_VIGNETTE_SOFTNESS",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "vignette",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "color",
+      "native": "CAM_FX_VIGNETTE_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "CAMERA_EFFECT",
+      "effect": "vignette",
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "exposure",
+      "native": "CAM_FX_EXPOSURE",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "CAMERA_EFFECT",
+      "effect": "light-management",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "gamma",
+      "native": "CAM_FX_GAMMA",
+      "minimum": 0.1,
+      "maximum": 5,
+      "flag": "CAMERA_EFFECT",
+      "effect": "light-management",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "brightness",
+      "native": "CAM_FX_BRIGHTNESS",
+      "minimum": -1,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "color-correction",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "contrast",
+      "native": "CAM_FX_CONTRAST",
+      "minimum": -1,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "color-correction",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "saturation",
+      "native": "CAM_FX_SATURATION",
+      "minimum": 0,
+      "maximum": 4,
+      "flag": "CAMERA_EFFECT",
+      "effect": "color-correction",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "camera-effect",
+      "name": "vibrance",
+      "native": "CAM_FX_VIBRANCE",
+      "minimum": -1,
+      "maximum": 1,
+      "flag": "CAMERA_EFFECT",
+      "effect": "color-correction",
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sky.time",
+      "native": "ENV_SKY_TIME",
+      "minimum": -360,
+      "maximum": 360,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sky.rotation",
+      "native": "ENV_SKY_ROTATION",
+      "minimum": -360,
+      "maximum": 360,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sun.strength",
+      "native": "ENV_SUNLIGHT_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sun.specular",
+      "native": "ENV_SUNLIGHT_SPECULAR_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "cloud.speed",
+      "native": "ENV_SKY_CLOUDS_SPEED",
+      "minimum": -10,
+      "maximum": 10,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "brightness",
+      "native": "ENV_BRIGHTNESS",
+      "minimum": 0,
+      "maximum": 8,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.distance",
+      "native": "ENV_FOG_DISTANCE",
+      "minimum": 10,
+      "maximum": 100000,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.size",
+      "native": "ENV_FOG_SIZE",
+      "minimum": 10,
+      "maximum": 100000,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.height",
+      "native": "ENV_FOG_HEIGHT",
+      "minimum": 10,
+      "maximum": 2000,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "wind.speed",
+      "native": "ENV_WIND_SPEED",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "wind.strength",
+      "native": "ENV_WIND_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "wind.direction",
+      "native": "ENV_WIND_DIRECTION",
+      "minimum": -360,
+      "maximum": 360,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "texture.animation_speed",
+      "native": "ENV_TEXTURE_ANI_SPEED",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sky.color",
+      "native": "ENV_SKY_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sun.color",
+      "native": "ENV_SUNLIGHT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "ambient.color",
+      "native": "ENV_AMBIENT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "cloud.color",
+      "native": "ENV_SKY_CLOUDS_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.color",
+      "native": "ENV_FOG_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "night.color",
+      "native": "ENV_NIGHT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "water.color",
+      "native": "ENV_WATER_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.enabled",
+      "native": "ENV_FOG_SHOW",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "environment",
+      "name": "fog.custom_color",
+      "native": "ENV_FOG_CUSTOM_COLOR",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "environment",
+      "name": "cloud.enabled",
+      "native": "ENV_SKY_CLOUDS_SHOW",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "environment",
+      "name": "wind.enabled",
+      "native": "ENV_WIND",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    }
+  ],
+  "physics": [
+    {
+      "name": "mode",
+      "minimum": 0,
+      "maximum": 2,
+      "integral": true
+    },
+    {
+      "name": "shape",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true
+    },
+    {
+      "name": "mass",
+      "minimum": 0.001,
+      "maximum": 100000,
+      "integral": false
+    },
+    {
+      "name": "bounce",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false
+    },
+    {
+      "name": "friction",
+      "minimum": 0,
+      "maximum": 2,
+      "integral": false
+    },
+    {
+      "name": "damping",
+      "minimum": 0,
+      "maximum": 10,
+      "integral": false
+    },
+    {
+      "name": "velocity.x",
+      "minimum": -10000,
+      "maximum": 10000,
+      "integral": false
+    },
+    {
+      "name": "velocity.y",
+      "minimum": -10000,
+      "maximum": 10000,
+      "integral": false
+    },
+    {
+      "name": "velocity.z",
+      "minimum": -10000,
+      "maximum": 10000,
+      "integral": false
+    },
+    {
+      "name": "gravity_scale",
+      "minimum": 0,
+      "maximum": 10,
+      "integral": false
+    },
+    {
+      "name": "bake_frames",
+      "minimum": 1,
+      "maximum": 900,
+      "integral": true
+    }
+  ],
+  "capabilities": [
+    "camera",
+    "timeline",
+    "camera-effect",
+    "material",
+    "light",
+    "physics",
+    "particle",
+    "environment",
+    "render",
+    "audio",
+    "ui",
+    "tool",
+    "render-output"
+  ],
+  "render": [
+    {
+      "name": "exposure",
+      "native": "project_render_exposure",
+      "minimum": 0.1,
+      "maximum": 16,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "gamma",
+      "native": "project_render_gamma",
+      "minimum": 0.1,
+      "maximum": 5,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "ssao_radius",
+      "native": "project_render_ssao_radius",
+      "minimum": 0,
+      "maximum": 256,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "ssao_power",
+      "native": "project_render_ssao_power",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glow_radius",
+      "native": "project_render_glow_radius",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glow_intensity",
+      "native": "project_render_glow_intensity",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glint_speed",
+      "native": "project_render_glint_speed",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glint_strength",
+      "native": "project_render_glint_strength",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_roughness",
+      "native": "project_render_water_roughness",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_strength",
+      "native": "project_render_water_wave_strength",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_speed",
+      "native": "project_render_water_wave_speed",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_scale",
+      "native": "project_render_water_wave_scale",
+      "minimum": 0.01,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "distance",
+      "native": "project_render_distance",
+      "minimum": 1000,
+      "maximum": 50000,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "ssao_color",
+      "native": "project_render_ssao_color",
+      "minimum": 0,
+      "maximum": 16777215,
+      "integral": false,
+      "mode": "color"
+    },
+    {
+      "name": "ssao_always_visible",
+      "native": "project_render_ssao_always_visible",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "material_maps",
+      "native": "project_render_material_maps",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "texture_filtering",
+      "native": "project_render_texture_filtering",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "transparent_block_texture_filtering",
+      "native": "project_render_transparent_block_texture_filtering",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "opaque_leaves",
+      "native": "project_render_opaque_leaves",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "liquid_animation",
+      "native": "project_render_liquid_animation",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_reflections",
+      "native": "project_render_water_reflections",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "texture_filtering_level",
+      "native": "project_render_texture_filtering_level",
+      "minimum": 0,
+      "maximum": 5,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_detail",
+      "native": "project_render_water_wave_detail",
+      "minimum": 1,
+      "maximum": 8,
+      "integral": true,
+      "mode": "absolute"
+    }
+  ],
+  "audio": [
+    {
+      "name": "volume",
+      "native": "SOUND_VOLUME",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false
+    },
+    {
+      "name": "pitch",
+      "native": "SOUND_PITCH",
+      "minimum": 0.5,
+      "maximum": 2,
+      "integral": false
+    }
+  ],
+  "ui": {
+    "colors": [
+      "accent",
+      "surface.top",
+      "surface.middle",
+      "surface.bottom",
+      "input",
+      "toolbar",
+      "text",
+      "secondary",
+      "tertiary",
+      "button.text",
+      "border",
+      "overlay"
+    ],
+    "bases": [
+      "dark",
+      "light"
+    ],
+    "densities": [
+      "inherit",
+      "compact",
+      "comfortable"
+    ],
+    "shortcut_actions": [
+      "home",
+      "settings",
+      "extensions",
+      "particle",
+      "render",
+      "environment",
+      "resume"
+    ],
+    "max_shortcuts": 6,
+    "min_text_contrast": 4.5
+  }
+}

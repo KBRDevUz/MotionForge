@@ -8,6 +8,10 @@
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QLockFile>
+#include <QLocalServer>
+#include <QStringList>
+#include <memory>
 
 #define App AppHandler::handler
 #define AppWin App->currentWindow
@@ -85,6 +89,13 @@ namespace CppProject
 		Raycast* worldRaycast = nullptr;
 		
 		QVector<QString> args;
+        std::unique_ptr<QLockFile> launchLock;
+        QLocalServer* launchServer = nullptr;
+        bool duplicateLaunch = false;
+        QStringList forwardedFiles;
+        QString startupUpdateVersion;
+        bool AcquireSingleInstance();
+        void ReleaseSingleInstance();
 		AppWindow* mainWindow = nullptr;
 		AppWindow* mouseWindow = nullptr;
 		AppWindow* currentWindow = nullptr;

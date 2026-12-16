@@ -1,5 +1,6 @@
 function tab_frame_editor_light()
 {
+    plugin_sdk_button("light");
 	context_menu_group_temp = e_context_group.LIGHT
 	
 	tab_control_color()

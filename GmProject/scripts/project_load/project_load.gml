@@ -69,6 +69,7 @@ function project_load(fn = "")
 			error("error/open_project_zip")
 			return false
 		}
+        imported = true
 	}
 	
 	if (!file_exists_lib(fn))
@@ -110,7 +111,12 @@ function project_load(fn = "")
 	if (recovering)
 		workspace = motionforge_recovery_prepare_restore(fn)
 	else if (imported && is_cpp())
-		workspace = motionforge_recovery_workspace()
+    {
+        if (motionforge_prisma_is_workspace(filename_dir(fn)))
+            workspace = filename_dir(fn)
+        else
+            workspace = motionforge_recovery_workspace()
+    }
 	if ((recovering || imported) && workspace = "")
 	{
 		message_set_caption("MotionForge")
@@ -118,7 +124,7 @@ function project_load(fn = "")
 		return false
 	}
 	
-	project_reset()
+	project_reset(workspace)
 	project_reset_loaded()
 	
 	project_file = (imported || recovering) ? "" : filename_new_ext(fn, ".miproject")
@@ -146,7 +152,7 @@ function project_load(fn = "")
 		}
 		else if (project_name = "")
 			project_name = name
-		if (imported)
+		if (imported && ext = ".miobject")
 			project_tempo = importtempo
 		project_load_render(rootmap[?"render"])
 		project_load_environment(envmap)
@@ -177,15 +183,21 @@ function project_load(fn = "")
 	// Do not change the chosen camera when loading a saved native project or adding an asset.
 	if (imported && !legacy && ds_map_valid(rootmap[?"prisma_import"]))
 	{
-		with (obj_timeline)
-		{
-			if (loaded && type = e_tl_type.CAMERA && value_inherit[e_value.VISIBLE] && !hide)
-			{
-				other.view_main.camera = view_camera_active
-				other.view_main.effects = true
-				break
-			}
-		}
+		// New conversions set a specific camera ID in the project. Preserve it,
+        // rather than replacing it with the UUID-ordered active-camera selector.
+        if (view_main.camera = view_camera_work)
+        {
+            with (obj_timeline)
+            {
+                if (loaded && type = e_tl_type.CAMERA && value_inherit[e_value.VISIBLE] && !hide)
+                {
+                    other.view_main.camera = id
+                    break
+                }
+            }
+        }
+        if (view_main.camera != view_camera_work)
+            view_main.effects = true
 	}
 
 	project_reset_loaded()

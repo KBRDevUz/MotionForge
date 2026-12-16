@@ -26,6 +26,9 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QTextBrowser>
+#include <QTextDocument>
+#include <QVariant>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <atomic>
@@ -301,7 +304,39 @@ namespace MotionForge::Updates
                 connect(checkButton, &QPushButton::clicked, this, [this] { check(); });
                 connect(releaseButton, &QPushButton::clicked, this, [this]
                 {
-                    if (available) QDesktopServices::openUrl(releasePage(*available));
+                    if (!available || busy || !readAccess()) return;
+                    // Fetch the Markdown from the exact selected tag, not mutable main.
+                    const auto selected=*available;
+                    setBusy(true);
+                    showStatus("Reading tagged release notes...");
+                    client.notes(selected, accessToken, [this, selected](const QString& markdown, const QString& error)
+                    {
+                        setBusy(false);
+                        showStatus(error.isEmpty() ? "Showing release notes from " + selected.tag :
+                            "Tagged changelog unavailable; showing GitHub release description if available.");
+                        QDialog dialog(this);
+                        dialog.setWindowTitle("MotionForge " + selected.version + " · Release notes");
+                        QVBoxLayout layout(&dialog);
+                        // Markdown is data. Do not render raw HTML or fetch embedded resources.
+                        class SafeMarkdownView final : public QTextBrowser
+                        {
+                        public:
+                            using QTextBrowser::QTextBrowser;
+                        protected:
+                            QVariant loadResource(int, const QUrl&) override { return {}; }
+                        };
+                        auto* view = new SafeMarkdownView(&dialog);
+                        view->setOpenExternalLinks(false);
+                        view->setOpenLinks(false);
+                        view->document()->setMarkdown(markdown.isEmpty() ? "No release notes returned by GitHub." : markdown,
+                            QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML);
+                        layout.addWidget(view);
+                        auto* web = new QPushButton("View on GitHub", &dialog);
+                        connect(web,&QPushButton::clicked,&dialog,[selected]{QDesktopServices::openUrl(releasePage(selected));});
+                        layout.addWidget(web);
+                        dialog.resize(700,520);
+                        dialog.exec();
+                    });
                 });
                 connect(installButton, &QPushButton::clicked, this, [this] { install(); });
                 connect(folderButton, &QPushButton::clicked, this, [this]

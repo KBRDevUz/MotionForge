@@ -28,7 +28,7 @@ function tab_properties_environment()
 	tab_next()
 	
 	// Project settings and native Environment keyframes
-	tab_weather()
+    // Legacy Dynamic Weather controls retired. Add editable Particle Studio emitters instead.
 	
 	// Biome
 	tab_control_menu()

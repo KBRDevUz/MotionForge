@@ -1,5 +1,6 @@
 function tab_frame_editor_camera_effects()
 {
+    plugin_sdk_button("camera-effect");
 	var tl, fxtl, aperturetype;
 	tl = tl_edit
 	fxtl = array_create(e_cam_fx.amount, null)
@@ -61,3 +62,4 @@ function tab_frame_editor_camera_effects()
 	camera_effect_type_edit = null
 	tl_edit = tl
 }
+

@@ -299,6 +299,20 @@ namespace
         assert(findTimeline(scene,"materialOnly").value("keyframes").toObject().isEmpty());
         assert(report.value("mappedAnimationChannels").toInt()==2 && report.value("unmappedAnimationChannels").toInt()==0);
     }
+    void testAuthoredCameraOrder(const QDir& directory)
+    {
+        const auto path=directory.filePath("synthetic-camera-order.proj");
+        const auto output=directory.filePath("synthetic-camera-order-output");
+        // Hidden camera, then authored preferred camera, then lexically earlier alternative.
+        write(path,document(A{A{720,1280,30,0,0},A{
+            node("hidden",A{A{"PCamera",A{}}},"-1",false),
+            node("z-first",A{A{"PCamera",A{prop("fieldOfView","40")}}}),
+            node("a-second",A{A{"PCamera",A{prop("fieldOfView","65")}}})},A{},A{}}));
+        const auto scene=json(prepareScene(path,output,30));
+        const auto project=scene.value("project").toObject();
+        assert(project.value("video_width").toInt()==720 && project.value("video_height").toInt()==1280);
+        assert(project.value("view_main_camera")==findChild(scene,"z-first","camera").value("id"));
+    }
     void testReferenceIds(const QDir& directory)
     {
         const auto makeSource=[](const QString& reference,const QString& meshId){
@@ -576,6 +590,6 @@ int main(int argc,char** argv)
     checkAnimationCounts(unsupportedReport);
     assert(!unsupportedReport.value("animationPrepared").toBool() && !unsupportedReport.value("animationImported").toBool());
     assert(unsupportedReport.value("destinationKeyframes").toInt()==0);
-    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testEndpointFrames(directory);testAudioAssociation(directory);
+    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testAuthoredCameraOrder(directory);testEndpointFrames(directory);testAudioAssociation(directory);
     std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }

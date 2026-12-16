@@ -295,7 +295,6 @@ namespace MotionForge::Prisma
     }
     QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps,const AudioResolver& resolver)
     {
-        (void)parent; // Legacy API parameter; output now follows the original file.
         try
         {
             validateTargetFps(targetFps);
@@ -303,10 +302,12 @@ namespace MotionForge::Prisma
             auto z=openArchive(filename,normalized);
             const auto entries=inventory(z.get());
             const auto scan=scanArchive(z.get(),entries);
-            // Keep imported content alongside its source, not in the app working directory.
-            // A unique child directory prevents overwriting user files.
+            // Caller controls the workspace; never write beside the input file.
             const QFileInfo sourceInfo(filename);
-            QTemporaryDir output(QDir(sourceInfo.absolutePath()).filePath(sourceInfo.completeBaseName()+"-MotionForge-XXXXXX"));
+            require(!parent.isEmpty() && QDir().mkpath(parent),"Cannot create Prisma workspace root");
+            const auto root=QDir(parent).canonicalPath();
+            require(!root.isEmpty(),"Invalid Prisma workspace root");
+            QTemporaryDir output(QDir(root).filePath("prism-XXXXXX"));
             require(output.isValid(),"Cannot create extraction directory");
             for (const auto& entry:entries)
             {
@@ -340,7 +341,6 @@ namespace MotionForge::Prisma
     }
     QString convertFile(const QString& filename,const QString& parent,double targetFps,const AudioResolver& resolver)
     {
-        (void)parent; // Legacy API parameter; output now follows the original file.
         if(!documentType(ext(filename))) return extractFile(filename,parent,true,targetFps,resolver);
         try
         {
@@ -350,10 +350,12 @@ namespace MotionForge::Prisma
             const auto bytes=source.readAll();
             require(source.error()==QFile::NoError,"Cannot snapshot native document");
             Scan scan;addDocument(scan,QFileInfo(filename).fileName(),bytes);
-            // Keep imported content alongside its source, not in the app working directory.
-            // A unique child directory prevents overwriting user files.
+            // Caller controls the workspace; never write beside the input file.
             const QFileInfo sourceInfo(filename);
-            QTemporaryDir output(QDir(sourceInfo.absolutePath()).filePath(sourceInfo.completeBaseName()+"-MotionForge-XXXXXX"));
+            require(!parent.isEmpty() && QDir().mkpath(parent),"Cannot create Prisma workspace root");
+            const auto root=QDir(parent).canonicalPath();
+            require(!root.isEmpty(),"Invalid Prisma workspace root");
+            QTemporaryDir output(QDir(root).filePath("prism-XXXXXX"));
             require(output.isValid(),"Cannot create conversion directory");
             require(QDir().mkpath(QDir(output.path()).filePath("content")),"Cannot create source snapshot directory");
             const auto name=safeName(QFileInfo(filename).fileName());

@@ -16,6 +16,13 @@
 #include "Render/TexturePage.hpp"
 #include "Render/VertexBufferRenderer.hpp"
 #include "UI/NativeDialogTheme.hpp"
+#include "Launch/OpenRequest.hpp"
+#include <QLocalSocket>
+#include <QCryptographicHash>
+#include <QStandardPaths>
+#include <QSplashScreen>
+#include <QPixmap>
+#include <QEventLoop>
 
 #include <cstring>
 #include <iostream>
@@ -57,6 +64,7 @@ int main(int argc, char* argv[])
 	if (restart)
 	{
 		// Run has joined the workers and finished pending cache writes
+        app->ReleaseSingleInstance();
 		QProcess process;
 		process.setProgram(QCoreApplication::applicationFilePath());
 		process.setArguments(QStringList{});
@@ -144,6 +152,23 @@ namespace CppProject
 			QCoreApplication::setApplicationName(PROJECT_NAME);
 			QCoreApplication::setApplicationVersion(MOTIONFORGE_VERSION);
 			QApplication::setWindowIcon(QIcon(":/Icons/appicon.png"));
+            // Acquire before certificate, log, renderer or cache initialization.
+            // A second click cannot start a competing session.
+            if (!headless && !AcquireSingleInstance())
+            {
+                duplicateLaunch = true;
+                return;
+            }
+            std::unique_ptr<QSplashScreen> splash;
+            if (!headless)
+            {
+                QPixmap background(420, 160);
+                background.fill(QColor("#181c26"));
+                splash = std::make_unique<QSplashScreen>(background);
+                splash->showMessage("Starting MotionForge…", Qt::AlignCenter, Qt::white);
+                splash->show();
+                qApp->processEvents(QEventLoop::ExcludeUserInputEvents);
+            }
 
 			// Initialize HTTPS certificates while startup loads the application assets
 			QThread* sslThread = QThread::create([]
@@ -291,8 +316,12 @@ namespace CppProject
 				headlessSurface = new Surface({ 1, 1 });
 			}
 			else
-				// Create main window
-				AddWindow();
+            {
+                // The loading screen becomes visible instead of leaving a
+                // minimized window while assets and shaders initialize.
+                AddWindow(QRect(80, 80, 640, 420));
+                splash->hide();
+            }
 		}
 		catch (const QString& ex)
 		{
@@ -300,14 +329,97 @@ namespace CppProject
 		}
 	}
 
+    bool AppHandler::AcquireSingleInstance()
+    {
+        const auto directory = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        if (directory.isEmpty() || !QDir().mkpath(directory)) FATAL("Cannot create MotionForge launch lock directory");
+        const auto serverName = QString("MotionForge-") +
+            QString::fromLatin1(QCryptographicHash::hash(directory.toUtf8(), QCryptographicHash::Sha256).toHex().left(24));
+        launchLock = std::make_unique<QLockFile>(QDir(directory).filePath("editor.lock"));
+        if (!launchLock->tryLock(0))
+        {
+            if (launchLock->error() != QLockFile::LockFailedError)
+                FATAL("Cannot acquire MotionForge launch lock");
+            const auto file = MotionForge::Launch::startupFile(QCoreApplication::arguments());
+            QLocalSocket socket;
+            // The primary creates its listener before loading assets. Retry
+            // briefly only during the small lock-to-listen interval.
+            for (int attempt=0; attempt<8; ++attempt)
+            {
+                socket.abort();
+                socket.connectToServer(serverName);
+                if (socket.waitForConnected(100))
+                {
+                    const auto data = QJsonDocument(QJsonObject{{"file",file}}).toJson(QJsonDocument::Compact)+"\n";
+                    if (socket.write(data)==data.size() &&
+                        (socket.bytesToWrite()==0 || socket.waitForBytesWritten(200)))
+                        return false;
+                }
+                QThread::msleep(25);
+            }
+            if (!file.isEmpty())
+                QMessageBox::warning(nullptr,"MotionForge","MotionForge is already starting or running. Open the file from its Home screen when it is ready.");
+            return false;
+        }
+        launchServer = new QLocalServer(this);
+        launchServer->setSocketOptions(QLocalServer::UserAccessOption);
+        QLocalServer::removeServer(serverName);
+        if (!launchServer->listen(serverName)) FATAL("Cannot initialize MotionForge single-instance listener");
+        connect(launchServer, &QLocalServer::newConnection, this, [this]
+        {
+            while (launchServer->hasPendingConnections())
+            {
+                auto* socket = launchServer->nextPendingConnection();
+                socket->setReadBufferSize(65536);
+                auto handle = [this,socket]
+                {
+                    if (!socket->canReadLine())
+                    {
+                        if (socket->bytesAvailable()>=65536) socket->abort();
+                        return;
+                    }
+                    const auto data = socket->readLine(65536);
+                    const auto doc = QJsonDocument::fromJson(data);
+                    if (doc.isObject())
+                    {
+                        const auto path = doc.object().value("file").toString();
+                        const auto file = MotionForge::Launch::startupFile({"MotionForge","--open",path});
+                        if (!file.isEmpty() && !forwardedFiles.contains(file) && forwardedFiles.size()<16)
+                            forwardedFiles.append(file);
+                        if (mainWindow)
+                        {
+                            if (mainWindow->isMinimized()) mainWindow->ShowNormal();
+                            mainWindow->raise();
+                            mainWindow->activateWindow();
+                        }
+                    }
+                    socket->disconnectFromServer();
+                };
+                connect(socket,&QLocalSocket::readyRead,this,handle);
+                connect(socket,&QLocalSocket::disconnected,socket,&QObject::deleteLater);
+                QTimer::singleShot(3000,socket,[socket]{socket->abort();});
+                handle();
+            }
+        });
+        return true;
+    }
+
+    void AppHandler::ReleaseSingleInstance()
+    {
+        if (launchServer) { launchServer->close(); delete launchServer; launchServer=nullptr; }
+        if (launchLock && launchLock->isLocked()) launchLock->unlock();
+    }
+
 	AppHandler::~AppHandler()
 	{
+        ReleaseSingleInstance();
 		StringType::qThreadActive = false;
 		handler = nullptr;
 	}
 
 	int AppHandler::Run()
 	{
+        if (duplicateLaunch) return 0;
 		// An exit request made before exec() would otherwise be lost
 		int result = 1;
 		if (!fatalExit && qApp)

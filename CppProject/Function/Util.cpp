@@ -254,9 +254,9 @@ namespace CppProject
 	StringType projects_directory_get()
 	{
 #if OS_WINDOWS
-		return gmlGlobal::working_directory + "Projects/";
+		return gmlGlobal::working_directory + "Projects/saved/";
 #else
-		return QDir::homePath() + "/Mine-imator/Projects/";
+		return QDir::homePath() + "/Mine-imator/Projects/saved/";
 #endif
 	}
 

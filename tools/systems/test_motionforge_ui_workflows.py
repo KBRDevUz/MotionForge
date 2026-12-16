@@ -24,19 +24,22 @@ camera = read("GmProject/scripts/camera_control_move/camera_control_move.gml")
 rotate = read("GmProject/scripts/camera_control_rotate/camera_control_rotate.gml")
 title = read("GmProject/scripts/app_update_caption/app_update_caption.gml")
 
-assert 'motionforge_prisma_convert(fn, app.project_tempo, setting_project_folder + "/prisma3d")' in asset
+assert 'motionforge_prisma_convert(fn, app.project_tempo, motionforge_prisma_workspace_root())' in asset
 convert = filefunc.split("StringType motionforge_prisma_convert(", 1)[1].split("StringType motionforge_shader_import(", 1)[0]
 assert "QFileDialog" not in convert, "Prisma converter must not open another folder chooser"
 assert "MotionForge::Prisma::convertFile" in convert
 assert 'function action_toolbar_shader_import()' in asset
 assert 'case "toolbar/file/shader":' in menu
 assert "motionforge_shader_import" in filefunc
-assert 'toolbar_draw_button("toolbar/edit/preferences"' in toolbar
-assert 'tab_show(settings, true)' in toolbar
+assert 'draw_button_label("home/title"' in toolbar
+assert 'window_state = "startup"' in toolbar
+assert 'window_state = "home_settings"' in read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
 assert 'export_movie/preview_toggle' in settings
 assert 'setting_export_preview' in preview
-assert 'weather_has_precipitation(env_weather)' in weather
-assert 'weather_mode_contains(env_weather, "rain")' in weather_ui
+assert 'render_weather_enabled = false' in read("GmProject/scripts/render_start/render_start.gml")
+assert 'render_weather()' not in read("GmProject/scripts/render_world/render_world.gml")
+assert 'tab_weather()' not in read("GmProject/scripts/tab_properties_environment/tab_properties_environment.gml")
+assert 'motionforge_particle_preset()' in toolbar
 assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
 for control in (camera, rotate):
     assert 'if (!window_has_focus())' in control
@@ -80,8 +83,9 @@ assert 'shader_uniform_normal_strength = 0' not in renderer
 assert 'tl_update_values()' in read("GmProject/scripts/tl_value_set_done/tl_value_set_done.gml")
 assert 'render_effects = view.effects' in read("GmProject/scripts/view_update_surface/view_update_surface.gml")
 assert 'owner = app.view_main || owner = app.view_second' in read("GmProject/scripts/render_start/render_start.gml")
-assert 'other.view_main.camera = view_camera_active' in read("GmProject/scripts/project_load/project_load.gml")
-print("PASS: Prisma auto-import, appearance inheritance, texture browsing, render/effects, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")
+assert 'other.view_main.camera = id' in read("GmProject/scripts/project_load/project_load.gml")
+assert '"view_main_camera",preferredCamera' in converter
+print("PASS: Prisma auto-import, appearance inheritance, texture browsing, render/effects, shader submenu, Home settings, preview, particle retirement, camera, fullscreen and caption wiring")
 
 # Issue #14: both startup paths use the same source routing, and audio
 # is associated by native resource ID without silently guessing a match.

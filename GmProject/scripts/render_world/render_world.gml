@@ -74,8 +74,7 @@ function render_world(mode)
 
 	// Prevent the last mesh's snow uniform from leaking into precipitation or overlays.
 	render_set_uniform(e_uniform.WEATHER_SNOW, 0)
-	// Real scene geometry: participate in camera color/depth/light passes, not picking or shadow maps.
-	render_weather()
+    // Effects are now authored as normal particle-spawner timelines.
 
 	render_world_blocks_transparent = null
 

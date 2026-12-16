@@ -67,13 +67,17 @@ jobs:
       - name: Build standalone Blockbench converter
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/blockbench_convert.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-convert
-      - name: Test production weather formulas and geometry
+      - name: Test particle sampling, bounded pool and native resource paths
         run: |
-          python3 tools/systems/test_weather.py
-          python3 tools/systems/test_snow_surface.py
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o /tmp/motionforge-particle-test
+          /tmp/motionforge-particle-test
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_resource_paths.cpp -o /tmp/motionforge-resource-paths
           /tmp/motionforge-resource-paths
-          node tools/systems/test_weather_modes.js
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_plugin_catalog.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-plugin-test
+          /tmp/motionforge-plugin-test
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_plugin_contract.cpp -o /tmp/motionforge-sdk-contract
+          /tmp/motionforge-sdk-contract
+          node tools/systems/test_plugin_sdk_plan.js
           node tools/systems/test_audio_timing.js
       - name: Verify updater channels, archive integrity and user-data recovery
         run: |

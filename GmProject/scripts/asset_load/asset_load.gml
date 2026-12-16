@@ -276,6 +276,8 @@ function asset_load(fn = "")
 	
 	project_reset_loaded()
 	
+    if (is_cpp() && motionforge_prisma_is_workspace(filename_dir(fn)))
+        array_add(prisma_asset_sessions, filename_dir(fn))
 	log("Asset loaded")
 	
 	return true

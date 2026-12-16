@@ -29,7 +29,7 @@ function asset_prepare_import(fn)
 			{
 				// Prisma documents open as native editable scenes automatically:
 				// no Yes/No conversion prompt and no second file/folder picker.
-				var scenepath = motionforge_prisma_convert(fn, app.project_tempo, setting_project_folder + "/prisma3d");
+				var scenepath = motionforge_prisma_convert(fn, app.project_tempo, motionforge_prisma_workspace_root());
 				if (scenepath = "")
 					return ""
 				if (!file_exists_lib(scenepath))

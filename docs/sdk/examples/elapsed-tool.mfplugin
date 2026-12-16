@@ -1,0 +1,28 @@
+{
+  "schema": 4,
+  "api_version": 4,
+  "id": "example.elapsed-tool",
+  "version": "1.0.0",
+  "kind": "editor-extensions",
+  "capabilities": [
+    "tool"
+  ],
+  "runtime": {
+    "modules": [
+      {
+        "name": "elapsed-tool.js",
+        "language": "js-subset-1",
+        "source": "report(read(\"project.frame\")/max(1,read(\"project.tempo\")));"
+      }
+    ],
+    "actions": [
+      {
+        "id": "elapsed-tool",
+        "name": "Timeline elapsed seconds",
+        "description": "Calculate the time at the current playhead.",
+        "target": "tool",
+        "module": "elapsed-tool.js"
+      }
+    ]
+  }
+}

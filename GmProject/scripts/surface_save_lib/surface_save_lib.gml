@@ -2,7 +2,7 @@
 /// @arg filename
 /// @arg [straightalpha]
 
-function surface_save_lib(surf, fn, straightalpha = false)
+function surface_save_lib(surf, fn, straightalpha = false, plugin_output = false)
 {
 	if (straightalpha)
 	{
@@ -20,13 +20,19 @@ function surface_save_lib(surf, fn, straightalpha = false)
 		surf = render_surface[1]
 	}
 
-	if (!file_copy_temp || string_contains(fn, file_directory_get()))
+	if (plugin_output && is_cpp())
+    {
+        var result = motionforge_plugin_render_save(surf,fn,timeline_marker);
+        if (result != 0) return result == 1;
+    }
+    if (!file_copy_temp || string_contains(fn, file_directory_get()))
 	{
 		surface_save(surf, fn)
-		return 0
+		return plugin_output
 	}
 	
 	file_delete_lib(temp_image)
 	surface_save(surf, temp_image)
 	file_copy_lib(temp_image, fn)
+    return plugin_output
 }

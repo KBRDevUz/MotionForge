@@ -1,5 +1,6 @@
 function tab_frame_editor_material()
 {
+    plugin_sdk_button("material");
 	// Texture
 	tab_frame_editor_texture()
 	
@@ -108,3 +109,4 @@ function tab_frame_editor_material()
 		tab_next()
 	}
 }
+
