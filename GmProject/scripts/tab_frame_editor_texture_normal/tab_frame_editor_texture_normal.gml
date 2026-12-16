@@ -111,7 +111,7 @@ function tab_frame_editor_texture_normal()
 	draw_button_menu(content_name, e_menu.LIST, dx, dy, dw, ui_large_height, tl_edit.value[e_value.TEXTURE_NORMAL_OBJ], content_text, action_tl_frame_texture_normal_obj, false, tex)
 	tab_next()
 	
-	if (tl_edit.value[e_value.TEXTURE_NORMAL_OBJ] != null)
+	if (tex != null || tl_edit.value_inherit[e_value.TEXTURE_NORMAL_OBJ] != null)
 	{
 		// Strength
 		tab_control_dragger()

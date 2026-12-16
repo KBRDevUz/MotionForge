@@ -20,7 +20,7 @@ function view_update_surface(view, cam, buildedit = false)
 	renderer_current = view.renderer
 	render_lights = (view.renderer != e_renderer.QUICK) //shaded todo
 	render_particles = view.particles
-	render_effects = (view = view_second && view.effects)
+	render_effects = view.effects
 	render_background = !view.transparent_background
 	render_watermark = false
 	

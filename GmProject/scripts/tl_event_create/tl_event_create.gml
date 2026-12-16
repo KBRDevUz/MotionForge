@@ -48,6 +48,7 @@ function tl_event_create()
 	
 	model_part = null
 	model_part_name = ""
+	prisma_material_inherit_v2 = false
 	
 	model = null
 	model_file = null

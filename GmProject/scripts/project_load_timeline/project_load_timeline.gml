@@ -38,7 +38,10 @@ function project_load_timeline(map)
 			render_depth = value_get_real(map[?"depth"], render_depth)
 		
 		if (type = e_tl_type.MODEL_PART)
+		{
 			model_part_name = value_get_string(map[?"model_part_name"], model_part_name)
+			prisma_material_inherit_v2 = value_get_real(map[?"prisma_material_inherit_v2"], false)
+		}
 		
 		else if (type = e_tl_type.TEXT)
 		{

@@ -571,10 +571,9 @@ namespace MotionForge::Prisma
                 const double roughness=scalar(material.id,"default","roughness",time,1-scalar(material.id,"default","glossiness",time,1-material.roughness,true),true);
                 QJsonObject values{{"RGB_MUL",rgb},{"ALPHA",alpha},{"ROUGHNESS",std::clamp(roughness,0.,1.)},
                     {"METALLIC",std::clamp(scalar(material.id,"default","metallic",time,material.metallic,true),0.,1.)},{"EMISSIVE",material.emissive}};
-                const QString diffuseId=textureResourceIds.value(material.texture.name);
-                if(!diffuseId.isEmpty()) values.insert("TEXTURE_OBJ",diffuseId);
-                const QString normalId=textureResourceIds.value(material.normal.name);
-                if(!normalId.isEmpty()) values.insert("TEXTURE_NORMAL_OBJ",normalId);
+                // Shape-bound textures are defaults, not explicit keyframe overrides.
+                // This preserves each material while allowing ancestor texture edits.
+                // The decoded files are also registered as selectable native resources.
                 return values;
             }
             void appendTimeline(QJsonObject object,const std::string& target,const std::function<QJsonObject(double)>& values,bool material=false)
@@ -745,15 +744,19 @@ namespace MotionForge::Prisma
                     if(hasGeometry)
                     {
                         timeline.insert("temp",modelTemplate);timeline.insert("part_of",root);timeline.insert("model_part_name",partNames.at(node.id));
+                        timeline.insert("inherit",QJsonObject{{"color",true},{"alpha",true},{"texture",true},{"surface",true}});
+                        timeline.insert("prisma_material_inherit_v2",true);
                         partIds.append(timelineIds.at(node.id));
                     }
                     appendTimeline(timeline,node.id,[&](double t){return nodeValues(node,t);});
                     for(const auto& bucket:geometry[node.id])
                     {
                         const auto id=prefix+"_"+bucket.name;partIds.append(id);
-                        QJsonObject child{{"id",id},{"name",text(node.name)+" / material"},{"type","model_part"},{"parent",timelineIds.at(node.id)},
+                        QJsonObject child{{"id",id},{"name",text(node.name)+" / material "+bucket.name.section("_material_",-1)},{"type","model_part"},{"parent",timelineIds.at(node.id)},
                             {"temp",modelTemplate},{"has_temp",true},{"part_of",root},{"model_part_name",bucket.name},
-                            {"backfaces",bucket.material.backfaces},{"texture_blur",bucket.material.filtering},{"alpha_mode",0}};
+                            {"backfaces",bucket.material.backfaces},{"texture_blur",bucket.material.filtering},{"alpha_mode",0},
+                            {"inherit",QJsonObject{{"color",true},{"alpha",true},{"texture",true},{"surface",true}}},
+                            {"prisma_material_inherit_v2",true}};
                         appendTimeline(child,bucket.material.id,[&](double t){return materialValues(bucket.material,t);},true);
                     }
                     const auto camera=node.componentProperties.find("PCamera");

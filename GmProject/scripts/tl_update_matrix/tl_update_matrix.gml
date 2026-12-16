@@ -8,11 +8,12 @@
 
 function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 {
-	var tlamount, matrixchanged, viewupdate, worldupdate, start;
+	var tlamount, matrixchanged, viewupdate, worldupdate, start, cameraeffectsupdate;
 	tlamount = ds_list_size(app.project_timeline_list)
 	matrixchanged = false
 	viewupdate = false
 	worldupdate = false
+	cameraeffectsupdate = false
 	
 	if (object_index = obj_timeline)
 		start = ds_list_find_index(app.project_timeline_list, id)
@@ -68,6 +69,8 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 		with (curtl)
 		{
 			matrixchanged = true
+			if (type = e_tl_type.CAMERA_EFFECT)
+				cameraeffectsupdate = true
 
 			if (type = e_tl_type.TEXT && name = "")
 				tl_update_display_name()
@@ -292,9 +295,11 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 			}
 			
 			// Inherit
-			var lastalpha, lasttex, ikblend, tl
+			var lastalpha, lasttex, lastmattex, lastnormtex, ikblend, tl
 			lastalpha = value_inherit[e_value.ALPHA];
 			lasttex = value_inherit[e_value.TEXTURE_OBJ]
+			lastmattex = value_inherit[e_value.TEXTURE_MATERIAL_OBJ]
+			lastnormtex = value_inherit[e_value.TEXTURE_NORMAL_OBJ]
 			ikblend = value[e_value.IK_BLEND] * hasik
 			
 			if (appearanceupdate)
@@ -346,13 +351,15 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 				}
 			}
 			
-			var inhalpha, inhcolor, inhglowcolor, inhvis, inhbend, inhtex, inhsurf, inhsubsurf;
+			var inhalpha, inhcolor, inhglowcolor, inhvis, inhbend, inhtex, inhmattex, inhnormtex, inhsurf, inhsubsurf;
 			inhalpha = appearanceupdate
 			inhcolor = appearanceupdate
 			inhglowcolor = appearanceupdate
 			inhvis = appearanceupdate
 			inhbend = bendupdate
 			inhtex = appearanceupdate
+			inhmattex = appearanceupdate
+			inhnormtex = appearanceupdate
 			inhsurf = appearanceupdate
 			inhsubsurf = appearanceupdate
 
@@ -382,10 +389,16 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 					if (!tl.inherit_visibility)
 						inhvis = false
 
-					if (!tl.inherit_texture || tl.value[e_value.TEXTURE_OBJ] > 0)
+					if (!tl.inherit_texture || tl.value[e_value.TEXTURE_OBJ] != null)
 						inhtex = false
 
-					if (!tl.inherit_surface || tl.value[e_value.TEXTURE_MATERIAL_OBJ] > 0)
+					if (!tl.inherit_surface || tl.value[e_value.TEXTURE_MATERIAL_OBJ] != null)
+						inhmattex = false
+
+					if (!tl.inherit_surface || tl.value[e_value.TEXTURE_NORMAL_OBJ] != null)
+						inhnormtex = false
+
+					if (!tl.inherit_surface)
 						inhsurf = false
 
 					if (!tl.inherit_subsurface)
@@ -424,11 +437,16 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 					value_inherit[e_value.MIX_PERCENT] = clamp(value_inherit[e_value.MIX_PERCENT] + par.value[e_value.MIX_PERCENT], 0, 1)
 				}
 				
+				// Map overrides are independent; a diffuse/material map must not erase a normal map.
+				if (inhmattex)
+					value_inherit[e_value.TEXTURE_MATERIAL_OBJ] = par.value[e_value.TEXTURE_MATERIAL_OBJ]
+
+				if (inhnormtex)
+					value_inherit[e_value.TEXTURE_NORMAL_OBJ] = par.value[e_value.TEXTURE_NORMAL_OBJ]
+
 				if (inhsurf)
 				{
-					value_inherit[e_value.TEXTURE_MATERIAL_OBJ] = par.value[e_value.TEXTURE_MATERIAL_OBJ]
-					value_inherit[e_value.TEXTURE_NORMAL_OBJ] = par.value[e_value.TEXTURE_NORMAL_OBJ]
-					value_inherit[e_value.NORMAL_STRENGTH] = par.value[e_value.NORMAL_STRENGTH]
+					value_inherit[e_value.NORMAL_STRENGTH] *= par.value[e_value.NORMAL_STRENGTH]
 					value_inherit[e_value.METALLIC] = clamp(value_inherit[e_value.METALLIC] + par.value[e_value.METALLIC], 0, 1)
 					value_inherit[e_value.ROUGHNESS] = clamp(value_inherit[e_value.ROUGHNESS] * par.value[e_value.ROUGHNESS], 0, 1)
 					value_inherit[e_value.EMISSIVE] = (value_inherit[e_value.EMISSIVE] + par.value[e_value.EMISSIVE])
@@ -542,7 +560,10 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 			}
 			
 			// Update render resource
-			if (lasttex != value_inherit[e_value.TEXTURE_OBJ] && tl_get_render_visible())
+			// Rebind all three channels, even when editing a temporarily hidden model.
+			if (appearanceupdate && (lasttex != value_inherit[e_value.TEXTURE_OBJ] ||
+				lastmattex != value_inherit[e_value.TEXTURE_MATERIAL_OBJ] ||
+				lastnormtex != value_inherit[e_value.TEXTURE_NORMAL_OBJ]))
 				tl_update_render_res()
 			
 			// Update shape matrices, vertex buffers and visibility
@@ -557,6 +578,13 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 	
 	if (matrixchanged)
 		app.project_matrix_update_id++
+
+	// Direct edits and inherited visibility changes must invalidate cached camera effects.
+	if (cameraeffectsupdate)
+	{
+		tl_camera_effects_reset()
+		app.render_samples = -1
+	}
 
 	// Update view buffers for accurate object placing
 	if (worldupdate)

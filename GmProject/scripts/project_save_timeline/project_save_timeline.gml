@@ -25,7 +25,11 @@ function project_save_timeline()
 		json_save_var_bool("render_depth_custom", render_depth_custom)
 		
 		if (type = e_tl_type.MODEL_PART)
+		{
 			json_save_var("model_part_name", json_string_encode(model_part_name))
+			if (prisma_material_inherit_v2)
+				json_save_var_bool("prisma_material_inherit_v2", true)
+		}
 		
 		if (type = e_tl_type.TEXT)
 		{

@@ -447,13 +447,21 @@ int main(int argc,char** argv)
         assert(close(frame(timeline,"0").value("ALPHA").toDouble(),0));
         assert(close(frame(timeline,"60").value("ALPHA").toDouble(),.5));
         assert(frame(timeline,"60").value("RGB_MUL").toString()=="#4080ff");
-        const auto diffuseId=timeline.value("default_values").toObject().value("TEXTURE_OBJ").toString();
-        assert(!diffuseId.isEmpty());
+        const auto inheritance=timeline.value("inherit").toObject();
+        assert(timeline.value("prisma_material_inherit_v2").toBool());
+        assert(inheritance.value("color").toBool() && inheritance.value("alpha").toBool() &&
+               inheritance.value("texture").toBool() && inheritance.value("surface").toBool());
+        assert(!timeline.value("default_values").toObject().contains("TEXTURE_OBJ"));
+        assert(!frame(timeline,"60").contains("TEXTURE_OBJ"));
+        assert(!timeline.value("default_values").toObject().contains("TEXTURE_NORMAL_OBJ"));
+        const auto shape=materialPart.value("shapes").toArray().at(0).toObject();
+        const auto diffuseFile=shape.value("texture").toString();
+        assert(!diffuseFile.isEmpty());
         bool diffuseFound=false;
         for(const auto& source:scene.value("resources").toArray())
         {
             const auto resource=source.toObject();
-            if(resource.value("id").toString()!=diffuseId) continue;
+            if(resource.value("filename").toString()!=diffuseFile || resource.value("type")!="texture") continue;
             assert(resource.value("type").toString()=="texture");
             const auto filename=resource.value("filename").toString();
             assert(!filename.isEmpty() && QFileInfo::exists(QDir(output).filePath(filename)));
@@ -466,6 +474,14 @@ int main(int argc,char** argv)
         materialChecked=true;
     }
     assert(materialChecked);
+    for(const auto& item:scene.value("timelines").toArray())
+    {
+        const auto timeline=item.toObject();
+        if(timeline.value("type")!="model_part") continue;
+        const auto inheritance=timeline.value("inherit").toObject();
+        assert(inheritance.value("color").toBool() && inheritance.value("alpha").toBool() &&
+               inheritance.value("texture").toBool() && inheritance.value("surface").toBool());
+    }
     const auto plane=findPart(model.value("parts").toArray(),findTimeline(scene,"plane").value("model_part_name").toString());
     const auto planeShape=plane.value("parts").toArray().at(0).toObject().value("shapes").toArray().at(0).toObject();
     for(const auto& n:planeShape.value("normals").toArray()) assert(n.toArray()==A({0,0,1}));

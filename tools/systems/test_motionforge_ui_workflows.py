@@ -51,4 +51,32 @@ assert 'e_temp_type.MODEL_PART' not in materialmaps and 'e_temp_type.MODEL_PART'
 assert 'setting_advanced_mode && !prisma_material' in material
 assert fullscreen.index('releaseAndReset(d3dRTV);') < fullscreen.index('d3dSwapchain->ResizeBuffers(')
 assert fullscreen.index('d3dSwapchain->ResizeBuffers(') < fullscreen.index('surface->Resize(InterfaceSize());')
-print("PASS: Prisma auto-import, editable materials, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")
+# Native appearance must propagate from a transform-only Prisma node to its mesh children.
+converter = read("CppProject/Prisma/PrismaModel.cpp")
+inheritance = read("GmProject/scripts/tl_update_matrix/tl_update_matrix.gml")
+load_update = read("GmProject/scripts/project_load_update/project_load_update.gml")
+assert '"prisma_material_inherit_v2",true' in converter
+assert 'values.insert("TEXTURE_OBJ",diffuseId)' not in converter
+assert 'values.insert("TEXTURE_NORMAL_OBJ",normalId)' not in converter
+assert 'inherit_texture = true' in load_update and 'prisma_material_inherit_v2 = true' in load_update
+assert 'lastmattex != value_inherit[e_value.TEXTURE_MATERIAL_OBJ]' in inheritance
+assert 'lastnormtex != value_inherit[e_value.TEXTURE_NORMAL_OBJ]' in inheritance
+assert 'inhmattex' in inheritance and 'inhnormtex' in inheritance
+assert 'tl_camera_effects_reset()' in inheritance
+texture_menu = read("GmProject/scripts/list_init/list_init.gml")
+assert 'tl_edit.type = e_temp_type.MODEL_PART' not in texture_menu
+assert 'action_tl_frame_model_tex_browse' in texture_menu
+for suffix in ("", "_material", "_normal"):
+    helper = f"temp_get_model_tex{suffix}_preview"
+    assert "return texobj.texture" in read(f"GmProject/scripts/{helper}/{helper}.gml")
+shape_loader = read("GmProject/scripts/model_file_load_shape/model_file_load_shape.gml")
+assert 'vert[|3]*prisma_u_scale, vert[|4]*prisma_v_scale' in shape_loader
+assert 'model_file_load_texture(texture_name, res, !prisma_uv)' in shape_loader
+renderer = read("GmProject/scripts/render_world_model_part/render_world_model_part.gml")
+assert 'if (!app.project_render_material_maps)' in renderer
+assert 'shader_uniform_normal_strength = 0' not in renderer
+assert 'tl_update_values()' in read("GmProject/scripts/tl_value_set_done/tl_value_set_done.gml")
+assert 'render_effects = view.effects' in read("GmProject/scripts/view_update_surface/view_update_surface.gml")
+assert 'owner = app.view_main || owner = app.view_second' in read("GmProject/scripts/render_start/render_start.gml")
+assert 'other.view_main.camera = view_camera_active' in read("GmProject/scripts/project_load/project_load.gml")
+print("PASS: Prisma auto-import, appearance inheritance, texture browsing, render/effects, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")

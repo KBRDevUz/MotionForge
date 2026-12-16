@@ -1,7 +1,9 @@
 /// @arg name
 /// @arg resource
 
-function model_file_load_texture_normal(name, res)
+/// @arg [square]
+
+function model_file_load_texture_normal(name, res, square = true)
 {
 	var ext = filename_ext(name);
 	if (ext != ".png" && ext != ".jpg" && ext != ".jpeg")
@@ -12,5 +14,5 @@ function model_file_load_texture_normal(name, res)
 	else if (!is_undefined(res.model_texture_normal_map[?name]))
 		return 0
 	
-	res.model_texture_normal_map[?name] = texture_create_square(load_folder + "/" + name)
+	res.model_texture_normal_map[?name] = (square ? texture_create_square(load_folder + "/" + name) : texture_create(load_folder + "/" + name))
 }
