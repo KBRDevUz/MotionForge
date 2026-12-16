@@ -7,7 +7,7 @@ using namespace MotionForge;
 template<class F> void reject(F f){bool rejected=false;try{f();}catch(const std::exception&){rejected=true;}assert(rejected);}
 int main(int argc,char**argv){
  assert(argc==2);std::ifstream file(argv[1],std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(file)),{});
- auto files=PluginArchive::parse(bytes);assert(files.count("binaries/plugin.exe")&&files.count("signature.mf"));
+ auto files=PluginArchive::parse(bytes);assert((files.count("binaries/plugin.exe")+files.count("binaries/plugin.dll")==1)&&files.count("signature.mf"));
  auto corrupted=bytes;corrupted[35]^=1;reject([&]{PluginArchive::parse(corrupted);});reject([&]{PluginArchive::parse(bytes+"x");});
  for(auto p:{"../x","resources/../x","resources/CON.txt","resources/a.exe","resources/a.dll","resources/a.ps1","resources/a\\b","resources/x.","resources//x","C:/a"})reject([&]{PluginArchive::path(p);});
  assert(PluginWorker::request("inspect-frame",{{"project.frame",42}})=="MFW1\naction inspect-frame\ncontext project.frame 42\nend\n");

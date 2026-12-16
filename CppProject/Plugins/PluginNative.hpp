@@ -18,7 +18,8 @@ inline NativePackage nativePackage(const QByteArray& bytes,const Entry* expected
  require(match(id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)")&&match(version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid native package identity");
  string(m,"name",96);string(m,"author",96);string(m,"description",1024);
  auto r=m.value("runtime").toObject();exact(r,{"engine","entry","platform","protocol"});
- require(r.value("engine").toString()=="native-worker-v1"&&r.value("entry").toString()=="binaries/plugin.exe"&&r.value("platform").toString()=="windows-x64"&&r.value("protocol").toDouble()==1,"Unsupported native runtime");
+ const auto engine=r.value("engine").toString(),entry=r.value("entry").toString();
+ require(((engine=="native-worker-v1"&&entry=="binaries/plugin.exe")||(engine=="native-dll-v1"&&entry=="binaries/plugin.dll"))&&r.value("platform").toString()=="windows-x64"&&r.value("protocol").toDouble()==1&&files.count(entry.toStdString()),"Unsupported or missing native runtime");
  const auto caps=capabilities(m.value("capabilities"));QSet<QString> ids,used;Package p;
  auto actions=m.value("actions").toArray();require(m.value("actions").isArray()&&!actions.isEmpty()&&actions.size()<=MaxCommands,"Invalid native action count");
  for(auto v:actions){require(v.isObject(),"Invalid native action");auto a=actionMetadata(v.toObject(),true);require(!ids.contains(a.id),"Duplicate native action");ids.insert(a.id);used.insert(a.target);p.runtime.append(a);}

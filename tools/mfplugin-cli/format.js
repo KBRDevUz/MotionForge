@@ -9,7 +9,7 @@ function path(s){
  for(const c of s.split('/'))need(c&&c!=='.'&&c!=='..'&&!c.endsWith('.')&&!/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(c),'Unsafe Windows path');
  need(/^(manifest\.json|signature\.mf|LICENSE|README\.md)$/.test(s)||/^(binaries|dependencies|resources|ui|schemas|migrations|presets|locales)\//.test(s),'Unknown package path');
  need(!/\.exe$/i.test(s)||s==='binaries/plugin.exe','Unexpected EXE');
- need(!/\.dll$/i.test(s)||/^(binaries\/modules|dependencies)\//.test(s),'Unexpected DLL');
+ need(!/\.dll$/i.test(s)||s==='binaries/plugin.dll'||/^(binaries\/modules|dependencies)\//.test(s),'Unexpected DLL');
  need(!/\.(bat|cmd|ps1|msi|com|scr|lnk|vbs|js|hta|sys|reg)$/i.test(s),'Unsupported executable resource');
 }
 function pe(b,dll){
@@ -23,7 +23,8 @@ function filesCheck(files,signature=true){
  need(files.size>0&&files.size<=512,'File count limit');const names=new Set(),dirs=new Set();
  for(const [s,b] of files){path(s);const l=s.toLowerCase();need(!names.has(l)&&!dirs.has(l),'Duplicate path');names.add(l);const parts=l.split('/');parts.pop();while(parts.length){const d=parts.join('/');need(!names.has(d),'File/directory conflict');dirs.add(d);parts.pop()}
  need(Buffer.isBuffer(b)&&b.length<=FILE,'File size limit');if(/\.(exe|dll)$/i.test(s))pe(b,/\.dll$/i.test(s));}
- for(const s of ['manifest.json','binaries/plugin.exe','LICENSE','README.md',...(signature?['signature.mf']:[])])need(files.has(s),'Missing '+s);
+ for(const s of ['manifest.json','LICENSE','README.md',...(signature?['signature.mf']:[])])need(files.has(s),'Missing '+s);
+ need(Number(files.has('binaries/plugin.exe'))+Number(files.has('binaries/plugin.dll'))===1,'Exactly one entry binary required');const m=manifest(json(files.get('manifest.json')));need(files.has(m.runtime.entry),'Manifest runtime entry is missing');
  need(files.get('manifest.json').length<=65536&&(!signature||files.get('signature.mf').length<=262144),'Manifest/signature limit');
 }
 function zip(files){filesCheck(files);let offset=0;const local=[],central=[];
@@ -48,7 +49,7 @@ function manifest(m){
  exact(m,['schema','api_version','kind','id','version','name','author','description','capabilities','runtime','actions']);
  need(m&&m.schema===5&&m.api_version===5&&m.kind==='native-plugin'&&/^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$/.test(m.id)&&/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/.test(m.version),'Invalid native manifest identity');
  for(const [k,max] of [['name',96],['author',96],['description',1024]])need(typeof m[k]==='string'&&m[k].length>0&&m[k].length<=max&&!m[k].includes('\0'),'Invalid '+k);
- const r=m.runtime;exact(r,['engine','entry','platform','protocol']);need(r&&r.engine==='native-worker-v1'&&r.entry==='binaries/plugin.exe'&&r.platform==='windows-x64'&&r.protocol===1,'Unsupported runtime');
+ const r=m.runtime;exact(r,['engine','entry','platform','protocol']);need(r&&((r.engine==='native-worker-v1'&&r.entry==='binaries/plugin.exe')||(r.engine==='native-dll-v1'&&r.entry==='binaries/plugin.dll'))&&r.platform==='windows-x64'&&r.protocol===1,'Unsupported runtime');
  need(Array.isArray(m.actions)&&m.actions.length>0&&m.actions.length<=32&&Array.isArray(m.capabilities),'Invalid actions');
  const ids=new Set(),used=new Set();for(const a of m.actions){need(a&&/^[a-z][a-z0-9-]{1,47}$/.test(a.id)&&!ids.has(a.id)&&targets.includes(a.target)&&typeof a.name==='string'&&!a.name.includes('\0')&&a.name.length>0&&a.name.length<=80&&typeof a.description==='string'&&!a.description.includes('\0')&&a.description.length>0&&a.description.length<=512&&!('module' in a),'Invalid action');ids.add(a.id);used.add(a.target);const common=['id','name','description','target'];
  if(['camera','timeline','camera-effect','material','light','environment'].includes(a.target)){

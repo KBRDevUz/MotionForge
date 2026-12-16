@@ -392,6 +392,22 @@ add_executable(${PROJECT_NAME}
 	${APP_ICON_RESOURCE}
 )
 
+# Separate trusted DLL runner, never linked to the editor or loaded from a plugin package.
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    add_executable(MotionForgePluginHost "${REPO_DIR}/tools/plugin-host/PluginHost.cpp")
+    target_compile_features(MotionForgePluginHost PRIVATE cxx_std_17)
+    target_link_libraries(MotionForgePluginHost PRIVATE Advapi32)
+    set_target_properties(MotionForgePluginHost PROPERTIES
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/PluginHost")
+    add_dependencies(${PROJECT_NAME} MotionForgePluginHost)
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:MotionForgePluginHost>" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/MotionForgePluginHost.exe"
+        VERBATIM)
+    install(TARGETS MotionForgePluginHost RUNTIME DESTINATION ".")
+endif()
+
 # World.hpp declares Qt objects for signals and slots
 set_property(TARGET ${PROJECT_NAME} PROPERTY AUTOMOC OFF)
 qt5_wrap_cpp(WORLD_MOC_SOURCES

@@ -285,6 +285,32 @@ namespace CppProject
                 const auto item=list->currentItem();
                 return item?rows.value(item->data(Qt::UserRole).toString()):Entry{};
             }
+            static bool oneEdit(const QString& a,const QString& b)
+            {
+                if(std::abs(a.size()-b.size())>1)return false;
+                int i=0,j=0,edits=0;
+                while(i<a.size()&&j<b.size()){
+                    if(a[i]==b[j]){++i;++j;continue;}
+                    if(++edits>1)return false;
+                    if(a.size()>=b.size())++i;
+                    if(b.size()>=a.size())++j;
+                }
+                return edits+(i<a.size()||j<b.size()?1:0)<=1;
+            }
+            static int score(const Entry& e,const QStringList& words)
+            {
+                const auto name=e.name.toCaseFolded();
+                const auto hay=(e.id+" "+e.name+" "+e.author+" "+e.description+" "+e.keywords.join(" ")+" "+e.kind).toCaseFolded();
+                const auto tokens=hay.split(QRegularExpression("[^\\p{L}\\p{N}]+"),Qt::SkipEmptyParts);
+                int total=0;
+                for(const auto& word:words){
+                    if(name.contains(word))total+=5;
+                    else if(hay.contains(word))total+=3;
+                    else if(word.size()>=4&&word.size()<=48&&std::any_of(tokens.begin(),tokens.end(),[&](const QString& t){return oneEdit(word,t);}))total+=1;
+                    else return -1;
+                }
+                return total;
+            }
             void fill()
             {
                 local=installed();rows.clear();
@@ -292,11 +318,13 @@ namespace CppProject
                 for(const auto& e:catalog) rows.insert(e.id,e);
                 const auto previous=current().id;
                 list->clear();
-                for(const auto& e:rows)
+                const auto words=search->text().left(256).simplified().toCaseFolded().split(' ',Qt::SkipEmptyParts);
+                QVector<QPair<int,Entry>> ranked;
+                for(const auto& e:rows){const int rank=score(e,words);if(rank>=0)ranked.append(qMakePair(rank,e));}
+                std::sort(ranked.begin(),ranked.end(),[](const auto& a,const auto& b){return a.first!=b.first?a.first>b.first:a.second.id<b.second.id;});
+                for(const auto& hit:ranked)
                 {
-                    const auto words=search->text().simplified().toLower().split(' ',Qt::SkipEmptyParts);
-                    const auto hay=(e.id+" "+e.name+" "+e.author+" "+e.description+" "+e.keywords.join(" ")+" "+e.kind).toLower();
-                    bool match=true;for(const auto& word:words)if(!hay.contains(word)){match=false;break;}if(!match)continue;
+                    const auto& e=hit.second;
                     auto* item=new QListWidgetItem(e.name+"  •  "+e.version+(local.contains(e.id)?"  (installed)":""),list);
                     item->setData(Qt::UserRole,e.id);
                     if(e.id==previous) list->setCurrentItem(item);

@@ -17,6 +17,8 @@ if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'Source commit must be a full SH
 $package = Join-Path $repo 'install\MotionForge'
 $exe = Join-Path $package 'MotionForge.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'MotionForge.exe was not installed' }
+$pluginHost = Join-Path $package 'MotionForgePluginHost.exe'
+if (-not (Test-Path -LiteralPath $pluginHost -PathType Leaf) -or (Get-Item -LiteralPath $pluginHost).Length -le 0) { throw 'Trusted MotionForgePluginHost.exe was not installed' }
 $metadata = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 if ($metadata.ProductName -ne 'MotionForge' -or $metadata.ProductVersion -ne $version -or $metadata.FileVersion -ne $version) {
     throw 'Executable version/product resources do not match VERSION'

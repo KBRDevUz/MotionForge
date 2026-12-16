@@ -13,6 +13,7 @@
 #include <userenv.h>
 #include <aclapi.h>
 #include <QTemporaryDir>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -80,6 +81,13 @@ PluginRuntime::Output runNativeWorker(const QByteArray& archive,const RuntimeAct
   const auto filename=dir.filePath(QString::fromStdString(relative));require(dir.mkpath(QFileInfo(filename).path()),"Cannot create worker resource directory");
   QFile f(filename);require(f.open(QIODevice::WriteOnly|QIODevice::NewOnly)&&f.write(content.data(),qint64(content.size()))==qint64(content.size()),"Cannot stage worker resource");
  }
+ const bool dll=verified.manifest.value("runtime").toObject().value("engine").toString()=="native-dll-v1";
+ const auto executable=dll?dir.filePath("MotionForgePluginHost.exe"):dir.filePath("binaries/plugin.exe");
+ if(dll){
+  const auto trusted=QDir(QCoreApplication::applicationDirPath()).filePath("MotionForgePluginHost.exe");
+  QFileInfo source(trusted);require(source.isFile()&&!source.isSymLink()&&source.size()>0&&source.size()<=32*1024*1024,"Trusted DLL host missing or invalid; plugin was not run");
+  QFile original(trusted),staged(executable);require(original.open(QIODevice::ReadOnly)&&staged.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot stage trusted DLL host");auto bytes=original.read(32*1024*1024+1);require(bytes.size()==source.size()&&staged.write(bytes)==bytes.size(),"Cannot copy trusted DLL host");
+ }
  const auto request=PluginWorker::request(action.id.toStdString(),context);
  // Read-only inherited stdin file; cannot deadlock while writing a request into a full pipe.
  const auto inputPath=dir.filePath("worker-input.tmp");
@@ -99,7 +107,7 @@ PluginRuntime::Output runNativeWorker(const QByteArray& archive,const RuntimeAct
  HANDLE allowed[]={input.h,write.h};
  require(UpdateProcThreadAttribute(attrs.p,0,PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,&security,sizeof(security),nullptr,nullptr)&&UpdateProcThreadAttribute(attrs.p,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,allowed,sizeof(allowed),nullptr,nullptr),"Cannot enforce AppContainer and handle policy");
  STARTUPINFOEXW startup{};startup.StartupInfo.cb=sizeof(startup);startup.StartupInfo.dwFlags=STARTF_USESTDHANDLES;startup.StartupInfo.hStdInput=input.h;startup.StartupInfo.hStdOutput=write.h;startup.StartupInfo.hStdError=write.h;startup.lpAttributeList=attrs.p;
- auto exe=QDir::toNativeSeparators(dir.filePath("binaries/plugin.exe")).toStdWString();auto cwd=QDir::toNativeSeparators(temp.path()).toStdWString();
+ auto exe=QDir::toNativeSeparators(executable).toStdWString();auto cwd=QDir::toNativeSeparators(temp.path()).toStdWString();
  std::wstring command=L"\""+exe+L"\"";wchar_t windows[MAX_PATH+1]{};auto wn=GetWindowsDirectoryW(windows,MAX_PATH);require(wn>0&&wn<MAX_PATH,"Cannot locate system directory");
  const std::wstring sys(windows);std::wstring env=L"PATH="+sys+L"\\System32";env.push_back(0);env+=L"SystemRoot="+sys;env.push_back(0);env+=L"WINDIR="+sys;env.push_back(0);env.push_back(0);
  PROCESS_INFORMATION pi{};

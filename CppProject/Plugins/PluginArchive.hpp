@@ -31,7 +31,7 @@ inline void path(const std::string& s){
  for(auto v:{"binaries/","dependencies/","resources/","ui/","schemas/","migrations/","presets/","locales/"})root=root||starts(s,v);
  need(root,"Unknown package path");
  if(ends(l,".exe"))need(s=="binaries/plugin.exe","Unexpected executable");
- if(ends(l,".dll"))need(starts(s,"binaries/modules/")||starts(s,"dependencies/"),"Unexpected DLL");
+ if(ends(l,".dll"))need(s=="binaries/plugin.dll"||starts(s,"binaries/modules/")||starts(s,"dependencies/"),"Unexpected DLL");
  for(auto ext:{".bat",".cmd",".ps1",".msi",".com",".scr",".lnk",".vbs",".js",".hta",".sys",".reg"})need(!ends(l,ext),"Unsupported executable resource");
 }
 inline void pe(std::string_view b,bool dll){
@@ -60,7 +60,7 @@ inline Files parse(std::string_view b){
   if(ends(l,".dll")||ends(l,".exe"))pe(data,ends(l,".dll"));
   files.emplace(name,data);local=start+sz;p+=46+nl;
  }
- need(p==e&&local==cd&&files.count("manifest.json")&&files.count("signature.mf")&&files.count("binaries/plugin.exe")&&files.count("LICENSE")&&files.count("README.md"),"Incomplete plugin archive");
+ need(p==e&&local==cd&&files.count("manifest.json")&&files.count("signature.mf")&&(files.count("binaries/plugin.exe")+files.count("binaries/plugin.dll")==1)&&files.count("LICENSE")&&files.count("README.md"),"Incomplete plugin archive");
  need(files.at("manifest.json").size()<=65536&&files.at("signature.mf").size()<=262144,"Manifest/signature size limit");return files;
 }
 }

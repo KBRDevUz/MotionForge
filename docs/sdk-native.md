@@ -4,7 +4,7 @@ SDK 5 separates executable plugins from settings. The marketplace registry is di
 
 | Format | Content | Marketplace asset |
 |---|---|---|
-| `.mfplugin` (SDK 5) | Signed ZIP32 STORE archive with Windows x64 native worker, optional DLL modules and resources | `motionforge-plugin.mfplugin` |
+| `.mfplugin` (SDK 5) | Signed ZIP32 STORE archive with Windows x64 native DLL, optional DLL modules and resources (EXE worker also supported) | `motionforge-plugin.mfplugin` |
 | `.mfsettings` (SDK 5) | UTF-8 JSON with schema/API 5, kind editor-extensions, static preset/command contributions only | `motionforge-plugin.mfsettings` |
 | Legacy SDK 1–4 | Existing JSON files and bounded VM code remain readable | Existing legacy asset names |
 
@@ -14,7 +14,7 @@ AdvancedEditor.mfplugin (ZIP file, not a directory)
 ├── manifest.json
 ├── signature.mf
 ├── binaries/
-│   ├── plugin.exe
+│   ├── plugin.dll
 │   └── modules/
 │       ├── editor.dll
 │       ├── renderer.dll
@@ -43,7 +43,7 @@ AdvancedEditor.mfplugin (ZIP file, not a directory)
 └── README.md
 ```
 
-Required entries: manifest, signature, plugin.exe, LICENSE and README. All other directories/files are optional. The CLI scaffolds directories; empty directories are not stored in ZIP. Do not rename a ZIP produced by a generic archiver; use the canonical CLI packager. ZIP32 STORE only, no compression, data descriptors, symlinks, extra fields, comments, directory entries, absolute paths or traversal. Limit 64 MiB/archive, 512 files, 32 MiB/file; manifest 64 KiB and signature 256 KiB. Archive filenames are ASCII and case-insensitively unique. PE headers identify x64 executable versus x64 DLL; validation does not prove that the binary is safe or actually runnable.
+Required entries: manifest, signature, exactly one of plugin.dll (default) or plugin.exe (legacy/optional), LICENSE and README. All other directories/files are optional. The CLI scaffolds directories; empty directories are not stored in ZIP. Do not rename a ZIP produced by a generic archiver; use the canonical CLI packager. ZIP32 STORE only, no compression, data descriptors, symlinks, extra fields, comments, directory entries, absolute paths or traversal. Limit 64 MiB/archive, 512 files, 32 MiB/file; manifest 64 KiB and signature 256 KiB. Archive filenames are ASCII and case-insensitively unique. PE headers identify x64 executable versus x64 DLL; validation does not prove that the binary is safe or actually runnable.
 
 ## CLI
 
@@ -66,9 +66,9 @@ Node.js 18+; no npm runtime dependencies. Native Windows build needs the x64 MSV
 
 Manifest schema/API 5; kind native-plugin, ID publisher.plugin, semver X.Y.Z, name, author, description, unique capabilities, runtime and 1–32 actions. Runtime is:
 ```json
-{"engine":"native-worker-v1","entry":"binaries/plugin.exe","platform":"windows-x64","protocol":1}
+{"engine":"native-dll-v1","entry":"binaries/plugin.dll","platform":"windows-x64","protocol":1}
 ```
-Actions use the same metadata as SDK 4 runtime actions, except no module property. The executable handles action IDs. Targets: camera, timeline, camera-effect, material, light, environment, physics, render, audio, UI, particle and tool. Clip metadata specifies channels and transition; camera effects also specify effect. UI specifies base/density/shortcuts and particle specifies particle_mode. See [channels.json](sdk/channels.json) and [SDK 4 actions](plugin-runtime.md). There is no direct editor process pointer, arbitrary API invocation or raw GPU device.
+Actions use the same metadata as SDK 4 runtime actions, except no module property. The DLL handles action IDs via the exported C ABI function mfplugin_run_v1. An optional legacy EXE worker uses native-worker-v1 and binaries/plugin.exe (choose --entry exe when creating a project). Targets: camera, timeline, camera-effect, material, light, environment, physics, render, audio, UI, particle and tool. Clip metadata specifies channels and transition; camera effects also specify effect. UI specifies base/density/shortcuts and particle specifies particle_mode. See [channels.json](sdk/channels.json) and [SDK 4 actions](plugin-runtime.md). There is no direct editor process pointer, arbitrary API invocation or raw GPU device.
 
 Request/stdin:
 ```text
@@ -83,7 +83,12 @@ MFW1
 report 42
 end
 ```
-Other allowed response records: `field name value` for profiles; `frame offset value ...` for clips; `report number` for tools only. Limits: 128 KiB response, 128 frame rows, 32 fields, finite numbers in ±10^12. Use dot-decimal ASCII, no debug text on stdout/stderr, terminate with end. Context contains only whitelisted numeric editor snapshot (see runtime.json). MotionForge validates the output against declared action and existing host channel rules, then reviews scene edits with the user before application. The C++ header `sdk/mfplugin.hpp` implements the wire format. Any compiler/language (Rust, C#, C++, Zig, Go etc.) capable of producing a self-contained Windows x64 executable and communicating over MFW1 can implement the protocol; only C++ scaffolding/build is currently shipped or tested. Python/JS source alone cannot be installed as a native worker. DLLs are optional worker-local libraries; no editor LoadLibrary. Use explicit paths under the staged package for dependencies. Do not assume libraries or resources are automatically loaded by the host.
+Other allowed response records: `field name value` for profiles; `frame offset value ...` for clips; `report number` for tools only. Limits: 128 KiB response, 128 frame rows, 32 fields, finite numbers in ±10^12. Use dot-decimal ASCII, no debug text on stdout/stderr, terminate with end. Context contains only whitelisted numeric editor snapshot (see runtime.json). MotionForge validates the output against declared action and existing host channel rules, then reviews scene edits with the user before application. The C++ header `sdk/mfplugin.hpp` implements the wire format; `sdk/mfplugin_abi.h` defines the C ABI:
+```c
+int32_t mfplugin_run_v1(const char* request, size_t request_len,
+                       char* response, size_t response_capacity, size_t* response_len);
+```
+The host owns every buffer. Return zero on success, nonzero on failure, and do not retain pointers or throw across the ABI. A trusted built-in MotionForgePluginHost.exe is staged from the app installation and launches inside the existing AppContainer/job before loading plugin.dll; the archive cannot supply this host. It uses restricted DLL search directories for binaries/modules and dependencies, with no main-editor DLL loading. The EXE variant retains stdin/stdout protocol compatibility. Any compiler/language (Rust, C#, C++, Zig, Go etc.) capable of producing a Windows x64 DLL with this C ABI (or self-contained EXE worker) and communicating over MFW1 can implement the protocol; only C++ scaffolding/build is currently shipped or tested. Python/JS source alone cannot be installed as a native worker. Optional dependency DLLs are worker-local libraries; no editor LoadLibrary. Use explicit paths under the staged package for dependencies. Do not assume libraries or resources are automatically loaded by the host.
 
 ## Signature and trust
 
@@ -97,8 +102,12 @@ Create your own public GitHub repository with source/docs/license. Publish the r
 ```sh
 mfplugin registry-entry motionforge-plugin.mfplugin --repository OWNER/REPO --keywords "editor,camera"
 ```
-For settings, add --name, --author and --description. Fork [MotionForgee](https://github.com/KBRDevUz/MotionForgee), add the real entry to docs/api/plugin.json and submit a pull request. GitHub Pages registry is queried on opening Marketplace and submitting Search/Refresh. Search covers names, IDs, authors, bios and keywords. Editor retrieves exact GitHub release asset, verifies hashes and package, displays publisher info and requests installation approval. Updates use new version/tag/digest and same publisher key. Registry is curated, not a crawl of all GitHub repositories.
+For settings, add --name, --author and --description. Fork [MotionForgee](https://github.com/KBRDevUz/MotionForgee), add the real entry to docs/api/plugin.json and submit a pull request. GitHub Pages registry is queried on opening Marketplace and submitting Search/Refresh. Search covers names, IDs, authors, bios and keywords; exact matches rank first, and tokens of four or more characters tolerate a single insertion, deletion or substitution. Editor retrieves exact GitHub release asset, verifies hashes and package, displays publisher info and requests installation approval. Updates use new version/tag/digest and same publisher key. Registry is curated, not a crawl of all GitHub repositories.
 
 ## Verification state
 
-Standalone CLI tests, real Linux developer C++ worker IPC, archive/PE-header validation, signature/tampering/path checks and C++ parser tests are run separately. No synthetic PE fixture is a real executable. Windows host compilation, AppContainer token/ACL/timeout negative tests, actual DX11/OpenGL scene integration, project save/reopen and end-to-end installed worker actions must pass on Windows before activation in a release. This is a draft; no release claim.
+Standalone CLI tests, real Linux developer C++ shared-library ABI and IPC, archive/PE-header validation, signature/tampering/path checks and C++ parser tests are run separately. No synthetic PE fixture is a real executable. Windows host compilation, AppContainer token/ACL/timeout negative tests, actual DX11/OpenGL scene integration, project save/reopen and end-to-end installed worker actions must pass on Windows before activation in a release. This is a draft; no release claim.
+
+### CLI defaults
+
+`mfplugin create MyPlugin --language cpp` creates a DLL project. Run install/update in the project directory without a file argument to select motionforge-plugin.mfplugin (host path is still required via --host or MOTIONFORGE_EXE). The Windows host must be included in Setup and portable ZIP by the normal CMake install step. Windows integration and isolation remain unverified.
