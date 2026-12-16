@@ -21,7 +21,7 @@ See [the current draft scope, testing and release gates](docs/v1-platform.md). T
 
 ## Development status
 
-MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); This source is the [Alpha.8 release candidate](docs/releases/0.1.0-alpha.8.md), retaining SDK 6. [Alpha.7](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.7) is the previous prerelease. Check [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for successful publication of this candidate; its exact-commit automated gate does not establish full interactive Windows QA. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
+MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); This source is the [Alpha.9 release candidate](docs/releases/0.1.0-alpha.9.md), retaining SDK 6. [Alpha.8](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.8) is the previous prerelease. Check [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for successful publication of this candidate; its exact-commit automated gate does not establish full interactive Windows QA. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
 
 This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
@@ -36,6 +36,7 @@ The following capabilities are supported by source code and focused tests, withi
 | Area | Current implementation | Important boundary |
 | --- | --- | --- |
 | Scene animation | Inherited Minecraft scene objects, hierarchy, keyframes, cameras, lighting, audio and renderer workflows | Most of the editor and engine are inherited; current desktop behavior still needs application QA |
+| OBJ / GLB mesh import | Editable native geometry, UVs, base color, normal and material maps with per-part timeline properties | Static meshes; GLB skins, morphs, animation clips and compressed extensions are not imported |
 | Blockbench import | Convert selected `.bbmodel` geometry, textures, hierarchy and one numeric animation clip into editable native objects | No embedded Blockbench editor, Molang runtime, animation-controller engine or general plugin compatibility |
 | Prisma3D import | Inspect and convert supported project/container/object/clip data, including selected geometry, materials, animation, cameras, lights, skinning and resolved audio | Partial compatibility; unsupported data is retained or diagnosed, not automatically reproduced |
 | Particle extensions | Original native particle editor and editable .miparticles; signed plugins can contribute emitters | Custom particle simulator and built-in extra presets removed; legacy weather values remain readable |
@@ -47,7 +48,7 @@ The following capabilities are supported by source code and focused tests, withi
 | GitHub updates | Integrated Stable/Beta checks, verified Setup for installed copies, separate version folder for portable copies | Full Windows credential, authentication and end-to-end migration validation remains unverified; alpha releases are offered through the Beta channel |
 | Windows installation | Per-user Setup, Uninstall.exe and optional Open with registrations for ten native/import formats | Fixture install/uninstall passed on Windows; full editor-payload validation is separate. User data folders are retained, existing default applications are not changed |
 
-See [FEATURES.md](FEATURES.md) for implementation statuses, evidence, supported extensions and limitations. The detailed guides cover [Prisma3D](docs/prisma-import.md), [Blockbench](docs/blockbench-import.md), [weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md), [UI scale](docs/ui-scale.md), [project recovery](docs/recovery.md), [Windows installation](docs/windows-installation.md) and [updates](docs/updating.md).
+See [FEATURES.md](FEATURES.md) for implementation statuses, evidence, supported extensions and limitations. The detailed guides cover [Prisma3D](docs/prisma-import.md), [Blockbench](docs/blockbench-import.md), [OBJ and GLB](docs/mesh-import.md), [weather](docs/dynamic-weather.md), [physics](docs/physics.md), [cinematic cameras](docs/cinematic-camera.md), [UI scale](docs/ui-scale.md), [project recovery](docs/recovery.md), [Windows installation](docs/windows-installation.md) and [updates](docs/updating.md).
 
 ## Relationship to other tools
 
@@ -114,7 +115,7 @@ See [editor integration map](docs/editor-integration-map.md) for each public act
 
 ### Workspace UI extensions (development)
 
-SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; these changes are included in the Alpha.8 candidate.
+SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; these changes are included in the Alpha.9 candidate.
 
 ### Native editor UI refresh
 

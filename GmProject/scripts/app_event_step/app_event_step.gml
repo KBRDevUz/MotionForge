@@ -57,7 +57,7 @@ function app_event_step()
                 return 0
             }
             recovery_startup_pending = false
-			if (openext = ".miobject" || openext = ".mimodel" || openext = ".bbmodel" || openext = ".pobject" || openext = ".pclip")
+			if (openext = ".miobject" || openext = ".mimodel" || openext = ".bbmodel" || openext = ".obj" || openext = ".glb" || openext = ".pobject" || openext = ".pclip")
 				opened = asset_load(openfile)
 			else
 				opened = action_toolbar_open(openfile)

@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/release/motionforge-installer.iss"
 PRESERVED = {"Data", "Projects", "Skins", "Packs", "Particles", "Schematics"}
-EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "prisma", "proj", "pobject", "pclip"}
+EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "obj", "glb", "prisma", "proj", "pobject", "pclip"}
 # Native plugin data and CLI management requests are accepted explicitly via --open.
 # They are deliberately not registered as Windows file associations by Setup.
 NATIVE_ONLY_EXTENSIONS = {"mfplugin", "mfsettings", "mfrequest"}

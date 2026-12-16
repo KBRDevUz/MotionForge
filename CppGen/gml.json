@@ -423,6 +423,7 @@
         "motionforge_prisma_discard_workspace": { "return": "bool", "args": [ "string" ] },
         "motionforge_prisma_copy_workspace": { "return": "bool", "args": [ "string", "string" ] },
         "motionforge_prisma_convert": { "return": "string", "args": [ "string", "real", "string" ] },
+        "motionforge_mesh_convert": { "return": "string", "args": [ "string" ] },
         "motionforge_blockbench_convert": { "return": "string", "args": [ "string", "real" ] },
         "motionforge_physics_bake": { "return": "string", "args": [ "string" ] },
         "motionforge_rig_evaluate": { "return": "string", "args": [ "string" ] },

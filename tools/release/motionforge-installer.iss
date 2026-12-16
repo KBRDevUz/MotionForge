@@ -75,6 +75,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "nativefiles"; Description: "Add MotionForge to Open with for native and legacy files (.miproject, .mproj, .miobject, .mani, .mimodel)"; GroupDescription: "Optional file associations (existing defaults stay unchanged):"; Flags: unchecked
 Name: "prismafiles"; Description: "Add MotionForge to Open with for Prisma3D files (.prisma, .proj, .pobject, .pclip)"; GroupDescription: "Optional file associations (existing defaults stay unchanged):"; Flags: unchecked
 Name: "blockbenchfiles"; Description: "Add MotionForge to Open with for Blockbench models (.bbmodel)"; GroupDescription: "Optional file associations (existing defaults stay unchanged):"; Flags: unchecked
+Name: "meshfiles"; Description: "Add MotionForge to Open with for 3D meshes (.obj, .glb)"; GroupDescription: "Optional file associations (existing defaults stay unchanged):"; Flags: unchecked
 
 [Dirs]
 Name: "{app}\Data"; Flags: uninsneveruninstall
@@ -108,16 +109,16 @@ Filename: "{app}\MotionForge.exe"; WorkingDir: "{app}"; Description: "Open Motio
 
 [Registry]
 ; All identifiers belong to this version. Removing it cannot remove another version's handler
-Root: HKCU; Subkey: "Software\Classes\{#FileProgId}"; ValueType: string; ValueData: "MotionForge project or asset"; Flags: uninsdeletekey; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\DefaultIcon"; ValueType: string; ValueData: """{app}\MotionForge.exe"",0"; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\shell\open\command"; ValueType: string; ValueData: """{app}\MotionForge.exe"" --open ""%1"""; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\Application"; ValueType: string; ValueName: "ApplicationName"; ValueData: "MotionForge"; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\Application"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\MotionForge.exe"",0"; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#InstallId}"; ValueData: "{#CapabilityKey}"; Flags: uninsdeletevalue; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "Software\MotionForge\Installations\Current"; Flags: uninsdeletekey; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "{#CapabilityKey}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "MotionForge"; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "{#CapabilityKey}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Minecraft scene creation, animation and supported model/project import"; Tasks: nativefiles or prismafiles or blockbenchfiles
-Root: HKCU; Subkey: "{#CapabilityKey}"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\MotionForge.exe"",0"; Tasks: nativefiles or prismafiles or blockbenchfiles
+Root: HKCU; Subkey: "Software\Classes\{#FileProgId}"; ValueType: string; ValueData: "MotionForge project or asset"; Flags: uninsdeletekey; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\DefaultIcon"; ValueType: string; ValueData: """{app}\MotionForge.exe"",0"; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\shell\open\command"; ValueType: string; ValueData: """{app}\MotionForge.exe"" --open ""%1"""; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\Application"; ValueType: string; ValueName: "ApplicationName"; ValueData: "MotionForge"; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "Software\Classes\{#FileProgId}\Application"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\MotionForge.exe"",0"; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#InstallId}"; ValueData: "{#CapabilityKey}"; Flags: uninsdeletevalue; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "Software\MotionForge\Installations\Current"; Flags: uninsdeletekey; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "{#CapabilityKey}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "MotionForge"; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "{#CapabilityKey}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Minecraft scene creation, animation and supported model/project import"; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
+Root: HKCU; Subkey: "{#CapabilityKey}"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\MotionForge.exe"",0"; Tasks: nativefiles or prismafiles or blockbenchfiles or meshfiles
 
 Root: HKCU; Subkey: "Software\Classes\.miproject\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: nativefiles
 Root: HKCU; Subkey: "Software\Classes\.mproj\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: nativefiles
@@ -129,6 +130,8 @@ Root: HKCU; Subkey: "Software\Classes\.proj\OpenWithProgids"; ValueType: string;
 Root: HKCU; Subkey: "Software\Classes\.pobject\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: prismafiles
 Root: HKCU; Subkey: "Software\Classes\.pclip\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: prismafiles
 Root: HKCU; Subkey: "Software\Classes\.bbmodel\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: blockbenchfiles
+Root: HKCU; Subkey: "Software\Classes\.obj\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: meshfiles
+Root: HKCU; Subkey: "Software\Classes\.glb\OpenWithProgids"; ValueType: string; ValueName: "{#FileProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: meshfiles
 Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".miproject"; ValueData: "{#FileProgId}"; Tasks: nativefiles
 Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".mproj"; ValueData: "{#FileProgId}"; Tasks: nativefiles
 Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".miobject"; ValueData: "{#FileProgId}"; Tasks: nativefiles
@@ -139,6 +142,8 @@ Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; Valu
 Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".pobject"; ValueData: "{#FileProgId}"; Tasks: prismafiles
 Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".pclip"; ValueData: "{#FileProgId}"; Tasks: prismafiles
 Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".bbmodel"; ValueData: "{#FileProgId}"; Tasks: blockbenchfiles
+Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".obj"; ValueData: "{#FileProgId}"; Tasks: meshfiles
+Root: HKCU; Subkey: "{#CapabilityKey}\FileAssociations"; ValueType: string; ValueName: ".glb"; ValueData: "{#FileProgId}"; Tasks: meshfiles
 
 [Code]
 function TargetIsEmpty(const Path: String): Boolean;

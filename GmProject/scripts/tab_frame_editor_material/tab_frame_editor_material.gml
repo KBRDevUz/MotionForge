@@ -25,7 +25,9 @@ function tab_frame_editor_material()
 	// Their roughness/metallic/normal settings are otherwise hidden behind
 	// Advanced mode, making an imported material appear read-only.
 	var prisma_material = (tl_edit.temp != null && tl_edit.temp.model_file != null &&
-		string_pos("Prisma3D / ", tl_edit.temp.model_file.name) = 1);
+		(string_pos("Prisma3D / ", tl_edit.temp.model_file.name) = 1 ||
+		string_pos("OBJ / ", tl_edit.temp.model_file.name) = 1 ||
+		string_pos("GLB / ", tl_edit.temp.model_file.name) = 1));
 	if (tl_edit.type = e_tl_type.MODEL_PART && tl_edit.model_part != null &&
 		tl_edit.model_part.shape_list != null)
 	{

@@ -141,7 +141,8 @@ function model_file_load_shape(map, res)
 		// Prisma mesh UVs in all existing converted files were serialized against
 		// a padded square. Restore normalized UVs and load their textures unpadded
 		// so arbitrary image replacements and normal maps use the full image.
-		var prisma_uv = (type = "motionforge_mesh" && string_pos("Prisma mesh ", description) = 1);
+		var normalizeduv = value_get_real(map[?"uv_normalized"], false);
+		var prisma_uv = (type = "motionforge_mesh" && (normalizeduv || string_pos("Prisma mesh ", description) = 1));
 		var prisma_u_scale = 1;
 		var prisma_v_scale = 1;
 		
@@ -188,12 +189,12 @@ function model_file_load_shape(map, res)
 			
 			texture_size = value_get_point2D(map[?"texture_size"])
 			var size = max(texture_size[X], texture_size[Y]);
-			if (prisma_uv && texture_size[X] > 0 && texture_size[Y] > 0)
+			if (prisma_uv && !normalizeduv && texture_size[X] > 0 && texture_size[Y] > 0)
 			{
 				prisma_u_scale = size / texture_size[X]
 				prisma_v_scale = size / texture_size[Y]
 			}
-			else
+			else if (!prisma_uv)
 				texture_size = vec2(size, size) // Legacy model texture convention
 			
 			texture_scroll_speed = value_get_real(map[?"texture_scroll_speed"], 0)

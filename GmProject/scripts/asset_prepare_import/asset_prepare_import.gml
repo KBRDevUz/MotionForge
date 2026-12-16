@@ -4,6 +4,19 @@
 function asset_prepare_import(fn)
 {
 	var ext = string_lower(filename_ext(fn));
+	if (ext = ".obj" || ext = ".glb")
+	{
+		var meshpath = motionforge_mesh_convert(fn);
+		if (meshpath = "")
+			return ""
+		if (!file_exists_lib(meshpath))
+		{
+			message_set_caption("MotionForge - Mesh import")
+			show_message(meshpath)
+			return ""
+		}
+		return meshpath
+	}
 	if (ext = ".bbmodel")
 	{
 		var scenepath = motionforge_blockbench_convert(fn, app.project_tempo);

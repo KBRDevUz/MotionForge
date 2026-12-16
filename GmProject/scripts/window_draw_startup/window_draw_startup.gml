@@ -93,13 +93,14 @@ function window_draw_startup()
     if (isproject && draw_button_label("home/resume", mainx + 12, dy + 54, mainw - 24, icons.ARROW_RIGHT, e_button.NORMAL)) window_state = "";
     dy += isproject ? 116 : 80
 
-    var importw = floor((mainw - 16) / 3);
+    var importw = floor((mainw - 8) / 2);
     var stacked = importw < 168;
     if (stacked) importw = mainw;
     if (draw_button_label("startup/import_mineimator", mainx, dy, importw, icons.FILE_IMPORT)) startup_open_source("mineimator");
     if (draw_button_label("startup/import_prisma", mainx + (stacked ? 0 : importw + 8), dy + (stacked ? 36 : 0), importw, icons.ASSET_IMPORT)) startup_open_source("prisma");
-    if (draw_button_label("startup/import_blockbench", mainx + (stacked ? 0 : 2 * (importw + 8)), dy + (stacked ? 72 : 0), importw, icons.BLOCK)) startup_open_source("blockbench");
-    dy += stacked ? 124 : 52
+    if (draw_button_label("startup/import_blockbench", mainx, dy + (stacked ? 72 : 36), importw, icons.BLOCK)) startup_open_source("blockbench");
+    if (draw_button_label("startup/import_mesh", mainx + (stacked ? 0 : importw + 8), dy + (stacked ? 108 : 36), importw, icons.ASSET_IMPORT, e_button.NORMAL, null, e_anchor.LEFT, false, button_padding_x, "OBJ / GLB")) startup_open_source("mesh");
+    dy += stacked ? 160 : 88
 
     // Recent projects retain sort, filter, list/grid and the existing file-open
     // guards. No fixed tile area that hides the bottom of a short display.
@@ -159,13 +160,16 @@ function startup_open_source(kind)
             if (prismroot != "")
                 folder = prismroot
 			break
+		case "mesh":
+			filter = "3D mesh (*.obj; *.glb)|*.obj;*.glb"
+			break
 		case "blockbench":
 			filter = "Blockbench|*.bbmodel"
 			break
 		default:
 			return false
 	}
-	fn = file_dialog_open(filter, "", folder, text_get("startup/import_" + kind))
+	fn = file_dialog_open(filter, "", folder, kind = "mesh" ? "Import OBJ / GLB mesh" : text_get("startup/import_" + kind))
 	if (fn = "")
 		return false
 	extension = string_lower(filename_ext(fn))
