@@ -63,7 +63,7 @@ function list_item_draw(item, xx, yy, width, height, toggled = false, margin = 0
 		backalpha = lerp(0, a_overlay, microani_arr[e_microani.HOVER])
 		backalpha = lerp(backalpha, a_accent_overlay, focus)
 		
-		draw_box(xx, yy, width, height, false, backcolor, backalpha)
+		draw_button_surface(xx + 3, yy + 1, width - 6, height - 2, backcolor, backalpha, 5)
 		
 		if (microani_arr[e_microani.PRESS] > 0)
 		{

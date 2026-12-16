@@ -20,10 +20,11 @@ function draw_inputbox(name, xx, yy, w, h, placeholder, tbx, script, disabled = 
 	if (textbox_jump)
 		ds_list_add(textbox_list, [ tbx, content_tab, yy, content_y, content_height ])
 	
-	if (xx + w < content_x || xx > content_x + content_width || yy + h < content_y || yy > content_y + content_height)
+	if (w <= 0 || h <= 0 || xx + w < content_x || xx > content_x + content_width || yy + h < content_y || yy > content_y + content_height)
 		return 0
 	
 	var capwid, padding, focused, update, mouseon;
+	var fullw = w;
 	capwid = string_width(text_get(name))
 	padding = (h - 22) / 2
 	focused = (window_focus = string(tbx))
@@ -46,25 +47,25 @@ function draw_inputbox(name, xx, yy, w, h, placeholder, tbx, script, disabled = 
 		borderalpha = 1 * alpha
 	}
 	
-	draw_box(xx, yy, w, h, false, c_input_background, alpha * draw_get_alpha())
-	draw_outline(xx, yy, w, h, 1, bordercolor, borderalpha, true)
+	draw_control_surface(xx, yy, w, h, c_input_background, bordercolor, borderalpha, alpha)
 	draw_box_hover(xx, yy, w, h, microani_arr[e_microani.PRESS])
 	
 	// Error icon
-	if (err)
+	if (err && w >= 52)
 	{
 		draw_image(spr_icons, icons.WARNING_TRIANGLE, xx + w - 14, yy + (h/2), 1, 1, c_error, 1)
 		w -= 28
 	}
 	
 	// Search icon
-	if (string_contains(name, "search"))
+	if (string_contains(name, "search") && w >= 52)
 	{
 		draw_image(spr_icons, icons.SEARCH, xx + w - 14, yy + (h/2), 1, 1, tbx.text = "" ? bordercolor : c_accent, tbx.text = "" ? borderalpha : a_accent)
 		w -= 28
 	}
 	
 	// Textbox
+	update = false
 	draw_set_font(font)
 	
 	var tbxh, placeholderx, textx, texty, textvalign, texthalign;
@@ -110,7 +111,7 @@ function draw_inputbox(name, xx, yy, w, h, placeholder, tbx, script, disabled = 
 		draw_label(string_limit(placeholder, (w - suffixwid) - padding * 2), placeholderx - suffixwid, texty, texthalign, textvalign, c_text_tertiary, a_text_tertiary)
 	}
 	
-	if (!disabled)
+	if (!disabled && w > 16)
 	{
 		if (type = e_inputbox.BIG)
 		{
@@ -129,7 +130,7 @@ function draw_inputbox(name, xx, yy, w, h, placeholder, tbx, script, disabled = 
 		context_menu_area(xx, yy, w, h, "context_menu/textbox", tbx, e_context_type.NONE, null, null)
 	
 	// Disabled overlay
-	draw_box(xx, yy, w, h, false, c_overlay, a_overlay * microani_arr[e_microani.DISABLED])
+	draw_button_surface(xx, yy, fullw, h, c_overlay, a_overlay * microani_arr[e_microani.DISABLED])
 	
 	if (mouseon && mouse_left_released && (window_focus != string(tbx)))
 	{

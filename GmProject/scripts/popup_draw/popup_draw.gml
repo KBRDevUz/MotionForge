@@ -108,10 +108,10 @@ function popup_draw()
 	content_tab = null
 	
 	draw_dropshadow(boxx, boxy, boxw, boxh, c_black, 1) 
-	draw_box(boxx, boxy, boxw, boxh, false, c_level_top, 1) 
-	
-	if (popup_current != popup_startup)
-		draw_outline(boxx, boxy, boxw, boxh, 1, c_border, a_border, true)
+	if (popup_current == popup_startup)
+		draw_box(boxx, boxy, boxw, boxh, false, c_level_top, 1)
+	else
+		draw_control_surface(boxx, boxy, boxw, boxh, c_level_top, c_border, a_border, 1, 8)
 
 	clip_begin(boxx, boxy, boxw, boxh)
 	
@@ -155,11 +155,13 @@ function popup_draw()
 		dh -= 12
 		
 		// Caption
-		draw_label(popup_current.caption, dx, dy + 12, fa_left, fa_middle, c_accent, 1, font_heading)
+		draw_set_font(font_heading)
+		draw_label(string_limit(popup_current.caption, max(0, dw - (popup_current.close_button ? 32 : 4))), dx, dy + 12, fa_left, fa_middle, c_text_main, 1, font_heading)
 		
 		closex = dx + dw - 24
 		closey = dy
 		
+		draw_divide(dx, dy + 30, dw)
 		dy += (24 + 12)
 	}
 	else

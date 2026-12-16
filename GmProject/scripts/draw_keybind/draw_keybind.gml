@@ -26,15 +26,24 @@ function draw_keybind(keybindid, xx, yy)
 	
 	var textcolor, textalpha;
 	
+	var shortcut = text_control_name(window_busy = name ? keybind_edit : keyobj.keybind);
+	draw_set_font(font_value)
+	var keyright = dx + w - (32 * microani_arr[e_microani.HOVER]);
+	var keywidth = min(max(0, w - 44), max(40, string_width(shortcut) + 16));
+	var keyleft = keyright - keywidth;
+	if (keywidth >= 16)
+		draw_control_surface(keyleft, dy + 3, keywidth, tab_control_h - 6, c_level_top, keyobj.match_error ? c_error : c_border, keyobj.match_error ? 1 : a_border, 1, 5)
 	// Label
 	textcolor = (keyobj.match_error ? c_error : c_text_secondary)
 	textalpha = (keyobj.match_error ? 1 : a_text_secondary)
-	draw_label(text_get(name) + ":", dx, dy + (tab_control_h/2), fa_left, fa_middle, textcolor, textalpha, font_label)
+	draw_set_font(font_label)
+	draw_label(string_limit(text_get(name), max(0, keyleft - dx - 8)), dx, dy + (tab_control_h/2), fa_left, fa_middle, textcolor, textalpha, font_label)
 	
 	// Shortcut
 	textcolor = (keyobj.match_error ? c_error : c_text_main)
 	textalpha = (keyobj.match_error ? 1 : a_text_main)
-	draw_label(text_control_name(window_busy = name ? keybind_edit : keyobj.keybind), dx + w - (32 * microani_arr[e_microani.HOVER]), dy + (tab_control_h/2), fa_right, fa_middle, textcolor, textalpha, font_value)
+	draw_set_font(font_value)
+	draw_label(string_limit(shortcut, max(0, keywidth - 12)), keyright - 6, dy + (tab_control_h/2), fa_right, fa_middle, textcolor, textalpha, font_value)
 	
 	
 	draw_set_alpha(microani_arr[e_microani.HOVER])

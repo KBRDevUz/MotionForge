@@ -133,21 +133,49 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 	}
 }
 
-/// Small pixel-aligned corner treatment; no additional textures or GPU shader required.
-function draw_button_surface(xx, yy, wid, hei, color, alpha)
+/// Native rounded surface; radius is clamped for narrow or animated controls.
+function draw_button_surface(xx, yy, wid, hei, color, alpha, radius = 5)
 {
 	if (wid <= 0 || hei <= 0 || alpha <= 0) return 0
-	var r = min(3, floor(wid / 2), floor(hei / 2));
+	var r = min(max(0, radius), floor(wid / 2), floor(hei / 2));
+	if (r < 2)
+	{
+		draw_box(xx, yy, wid, hei, false, color, alpha)
+		return 0;
+	}
 	alpha *= draw_get_alpha()
+	var k = r * 0.293;
+	var m = r * 0.134;
 	draw_primitive_begin(pr_trianglefan)
+	draw_vertex_color(xx + wid / 2, yy + hei / 2, color, alpha)
 	draw_vertex_color(xx + r, yy, color, alpha)
 	draw_vertex_color(xx + wid - r, yy, color, alpha)
+	draw_vertex_color(xx + wid - r + r * 0.5, yy + m, color, alpha)
+	draw_vertex_color(xx + wid - k, yy + k, color, alpha)
+	draw_vertex_color(xx + wid - m, yy + r * 0.5, color, alpha)
 	draw_vertex_color(xx + wid, yy + r, color, alpha)
 	draw_vertex_color(xx + wid, yy + hei - r, color, alpha)
+	draw_vertex_color(xx + wid - m, yy + hei - r * 0.5, color, alpha)
+	draw_vertex_color(xx + wid - k, yy + hei - k, color, alpha)
+	draw_vertex_color(xx + wid - r * 0.5, yy + hei - m, color, alpha)
 	draw_vertex_color(xx + wid - r, yy + hei, color, alpha)
 	draw_vertex_color(xx + r, yy + hei, color, alpha)
+	draw_vertex_color(xx + r * 0.5, yy + hei - m, color, alpha)
+	draw_vertex_color(xx + k, yy + hei - k, color, alpha)
+	draw_vertex_color(xx + m, yy + hei - r * 0.5, color, alpha)
 	draw_vertex_color(xx, yy + hei - r, color, alpha)
 	draw_vertex_color(xx, yy + r, color, alpha)
+	draw_vertex_color(xx + m, yy + r * 0.5, color, alpha)
+	draw_vertex_color(xx + k, yy + k, color, alpha)
+	draw_vertex_color(xx + r * 0.5, yy + m, color, alpha)
 	draw_vertex_color(xx + r, yy, color, alpha)
 	draw_primitive_end()
+}
+
+/// Shared bordered inputs, cards and popup surfaces.
+function draw_control_surface(xx, yy, wid, hei, fill, edge, edgealpha = 1, fillalpha = 1, radius = 5)
+{
+	if (wid <= 0 || hei <= 0) return 0
+	draw_button_surface(xx, yy, wid, hei, edge, edgealpha, radius)
+	draw_button_surface(xx + 1, yy + 1, wid - 2, hei - 2, fill, fillalpha, max(0, radius - 1))
 }

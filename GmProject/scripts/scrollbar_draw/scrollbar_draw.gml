@@ -27,7 +27,7 @@ function scrollbar_draw(sb, dir, xx, yy, size, maxsize)
 	
 	sb.atend = (sb.needed && sb.value >= maxsize - size)
 	
-	if (!sb.needed || size < 5)
+	if (!sb.needed || size <= margin * 2)
 		return 0
 	
 	// Animate size
@@ -167,12 +167,12 @@ function scrollbar_draw(sb, dir, xx, yy, size, maxsize)
 	
 	if (dir = e_scroll.HORIZONTAL)
 	{
-		draw_box(xx, yy, size, width, false, c_overlay, a_overlay)
-		draw_box(xx + barpos, yy, barsize, width, false, c_accent, 1)
+		draw_button_surface(xx, yy, size, width, c_overlay, a_overlay, width / 2)
+		draw_button_surface(xx + barpos, yy, barsize, width, pressed ? c_accent : c_text_secondary, pressed ? 1 : a_text_secondary, width / 2)
 	}
 	else
 	{
-		draw_box(xx, yy, width, size, false, c_overlay, a_overlay)
-		draw_box(xx, yy + barpos, width, barsize, false, c_accent, 1)
+		draw_button_surface(xx, yy, width, size, c_overlay, a_overlay, width / 2)
+		draw_button_surface(xx, yy + barpos, width, barsize, pressed ? c_accent : c_text_secondary, pressed ? 1 : a_text_secondary, width / 2)
 	}
 }

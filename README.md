@@ -115,3 +115,7 @@ See [editor integration map](docs/editor-integration-map.md) for each public act
 ### Workspace UI extensions (development)
 
 SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; this does not change the released Alpha.7 build.
+
+### Native editor UI refresh
+
+See [ReUI-inspired editor surfaces and responsive timeline](docs/reui-editor.md) for the native component updates and source test command. Interactive Windows validation is pending.

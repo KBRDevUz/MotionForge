@@ -96,6 +96,7 @@ function app_startup_interface_timeline()
 	project_model_list = ds_list_create()
 	project_timeline_list = ds_list_create()
 	
+	timeline_header_page = 0
 	timeline_settings_w = 0
 	timeline_settings_right_w = 0
 	

@@ -46,10 +46,10 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 				// Animation
 			microani_set("recent" + string(item), null, mouseon, mouseon && mouse_left, false)
 			
-				draw_box(xx, recenty, wid, 44, false, c_overlay, a_overlay * microani_arr[e_microani.HOVER])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_overlay, a_overlay * microani_arr[e_microani.HOVER], 5)
 				draw_box_hover(xx, recenty, wid, 44, microani_arr[e_microani.HOVER])
 			
-				draw_box(xx, recenty, wid, 44, false, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS], 5)
 			
 				microani_update(mouseon, mouseon && mouse_left, false)
 			
@@ -157,10 +157,10 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 				// Animation
 			microani_set("recent" + string(item), null, mouseon, mouseon && mouse_left, false)
 			
-				draw_box(xx, recenty, wid, 44, false, c_overlay, a_overlay * microani_arr[e_microani.HOVER])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_overlay, a_overlay * microani_arr[e_microani.HOVER], 5)
 				draw_box_hover(xx, recenty, wid, 44, microani_arr[e_microani.HOVER])
 			
-				draw_box(xx, recenty, wid, 44, false, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS], 5)
 			
 				microani_update(mouseon, mouseon && mouse_left, false)
 			
@@ -247,8 +247,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 				
 					if (hover || item.pinned)
 					{
-						draw_box(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, false, c_level_middle, 1)
-						draw_outline(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, 1, c_border, a_border, true)
+						draw_control_surface(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, c_level_middle, c_border, a_border, 1, 6)
 					}
 				
 					// Oh yeah. Pin it

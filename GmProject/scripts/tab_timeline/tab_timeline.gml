@@ -21,29 +21,30 @@ function tab_timeline()
 	
 	// Header
 	headerw = content_width
-	headerh = 32
+	var headerlayout = tab_timeline_header_layout(content_width, content_height, max(0, min(timeline.list_width, content_width)), setting_advanced_mode);
+	headerh = headerlayout[0]
 	headerx = content_x
 	headery = content_y
 	
 	// Bar
-	barw = content_width - tab.list_width
+	barw = max(0, content_width - max(0, timeline.list_width))
 	barh = 32
-	barx = content_x + min(timeline.list_width, content_width)
+	barx = content_x + max(0, min(timeline.list_width, content_width))
 	bary = content_y + headerh
 	
 	// List
 	listx = content_x
 	listy = content_y + (headerh + barh)
-	listw = min(timeline.list_width, content_width)
-	listh = (content_height - (headerh + barh) - (12 * timeline.hor_scroll_tl.needed) - (32 * !setting_timeline_compact))
+	listw = max(0, min(timeline.list_width, content_width))
+	listh = max(0, content_height - (headerh + barh) - (12 * timeline.hor_scroll_tl.needed) - (32 * !setting_timeline_compact))
 	
 	// Timeline
 	showhorscroll = (timeline.hor_scroll.needed && !(timeline_playing && setting_timeline_autoscroll))
 	
 	tlx = content_x + listw
 	tly = content_y + (headerh + barh)
-	tlw = content_width - (12 * timeline.ver_scroll.needed) - listw
-	tlh = (content_height - (headerh + barh) - ((12 * showhorscroll)))
+	tlw = max(0, content_width - (12 * timeline.ver_scroll.needed) - listw)
+	tlh = max(0, content_height - (headerh + barh) - (12 * showhorscroll))
 	
 	// Marker bar
 	markerbarx = tlx
@@ -62,11 +63,11 @@ function tab_timeline()
 	
 	// Adjust by panel location
 	if (tab.panel = panel_map[?"left"] || tab.panel = panel_map[?"left_secondary"])
-		tlw -= 5
+		tlw = max(0, tlw - 5)
 	else if (tab.panel = panel_map[?"right"] || tab.panel = panel_map[?"right_secondary"])
 	{
 		listx += 5
-		listw -= 5
+		listw = max(0, listw - 5)
 	}
 	
 	// Mouse
@@ -174,7 +175,8 @@ function tab_timeline()
 	tip_position = "top"
 	
 	// Header
-	tab_timeline_header(headerx, headery, headerw, headerh, listw)
+	tab_timeline_header(headerx, headery, headerw, headerh, headerlayout)
+	if (content_height <= headerh + barh) return 0;
 	
 	// Background
 	tab_timeline_background(tlx, tly, tlw, tlh, itemh, mouseinnames, mousetl)

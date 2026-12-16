@@ -121,7 +121,7 @@ function sortlist_draw(slist, xx, yy, w, h, select, filter = true, name = "", st
 	dy = yy + headerh
 	
 	// Background
-	draw_box(xx, yy + headerh, w, h - headerh, false, c_input_background, 1)
+	draw_button_surface(xx, yy + headerh, w, h - headerh, c_input_background, 1, 5)
 	
 	if (slist.header_show)
 		draw_divide(xx + 1, dy, w - 2)
@@ -221,13 +221,13 @@ function sortlist_draw(slist, xx, yy, w, h, select, filter = true, name = "", st
 		
 		if (selected || mouseon && mouse_left)
 		{
-			draw_box(xx, dy, dw, itemh, false, c_accent_overlay, a_accent_overlay)
+			draw_button_surface(xx + 3, dy + 1, dw - 6, itemh - 2, c_accent_overlay, a_accent_overlay, 5)
 			
 			if (mouseon && mouse_left)
 				draw_box_hover(xx, dy, dw, itemh, 1)
 		}
 		else if (mouseon)
-			draw_box(xx, dy, dw, itemh, false, c_overlay, a_overlay)
+			draw_button_surface(xx + 3, dy + 1, dw - 6, itemh - 2, c_overlay, a_overlay, 5)
 		
 		for (var c = 0; c < slist.columns; c++)
 		{

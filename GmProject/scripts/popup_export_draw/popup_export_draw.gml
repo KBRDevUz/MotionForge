@@ -27,6 +27,8 @@ function popup_export_draw()
 	tab_next()
 
 	dy += 4
+	draw_divide(dx, dy, dw)
+	dy += 8
 
 	// Movie performance warning
 	if (movie && popup_current.renderer = e_renderer.REALISTIC)
@@ -87,6 +89,8 @@ function popup_export_draw()
 		}
 	}
 
+	draw_divide(dx, dy, dw)
+	dy += 8
 	// Remove background for images and PNG sequences
 	if (!movie || popup_current.format = "png")
 	{

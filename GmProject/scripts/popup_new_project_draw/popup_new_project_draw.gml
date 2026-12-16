@@ -41,8 +41,9 @@ function popup_new_project_draw()
 	var dir = "../" + directory_name(setting_project_folder) + string_remove_newline(popup_current.folder);
 	
 	tab_control(40)
-	draw_label_value(dx, dy, dw - 28, 40, text_get("new_project/location"), dir, true)
-	if (draw_button_icon("new_project/change_folder", dx + dw - 24, dy + 8, 24, 24, false, icons.FOLDER_EDIT, null, false, "tooltip/change_folder"))
+	draw_control_surface(dx, dy, dw, 40, c_level_middle, c_border, a_border, 1, 6)
+	draw_label_value(dx + 8, dy, max(0, dw - 44), 40, text_get("new_project/location"), dir, true)
+	if (draw_button_icon("new_project/change_folder", dx + dw - 28, dy + 8, 24, 24, false, icons.FOLDER_EDIT, null, false, "tooltip/change_folder"))
 	{
 		var fn = file_dialog_save_project(popup_current.folder);
 		if (fn != "")

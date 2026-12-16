@@ -55,7 +55,8 @@ function tab_timeline_list(listx, listy, listw, listh, tlx, tly, tlw, tlh, bary,
 	searchx = (setting_advanced_mode ? listx + (24 + 16) : listx + 8) 
 	searchwid = (setting_advanced_mode ? listw - (24 + 24) : listw - 16) 
 	timeline.tbx_search.text = timeline_search
-	draw_textfield("timeline/search", searchx, bary + 4, searchwid, 24, timeline.tbx_search, action_tl_search, text_get("list/search"), "none")
+	if (searchwid >= 24 && draw_searchbox("timeline/search", searchx, bary + 4, searchwid, timeline.tbx_search, true))
+		action_tl_search(timeline.tbx_search.text)
 	
 	// Context menu
 	if (mouseinnames)
@@ -86,14 +87,19 @@ function tab_timeline_list(listx, listy, listw, listh, tlx, tly, tlw, tlh, bary,
 		
 		itemmaxw = (indent * tl.indent_level) + 32
 		
-		// Hovering
+		// Alternating track surface and inset selection
+		if (t mod 2 == 1)
+			draw_box(content_x, itemy, listw, itemh, false, c_level_top, .45)
 		if (itemhover)
 			mouse_cursor = cr_handpoint
 			
 		if ((itemhover && mouse_left) || tl.selected)
-			draw_box(content_x, itemy, listw, itemh, false, c_accent_overlay, a_accent_overlay)
+		{
+			draw_button_surface(content_x + 3, itemy + 1, listw - 6, itemh - 2, c_accent_overlay, a_accent_overlay, 4)
+			draw_button_surface(content_x + 3, itemy + 4, 2, itemh - 8, c_accent, 1, 1)
+		}
 		else if (itemhover || (context_menu_name = "timeline/list" && tl = context_menu_value))
-			draw_box(content_x, itemy, listw, itemh, false, c_overlay, a_overlay)
+			draw_button_surface(content_x + 3, itemy + 1, listw - 6, itemh - 2, c_overlay, a_overlay, 4)
 		
 		xx = itemx + itemw - ((buttonsize + 4) * (itemhover || tl.hide || tl.lock || (!setting_timeline_hide_ghosts && tl.ghost)))
 		

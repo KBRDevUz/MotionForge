@@ -99,6 +99,7 @@ jobs:
       - name: Test loading layout, fullscreen actions and native dialog themes
         run: |
           node tools/ui/test_loading.js
+          node tools/ui/test_reui_deep.js
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/ui/test_native_theme.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets) -o /tmp/motionforge-native-theme-test
           /tmp/motionforge-native-theme-test
       - name: Test native error dialog and restart flow

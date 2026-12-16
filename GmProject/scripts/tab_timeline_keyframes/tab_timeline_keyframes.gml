@@ -121,12 +121,10 @@ function tab_timeline_keyframes(tlx, tly, tlw, tlh, itemh, tlstartpos, mouseintl
 				wavehei = itemhalf * kf.value[e_value.SOUND_VOLUME]
 				alpha = draw_get_alpha()
 				
-				// Audio background
+				// Audio clips retain their waveform and resize hitboxes.
+				draw_button_surface(boxx, dy + 1, boxw, itemh - 2, c_level_top, .8, 4)
 				if (kf.selected)
-				{
-					draw_box(boxx, dy, boxw, itemh, false, c_level_middle, 1)
-					draw_box(boxx, dy, boxw, itemh, false, c_accent_overlay, a_accent_overlay)
-				}
+					draw_button_surface(boxx, dy + 1, boxw, itemh - 2, c_accent_overlay, a_accent_overlay, 4)
 				
 				// Draw samples
 				draw_primitive_begin(pr_linelist)

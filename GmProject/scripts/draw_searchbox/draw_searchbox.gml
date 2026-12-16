@@ -12,7 +12,8 @@ function draw_searchbox(name, xx, yy, wid, textbox, stretch = false)
 	searchwid = wid
 	changed = false
 
-	if (textbox.text != "")
+	if (wid <= 0) return false;
+	if (textbox.text != "" && (!stretch || wid >= 56))
 	{
 		clearx = xx - 28
 		if (stretch)

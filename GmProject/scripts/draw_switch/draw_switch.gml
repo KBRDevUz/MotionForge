@@ -65,21 +65,20 @@ function draw_switch(name, xx, yy, active, script, tip = "", disabled = false, l
 	color = merge_color(color, c_text_tertiary, microani_arr[e_microani.DISABLED])
 	alpha = lerp(alpha, a_text_tertiary, microani_arr[e_microani.DISABLED])
 	
-	draw_box(switchx, switchy, 20, 14, false, color, alpha)
+	draw_button_surface(switchx, switchy, 20, 14, color, alpha, 7)
 	
 	// Draw button
 	var buttonx, buttony;
 	buttonx = switchx + 2 + floor(8 * microani_arr[e_microani.GOAL_EASE])
 	buttony = switchy + 2
-	draw_box(buttonx, buttony, 8, 10, false, c_button_text, 1)
-	draw_box_bevel(buttonx, buttony, 8, 10, 1, setting_theme.name = "light")
+	draw_button_surface(buttonx, buttony, 8, 10, c_button_text, 1, 4)
 	
 	// Draw hover outline
 	draw_box_hover(switchx, switchy, 20, 14, microani_arr[e_microani.PRESS])
 	
 	// Label
 	draw_set_font(font_label)
-	draw_label(string_limit(text, w - 32), xx, yy + (h/2), fa_left, fa_middle, lerp(c_text_secondary, c_text_tertiary, microani_arr[e_microani.DISABLED]), lerp(a_text_secondary, a_text_tertiary, microani_arr[e_microani.DISABLED]))
+	draw_label(string_limit(text, w - 32), xx, yy + (h/2), fa_left, fa_middle, merge_color(c_text_secondary, c_text_tertiary, microani_arr[e_microani.DISABLED]), lerp(a_text_secondary, a_text_tertiary, microani_arr[e_microani.DISABLED]))
 	
 	microani_update(mouseon, mouseclick, active, disabled, 0, thumbgoal)
 	

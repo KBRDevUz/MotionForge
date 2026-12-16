@@ -15,9 +15,11 @@ function tab_timeline_bar(barx, bary, barw, barh, headerh, listw, tlx, tly, tlw,
 {
 	timeline_region_x1 = 0
 	timeline_region_x2 = 0
+	if (barw <= 0 || barh <= 0) return 0;
 
 	// Timeline bar
-	draw_box(barx, bary, barw, barh, false, c_level_bottom, 1)
+	draw_box(barx, bary, barw, barh, false, c_level_top, 1)
+	draw_box(barx, bary + barh - 1, barw, 1, false, c_border, a_border)
 	
 	// Timeline region
 	if (timeline_region_start != null)
@@ -98,8 +100,8 @@ function tab_timeline_bar(barx, bary, barw, barh, headerh, listw, tlx, tly, tlw,
 		
 		color = c_text_secondary
 		alpha = a_text_secondary
-		linecolor = c_text_main
-		linealpha = a_text_main
+		linecolor = highlight ? c_text_secondary : c_border
+		linealpha = highlight ? a_text_secondary : a_border
 		
 		// Frame highlight
 		if (project_file != "" && instance_exists(obj_timeline) && timeline_intervals_show)
