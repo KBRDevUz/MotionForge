@@ -1,5 +1,5 @@
 #pragma once
-// MotionForge data-only Plugin SDK v1. No dynamic libraries, scripts or external paths.
+// MotionForge data-only Plugin SDK v1 and v2. No dynamic libraries, scripts or external paths.
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -11,16 +11,23 @@
 #include <QVersionNumber>
 #include <QCryptographicHash>
 #include <cmath>
+#include <algorithm>
+#include <iterator>
+#include <initializer_list>
+#include "PluginContract.hpp"
 #include <stdexcept>
 #include "../Particles/ParticleSimulation.hpp"
 
 namespace MotionForge::Plugins
 {
-    constexpr int ApiVersion=1, MaxRegistry=512*1024, MaxPackage=256*1024;
+    constexpr int ApiVersion=2, MaxRegistry=512*1024, MaxPackage=256*1024;
     inline constexpr const char* CatalogUrl="https://kbrdevuz.github.io/MotionForgee/api/plugin.json";
     inline void require(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
     inline bool match(const QString& value,const char* pattern)
-    { return QRegularExpression(QString::fromLatin1(pattern)).match(value).hasMatch(); }
+    {
+        const auto result=QRegularExpression(QString::fromLatin1(pattern)).match(value);
+        return result.hasMatch() && result.capturedStart()==0 && result.capturedLength()==value.size();
+    }
     inline QString string(const QJsonObject& o,const char* key,int limit)
     {
         const auto x=o.value(key); require(x.isString(),"Missing plugin string");
@@ -37,10 +44,13 @@ namespace MotionForge::Plugins
         return u.isValid() && u.scheme()=="https" && !u.host().isEmpty() && u.userInfo().isEmpty() &&
             (u.port(-1)==-1 || u.port()==443) && !u.hasFragment();
     }
+    inline QString qstr(std::string_view s);
+    inline QSet<QString> capabilities(const QJsonValue& value);
     struct Entry
     {
         QString id,name,author,version,description,website,icon,repository,tag,sha;
         QJsonObject raw;
+        int api=0; QSet<QString> permissions;
         QUrl download() const
         {return QUrl("https://github.com/"+repository+"/releases/download/"+tag+"/motionforge-plugin.json");}
     };
@@ -57,8 +67,11 @@ namespace MotionForge::Plugins
         require(match(e.repository,R"(^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$)") &&
             !e.repository.contains("..") && !e.repository.endsWith('.'),"Invalid plugin repository");
         require(e.tag=="v"+e.version && o.value("asset").toString()=="motionforge-plugin.json","Invalid release asset");
-        require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").toInt()==ApiVersion &&
-            o.value("kind").toString()=="particle-presets","Unsupported plugin API or checksum");
+        e.api=o.value("api_version").toInt();
+        require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").isDouble() &&
+            o.value("api_version").toDouble()==e.api && ((e.api==1 && o.value("kind").toString()=="particle-presets") ||
+            (e.api==ApiVersion && o.value("kind").toString()=="editor-extensions")),"Unsupported plugin API or checksum");
+        e.permissions=e.api==1?QSet<QString>{"particle"}:capabilities(o.value("capabilities"));
         require(https(e.website) && (e.icon.isEmpty() || (e.icon.size()<=512 && https(e.icon) &&
             QUrl(e.icon).host()=="raw.githubusercontent.com")),"Invalid plugin website or icon");
         e.raw=o;return e;
@@ -74,8 +87,13 @@ namespace MotionForge::Plugins
         QSet<QString> ids;QVector<Entry> out;
         for(const auto& v:array)
         {
-            require(v.isObject(),"Invalid catalog entry");auto e=entry(v.toObject());
-            require(!ids.contains(e.id),"Duplicate plugin ID");ids.insert(e.id);out.append(e);
+            require(v.isObject(),"Invalid catalog entry");const auto data=v.toObject();
+            const auto id=string(data,"id",64);
+            require(!ids.contains(id),"Duplicate plugin ID");ids.insert(id);
+            const auto api=data.value("api_version");
+            require(api.isDouble() && api.toDouble()==api.toInt() && api.toInt()>0,"Invalid plugin API version");
+            if(api.toInt()>ApiVersion)continue; // Unsupported future entries never activate.
+            out.append(entry(data));
         }
         return out;
     }
@@ -96,20 +114,157 @@ namespace MotionForge::Plugins
             number(o,"spread",0,512),number(o,"size",.1,16),number(o,"opacity",0,1),number(o,"radius",0,512)};
         mode(p.kind); require(match(p.color,R"(^#[a-fA-F0-9]{6}$)"),"Invalid particle color");return p;
     }
-    inline QVector<Preset> package(const QByteArray& bytes,const Entry& e)
+// SDK 2 validator: complete fixed-schema commands; no file paths, dynamic code or engine IDs.
+    inline QString qstr(std::string_view s)
+    {return QString::fromLatin1(s.data(),static_cast<int>(s.size()));}
+    inline void exact(const QJsonObject& o, std::initializer_list<const char*> keys)
+    {
+        QSet<QString> allowed;for(const auto* k:keys)allowed.insert(QString::fromLatin1(k));
+        for(auto it=o.begin();it!=o.end();++it)require(allowed.contains(it.key()),"Unknown SDK 2 field");
+    }
+    inline double bounded(const QJsonValue& v,double lo,double hi,bool integral=false)
+    {
+        const auto x=v.toDouble();
+        require(v.isDouble() && std::isfinite(x) && x>=lo && x<=hi && (!integral || std::floor(x)==x),"Invalid SDK 2 numeric value");
+        return x;
+    }
+    inline QSet<QString> capabilities(const QJsonValue& value)
+    {
+        require(value.isArray(),"Missing SDK 2 capabilities");
+        const auto a=value.toArray();require(a.size()>0 && a.size()<=static_cast<int>(Capabilities.size()),"Invalid capabilities count");
+        QSet<QString> result;
+        for(const auto& v:a)
+        {
+            const auto s=v.toString();
+            require(v.isString() && std::any_of(Capabilities.begin(),Capabilities.end(),[&](auto k){return s==qstr(k);}) &&
+                !result.contains(s),"Invalid or duplicate SDK 2 capability");
+            result.insert(s);
+        }
+        return result;
+    }
+    inline const ChannelRule& rule(const QString& target,const QString& effect,const QString& channel)
+    {
+        for(const auto& r:ChannelRules)
+            if(target==qstr(r.target) && effect==qstr(r.effect) && channel==qstr(r.name))return r;
+        throw std::runtime_error("Unsupported SDK 2 channel for target");
+    }
+    inline int rgb(const QJsonValue& v)
+    {
+        const auto s=v.toString();require(v.isString() && match(s,R"(^#[a-fA-F0-9]{6}$)"),"Expected #RRGGBB color");
+        const auto n=s.mid(1).toUInt(nullptr,16);
+        // MotionForge/GML colors are packed R | G<<8 | B<<16.
+        return static_cast<int>(((n&0xff)<<16)|(n&0xff00)|((n>>16)&0xff));
+    }
+    struct Command
+    {
+        QString id,name,description,target,effect;
+        QJsonObject normalized;
+        QString context()const {return effect.isEmpty()?target:target+":"+effect;}
+    };
+    inline Command command(const QJsonObject& o)
+    {
+        Command c;
+        c.id=string(o,"id",48);c.name=string(o,"name",80);c.description=string(o,"description",512);
+        c.target=string(o,"target",32);
+        require(match(c.id,R"(^[a-z][a-z0-9-]{1,47}$)"),"Invalid command ID");
+        c.normalized=QJsonObject{{"id",c.id},{"name",c.name},{"target",c.target}};
+        if(c.target=="physics")
+        {
+            exact(o,{"id","name","description","target","settings"});
+            require(o.value("settings").isObject(),"Missing physics profile");
+            const auto p=o.value("settings").toObject();
+            require(p.size()==static_cast<int>(std::size(PhysicsRules)),"Physics profile must specify all 11 fields");
+            QJsonArray settings;
+            for(const auto& r:PhysicsRules)settings.append(bounded(p.value(qstr(r.name)),r.minimum,r.maximum,r.integral));
+            c.normalized.insert("settings",settings);
+            return c;
+        }
+        exact(o,{"id","name","description","target","effect","channels","frames","transition"});
+        if(c.target=="camera-effect")c.effect=string(o,"effect",32);
+        else require(!o.contains("effect"),"Effect field is only valid for camera-effect");
+        const auto transition=string(o,"transition",24);
+        require(std::any_of(Transitions.begin(),Transitions.end(),[&](auto v){return transition==qstr(v);}),"Unsupported transition");
+        require(o.value("channels").isArray() && o.value("frames").isArray(),"Missing clip channels or frames");
+        const auto channels=o.value("channels").toArray();const auto frames=o.value("frames").toArray();
+        require(channels.size()>0 && channels.size()<=MaxChannels && frames.size()>0 && frames.size()<=MaxFrames,"Clip exceeds bounded channel/frame count");
+        QSet<QString> seen;QVector<const ChannelRule*> rules;
+        for(const auto& v:channels)
+        {
+            require(v.isString() && !seen.contains(v.toString()),"Invalid or duplicate clip channel");
+            const auto key=v.toString();seen.insert(key);rules.append(&rule(c.target,c.effect,key));
+        }
+        QJsonArray clean;int previous=-1;
+        for(const auto& v:frames)
+        {
+            require(v.isArray(),"Invalid frame row");const auto row=v.toArray();
+            require(row.size()==channels.size()+1,"Frame row does not match channels");
+            const int frame=static_cast<int>(bounded(row.at(0),0,MaxFrameOffset,true));
+            require(frame>previous && (previous!=-1 || frame==0),"Frame offsets must start at 0 and strictly increase");
+            previous=frame;QJsonArray out{frame};
+            for(int i=0;i<rules.size();++i)
+            {
+                const auto& r=*rules[i];
+                if(r.color)out.append(rgb(row.at(i+1)));
+                else out.append(bounded(row.at(i+1),r.minimum,r.maximum,r.integral));
+            }
+            clean.append(out);
+        }
+        c.normalized.insert("effect",c.effect);c.normalized.insert("transition",transition);
+        c.normalized.insert("channels",channels);c.normalized.insert("frames",clean);
+        return c;
+    }
+
+    struct Package
+    {
+        QVector<Preset> presets;
+        QVector<Command> commands;
+    };
+    inline Package package(const QByteArray& bytes,const Entry& e)
     {
         require(!bytes.isEmpty() && bytes.size()<=MaxPackage,"Plugin package size exceeded");
         require(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex()==e.sha.toLatin1(),"Plugin checksum mismatch");
         QJsonParseError error;const auto doc=QJsonDocument::fromJson(bytes,&error);const auto o=doc.object();
-        require(error.error==QJsonParseError::NoError && doc.isObject() && o.value("schema").toInt()==1 &&
+        require(error.error==QJsonParseError::NoError && doc.isObject() && o.value("schema").toDouble()==e.api &&
             o.value("id").toString()==e.id && o.value("version").toString()==e.version &&
-            o.value("api_version").toInt()==ApiVersion && o.value("kind").toString()=="particle-presets" &&
-            o.value("presets").isArray(),"Plugin manifest does not match catalog");
-        const auto a=o.value("presets").toArray();require(a.size()>0 && a.size()<=32,"Invalid preset count");
-        QVector<Preset> out;QSet<QString> names;
+            o.value("api_version").toDouble()==e.api &&
+            o.value("kind").toString()==(e.api==1?"particle-presets":"editor-extensions"),"Plugin manifest does not match catalog");
+        if(e.api==1)require(o.value("presets").isArray(),"Missing particle presets");
+        else exact(o,{"schema","id","version","api_version","kind","capabilities","presets","commands"});
+        require(!o.contains("presets") || o.value("presets").isArray(),"Invalid presets array");
+        require(e.api==1 || !o.contains("commands") || o.value("commands").isArray(),"Invalid commands array");
+        const auto a=o.value("presets").toArray();
+        const auto commands=e.api==2?o.value("commands").toArray():QJsonArray{};
+        require(a.size()+commands.size()>0 && a.size()+commands.size()<=MaxCommands,"Package contribution count exceeded");
+        Package out;QSet<QString> names,ids,used;
         for(const auto& v:a)
-        { require(v.isObject(),"Invalid preset");auto p=preset(v.toObject());require(!names.contains(p.name),"Duplicate preset name");names.insert(p.name);out.append(p); }
+        {
+            require(v.isObject(),"Invalid preset");
+            const auto obj=v.toObject();
+            if(e.api==2)exact(obj,{"name","mode","color","rate","lifetime","speed","spread","size","opacity","radius"});
+            const auto p=preset(obj);
+            require(!names.contains(p.name),"Duplicate preset name");names.insert(p.name);out.presets.append(p);used.insert("particle");
+        }
+        for(const auto& v:commands)
+        {
+            require(v.isObject(),"Invalid editor command");const auto c=command(v.toObject());
+            require(!ids.contains(c.id),"Duplicate command ID");ids.insert(c.id);out.commands.append(c);used.insert(c.target);
+        }
+        require(used==e.permissions && (e.api==1 || capabilities(o.value("capabilities"))==used),
+            "Declared capabilities must exactly match validated contributions");
         return out;
+    }
+    // Local developer preview uses a checksum computed from the selected bytes, not a remote trust assertion.
+    inline Package previewPackage(const QByteArray& bytes)
+    {
+        require(!bytes.isEmpty() && bytes.size()<=MaxPackage,"Local package exceeds size limit");
+        const auto d=QJsonDocument::fromJson(bytes);require(d.isObject(),"Invalid local package JSON");const auto o=d.object();
+        require(o.value("api_version").toDouble()==2,"Developer preview requires SDK 2");
+        Entry e;e.api=2;e.id=string(o,"id",64);e.version=string(o,"version",32);
+        require(match(e.id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)") &&
+            match(e.version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid local package identity");
+        e.permissions=capabilities(o.value("capabilities"));
+        e.sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+        return package(bytes,e);
     }
     inline QByteArray nativePreset(const Preset& p)
     {
@@ -142,3 +297,4 @@ namespace MotionForge::Plugins
             {"particles",particles},{"templates",QJsonArray{}},{"timelines",QJsonArray{}},{"resources",QJsonArray{}}}).toJson();
     }
 }
+

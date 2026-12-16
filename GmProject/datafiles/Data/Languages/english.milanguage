@@ -3,6 +3,7 @@
         "title": "Home",
         "marketplace": "Marketplace",
         "particles": "Particle Studio",
+        "extensions": "Extensions",
         "resume": "Resume editor",
         "license": "Licenses",
         "update_available": "Update %1 available"

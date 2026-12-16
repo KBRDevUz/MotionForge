@@ -555,6 +555,7 @@
     {"id":{"name":"action_tl_physics_value","path":"scripts/action_tl_physics_value/action_tl_physics_value.yy",},},
     {"id":{"name":"camera_cinematic_math","path":"scripts/camera_cinematic_math/camera_cinematic_math.yy",},},
     {"id":{"name":"camera_cinematic_preset","path":"scripts/camera_cinematic_preset/camera_cinematic_preset.yy",},},
+    {"id":{"name":"plugin_sdk","path":"scripts/plugin_sdk/plugin_sdk.yy",},},
     {"id":{"name":"physics_bake_record","path":"scripts/physics_bake_record/physics_bake_record.yy",},},
     {"id":{"name":"physics_bake_refresh","path":"scripts/physics_bake_refresh/physics_bake_refresh.yy",},},
     {"id":{"name":"physics_bake_request","path":"scripts/physics_bake_request/physics_bake_request.yy",},},

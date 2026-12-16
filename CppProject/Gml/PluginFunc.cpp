@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QImageReader>
@@ -52,7 +53,7 @@ namespace CppProject
             settings.setAtomicSyncRequired(true);settings.setValue(id+"/enabled",value);settings.sync();
             require(settings.status()==QSettings::NoError,"Cannot save plugin settings");
         }
-        struct Installed {Entry info;QByteArray bytes;QVector<Preset> presets;};
+        struct Installed {Entry info;QByteArray bytes;Package data;};
         Installed readInstalled(const QString& path)
         {
             QFile f(path);
@@ -88,7 +89,7 @@ namespace CppProject
                 require(networkHost(url) && (!registryOnly || url==QUrl(CatalogUrl)),"Unexpected plugin download host");
                 QNetworkRequest request(url);
                 request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-                request.setRawHeader("User-Agent","MotionForge-PluginSDK/1");
+                request.setRawHeader("User-Agent","MotionForge-PluginSDK/2");
                 request.setRawHeader("Accept-Encoding","identity");
                 auto* reply=manager.get(request);
                 QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);
@@ -126,6 +127,12 @@ namespace CppProject
             const auto data=QJsonDocument(QJsonObject{{"entry",e.raw},{"package",QString::fromLatin1(bytes.toBase64())}}).toJson(QJsonDocument::Compact);
             require(file.open(QIODevice::WriteOnly) && file.write(data)==data.size() && file.commit(),"Cannot install plugin atomically");
         }
+        bool confirm(QWidget* parent,const QString& title,const QString& body)
+        {
+            QMessageBox dialog(QMessageBox::Question,title,body,QMessageBox::Yes|QMessageBox::No,parent);
+            dialog.setTextFormat(Qt::PlainText);dialog.setDefaultButton(QMessageBox::No);
+            return dialog.exec()==QMessageBox::Yes;
+        }
         class Marketplace final : public QDialog
         {
             QVector<Entry> catalog;
@@ -161,6 +168,11 @@ namespace CppProject
                 const auto e=current();const bool selected=!e.id.isEmpty();const bool has=local.contains(e.id);
                 icon->setPixmap(QPixmap());icon->setText(selected?e.name.left(2).toUpper():"—");
                 QString notes=selected?e.name+"\n"+e.author+" · "+e.version+"\n\n"+e.description+"\n\n"+e.website:"No plugins listed.";
+                if(selected)
+                {
+                    QStringList types;for(const auto& type:e.permissions)types.append(type);types.sort();
+                    notes+="\nSDK "+QString::number(e.api)+" · "+types.join(", ");
+                }
                 if(has) notes+="\n\nInstalled: "+local.value(e.id).info.version+(enabled(e.id)?" (enabled)":" (disabled)");
                 detail->setText(notes);
                 const bool newer=has && QVersionNumber::compare(QVersionNumber::fromString(e.version),QVersionNumber::fromString(local.value(e.id).info.version))>0;
@@ -183,7 +195,7 @@ namespace CppProject
             {
                 setWindowTitle("MotionForge Marketplace");resize(740,510);
                 auto* layout=new QVBoxLayout(this);
-                auto* intro=new QLabel("Community data-only extensions · Plugin SDK 1",this);layout->addWidget(intro);
+                auto* intro=new QLabel("Community data-only extensions · Plugin SDK 1–2",this);layout->addWidget(intro);
                 auto* body=new QHBoxLayout;list=new QListWidget(this);body->addWidget(list,1);
                 auto* card=new QVBoxLayout;icon=new QLabel(this);icon->setFixedSize(64,64);icon->setAlignment(Qt::AlignCenter);card->addWidget(icon);
                 detail=new QLabel(this);detail->setTextFormat(Qt::PlainText);detail->setWordWrap(true);card->addWidget(detail);card->addStretch();
@@ -194,7 +206,7 @@ namespace CppProject
                 settingsButton=new QPushButton("Settings",this);removeButton=new QPushButton("Remove",this);
                 for(auto* b:{refresh,installButton,settingsButton,removeButton})buttons->addWidget(b);
                 layout->addLayout(buttons);
-                status=new QLabel("Refresh to retrieve the public GitHub Pages catalog. Installed presets work offline.",this);
+                status=new QLabel("Refresh to retrieve the public GitHub Pages catalog. Installed extensions work offline.",this);
                 status->setWordWrap(true);status->setTextFormat(Qt::PlainText);layout->addWidget(status);
                 auto* close=new QPushButton("Close",this);layout->addWidget(close);
                 connect(close,&QPushButton::clicked,this,[this]{if(!busy)reject();});
@@ -205,19 +217,22 @@ namespace CppProject
                 });});
                 connect(installButton,&QPushButton::clicked,this,[this]{
                     const auto e=current();
-                    if(e.id.isEmpty() || QMessageBox::question(this,"Install verified plugin",
-                        "Install "+e.name+" "+e.version+"? Only validated particle presets will be activated.")!=QMessageBox::Yes)return;
-                    run([this,e]{install(e);fill();status->setText("Installed. Open Particle Studio in the editor to add a preset.");});
+                    if(local.contains(e.id) && local.value(e.id).info.repository.compare(e.repository,Qt::CaseInsensitive)!=0)
+                    {status->setText("Publisher repository changed; remove the old plugin before installing from a new publisher.");return;}
+                    QStringList permissions;for(const auto& type:e.permissions)permissions.append(type);permissions.sort();
+                    if(e.id.isEmpty() || !confirm(this,"Install verified plugin",
+                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nOnly validated, user-invoked data contributions will be available."))return;
+                    run([this,e]{install(e);fill();status->setText("Installed. Open Extension Studio or Particle Studio in the editor.");});
                 });
                 connect(settingsButton,&QPushButton::clicked,this,[this]{
                     const auto e=current();if(!local.contains(e.id))return;
                     const bool next=!enabled(e.id);
-                    if(QMessageBox::question(this,"Plugin settings",next?"Enable this plugin's presets?":"Disable this plugin's presets? Existing project emitters are unchanged.")==QMessageBox::Yes)
+                    if(QMessageBox::question(this,"Plugin settings",next?"Enable this plugin's contributions?":"Disable this plugin? Previously applied project edits remain unchanged.")==QMessageBox::Yes)
                         run([this,e,next]{enable(e.id,next);status->setText(next?"Plugin enabled.":"Plugin disabled.");});
                 });
                 connect(removeButton,&QPushButton::clicked,this,[this]{
                     const auto e=current();if(!local.contains(e.id))return;
-                    if(QMessageBox::question(this,"Remove plugin","Remove "+e.name+"? Existing project emitters are preserved.")==QMessageBox::Yes)
+                    if(confirm(this,"Remove plugin","Remove "+e.name+"? Existing project edits are preserved."))
                         run([this,e]{const auto path=manifestPath(e.id);require(!QFileInfo(path).isSymLink() && QFile::remove(path),"Cannot remove plugin");fill();status->setText("Plugin removed.");});
                 });
                 connect(siteButton,&QPushButton::clicked,this,[this]{const auto e=current();if(https(e.website))QDesktopServices::openUrl(QUrl(e.website));});
@@ -263,7 +278,7 @@ namespace CppProject
             const auto extensions=installed();
             for(const auto& extension:extensions)
                 if(enabled(extension.info.id))
-                    for(const auto& p:extension.presets){presets.append(p);names.append(extension.info.name+" / "+p.name);}
+                    for(const auto& p:extension.data.presets){presets.append(p);names.append(extension.info.name+" ["+extension.info.id+"] / "+p.name);}
             QInputDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Particle Studio");
             dialog.setLabelText("Add an editable particle emitter");dialog.setComboBoxItems(names);dialog.setComboBoxEditable(false);
             if(!App->ExecDialog(&dialog))return "";
@@ -278,4 +293,65 @@ namespace CppProject
         }
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Particle Studio",QString::fromUtf8(e.what()));return "";}
     }
+    StringType motionforge_plugin_choose(StringType requestedContext)
+    {
+        if(App->headless)return "";
+        try
+        {
+            const auto contexts=requestedContext.QStr().split('|');
+            struct Choice{QString label;Command command;};
+            QVector<Choice> choices;
+            const auto extensions=installed();
+            for(const auto& extension:extensions)
+                if(enabled(extension.info.id))
+                    for(const auto& c:extension.data.commands)
+                        if(contexts.contains(c.context()))
+                            choices.append({extension.info.name+" ["+extension.info.id+"] / "+c.name+" ("+c.id+")",c});
+            QStringList options;
+            for(const auto& item:choices)options.append(item.label);
+            const QString preview="Preview local SDK 2 package…";
+            options.append(preview);
+            QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Extension Studio");
+            picker.setLabelText("Choose an extension for the selected track");
+            picker.setComboBoxItems(options);picker.setComboBoxEditable(false);picker.setOkButtonText("Continue");
+            if(!App->ExecDialog(&picker))return "";
+            auto chosen=picker.textValue();
+            if(chosen==preview)
+            {
+                QFileDialog browser(App->mainWindow,"Preview local SDK 2 package");
+                browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge plugin (*.json)");
+                if(!App->ExecDialog(&browser) || browser.selectedFiles().isEmpty())return "";
+                const QFileInfo info(browser.selectedFiles().first());
+                require(info.isFile() && !info.isSymLink(),"Choose an ordinary local JSON file");
+                QFile f(info.filePath());
+                require(f.open(QIODevice::ReadOnly) && f.size()<=MaxPackage,"Cannot open bounded local SDK package");
+                const auto local=previewPackage(f.read(MaxPackage+1));
+                choices.clear();options.clear();
+                for(const auto& c:local.commands)
+                    if(contexts.contains(c.context()))
+                    {choices.append({c.name+" ("+c.id+")",c});options.append(choices.last().label);}
+                require(!choices.isEmpty(),"This package has no commands for the selected track");
+                QInputDialog select(App->mainWindow);select.setWindowTitle("Local developer preview — not installed");
+                select.setLabelText("Choose a validated local contribution");select.setComboBoxItems(options);
+                select.setComboBoxEditable(false);select.setOkButtonText("Continue");
+                if(!App->ExecDialog(&select))return "";
+                chosen=select.textValue();
+            }
+            for(const auto& item:choices)
+                if(item.label==chosen)
+                {
+                    const auto& c=item.command;
+                    const auto rows=c.normalized.value("frames").toArray();
+                    const auto summary=c.target=="physics"?QString("Apply a physics profile; baking is separate."):
+                        QString("Insert %1 native keyframe(s) at the playhead. Existing keys in the range will block the edit.").arg(rows.size());
+                    if(!confirm(App->mainWindow,"Apply extension",
+                        c.name+"\n"+c.description+"\n\n"+summary+"\nApply to the selected track?"))return "";
+                    return QString::fromUtf8(QJsonDocument(c.normalized).toJson(QJsonDocument::Compact));
+                }
+            return "";
+        }
+        catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Extension Studio",QString::fromUtf8(e.what()));return "";}
+    }
+
 }
+

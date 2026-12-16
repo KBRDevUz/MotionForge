@@ -10,7 +10,7 @@ This branch is a platform foundation, not a published 1.0.0 release. The install
 - Prisma importer now preserves project dimensions and chooses the first visible authored camera in source order instead of sorting by arbitrary UUID. This is a fallback when source active-camera metadata is unavailable, not a claim of matching every Prisma3D version.
 - Dynamic Weather is retired from runtime drawing, lighting and UI; serialized fields remain as inactive compatibility data so historical scenes can still be loaded. Particle Studio now creates editable native emitters (plume, fall, rise, ring, random, rain/snow examples). Original MotionForge deterministic sampling and bounded reference pool use no third-party ParticleSimulation code. The native renderer and existing timeline integration render the emitted particles; a separate GPU-accelerated simulation pool is not yet implemented.
 - Update checker continues to use GitHub's releases REST API and existing manifest/asset integrity validation. Release notes fetch the selected tag's `docs/releases/<version>.md` via the contents endpoint, with release body fallback and a safe GitHub-flavored Markdown viewer. Runtime never creates releases or embeds publisher credentials.
-- SDK 1 accepts only verified JSON particle-preset plugins, not arbitrary scripts, DLLs, shader code or executable hooks. Marketplace refresh/install/update/remove/enable/settings, website and optional icon retrieval, offline installed presets, registry and package validation, and editor preset import. See [website source](https://github.com/KBRDevUz/MotionForgee).
+- SDK 2 accepts verified JSON camera/timeline/material/light/effect clips, physics profiles and SDK 1-compatible particle presets, not arbitrary scripts, DLLs, shader code or executable hooks. Contextual Extension Studio, local developer preview, native keyframe/history edits and capability validation build on Marketplace installation, updates and offline availability. See [SDK integration guide](plugin-sdk.md). See [website source](https://github.com/KBRDevUz/MotionForgee).
 
 ## Required before 1.0 publication
 - Windows native compile, single-instance + shell forwarding, cold startup and Home settings QA; check both DX11/OpenGL.
@@ -18,5 +18,6 @@ This branch is a platform foundation, not a published 1.0.0 release. The install
 - Verify workspace cleanup after discard, failed save, save/reopen, and recovery; inspect existing portals, project archive compatibility and missing-resource behavior.
 - Verify new particle presets during timeline playback, scrub, save/reopen and actual rendered frames, plus plugin install/update/remove/disabled/offline flow and Pages publication.
 - Check exact-commit Setup, portable ZIP, checksums, update manifest, update installation, and unresolved third-party redistribution issues in LICENSE_AUDIT.md.
-- Expand SDK with reviewed data-only material and menu extensions, then design explicit scoped IPC. No native executable plugin loading in SDK 1.
+- Verify native SDK 2 timeline/history, physics profile and render integration in the real editor. Future extensions to asset imports, multi-track operations and scoped IPC require review; no native executable plugin loading in SDK 2.
+
 

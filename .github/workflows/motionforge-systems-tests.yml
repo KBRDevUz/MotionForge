@@ -75,6 +75,9 @@ jobs:
           /tmp/motionforge-resource-paths
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_plugin_catalog.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-plugin-test
           /tmp/motionforge-plugin-test
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_plugin_contract.cpp -o /tmp/motionforge-sdk-contract
+          /tmp/motionforge-sdk-contract
+          node tools/systems/test_plugin_sdk_plan.js
           node tools/systems/test_audio_timing.js
       - name: Verify updater channels, archive integrity and user-data recovery
         run: |

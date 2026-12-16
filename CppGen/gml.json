@@ -393,6 +393,7 @@
         "file_delete": { "return": "bool", "args": [ "string" ] },
         "file_exists": { "return": "bool", "args": [ "string" ] },
         "motionforge_marketplace_open": { "return": "void", "args": [] },
+        "motionforge_plugin_choose": { "return": "string", "args": [ "string" ] },
         "motionforge_particle_preset": { "return": "string", "args": [] },
         "motionforge_particle_sphere": { "return": "real", "args": [ "real", "real", "real" ] },
         "motionforge_prisma_inspect": { "return": "string", "args": [ "string" ] },
@@ -654,3 +655,4 @@
         "window_set_size": { "return": "void", "args": [ "int", "int" ] }
     }
 }
+

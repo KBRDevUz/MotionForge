@@ -101,3 +101,7 @@ Focused suites cover importer conversion, weather/camera math, physics and seria
 This README does not assign a new license to MotionForge or to inherited material. A license file for one dependency or shader does not license the whole application. Existing third-party notices remain applicable, and public availability of an upstream repository is not itself a general redistribution grant. Consult [LICENSE_AUDIT.md](LICENSE_AUDIT.md) before any public binary/source distribution or commercial offering.
 
 Original Mine-imator is credited to **David Andrei and its contributors**; the Simply Upscaled codebase is associated with **YogaindoCR and its contributors**. Their code, artwork and other contributions retain their own provenance and terms. MotionForge is not presented as an official release of Mine-imator, Blockbench, Prisma3D or Minecraft, or as endorsed by their authors.
+
+## Extension SDK 2 (1.0 development draft)
+
+SDK 2 adds native camera, timeline, camera-effect, material, light and physics contributions alongside SDK 1-compatible particle presets. Read the [engine integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.

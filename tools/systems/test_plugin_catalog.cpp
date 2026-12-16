@@ -14,7 +14,7 @@ int main()
         {"api_version",1},{"kind","particle-presets"}};
     assert(registry(QJsonDocument(QJsonObject{{"schema",1},{"plugins",QJsonArray{e}}}).toJson()).size()==1);
     auto valid=entry(e);
-    const auto presets=package(data,valid);
+    const auto presets=package(data,valid).presets;
     assert(presets.size()==1);
     const auto native=QJsonDocument::fromJson(nativePreset(presets.front())).object();
     assert(native.value("format").toInt()==36);
@@ -25,4 +25,44 @@ int main()
     blocked=false;e.insert("id","../escape");
     try{entry(e);}catch(const std::exception&){blocked=true;}
     assert(blocked);
+
+    const QJsonObject motion{{"id","slow-push"},{"name","Camera push"},{"description","Native animated camera"},
+        {"target","camera"},{"channels",QJsonArray{"position.y","fov"}},
+        {"frames",QJsonArray{QJsonArray{0,0,45},QJsonArray{48,24,60}}},{"transition","easeinoutquad"}};
+    const QJsonObject physics{{"id","ball-body"},{"name","Ball"},{"description","Native body profile"},
+        {"target","physics"},{"settings",QJsonObject{{"mode",1},{"shape",1},{"mass",1},{"bounce",.8},
+        {"friction",.5},{"damping",.05},{"velocity.x",0},{"velocity.y",0},{"velocity.z",0},{"gravity_scale",1},{"bake_frames",120}}}};
+    const QJsonObject material{{"id","copper-color"},{"name","Copper"},{"description","Native tint"},
+        {"target","material"},{"channels",QJsonArray{"tint","roughness"}},
+        {"frames",QJsonArray{QJsonArray{0,"#123456",.5}}},{"transition","linear"}};
+    const QJsonObject manifest{{"schema",2},{"api_version",2},{"kind","editor-extensions"},{"id","example.sparks"},
+        {"version","1.0.1"},{"capabilities",QJsonArray{"camera","material","physics","particle"}},
+        {"commands",QJsonArray{motion,physics,material}},{"presets",QJsonArray{p}}};
+    auto bytes=QJsonDocument(manifest).toJson();
+    auto e2=e;e2.insert("id","example.sparks");e2.insert("version","1.0.1");e2.insert("release_tag","v1.0.1");
+    e2.insert("api_version",2);e2.insert("kind","editor-extensions");e2.insert("capabilities",manifest.value("capabilities"));
+    e2.insert("sha256",QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex()));
+    auto verified=entry(e2);
+    auto loaded=package(bytes,verified);
+    assert(loaded.commands.size()==3 && loaded.presets.size()==1);
+    assert(loaded.commands[0].context()=="camera");
+    assert(loaded.commands[1].normalized.value("settings").toArray().size()==11);
+    assert(loaded.commands[2].normalized.value("frames").toArray().at(0).toArray().at(1).toInt()==0x563412);
+    assert(previewPackage(bytes).commands.size()==3);
+    assert(registry(QJsonDocument(QJsonObject{{"schema",1},{"plugins",QJsonArray{e2}}}).toJson()).size()==1);
+    const auto rejects=[&](QJsonObject bad)
+    {
+        const auto raw=QJsonDocument(bad).toJson();auto current=verified;
+        current.sha=QString::fromLatin1(QCryptographicHash::hash(raw,QCryptographicHash::Sha256).toHex());
+        bool caught=false;try{package(raw,current);}catch(const std::exception&){caught=true;}assert(caught);
+    };
+    auto changed=manifest;changed.insert("capabilities",QJsonArray{"camera"});rejects(changed);
+    changed=manifest;changed.insert("script","not allowed");rejects(changed);
+    changed=manifest;auto m=motion;m.insert("channels",QJsonArray{"fov","fov"});changed.insert("commands",QJsonArray{m,physics,material});rejects(changed);
+    changed=manifest;m=motion;m.insert("frames",QJsonArray{QJsonArray{0,0,45},QJsonArray{0,0,45}});changed.insert("commands",QJsonArray{m,physics,material});rejects(changed);
+    changed=manifest;m=motion;m.insert("frames",QJsonArray{QJsonArray{0,0,171}});changed.insert("commands",QJsonArray{m,physics,material});rejects(changed);
+    changed=manifest;m=motion;m.insert("target","camera-effect");m.insert("effect","dof");changed.insert("commands",QJsonArray{m,physics,material});rejects(changed);
+    changed=manifest;m=material;m.insert("frames",QJsonArray{QJsonArray{0,"#123",.5}});changed.insert("commands",QJsonArray{motion,physics,m});rejects(changed);
+    changed=manifest;m=physics;auto settings=physics.value("settings").toObject();settings.insert("mass",0);m.insert("settings",settings);changed.insert("commands",QJsonArray{motion,m,material});rejects(changed);
 }
+
