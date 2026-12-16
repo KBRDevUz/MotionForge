@@ -16,7 +16,7 @@ $installId = "MotionForge"
 $progId = "MotionForge.File"
 $uninstallKey = "Software\Microsoft\Windows\CurrentVersion\Uninstall\${installId}_is1"
 $classes = 'Software\Classes'
-$extensions = @('.miproject', '.mproj', '.miobject', '.mani', '.mimodel', '.bbmodel', '.prisma', '.proj', '.pobject', '.pclip')
+$extensions = @('.miproject', '.mproj', '.miobject', '.mani', '.mimodel', '.bbmodel', '.obj', '.glb', '.prisma', '.proj', '.pobject', '.pclip')
 
 function Invoke-Program {
     param([string] $File, [string[]] $Arguments, [int] $Timeout = 120000)
@@ -89,7 +89,7 @@ try {
         (Test-Path -LiteralPath (Join-Path $occupied 'MotionForge.exe'))) {
         throw 'Setup did not safely refuse the occupied destination'
     }
-    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles', "/LOG=$installLog")
+    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles,meshfiles', "/LOG=$installLog")
     if ($code -ne 0) { throw "Installer returned exit code $code" }
     $payloadPrefix = $Payload.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     $verifiedFiles = 0
@@ -154,7 +154,7 @@ try {
         $ownedHashes[$installed] = (Get-FileHash -LiteralPath $file.FullName).Hash
         Add-Content -LiteralPath $installed -Value 'Runtime-owned payload must be replaced'
     }
-    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles', "/LOG=$installLog")
+    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles,meshfiles', "/LOG=$installLog")
     if ($code -ne 0 -or (Get-FileHash -LiteralPath $runtime).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Payload 'MotionForge.exe')).Hash) { throw 'In-place upgrade did not replace runtime' }
     foreach ($path in $ownedHashes.Keys) {
         if ((Get-FileHash -LiteralPath $path).Hash -ne $ownedHashes[$path]) { throw "Upgrade did not refresh runtime-owned Data: $path" }

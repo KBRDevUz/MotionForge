@@ -47,7 +47,7 @@ function tip_set(text, xx, yy, w, h, checkmouse = true)
 			// Break tip apart based on wrap lines
 			tip_text_array = string_line_array(tip_text_wrap)
 			
-			tip_w = string_width(tip_text_wrap) + (tip_text_keybind = "" ? 0 : string_width(tip_text_keybind) + 12)
+			tip_w = string_width(tip_text_wrap) + (tip_text_keybind = "" ? 0 : string_width(tip_text_keybind) + 20)
 			tip_h = 7 * (array_length(tip_text_array) - 1)
 			tip_h += 8 * array_length(tip_text_array)
 			

@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.8 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.9 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.8
+      - release/motionforge-v0.1.0-alpha.9
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.8' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.9' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -54,12 +54,25 @@ jobs:
             fi
           done
 
+      - name: Verify bounded OBJ and GLB parser
+        shell: bash
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/mesh/test_mesh_core.cpp -o "$RUNNER_TEMP/mesh-core"
+          "$RUNNER_TEMP/mesh-core"
+      - name: Compile and verify native mesh conversion fixtures with Qt 5
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qtbase5-dev
+          g++ -std=c++17 -O2 -fPIC tools/mesh/test_mesh_import.cpp -o "$RUNNER_TEMP/mesh-import" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
+          "$RUNNER_TEMP/mesh-import"
+
   build:
     needs: sdk-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.8' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.9' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022

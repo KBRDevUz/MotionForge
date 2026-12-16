@@ -71,3 +71,55 @@ for(const name of ["tab_renderer","tab_properties_library","tab_properties_resou
 for(const name of ["preview_draw","toast_draw","draw_tooltip_label","bench_draw","window_draw_export"])assert.match(read(name),/draw_control_surface\(/);
 assert.match(read("draw_textfield"),/max\(0, w - 48\)/);assert.match(read("draw_list_header"),/search_tbx, true\)/);
 console.log(grids+" wrapped inspector action layouts and 10 additional UI integrations passed.");
+
+// Degree rings preserve the same mathematical rotation as the existing drag actions.
+const wheelSource=read("draw_wheel");
+const ringEvents=[];
+const ring=vm.createContext({
+ c_border:1,a_border:.8,c_input_background:2,c_text_tertiary:3,a_text_tertiary:.6,
+ min:Math.min,mod_fix:(v,n)=>((v%n)+n)%n,
+ lengthdir_x:(r,d)=>r*Math.cos(d*Math.PI/180),
+ lengthdir_y:(r,d)=>-r*Math.sin(d*Math.PI/180),
+ draw_circle_ext:(...args)=>ringEvents.push(["circle",...args]),
+ draw_line_ext:(...args)=>ringEvents.push(["line",...args])
+});
+vm.runInContext(extract("draw_radial_track",wheelSource),ring);
+let rings=0;
+for(const rad of [20,23,44]){
+ for(const angle of [-1080,-721,-360,-90,-1,0,1,45,90,180,270,359,360,450,1080]){
+  ringEvents.length=0;ring.draw_radial_track(100,100,rad,8,angle,true);
+  const thumb=ringEvents.at(-1);
+  assert.equal(thumb[0],"circle");
+  assert(Math.abs(thumb[1]-(100+(rad-3)*Math.cos(angle*Math.PI/180)))<1e-7);
+  assert(Math.abs(thumb[2]-(100-(rad-3)*Math.sin(angle*Math.PI/180)))<1e-7);
+  assert.equal(thumb[3],5);
+  const arcs=ringEvents.filter(e=>e[0]==="line"&&e[5]===8);
+  assert.equal(arcs.length,Math.ceil((((angle%360)+360)%360)/8));
+  rings++;
+ }
+}
+const toolbar=read("toolbar_draw");
+vm.runInContext(extract("toolbar_compact_width",toolbar),sandbox);
+let compactCases=0;
+for(let count=3;count<=6;count++){
+ for(let available=60;available<=820;available+=4){
+  const w=sandbox.toolbar_compact_width(available,count,3);
+  assert(w>=1&&w<=34);
+  assert((w+3)*count<=available);
+  compactCases++;
+ }
+}
+assert(toolbar.indexOf('draw_button_label("home/title"')<toolbar.indexOf("toolbar_draw_button(menus[i]"));
+assert(toolbar.includes("if (rightedge - dx > extensionwid + 8)"));
+assert(wheelSource.includes("angle_difference_fix"));
+const sky=read("draw_wheel_sky");
+for(const token of ["icons.SUN","icons.MOON","icons.ROTATE","rotation_get_time","time_get_rotation","draw_radial_track"])assert(sky.includes(token));
+assert(read("tab_properties_environment").includes("if (dw < 120)"));
+assert(read("draw_textfield_group").includes("dragw = min(dragw, max(12, fieldwid / 2))"));
+assert(read("tip_draw").includes("keywid"));
+assert(read("draw_asset_picker").includes("Draw cell surfaces before the texture batch"));
+assert(read("draw_texture_picker").includes("Draw the padded tile surfaces together"));
+assert(read("view_draw").includes("if (view = view_second)\n\t\tview_second.title = camname"));
+assert(read("menu_snap_settings").includes('draw_environment_number("view/snap/rotate", icons.ROTATE'));
+assert(read("popup_about_draw").includes("upstream_created_by"));
+console.log(`${rings} degree dial geometry cases; ${compactCases} compact header layouts; semantic UI integration checks passed.`);

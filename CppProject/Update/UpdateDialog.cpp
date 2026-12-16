@@ -15,6 +15,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMessageBox>
 #include <QPointer>
 #include <QProgressBar>
@@ -31,6 +32,7 @@
 #include <QVariant>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QStyle>
 #include <atomic>
 #include <memory>
 #include <stdexcept>
@@ -161,7 +163,7 @@ namespace MotionForge::Updates
                 : QDialog(parent), client(this), version(currentVersion), currentDirectory(installDirectory), projectSaved(saved)
             {
                 setWindowTitle("MotionForge updates");
-                setMinimumWidth(540);
+                setMinimumWidth(520);
                 auto* outer = new QVBoxLayout(this);
                 outer->setContentsMargins(20, 20, 20, 16);
                 outer->setSpacing(14);
@@ -175,7 +177,7 @@ namespace MotionForge::Updates
                 auto* title = paragraph("Updates", this);
                 title->setObjectName("dialogTitle");
                 headingText->addWidget(title);
-                auto* subtitle = paragraph("Installed: " + version + " · Official GitHub releases", this);
+                auto* subtitle = paragraph("Manage your version, release channel and verified downloads.", this);
                 subtitle->setObjectName("dialogSubtitle");
                 headingText->addWidget(subtitle);
                 heading->addLayout(headingText, 1);
@@ -187,26 +189,50 @@ namespace MotionForge::Updates
                 content->setObjectName("motionforgeDialogContent");
                 auto* layout = new QVBoxLayout(content);
                 layout->setContentsMargins(2, 10, 12, 10);
-                layout->setSpacing(14);
+                layout->setSpacing(12);
                 scroll->setWidget(content);
                 outer->addWidget(scroll);
-                auto* source = paragraph("Official releases from github.com/KBRDevUz/MotionForge", this);
-                source->setObjectName("dialogSubtitle");
-                layout->addWidget(source);
-
                 const auto value = preferences();
+                auto* summary = new QGroupBox("Version overview", content);
+                auto* summaryLayout = new QVBoxLayout(summary);
+                auto* versions = new QHBoxLayout;
+                versions->setSpacing(16);
+                auto* installedColumn = new QVBoxLayout;
+                installedColumn->addWidget(paragraph("INSTALLED VERSION", summary));
+                auto* installed = paragraph(version, summary);
+                installed->setObjectName("dialogTitle");
+                installedColumn->addWidget(installed);
+                versions->addLayout(installedColumn, 1);
+                auto* availableColumn = new QVBoxLayout;
+                availableColumn->addWidget(paragraph("AVAILABLE VERSION", summary));
+                availableVersion = paragraph("Not checked", summary);
+                availableVersion->setObjectName("dialogTitle");
+                availableColumn->addWidget(availableVersion);
+                versions->addLayout(availableColumn, 1);
+                summaryLayout->addLayout(versions);
+                updateChannel = paragraph("", summary);
+                updateChannel->setObjectName("dialogSubtitle");
+                summaryLayout->addWidget(updateChannel);
+                lastChecked = paragraph("", summary);
+                lastChecked->setObjectName("dialogSubtitle");
+                summaryLayout->addWidget(lastChecked);
+                layout->addWidget(summary);
+                auto* preferencesCard = new QGroupBox("Update preferences", content);
+                auto* preferencesLayout = new QVBoxLayout(preferencesCard);
+                preferencesLayout->setSpacing(10);
                 auto* form = new QFormLayout;
                 form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-                channel = new QComboBox(this);
+                channel = new QComboBox(preferencesCard);
                 channel->addItem("Stable — ordinary releases", false);
                 channel->addItem("Beta — stable and prerelease builds", true);
                 channel->setCurrentIndex(value.beta ? 1 : 0);
                 form->addRow("Update channel", channel);
-                layout->addLayout(form);
-                startup = new QCheckBox("Check for updates when MotionForge starts", this);
+                preferencesLayout->addLayout(form);
+                startup = new QCheckBox("Check for updates when MotionForge starts", preferencesCard);
                 startup->setChecked(value.startup);
-                layout->addWidget(startup);
-                layout->addWidget(paragraph("Startup checks only notify you. Downloads and installation always start from this window. Beta includes alpha, beta and release-candidate versions.", this));
+                preferencesLayout->addWidget(startup);
+                preferencesLayout->addWidget(paragraph("Startup checks notify you. Downloads require your confirmation.", preferencesCard));
+                layout->addWidget(preferencesCard);
 
                 auto* access = new QGroupBox("Advanced: GitHub API token (optional)", this);
                 auto* accessLayout = new QVBoxLayout(access);
@@ -233,7 +259,17 @@ namespace MotionForge::Updates
                 credentialButtons->addWidget(forgetToken);
                 credentialButtons->addStretch();
                 accessLayout->addLayout(credentialButtons);
+                auto* accessToggle = new QPushButton(style()->standardIcon(QStyle::SP_ArrowRight), "GitHub access settings", content);
+                accessToggle->setCheckable(true);
+                accessToggle->setChecked(false);
+                layout->addWidget(accessToggle);
                 layout->addWidget(access);
+                access->setVisible(false);
+                connect(accessToggle, &QPushButton::toggled, access, &QWidget::setVisible);
+                connect(accessToggle, &QPushButton::toggled, this, [this, accessToggle](bool expanded)
+                {
+                    accessToggle->setIcon(style()->standardIcon(expanded ? QStyle::SP_ArrowDown : QStyle::SP_ArrowRight));
+                });
 
                 layout->addWidget(paragraph("Installed copies update in place through verified Windows Setup. Portable copies use a separate verified folder. Save your work and close other MotionForge windows before installation.", this));
                 if (!projectSaved)
@@ -241,31 +277,33 @@ namespace MotionForge::Updates
                 if (!windowsX64())
                     layout->addWidget(paragraph("Automatic installation currently supports Windows x64. Release checks remain available on this system.", this));
 
-                status = paragraph("Beta includes alpha builds. Click Check for updates to compare against the latest release.", this);
+                status = paragraph("Ready to check official GitHub releases. Beta includes alpha builds.", this);
                 status->setObjectName("statusPanel");
                 status->setMinimumHeight(56);
-                layout->addWidget(status);
+                outer->addWidget(status);
                 progress = new QProgressBar(this);
                 progress->setRange(0, 100);
                 progress->setValue(0);
                 progress->setFormat("%p%");
                 progress->setVisible(false);
-                layout->addWidget(progress);
+                outer->addWidget(progress);
                 auto* actions = new QHBoxLayout;
-                checkButton = new QPushButton("Check for updates", this);
+                checkButton = new QPushButton(style()->standardIcon(QStyle::SP_BrowserReload), "Check for updates", this);
                 checkButton->setObjectName("primaryButton");
-                releaseButton = new QPushButton("Release notes", this);
+                checkButton->setMinimumHeight(40);
+                releaseButton = new QPushButton(style()->standardIcon(QStyle::SP_FileIcon), "Release notes", this);
                 releaseButton->setEnabled(false);
                 actions->addWidget(checkButton);
                 actions->addWidget(releaseButton);
                 actions->addStretch();
                 outer->addLayout(actions);
-                installButton = new QPushButton("Download and install update", this);
+                installButton = new QPushButton(style()->standardIcon(QStyle::SP_ArrowDown), "Download and install update", this);
                 installButton->setObjectName("primaryButton");
+                installButton->setMinimumHeight(42);
                 installButton->setEnabled(false);
                 outer->addWidget(installButton);
                 auto* bottom = new QHBoxLayout;
-                folderButton = new QPushButton("Open new version folder", this);
+                folderButton = new QPushButton(style()->standardIcon(QStyle::SP_DirOpenIcon), "Open new version folder", this);
                 folderButton->setVisible(false);
                 bottom->addWidget(folderButton);
                 bottom->addStretch();
@@ -279,6 +317,8 @@ namespace MotionForge::Updates
                 connect(channel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]
                 {
                     available.reset();
+                    checkComplete = false;
+                    checkError = false;
                     releaseButton->setEnabled(false);
                     installButton->setEnabled(false);
                     if (saveOptions()) showStatus("Channel saved. Check for updates to refresh available releases.");
@@ -351,6 +391,7 @@ namespace MotionForge::Updates
                     if (!installedDirectory.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(installedDirectory));
                 });
                 connect(closeButton, &QPushButton::clicked, this, [this] { reject(); });
+                refreshOverview();
             }
 
             ~UpdateDialog() override
@@ -380,10 +421,23 @@ namespace MotionForge::Updates
             }
 
         private:
+            void refreshOverview()
+            {
+                if (!availableVersion || !updateChannel || !lastChecked) return;
+                const auto value = preferences();
+                availableVersion->setText(available ? available->version :
+                    checking ? "Checking…" : checkError ? "Check failed" :
+                    checkComplete ? "No newer release" : "Not checked");
+                updateChannel->setText(QString("Channel: ") + (channel->currentData().toBool() ? "Beta (includes Alpha)" : "Stable") +
+                    (available ? " · Compatible package available" : ""));
+                lastChecked->setText("Last check: " + (value.lastAttempt.isValid() ?
+                    QLocale().toString(value.lastAttempt.toLocalTime(), QLocale::ShortFormat) : QString("Never")));
+            }
+
             void showStatus(const QString& message)
             {
                 status->setText(message);
-                QTimer::singleShot(0, this, [this] { scroll->ensureWidgetVisible(status, 0, 10); });
+                refreshOverview();
             }
 
             bool saveOptions(bool attempt = false)
@@ -417,6 +471,7 @@ namespace MotionForge::Updates
                 saveToken->setEnabled(!busy);
                 forgetToken->setEnabled(!busy);
                 checkButton->setEnabled(!busy);
+                checkButton->setText(checking ? "Checking…" : "Check for updates");
                 releaseButton->setEnabled(!busy && available.has_value());
                 installButton->setEnabled(!busy && projectSaved && windowsX64() && available.has_value());
                 folderButton->setEnabled(!busy);
@@ -436,6 +491,9 @@ namespace MotionForge::Updates
                 if (busy || !readAccess()) return;
                 saveOptions(true);
                 available.reset();
+                checking = true;
+                checkComplete = false;
+                checkError = false;
                 setBusy(true);
                 progress->setRange(0, 0);
                 showStatus("Checking GitHub releases...");
@@ -443,6 +501,9 @@ namespace MotionForge::Updates
                     [this](std::optional<Release> release, const QString& error)
                     {
                         available = release;
+                        checking = false;
+                        checkError = !error.isEmpty();
+                        checkComplete = !checkError;
                         setBusy(false);
                         if (!error.isEmpty()) showStatus(error);
                         else if (!release) showStatus("No newer compatible " + QString(channel->currentData().toBool() ? "stable or beta" : "stable") + " Windows release is available. Releases without a complete verified package are not offered.");
@@ -562,6 +623,7 @@ namespace MotionForge::Updates
                     const auto& result = *outcome->result;
                     installedDirectory = result.directory;
                     available.reset();
+                    checkComplete = false;
                     setBusy(false);
                     folderButton->setVisible(true);
                     showStatus("MotionForge " + selectedManifest.version + " is ready in:\n" + QDir::toNativeSeparators(result.directory) +
@@ -576,6 +638,9 @@ namespace MotionForge::Updates
             QString currentDirectory;
             bool projectSaved = false;
             bool busy = false;
+            bool checking = false;
+            bool checkComplete = false;
+            bool checkError = false;
             bool closeWhenFinished = false;
             QByteArray accessToken;
             std::optional<Release> available;
@@ -599,6 +664,9 @@ namespace MotionForge::Updates
             QPushButton* folderButton = nullptr;
             QPushButton* closeButton = nullptr;
             QLabel* status = nullptr;
+            QLabel* availableVersion = nullptr;
+            QLabel* updateChannel = nullptr;
+            QLabel* lastChecked = nullptr;
             QProgressBar* progress = nullptr;
             QScrollArea* scroll = nullptr;
         };

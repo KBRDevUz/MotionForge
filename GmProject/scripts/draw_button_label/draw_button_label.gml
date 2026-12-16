@@ -41,10 +41,11 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 	if (wid = null)
 		wid = contentwid + padding * 2
 	
-	if (literal != null)
+	if (contentwid + padding * 2 > wid || literal != null)
 	{
 		cap = string_limit(cap, max(0, wid - padding * 2 - (icon != null ? 32 : 0)))
 		contentwid = string_width(cap) + (icon != null ? 32 : 0)
+		if (cap = "" && icon != null) contentwid = min(wid, 24)
 	}
 
 	if (anchor = e_anchor.CENTER)
@@ -115,7 +116,7 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 	// Draw icon
 	if (icon != null)
 	{
-		draw_image(spr_icons, icon, contentx + 12, yy + hei/2, 1, 1, contentcolor, contentalpha)
+		draw_image(spr_icons, icon, cap = "" ? xx + wid / 2 : contentx + 12, yy + hei/2, 1, 1, contentcolor, contentalpha)
 		contentx += 32
 	}
 	
@@ -123,6 +124,8 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 	draw_label(cap, contentx, yy + hei/2, fa_left, fa_middle, contentcolor, contentalpha)
 	
 	microani_update(mouseon, mouseclick, false, disabled)
+	if (mouseon && cap != (literal == null ? text_get(name) : literal))
+		tip_set(literal == null ? text_get(name) : literal, xx, yy, wid, hei)
 	
 	if (mouseon && mouse_left_released)
 	{

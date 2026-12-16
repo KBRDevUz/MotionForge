@@ -68,6 +68,42 @@ $compilerArguments = @('/nologo', '/std:c++17', '/EHsc', '/W4', '/WX', '/O2', '/
 & cl.exe @compilerArguments
 if ($LASTEXITCODE -ne 0) { throw 'Uninstall.exe launcher compilation failed' }
 
+# Brand the Setup and generated Uninstall wizard using the existing application
+# icon. BMPs work on the supported Inno 6.3+ baseline without new dependencies.
+Add-Type -AssemblyName System.Drawing
+function New-WizardArtwork {
+    param([string] $Path, [int] $Width, [int] $Height, [bool] $Banner)
+    $bitmap = [System.Drawing.Bitmap]::new($Width, $Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $background = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+        [System.Drawing.Rectangle]::new(0, 0, $Width, $Height),
+        [System.Drawing.Color]::FromArgb(25, 27, 38),
+        [System.Drawing.Color]::FromArgb(53, 42, 77), [single]90)
+    $brandIcon = [System.Drawing.Icon]::new($icon, 48, 48)
+    $brandBitmap = $brandIcon.ToBitmap()
+    $accent = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(181, 147, 250))
+    $ink = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(238, 239, 246))
+    $font = [System.Drawing.Font]::new('Segoe UI', [single]15, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    try {
+        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $graphics.FillRectangle($background, 0, 0, $Width, $Height)
+        if ($Banner) {
+            $graphics.FillRectangle($accent, 16, 26, 4, 50)
+            $graphics.DrawImage($brandBitmap, [System.Drawing.Rectangle]::new(42, 88, 80, 80))
+            $graphics.DrawString('MotionForge', $font, $ink, [single]25, [single]190)
+        } else {
+            $graphics.DrawImage($brandBitmap, [System.Drawing.Rectangle]::new(8, 8, $Width - 16, $Height - 16))
+        }
+        $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Bmp)
+    } finally {
+        $font.Dispose(); $ink.Dispose(); $accent.Dispose(); $brandBitmap.Dispose(); $brandIcon.Dispose()
+        $background.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
+    }
+}
+New-WizardArtwork -Path (Join-Path $build 'wizard-panel.bmp') -Width 164 -Height 314 -Banner $true
+New-WizardArtwork -Path (Join-Path $build 'wizard-brand.bmp') -Width 55 -Height 55 -Banner $false
+
 function Build-Setup {
     param([string] $Payload, [string] $Output, [string] $AppVersion, [string] $NumericVersion)
     New-Item -ItemType Directory -Path $Output -Force | Out-Null

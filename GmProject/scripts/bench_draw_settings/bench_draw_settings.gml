@@ -30,7 +30,8 @@ function bench_draw_settings(bx, by, bw, minhei, maxhei)
 	// Preview
 	if (array_contains(bench_tab_preview, bench_tab))
 	{
-		preview_draw(bench_settings.preview, dx, dy, dw, bench_header_height)
+		draw_control_surface(dx, dy, dw, bench_header_height, c_level_bottom, c_border, a_border, 1, 8)
+		preview_draw(bench_settings.preview, dx + 4, dy + 4, max(1, dw - 8), max(1, bench_header_height - 8))
 		dy += bench_header_height + 8
 	}
 	
@@ -126,8 +127,8 @@ function bench_draw_settings(bx, by, bw, minhei, maxhei)
 		return 0
 
 	var wid, buttonx, buttony;
-	wid = button_label_width(bench_create_name, bench_create_icon, 56)
-	buttonx = dx + (dw - wid) / 2
+	wid = max(1, dw)
+	buttonx = dx
 	
 	if (bench_buttons_bottom)
 		buttony = startdy + min(dh, bench_height_goal) - bench_footer_height
@@ -156,6 +157,7 @@ function bench_draw_settings(bx, by, bw, minhei, maxhei)
 	}
 	
 	// Create
+	draw_divide(dx, buttony - 5, dw)
 	if (draw_button_label(bench_create_name, buttonx, buttony, wid, bench_create_icon, e_button.FILLED_BIG, null, e_anchor.LEFT, bench_create_disabled))
 	{
 		action_bench_create(bench_create_button)

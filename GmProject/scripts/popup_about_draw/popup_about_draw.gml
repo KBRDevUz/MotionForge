@@ -1,13 +1,14 @@
 function popup_about_draw()
 {
 	// Header
-	draw_box(dx, dy, dw, 128, false, c_overlay, a_overlay)
+	draw_control_surface(dx, dy, dw, 128, c_level_top, c_border, a_border, 1, 10)
+	draw_button_surface(dx + 12, dy + 14, 4, 100, c_accent, 1, 2)
 	
 	// Logo
 	gpu_set_tex_filter(true)
-	draw_label("MotionForge", dx + dw / 2, dy + 32, fa_center, fa_middle, c_text_main, 1, font_heading_big)
-	draw_label("Based on Mine-imator / MI SU", dx + dw / 2, dy + 53, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
-	draw_label(text_get("about/motionforge_founder", "Khamroqulov Doniyor (kbrdev)"), dx + dw / 2, dy + 72, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+	draw_label("MotionForge", dx + dw / 2, dy + 25, fa_center, fa_middle, c_text_main, 1, font_heading_big)
+	draw_label("Based on Mine-imator / MI SU", dx + dw / 2, dy + 47, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+	draw_label(text_get("about/motionforge_founder", "Khamroqulov Doniyor (kbrdev)"), dx + dw / 2, dy + 68, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_caption)
 	gpu_set_tex_filter(false)
 	
 	// Program info
@@ -37,16 +38,16 @@ function popup_about_draw()
 	buttonx = content_x + 12
 	buttony = content_y + content_height - (12 + 28)
 	
-	if (draw_button_icon("about/site", buttonx, buttony, 24, 24, false, icons.WORLD, null, false, "about/site"))
+	if (draw_button_icon("about/site", buttonx, buttony, 24, 24, false, icons.WORLD, null, false, "about/site", null, true))
 		open_url(link_website)
 	
-	if (draw_button_icon("about/forums", buttonx + (30), buttony, 24, 24, false, icons.COMMENTS, null, false, "about/forums"))
+	if (draw_button_icon("about/forums", buttonx + (30), buttony, 24, 24, false, icons.COMMENTS, null, false, "about/forums", null, true))
 		open_url(link_forums)
 	
-	if (draw_button_icon("about/twitter", buttonx + (30 * 2), buttony, 24, 24, false, icons.TWITTER, null, false, "about/twitter"))
+	if (draw_button_icon("about/twitter", buttonx + (30 * 2), buttony, 24, 24, false, icons.TWITTER, null, false, "about/twitter", null, true))
 		open_url(link_twitter)
 	
-	if (draw_button_icon("about/discord", buttonx + (30 * 3), buttony, 24, 24, false, icons.DISCORD, null, false, "about/discord"))
+	if (draw_button_icon("about/discord", buttonx + (30 * 3), buttony, 24, 24, false, icons.DISCORD, null, false, "about/discord", null, true))
 		open_url(link_discord)
 	
 	if (trial_version)
@@ -60,9 +61,11 @@ function popup_about_draw()
 		popup_current.button_data[1][e_popup_button.ICON] = icons.DONATE
 	}
 	
-	dx = content_x + 64
+	dx = content_x + 28
 	dy += 128 + 48
 	
+	// Credits remain visible and retain their original attribution links.
+	draw_control_surface(content_x + 12, dy - 6, content_width - 24, 268, c_level_top, c_border, a_border, 1, 9)
 	// Created by
 	var devlink = "https://www.stuffbydavid.com";
 	dy += 12
@@ -91,7 +94,7 @@ function popup_about_draw()
 	dy += 26
 	draw_label("Voxy", dx, dy, fa_left, fa_bottom, c_text_secondary, a_text_secondary, font_label)
 	
-	dx += 130 + 24
+	dx += 162
 	dy = content_y + 176
 	
 	// Beta testing
@@ -128,7 +131,7 @@ function popup_about_draw()
 		
 		if (i = 9)
 		{
-			dx += 130 + 24
+			dx += 162
 			dy = content_y + 176 + 12 + 26
 		}
 	}

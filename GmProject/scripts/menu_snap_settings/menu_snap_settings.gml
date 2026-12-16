@@ -5,17 +5,11 @@ function menu_snap_settings()
 	draggerwid = text_max_width("view/snap/move", "view/snap/rotate", "view/snap/scale") + 16 + dragger_width
 	switchwid = text_max_width("view/snap/absolute") + 28 + 16 + 24
 	
-	tab_control_dragger()
-	draw_dragger("view/snap/move", dx, dy, dragger_width, setting_snap_size_position, 0.01, snap_min, no_limit, 1, snap_min, tbx_snap_position, action_setting_snap_size_position)
-	tab_next()
+	draw_environment_number("view/snap/move", icons.MOVE, setting_snap_size_position, 0.01, snap_min, no_limit, 1, snap_min, tbx_snap_position, action_setting_snap_size_position)
 	
-	tab_control_dragger()
-	draw_dragger("view/snap/rotate", dx, dy, dragger_width, setting_snap_size_rotation, 0.01, snap_min, no_limit, 15, snap_min, tbx_snap_rotation, action_setting_snap_size_rotation)
-	tab_next()
+	draw_environment_number("view/snap/rotate", icons.ROTATE, setting_snap_size_rotation, 0.01, snap_min, no_limit, 15, snap_min, tbx_snap_rotation, action_setting_snap_size_rotation)
 	
-	tab_control_dragger()
-	draw_dragger("view/snap/scale", dx, dy, dragger_width, setting_snap_size_scale, 0.01, snap_min, no_limit, 0.25, snap_min, tbx_snap_scale, action_setting_snap_size_scale)
-	tab_next()
+	draw_environment_number("view/snap/scale", icons.SCALE, setting_snap_size_scale, 0.01, snap_min, no_limit, 0.25, snap_min, tbx_snap_scale, action_setting_snap_size_scale)
 	
 	draw_divide(content_x, dy, content_width)
 	dy += 8

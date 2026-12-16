@@ -56,7 +56,7 @@ function draw_textfield_group(name, xx, yy, wid, mul, minval, maxval, snapval, s
 	fieldy = yy
 	dragw = 16
 	
-	draw_button_surface(xx, yy, wid, (vertical ? amount * hei : hei), c_input_background, 1)
+	draw_control_surface(xx, yy, wid, (vertical ? amount * hei : hei), c_level_bottom, c_border, a_border, 1, 6)
 	
 	// Draw field backgrounds
 	if (vertical)
@@ -83,9 +83,10 @@ function draw_textfield_group(name, xx, yy, wid, mul, minval, maxval, snapval, s
 			fieldx += fieldwid
 		
 		// Get max dragging width from labels
-		dragw = max(dragw, string_width(text_get(field[e_textfield_group.CAPTION] != null ? field[e_textfield_group.CAPTION] : field[e_textfield_group.NAME])) + 16)
+		dragw = max(dragw, string_width(text_get(field[e_textfield_group.CAPTION] != null ? field[e_textfield_group.CAPTION] : field[e_textfield_group.NAME])) + 18)
 	}
 	
+	dragw = min(dragw, max(12, fieldwid / 2))
 	fieldx = xx
 	fieldy = yy
 	
@@ -176,7 +177,12 @@ function draw_textfield_group(name, xx, yy, wid, mul, minval, maxval, snapval, s
 		}
 		
 		if (field[e_textfield_group.ICON] = null)
-			draw_label(text_get(field[e_textfield_group.CAPTION] != null ? field[e_textfield_group.CAPTION] : field[e_textfield_group.NAME]), fieldx + 8, boxy + ceil(boxhei/2), fa_left, fa_middle, labelcolor, labelalpha, font_label)
+		{
+			var axislabel = text_get(field[e_textfield_group.CAPTION] != null ? field[e_textfield_group.CAPTION] : field[e_textfield_group.NAME]);
+			draw_button_surface(fieldx + 3, boxy + 3, max(1, dragw - 5), boxhei - 6, labelcolor, colortype > 0 ? .15 : .08, 4)
+			draw_set_font(font_label)
+			draw_label(string_limit(axislabel, max(1, dragw - 8)), fieldx + dragw / 2, boxy + ceil(boxhei/2), fa_center, fa_middle, labelcolor, labelalpha, font_label)
+		}
 		else
 			draw_image(spr_icons, field[e_textfield_group.ICON], floor(fieldx + 14), boxy + ceil(boxhei/2), 1, 1, c_text_secondary, a_text_secondary)
 		
@@ -201,10 +207,10 @@ function draw_textfield_group(name, xx, yy, wid, mul, minval, maxval, snapval, s
 		// Textbox
 		draw_set_font(font_digits)
 		
-		update = textbox_draw(field[e_textfield_group.TEXTBOX], fieldx + dragw, boxy + ceil(boxhei/2) - 7, boxwid - (8 + dragw), 18, true, true)
+		update = textbox_draw(field[e_textfield_group.TEXTBOX], fieldx + dragw, boxy + ceil(boxhei/2) - 7, max(1, boxwid - (4 + dragw)), 18, true, true)
 		
 		// Textbox press
-		if (app_mouse_box(fieldx + dragw, boxy, boxwid - (8 + dragw), boxhei) && content_mouseon && window_focus != string(field[e_textfield_group.TEXTBOX]))
+		if (app_mouse_box(fieldx + dragw, boxy, max(1, boxwid - (4 + dragw)), boxhei) && content_mouseon && window_focus != string(field[e_textfield_group.TEXTBOX]))
 		{
 			if (mouse_left_released)
 			{

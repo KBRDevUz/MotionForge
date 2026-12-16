@@ -13,92 +13,98 @@ function toolbar_draw()
 	draw_box(content_x, content_y, content_width, content_height, false, c_level_top, 1)
 	draw_divide(content_x, content_y + content_height, content_width)
 	
-	var padding = 2;
+	// Primary navigation comes first; extensions never displace core menus.
+	var padding = 3;
+	var editor = (window_state = "");
+	var menus = ["toolbar/file"];
+	var symbols = [icons.FOLDER];
+	if (editor)
+	{
+		array_push(menus, "toolbar/edit")
+		array_push(symbols, icons.PENCIL)
+	}
+	if (editor || window_state = "world_import")
+	{
+		array_push(menus, "toolbar/export")
+		array_push(symbols, icons.FILE_EXPORT)
+	}
+	array_push(menus, "toolbar/view")
+	array_push(symbols, icons.VIEWPORT_SECONDARY)
+	array_push(menus, "toolbar/help")
+	array_push(symbols, icons.HELP_CIRCLE)
+	var rightedge = content_width - 10;
+	if (!setting_advanced_mode)
+		rightedge -= button_label_width("toolbar/simple_mode", null, button_padding_x, font_value) + 8
 	
 	draw_set_font(font_value)
-	
-	// File
-	content_capwid = string_width(text_get("toolbar/file")) + 16
-	toolbar_draw_button("toolbar/file", dx, dy, content_capwid)
-	
-	dx += content_capwid + padding
-	
-	if (window_state = "")
+	var fullwidth = 0;
+	for (var i = 0; i < array_length(menus); i++)
+		fullwidth += string_width(text_get(menus[i])) + 42 + padding
+	var homewid = editor ? string_width(text_get("home/title")) + 46 : 0;
+	var compact = fullwidth + homewid + padding > rightedge - dx;
+	var menuwid = compact ? toolbar_compact_width(rightedge - dx, array_length(menus) + editor, padding) : 0;
+	if (editor)
 	{
-		// Edit
-		content_capwid = string_width(text_get("toolbar/edit")) + 16
-		toolbar_draw_button("toolbar/edit", dx, dy, content_capwid)
+		if (compact) homewid = menuwid;
+		draw_control_surface(dx, dy + 2, homewid, toolbar_size - 4, c_level_middle, c_accent, .75, 1, 6)
+		if (compact ? draw_button_icon("home/title", dx, dy, homewid, toolbar_size, false, icons.ARROW_LEFT) : draw_button_label("home/title", dx, dy, homewid, icons.ARROW_LEFT, e_button.TOOLBAR, null, e_anchor.LEFT, false, 4))
+		{
+			action_tl_play_break()
+			if (settings.show) tab_close(settings)
+			window_state = "startup"
+			return 0;
+		}
+		tip_set(text_get("home/title"), dx, dy, homewid, toolbar_size)
+		dx += homewid + padding
+	}
+	for (var i = 0; i < array_length(menus); i++)
+	{
+		draw_set_font(font_value)
+		content_capwid = compact ? menuwid : string_width(text_get(menus[i])) + 42;
+		toolbar_draw_button(menus[i], dx, dy, content_capwid, true, symbols[i], compact)
 		dx += content_capwid + padding
 	}
-	
-	if (window_state = "" || window_state = "world_import")
-	{
-		// Export
-		content_capwid = string_width(text_get("toolbar/export")) + 16
-		toolbar_draw_button("toolbar/export", dx, dy, content_capwid)
-		dx += content_capwid + padding
-	}
-	
-	// View
-	content_capwid = string_width(text_get("toolbar/view")) + 16
-	toolbar_draw_button("toolbar/view", dx, dy, content_capwid)
-	dx += content_capwid + padding
-	
-	// Global preferences live on Home. The current project remains open.
-    if (window_state = "")
-    {
-        content_capwid = button_label_width("home/title", null)
-        if (draw_button_label("home/title", dx, dy, content_capwid, null, e_button.TOOLBAR))
-        {
-            action_tl_play_break()
-            if (settings.show)
-                tab_close(settings)
-            window_state = "startup"
-        }
-        dx += content_capwid + padding
-    }
 
-    if (window_state = "" && is_cpp() && content_width - dx > 690)
-    {
-        content_capwid = button_label_width("home/particles", null)
-        if (draw_button_label("home/particles", dx, dy, content_capwid, null, e_button.TOOLBAR))
-        {
-            plugin_sdk_runtime_snapshot();
-            var presetfile = motionforge_particle_preset();
-            if (presetfile != "")
-                asset_load(presetfile)
-        }
-        dx += content_capwid + padding
-    }
-    if (window_state = "" && is_cpp())
-    {
-        content_capwid = button_label_width("home/extensions", null);
-        if (draw_button_label("home/extensions", dx, dy, content_capwid, null, e_button.TOOLBAR))
-            plugin_sdk_open();
-        dx += content_capwid + padding;
-    }
-    if (window_state == "" && is_cpp() && content_width - dx > 475)
-    {
-        content_capwid = button_label_width("home/project_plugins",null);
-        if (draw_button_label("home/project_plugins",dx,dy,content_capwid,null,e_button.TOOLBAR)) plugin_sdk_manage_project();
-        dx += content_capwid + padding;
-    }
-    if (window_state == "" && is_cpp() && content_width - dx > 375 && motionforge_plugin_ui_has_tools())
-    {
-        content_capwid = button_label_width("home/plugin_tools",null);
-        if (draw_button_label("home/plugin_tools",dx,dy,content_capwid,null,e_button.TOOLBAR)) plugin_sdk_ui_tools();
-        dx += content_capwid + padding;
-    }
-	// Help
-	content_capwid = string_width(text_get("toolbar/help")) + 16
-	toolbar_draw_button("toolbar/help", dx, dy, content_capwid)
-	dx += content_capwid + padding
-	
+	// Optional tools stay accessible from Home / Extension Studio in compact mode.
+	if (editor && is_cpp())
+	{
+		var extensionwid = button_label_width("home/extensions", icons.WAND, 8, font_value);
+		if (rightedge - dx > extensionwid + 8)
+		{
+			draw_divide_vertical(dx + 2, dy + 5, toolbar_size - 10)
+			dx += 8
+			if (draw_button_label("home/extensions", dx, dy, extensionwid, icons.WAND, e_button.TOOLBAR))
+				plugin_sdk_open()
+			dx += extensionwid + padding
+		}
+		var pluginwid = button_label_width("home/project_plugins", icons.ASSET, 8, font_value);
+		if (rightedge - dx > pluginwid + 8)
+		{
+			if (draw_button_label("home/project_plugins", dx, dy, pluginwid, icons.ASSET, e_button.TOOLBAR)) plugin_sdk_manage_project()
+			dx += pluginwid + padding
+		}
+		var toolswid = button_label_width("home/plugin_tools", icons.SETTINGS, 8, font_value);
+		if (rightedge - dx > toolswid + 8 && motionforge_plugin_ui_has_tools())
+		{
+			if (draw_button_label("home/plugin_tools", dx, dy, toolswid, icons.SETTINGS, e_button.TOOLBAR)) plugin_sdk_ui_tools()
+			dx += toolswid + padding
+		}
+		var particlewid = button_label_width("home/particles", icons.ASSET_ADD, 8, font_value);
+		if (rightedge - dx > particlewid + 8)
+		{
+			if (draw_button_label("home/particles", dx, dy, particlewid, icons.ASSET_ADD, e_button.TOOLBAR))
+			{
+				plugin_sdk_runtime_snapshot()
+				var presetfile = motionforge_particle_preset();
+				if (presetfile != "") asset_load(presetfile)
+			}
+			dx += particlewid + padding
+		}
+	}
+
 	// Workspace contributions are cached by the host and appear as real toolbar buttons.
 	// More buttons remain available in Extension Studio, even when the window is narrow.
-	var rightedge = content_x + content_width - 10;
-	if (!setting_advanced_mode)
-		rightedge -= button_label_width("toolbar/simple_mode", null, button_padding_x, font_value) + 8;
+	
 	if (window_state == "" && is_cpp())
 	{
 		for (var slot = 0; slot < 3; slot++)
@@ -146,3 +152,9 @@ function toolbar_draw()
 }
 
 
+
+// Fit core navigation before optional SDK commands.
+function toolbar_compact_width(available, count, gap)
+{
+	return max(1, min(34, floor((available - gap * count) / max(1, count))))
+}

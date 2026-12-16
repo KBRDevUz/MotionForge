@@ -5,7 +5,9 @@ function tab_frame_editor_texture_material()
 	tex = null
 	sliders = false
 	var prisma_material = (tl_edit.temp != null && tl_edit.temp.model_file != null &&
-		string_pos("Prisma3D / ", tl_edit.temp.model_file.name) = 1);
+		(string_pos("Prisma3D / ", tl_edit.temp.model_file.name) = 1 ||
+		string_pos("OBJ / ", tl_edit.temp.model_file.name) = 1 ||
+		string_pos("GLB / ", tl_edit.temp.model_file.name) = 1));
 	
 	// Get material texture
 	if (tl_edit.value_type[e_value_type.MATERIAL_TEXTURE] && (tl_edit.temp != null || tl_edit.type = e_tl_type.STRUCTURE))

@@ -38,12 +38,13 @@ function tip_draw()
 	
 	// Box
 	draw_set_alpha(tip_alpha)
-	draw_box(tip_final_x, tip_final_y, tip_w, tip_h, false, c_input_background, 1)
-	draw_outline(tip_final_x, tip_final_y, tip_w, tip_h, 1, c_border, a_border, true)
+	draw_button_surface(tip_final_x + 2, tip_final_y + 3, tip_w, tip_h, c_black, .25, 8)
+	draw_control_surface(tip_final_x, tip_final_y, tip_w, tip_h, c_level_top, c_border, a_border, 1, 7)
+	draw_button_surface(tip_final_x + 3, tip_final_y + 5, 2, max(0, tip_h - 10), c_accent, .85, 1)
 	
 	// Arrow
 	render_set_culling(false)
-	draw_image(spr_tooltip_arrow, tip_arrow * 2, tip_arrow_final_x, tip_arrow_final_y, tip_arrow_xscale, tip_arrow_yscale, c_input_background, 1, tip_right * 90)
+	draw_image(spr_tooltip_arrow, tip_arrow * 2, tip_arrow_final_x, tip_arrow_final_y, tip_arrow_xscale, tip_arrow_yscale, c_level_top, 1, tip_right * 90)
 	draw_image(spr_tooltip_arrow, (tip_arrow * 2) + 1, tip_arrow_final_x, tip_arrow_final_y, tip_arrow_xscale, tip_arrow_yscale, c_border, a_border, tip_right * 90)
 	render_set_culling(true)
 	
@@ -51,7 +52,12 @@ function tip_draw()
 	var texty = tip_final_y + tip_h - 4;
 	
 	if (tip_keybind_draw)
-		draw_label(tip_text_keybind, tip_final_x + tip_w - 8, texty - 1, fa_right, fa_bottom, c_text_tertiary, a_text_tertiary, font_caption)
+	{
+		draw_set_font(font_caption)
+		var keywid = string_width(tip_text_keybind) + 10;
+		draw_control_surface(tip_final_x + tip_w - keywid - 4, texty - 14, keywid, 17, c_input_background, c_border, a_border, 1, 4)
+		draw_label(tip_text_keybind, tip_final_x + tip_w - 9, texty - 5, fa_right, fa_middle, c_text_main, a_text_main, font_caption)
+	}
 	
 	for (var i = 0; i < array_length(tip_text_array); i++)
 	{

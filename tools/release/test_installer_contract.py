@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/release/motionforge-installer.iss"
 PRESERVED = {"Data", "Projects", "Skins", "Packs", "Particles", "Schematics"}
-EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "prisma", "proj", "pobject", "pclip"}
+EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "obj", "glb", "prisma", "proj", "pobject", "pclip"}
 # Native plugin data and CLI management requests are accepted explicitly via --open.
 # They are deliberately not registered as Windows file associations by Setup.
 NATIVE_ONLY_EXTENSIONS = {"mfplugin", "mfsettings", "mfrequest"}
@@ -67,6 +67,19 @@ class InstallerContract(unittest.TestCase):
         self.assertIn("IsMotionForgeInstall", code)
         self.assertEqual(setup["AppVerName"], "MotionForge")
         self.assertNotRegex(code, r"(?i)DelTree|DeleteFile|RemoveDir")
+
+    def test_setup_and_uninstall_artwork_share_brand_and_preserve_gate(self):
+        setup = dict(line.split("=", 1) for line in self.sections["Setup"])
+        self.assertEqual(setup["WizardStyle"], "modern")
+        self.assertTrue(setup["WizardImageFile"].endswith("wizard-panel.bmp"))
+        self.assertTrue(setup["WizardSmallImageFile"].endswith("wizard-brand.bmp"))
+        code = "\n".join(self.sections["Code"])
+        self.assertIn("procedure InitializeUninstallProgressForm", code)
+        self.assertIn("procedure CurPageChanged", code)
+        build = (ROOT / "tools/release/build-installer.ps1").read_text(encoding="utf-8")
+        self.assertLess(build.index("New-WizardArtwork -Path"), build.index("function Build-Setup"))
+        self.assertIn("System.Drawing.Imaging.ImageFormat]::Bmp", build)
+        self.assertIn("verify-installer.ps1", build)
 
     def test_dynamic_appid_is_valid_at_compiler_startup(self):
         setup = dict(line.split("=", 1) for line in self.sections["Setup"])

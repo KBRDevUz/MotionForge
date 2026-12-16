@@ -24,7 +24,7 @@ function draw_button_icon(name, xx, yy, wid, hei, value, icon, script = null, di
 
 	if (background)
 	{
-		draw_control_surface(xx - 4, yy - 4, wid + 8, hei + 8, c_level_middle, c_border, a_border)
+		draw_control_surface(xx, yy, wid, hei, c_level_middle, c_border, a_border, 1, 6)
 	}
 	
 	var mouseon, animated, image;

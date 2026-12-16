@@ -32,7 +32,7 @@ function draw_asset_picker(picker, res, select, state, xx, yy, wid, hei, name = 
 
 	// Fit grid columns and leave room for the scrollbar
 	var slotsize, columns, count, contenthei, gridwid, gridx, maxscroll;
-	slotsize = 68
+	slotsize = 72
 	count = ds_list_size(picker.display_list)
 	gridwid = max(1, wid - 2)
 	columns = max(1, floor(gridwid / slotsize))
@@ -115,8 +115,7 @@ function draw_asset_picker(picker, res, select, state, xx, yy, wid, hei, name = 
 	}
 	
 	// Preserve the surrounding clip while drawing the picker
-	draw_box(xx + 1, yy + 1, wid - 2, hei - 2, false, c_input_background)
-	draw_outline(xx, yy, wid, hei, 1, window_focus = string(picker.scroll) ? c_accent : c_border, window_focus = string(picker.scroll) ? 1 : a_border, true)
+	draw_control_surface(xx, yy, wid, hei, c_level_bottom, window_focus = string(picker.scroll) ? c_accent : c_border, window_focus = string(picker.scroll) ? 1 : a_border, 1, 7)
 	
 	var clipactive, clipx, clipy, clipwid, cliphei;
 	clipactive = shader_clip_active
@@ -138,6 +137,18 @@ function draw_asset_picker(picker, res, select, state, xx, yy, wid, hei, name = 
 	picker.tip_slot = -1
 	shader_texture_filter_linear = false
 	
+	// Draw cell surfaces before the texture batch, avoiding a flush per item.
+	for (var i = first; i < last; i++)
+	{
+		var tx = gridx + (i mod columns) * slotsize;
+		var ty = floor(yy + 1 + (i div columns) * slotsize - picker.scroll.value);
+		var selected = (select = picker.display_list[|i]);
+		var hovered = mouseon && app_mouse_box(tx, ty, slotsize, slotsize);
+		draw_control_surface(tx + 2, ty + 2, slotsize - 4, slotsize - 4, hovered ? c_level_top : c_level_middle, selected ? c_accent : c_border, selected ? 1 : .42, 1, 7)
+		if (selected)
+			draw_button_surface(tx + 5, ty + 5, 4, slotsize - 10, c_accent, 1, 2)
+	}
+	
 	draw_texture_start()
 	
 	for (var i = first; i < last; i++)
@@ -149,26 +160,10 @@ function draw_asset_picker(picker, res, select, state, xx, yy, wid, hei, name = 
 		hovered = mouseon && app_mouse_box(tx, ty, slotsize, slotsize)
 		selected = (select = value)
 		
-		if (selected || (hovered && mouse_left))
-		{
-			draw_texture_done()
-			
-			draw_box(tx, ty, slotsize, slotsize, false, c_accent_overlay, a_accent_overlay)
-			if (hovered && mouse_left)
-				draw_box_hover(tx, ty, slotsize, slotsize, 1)
-			
-			draw_texture_start()
-		}
-		else if (hovered)
-		{
-			draw_texture_done()
-			draw_box(tx, ty, slotsize, slotsize, false, c_overlay, a_overlay)
-			draw_texture_start()
-		}
-		
+
 		texture = textures[i - first]
 		if (texture != null)
-			draw_texture_part(texture, tx + 2, ty + 2, 0, 0, 64, 64)
+			draw_texture_part(texture, tx + 4, ty + 4, 0, 0, 64, 64)
 		
 		if (!hovered)
 			continue

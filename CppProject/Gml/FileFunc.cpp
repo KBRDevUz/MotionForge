@@ -6,6 +6,8 @@
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Resource/ProjectResourcePath.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
+#include "../MeshImport/MeshImport.hpp"
+#include <QMessageBox>
 
 #include <QDir>
 #include <QDirIterator>
@@ -29,6 +31,27 @@
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
+
+	StringType motionforge_mesh_convert(StringType filename)
+	{
+		try
+		{
+			const auto workspace = QDir(projects_directory_get().QStr()).absoluteFilePath("../imports");
+			const auto result = MotionForge::MeshImport::Converter().convert(filename.QStr(), workspace);
+			if (!result.warnings.isEmpty() && !App->headless)
+			{
+				QMessageBox report(QMessageBox::Information, "MotionForge mesh import",
+					"Mesh converted to editable native objects. Some source features required fallback.", QMessageBox::Ok);
+				report.setDetailedText(result.warnings.join("\n"));
+				App->ExecDialog(&report);
+			}
+			return result.path;
+		}
+		catch (const std::exception& error)
+		{
+			return QString("Mesh import failed: ") + QString::fromUtf8(error.what());
+		}
+	}
 
 	StringType motionforge_blockbench_convert(StringType filename, RealType targetFps)
 	{
