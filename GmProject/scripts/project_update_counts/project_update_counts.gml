@@ -61,6 +61,8 @@ function project_update_counts()
 	// Count resources used by particle types
 	with (obj_particle_type)
 	{
+		if (creator = app)
+			continue // Transient weather types are not authored project resources
 		if (creator != null && instance_exists(creator) && creator.creator = app.bench_settings)
 			continue
 

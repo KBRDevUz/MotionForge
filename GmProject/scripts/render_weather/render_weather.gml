@@ -3,8 +3,17 @@
 function render_weather()
 {
 	// Only precipitation layers generate geometry; atmosphere-only layers do not.
-	if (!render_weather_enabled || !render_background || !weather_has_precipitation(env_weather) || env_weather_intensity <= 0)
+	if (!render_weather_enabled || !render_background)
 		return 0
+	if (!weather_has_precipitation(env_weather) || env_weather_intensity <= 0)
+	{
+		weather_render_free()
+		if (render_weather_vbuffer != null)
+			vbuffer_destroy(render_weather_vbuffer)
+		render_weather_vbuffer = null
+		render_weather_key = ""
+		return 0
+	}
 
 	// Weather does not contribute to picking or shadow-map caches
 	if (render_mode = e_render_mode.CLICK || render_mode = e_render_mode.SELECT ||
@@ -39,14 +48,20 @@ function render_weather()
 		string(env_ground_show) + "|" + string(ground) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
 
 	submit_batch()
-	if (render_weather_vbuffer = null || render_weather_key != key)
+	if (render_weather_key != key)
 	{
 		if (render_weather_vbuffer != null)
 			vbuffer_destroy(render_weather_vbuffer)
-		weather_render_free()
-		vbuffer_start()
+		render_weather_vbuffer = null
+		weather_render_clear_frame()
+		// Prepare native particle sprite buffers before opening the hail/fallback batch
+		if (render_weather_rain_type = null && weather_rain_mode(env_weather))
+			render_weather_rain_type = weather_particle_type("Rain")
+		if (render_weather_snow_type = null && (weather_mode_contains(env_weather, "snow") || weather_mode_contains(env_weather, "blizzard")))
+			render_weather_snow_type = weather_particle_type("Snow")
+		var geometry = false;
 
-        // Keep the total precipitation geometry budget bounded even when several
+        // Keep the total precipitation instance/geometry budget bounded even when several
         // weather families are enabled together (up to 900 particles overall).
         for (modeindex = 0; modeindex < array_length(modes); modeindex++)
         {
@@ -63,7 +78,7 @@ function render_weather()
             amount = weather_particle_amount(env_weather_density, env_weather_intensity)
             amount = min(12, amount * (drizzle ? 0.45 : ((blizzard || mode = "downpour") ? 1.3 : 1)))
             amount /= max(1, layers)
-            count = ceil(amount)
+            count = min(ceil(amount), floor(12 / max(1, layers)))
 
 		for (var gx = cx - 2; gx <= cx + 2; gx++)
 		for (var gy = cy - 2; gy <= cy + 2; gy++)
@@ -130,6 +145,19 @@ function render_weather()
 			if (env_ground_show && zz <= ground)
 				continue
 
+			// Use native particle objects for rain and snow, including their ground impact
+			// Missing or invalid bundled presets retain the old geometry as a safe fallback
+			var ptype = rain ? render_weather_rain_type : render_weather_snow_type;
+			if (!hail && ptype != null && ptype.sprite_vbuffer_amount > 0)
+			{
+				weather_particle_emit(ptype, xx, yy, zz, seed, weight, rain ? splash : settled, rain)
+				continue
+			}
+			if (!geometry)
+			{
+				vbuffer_start()
+				geometry = true
+			}
 			if (splash >= 0)
 			{
 				weather_add_splash(xx, yy, ground + block_size * 0.008, splash, weight)
@@ -153,7 +181,8 @@ function render_weather()
 			weather_add_segment(xx, yy, zz, xx - dxw, yy - dyw, zz + len, wid)
 		}
 		}
-		render_weather_vbuffer = vbuffer_done()
+		if (geometry)
+			render_weather_vbuffer = vbuffer_done()
 
 		if (flash > 0)
 		{
@@ -195,14 +224,32 @@ function render_weather()
 	if (!render_fast_pass)
 	{
 		render_set_material_textures_none()
-		render_set_uniform(e_uniform.ROUGHNESS, hail ? 0.25 : 1)
+		render_set_uniform(e_uniform.ROUGHNESS, 1)
 		render_set_uniform(e_uniform.SSAO, 0)
 		render_set_uniform_int(e_uniform.GLOW, 0)
 		render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
 		render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 0)
 	}
-	vbuffer_render(render_weather_vbuffer)
+	if (render_weather_vbuffer != null)
+		vbuffer_render(render_weather_vbuffer)
 	submit_batch()
+
+	// The same native sprite renderer used by timeline Particle Spawners is
+	// also used for the deterministic environment samples in every camera pass
+	if (ds_list_size(render_weather_particle_list) > 0)
+	{
+		render_world_blocks_transparent = false
+		shader_blend_color = c_white
+		shader_blend_alpha = 1
+		for (var p = 0; p < ds_list_size(render_weather_particle_list); p++)
+			with (render_weather_particle_list[|p])
+				render_world_particle()
+		submit_batch()
+		render_world_tl_reset()
+		render_set_culling(false)
+		shader_texture_surface = false
+		render_set_texture(null, 0)
+	}
 
 	if (render_weather_bolt_vbuffer != null && flash > 0)
 	{
@@ -210,6 +257,7 @@ function render_weather()
 		if (!render_fast_pass)
 		{
 			render_set_uniform(e_uniform.EMISSIVE, 6 * flash)
+			render_set_uniform(e_uniform.SSAO, 0)
 			render_set_uniform(e_uniform.ROUGHNESS, 1)
 			render_set_uniform_int(e_uniform.GLOW, 1)
 			render_set_uniform_color(e_uniform.GLOW_COLOR, make_color_rgb(220, 230, 255), min(flash, 1))

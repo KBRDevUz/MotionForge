@@ -112,6 +112,24 @@ assert.ok(weather.includes('weather_wind_shear(') && weather.includes('setting_w
 assert.ok(weather.includes('weather_has_precipitation(env_weather)') &&
           weather.includes('modeindex < array_length(modes)'),
           'fog and mist must not create precipitation geometry, while selected precipitation layers render together');
+// Native precipitation bridge: the normal spawner and environment share the
+// object initializer, native preset atlas, sprite renderer and destruction path.
+// These are source-wiring checks, not a substitute for GPU / editor validation.
+const nativeSpawn = fs.readFileSync(path.join(root, 'GmProject/scripts/particle_spawner_spawn/particle_spawner_spawn.gml'), 'utf8');
+const nativeDestroy = fs.readFileSync(path.join(root, 'GmProject/scripts/particle_event_destroy/particle_event_destroy.gml'), 'utf8');
+const nativeRender = fs.readFileSync(path.join(root, 'GmProject/scripts/render_world_particle/render_world_particle.gml'), 'utf8');
+for (const preset of ['Rain', 'Snow']) {
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'GmProject/datafiles/Particles/Weather', preset + '.miparticles'), 'utf8'));
+  assert.equal(data.particles.types[0].temp_type, 'template');
+  assert.ok(data.particles.types[0].sprite_template);
+  assert.ok(weather.includes('weather_particle_type("' + preset + '")'));
+}
+assert.ok(nativeSpawn.includes('particle_create_native(id, type, spawn_currentstep)'));
+assert.ok(source.includes('particle_create_native(app, ptype,') && source.includes('ptype_update_sprite_vbuffers()'));
+assert.ok(source.includes('ds_map_destroy(root)') && source.includes('weather_render_clear_frame()'));
+assert.ok(weather.includes('weather_particle_emit(ptype,') && weather.includes('render_world_particle()'));
+assert.ok(nativeDestroy.includes('ds_list_delete_value(render_weather_particle_list, id)'));
+assert.ok(nativeRender.includes('weather_sprite_scale') && nativeRender.includes('weather_ground_particle'));
 const menu = fs.readFileSync(path.join(root, 'GmProject/scripts/tab_weather/tab_weather.gml'), 'utf8');
 assert.ok(menu.includes('environment/weather/mist') && menu.includes('environment/weather/fog'),
           'mist and fog must be selectable from Environment weather controls');
