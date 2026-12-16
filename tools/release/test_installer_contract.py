@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/release/motionforge-installer.iss"
 PRESERVED = {"Data", "Projects", "Skins", "Packs", "Particles", "Schematics"}
 EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "prisma", "proj", "pobject", "pclip"}
+# Native plugin data and CLI management requests are accepted explicitly via --open.
+# They are deliberately not registered as Windows file associations by Setup.
+NATIVE_ONLY_EXTENSIONS = {"mfplugin", "mfsettings", "mfrequest"}
 
 
 def fields(line):
@@ -115,7 +118,11 @@ class InstallerContract(unittest.TestCase):
     def test_shell_formats_match_native_parser(self):
         parser = (ROOT / "CppProject/Launch/OpenRequest.hpp").read_text(encoding="utf-8")
         block = re.search(r"supported = \{(.*?)\};", parser, re.S)[1]
-        self.assertEqual(set(re.findall(r'"([a-z]+)"', block)), EXTENSIONS)
+        self.assertEqual(set(re.findall(r'"([a-z]+)"', block)), EXTENSIONS | NATIVE_ONLY_EXTENSIONS)
+        self.assertTrue(EXTENSIONS.isdisjoint(NATIVE_ONLY_EXTENSIONS))
+        smoke = (ROOT / "tools/release/verify-installer.ps1").read_text(encoding="utf-8")
+        for extension in NATIVE_ONLY_EXTENSIONS:
+            self.assertIn("'." + extension + "'", smoke)
 
     def test_guard_dialogs_cannot_block_silent_setup(self):
         code = "\n".join(self.sections["Code"])
