@@ -1,5 +1,8 @@
 # Weather and export performance
 
+> **Compatibility note:** Weather-specific passages document the earlier Alpha.6 renderer. Current 1.0 preparation source retires Dynamic Weather; export preview is a separate feature. SDK 6 render output is a completed-image RGB stage only, not a replacement renderer. See [current platform](sdk-platform-v6.md).
+
+
 ## Weather geometry and render passes
 
 Weather uses deterministic world-space vertex buffers in the camera's neighborhood, plus seeded lightning anchors near the scene origin. The buffers are reused across color, camera depth, lighting and progressive sample passes. Density is bounded to 300/600/900 particles. Rain/snow use crossed quads, hail uses eight-triangle ice geometry, and plane impacts add splash rings or hail bounces. Positions follow timeline time and environment wind, including optional analytically integrated gusts. Weather settings and continuous controls use native Environment keyframes, project serialization and undo/redo. See [Dynamic weather](dynamic-weather.md) for controls, compatibility and validation details.

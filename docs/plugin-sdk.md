@@ -1,5 +1,8 @@
 # Extension SDK 3 — native integration (development draft)
 
+> **Compatibility reference for legacy SDK 1–3 and static settings.** The current native developer CLI is SDK 6.0.0 / Plugin API 6. For real native code see [current platform](sdk-platform-v6.md) and [developer documentation](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/sdk). New static settings use SDK 5 .mfsettings; earlier JSON examples remain compatibility samples.
+
+
 This document describes the original SDK 1–3 data contract, retained by SDK 4. For bounded programmable source and project-scoped activation see [SDK 4 runtime integration](plugin-runtime.md). The MotionForge 1.0 branch is still a Draft PR. Windows C++/GML generation, interactive DX11/OpenGL render and project persistence QA are release gates, not claimed results.
 
 ## Architecture

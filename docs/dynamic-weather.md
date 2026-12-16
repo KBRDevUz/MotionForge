@@ -1,5 +1,8 @@
 # Dynamic weather
 
+> **Historical Alpha.6 guide — removed from current runtime.** This page documents the former Dynamic Weather system, not an active SDK 6 feature. The 1.0 preparation source retains legacy serialization fields for compatibility but no longer draws or exposes Dynamic Weather. Use independent Particle Studio emitters and the [SDK 6 provider guide](sdk-platform-v6.md).
+
+
 MotionForge's Environment controls now drive eleven weather appearances, including fog, mist, rain, snow, hail and storms through the native timeline, undo history, project files and rendering pipeline. A scene without an Environment timeline uses project-wide settings. Once an Environment timeline exists, weather controls edit its values and keyframes in the same way as the existing sky and wind controls.
 
 ## Modes and controls

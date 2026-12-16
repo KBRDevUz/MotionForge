@@ -1,6 +1,6 @@
-# MotionForge Plugin Platform SDK 6 — implementation and audit
+# MotionForge Plugin Platform SDK 6.0.0 — implementation and audit
 
-**Development source, Windows x64 only.** This phase extends the existing editor rather than replacing it. It does not constitute MotionForge 1.0 or a Windows-tested SDK release.
+**Merged development source, Windows x64 only.** CLI package 6.0.0; plugin API and native manifest schema 6; native C ABI v1 and MFW1 protocol 1; application VERSION 0.1.0-alpha.6. The published Alpha.6 release targets 3290ec53795c694bc64964899c0ae60696628ad7, before this SDK implementation. No compatible released Windows binary was established. This phase extends the existing editor rather than replacing it. It does not constitute MotionForge 1.0 or a Windows-tested SDK release.
 
 ## Architecture map
 
@@ -50,7 +50,7 @@ Machine-readable [extension points](sdk/extension-points.json) and [native manif
 
 ## Developer workflow
 
-Read [native package details](sdk-native.md); install SDK 6 CLI from this source:
+Read [native package details](sdk-native.md), [complete CLI reference](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/cli), [public API reference](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/api) and [migration guide](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/migration); install SDK 6 CLI from this source:
 ```powershell
 npm install -g ./tools/mfplugin-cli
 mfplugin create WarmGrade --language cpp --template render-provider --id studio.warm-grade

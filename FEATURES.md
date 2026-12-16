@@ -1,5 +1,8 @@
 # MotionForge feature inventory
 
+> **Current platform status:** [SDK 6.0.0 feature and provider matrix](docs/sdk-platform-v6.md). The weather sections below describe historical Alpha.6 release behavior; current 1.0 preparation source retires Dynamic Weather and integrates independent native Particle Studio. Installed release behavior depends on the exact build commit. GPU/viewport/timeline replacement is not implemented.
+
+
 **Audit date: 15 December 2026.** This inventory describes capabilities established by the repository's source code, their practical limits, and the evidence still needed before claiming application-level reliability. A feature's presence in source is separate from a successful Windows build, interactive editor test, or matching rendered output.
 
 The main-branch snapshot audited here is **[`a7a51232f4ccf96685bc4919ec0d2d3f5c622585`][main-commit]**, with tree **`5ac4430e24bc2b4292f1a0f12f64be80b9c5c841`**. Its complete recursive tree contains **8,078 files**; the inventory and relevant implementations and test sources were inspected. This was not a line-by-line review of every repository file. The local development checkout is partial, so local file presence alone was not treated as evidence of a merged feature.

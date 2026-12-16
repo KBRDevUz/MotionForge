@@ -1,5 +1,8 @@
 # MotionForge roadmap
 
+> **SDK 6.0.0 update:** Kernel, native isolated DLL/EXE actions, signed packages, dependency resolution and two limited providers are in current source; see [implementation and remaining gates](docs/sdk-platform-v6.md). Earlier phases below are historical roadmap context, not current implementation status. Full renderer, timeline and workspace replacement, migrations, events and total conversion remain planned.
+
+
 This is a **proposed development direction**, prepared from the audited native architecture and the project owner's stated goals. It is not a release schedule, a funded commitment or a list of existing features. No application changes are authorized or implemented by this document. Current capabilities and evidence levels belong in [FEATURES.md](FEATURES.md).
 
 **Baseline:** main [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585), 15 December 2026, including the updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Release and end-to-end update validation remain separate gates. The native GML → CppGen → C++/Qt architecture is retained as the planning foundation; a Rust rewrite is not a prerequisite.
