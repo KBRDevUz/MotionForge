@@ -14,25 +14,10 @@ This is an implementation and focused-test record, not a release certification. 
 ## Three review passes (2026-12-16)
 
 1. Source and data-flow audit: Prisma paths/resources, native project import and startup routing, clip playback, weather/sky, updater, installer and recovery contracts. Fixed the regressions listed above.
-2. Focused importer, audio, weather, work-camera, serializable-channel, installer and recovery tests: passed. The owner-supplied private Prisma reference bundle was opened and checked via the repository's C++ document, geometry and animation parsers.
+2. Focused importer, audio, weather, work-camera, serializable-channel, installer and recovery tests: passed. Reference-project parser QA was performed privately; the public record does not include user-supplied project metadata.
 3. Expanded regression checks: passed the production GML integration checks (264 unchanged old value IDs; 278 total channels; 40 registered feature scripts; 89 static UI labels; 12 native bridges), 46/46 project-flow scenarios, 7/7 installer contract tests, 13 loading/fullscreen action scenarios, 90 native interface-scale combinations, cinematic/work-camera checks, weather/climate/rainbow/audio timing checks, rig/secondary-motion/physics tests and document/geometry/animation/skin tests.
 
-Private reference structural results (no project, media, or private file names are included in the repository):
-
-| Entry / parser result | Count |
-| --- | ---: |
-| Project documents | 1 |
-| Object documents | 14 |
-| Animation clips | 19 |
-| PNG files | 11 |
-| MP3 files | 2 |
-| Other archive entry | 1 |
-| Camera component records | 4 |
-| Material records | 75 |
-| Animation channels in the clip documents | 346 |
-| Animation keys in the clip documents | 7,144 |
-| Tagged audio placements | 1 |
-| Document/geometry/animation parser failures | 0 |
+The private reference remains local; its identifying details and results are not part of the public QA record. The user may review those results in the private conversation.
 
 A synthetic Qt scene-conversion regression was added for nested/case-mismatched audio paths, stale snapshots, repeat references, explicit mapping, declined mapping and unlinked sound assets. It remains **unexecuted** on this environment, which lacks Qt development headers and the full native dependency toolchain. The Qt shell-open test also could not compile here because its Qt headers are unavailable. The other focused checks above ran in a Linux source snapshot, not in the Windows editor.
 
