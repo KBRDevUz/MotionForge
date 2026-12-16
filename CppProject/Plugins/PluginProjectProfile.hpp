@@ -16,7 +16,7 @@ inline ProjectProfile projectProfile(const QByteArray& raw)
     for(const auto& value:rows){
         require(value.isObject(),"Invalid project plugin pin");const auto p=value.toObject();exact(p,{"id","version","sha256"});
         auto id=string(p,"id",64),ver=string(p,"version",32),sha=string(p,"sha256",64);
-        require(match(id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)")&&
+        require(PluginKernel::id(id.toStdString())&&
                 match(ver,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)")&&
                 match(sha,R"(^[a-f0-9]{64}$)")&&!out.contains(id),"Invalid or duplicate project plugin pin");
         out.insert(id,{ver,sha});

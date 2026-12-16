@@ -17,12 +17,14 @@
 #include <iterator>
 #include <initializer_list>
 #include "PluginContract.hpp"
+#include "PluginKernel.hpp"
 #include <stdexcept>
 #include "../Particles/ParticleSimulation.hpp"
 
 namespace MotionForge::Plugins
 {
-    constexpr int ApiVersion=5, MaxRegistry=512*1024, MaxPackage=256*1024;
+    constexpr int ApiVersion=6, MaxRegistry=512*1024, MaxPackage=256*1024;
+    static_assert(ApiVersion==PluginKernel::Api,"Plugin API version mismatch");
     inline constexpr const char* CatalogUrl="https://kbrdevuz.github.io/MotionForgee/api/plugin.json";
     inline void require(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
     inline bool match(const QString& value,const char* pattern)
@@ -51,7 +53,7 @@ namespace MotionForge::Plugins
     inline bool allowedCapability(const QString& name,int api);
     struct Entry
     {
-        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey;
+        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey,channel="stable";
         QStringList keywords;
         bool native()const{return kind=="native-plugin";}
         QJsonObject raw;
@@ -67,21 +69,22 @@ namespace MotionForge::Plugins
         require(o.value("icon").isString(),"Missing plugin icon field");
         e.icon=o.value("icon").toString();e.repository=string(o,"repository",200);e.tag=string(o,"release_tag",40);
         e.sha=string(o,"sha256",64);
-        require(match(e.id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)"),"Invalid plugin ID");
+        require(PluginKernel::id(e.id.toStdString()),"Invalid plugin ID");
         require(match(e.version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid plugin version");
         require(match(e.repository,R"(^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$)") &&
             !e.repository.contains("..") && !e.repository.endsWith('.'),"Invalid plugin repository");
         e.api=o.value("api_version").toInt();
         e.asset=string(o,"asset",64);e.kind=string(o,"kind",32);
+        if(e.api==6){e.channel=string(o,"update_channel",16);require(QStringList{"stable","beta","alpha","development"}.contains(e.channel),"Invalid update channel");}
         if(e.native()){e.publisherKey=string(o,"publisher_key_sha256",64);require(match(e.publisherKey,R"(^[a-f0-9]{64}$)"),"Missing native publisher fingerprint");}
         else require(!o.contains("publisher_key_sha256"),"Unexpected publisher fingerprint");
         if(o.contains("keywords")){require(o.value("keywords").isArray()&&o.value("keywords").toArray().size()<=16,"Invalid plugin keywords");for(const auto& word:o.value("keywords").toArray()){require(word.isString()&&!word.toString().isEmpty()&&word.toString().size()<=48,"Invalid plugin keyword");e.keywords.append(word.toString());}}
         require(e.tag=="v"+e.version && e.asset==(e.api==5&&!e.native()?"motionforge-plugin.mfsettings":e.api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"),"Invalid release asset");
         require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").isDouble() &&
             o.value("api_version").toDouble()==e.api && ((e.api==1 && o.value("kind").toString()=="particle-presets") ||
-            ((e.api>=2 && e.api<=5) && e.kind=="editor-extensions") || (e.api==5 && e.native())),"Unsupported plugin API or checksum");
+            ((e.api>=2 && e.api<=5) && e.kind=="editor-extensions") || ((e.api==5||e.api==6) && e.native())),"Unsupported plugin API or checksum");
         e.permissions=e.api==1?QSet<QString>{"particle"}:capabilities(o.value("capabilities"));
-        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
+        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||e.api>=6||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         require(https(e.website) && (e.icon.isEmpty() || (e.icon.size()<=512 && https(e.icon) &&
             QUrl(e.icon).host()=="raw.githubusercontent.com")),"Invalid plugin website or icon");
         e.raw=o;return e;
@@ -344,12 +347,12 @@ namespace MotionForge::Plugins
         if(action.target=="particle")return QStringList{"color","rate","lifetime","speed","spread","size","opacity","radius"}.contains(field);
         return false;
     }
-    inline RuntimeAction actionMetadata(const QJsonObject& o,bool native)
+    inline RuntimeAction actionMetadata(const QJsonObject& o,bool native,bool nativeRender=false)
     {
         RuntimeAction a;
         a.id=string(o,"id",48);a.name=string(o,"name",80);a.description=string(o,"description",512);
         a.target=string(o,"target",32);
-        if(native)require(!o.contains("module")&&a.target!="render-output","Native action cannot declare a VM module or render output hook");
+        if(native)require(!o.contains("module")&&(nativeRender||a.target!="render-output"),"Native action cannot declare a VM module or render output hook");
         else a.module=string(o,"module",64);
         require(match(a.id,R"(^[a-z][a-z0-9-]{1,47}$)") && allowedCapability(a.target,4),"Invalid runtime action identity or target");
         if(clipTarget(a.target))
@@ -488,6 +491,7 @@ namespace MotionForge::Plugins
         QVector<Preset> presets;
         QVector<Command> commands;
         QVector<RuntimeAction> runtime;
+        PluginKernel::Metadata platform;
     };
     inline Package package(const QByteArray& bytes,const Entry& e)
     {
@@ -537,7 +541,7 @@ namespace MotionForge::Plugins
         require(match(e.id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)") &&
             match(e.version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid local package identity");
         e.permissions=capabilities(o.value("capabilities"));
-        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
+        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||e.api>=6||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         e.sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
         return package(bytes,e);
     }

@@ -26,14 +26,21 @@ try{
  const mismatch=new Map(f),wrongEntry=structuredClone(m);wrongEntry.runtime={...wrongEntry.runtime,engine:'native-worker-v1',entry:'binaries/plugin.exe'};mismatch.set('manifest.json',Buffer.from(JSON.stringify(wrongEntry)));fail(()=>fmt.zip(mismatch));
  const legacy=new Map(f);legacy.delete('binaries/plugin.dll');legacy.set('binaries/plugin.exe',exe);legacy.set('manifest.json',Buffer.from(JSON.stringify(wrongEntry)));const sealed=fmt.seal(legacy,fs.readFileSync(p.join(root,'.mfkeys/publisher.pem')));assert.equal(fmt.verify(sealed).manifest.runtime.entry,'binaries/plugin.exe');
  const invalidM=structuredClone(m);invalidM.actions[0].target='render-output';fail(()=>fmt.manifest(invalidM));invalidM.actions[0].target='camera';fail(()=>fmt.manifest(invalidM));
+ const badPlatform=structuredClone(m);badPlatform.platform.permissions.push('network.access');fail(()=>fmt.manifest(badPlatform));badPlatform.platform.permissions.pop();badPlatform.platform.dependencies.push({id:m.id,range:{min:'1.0.0',max:'2.0.0'},optional:false});fail(()=>fmt.manifest(badPlatform));badPlatform.platform.dependencies=[];badPlatform.platform.type='total-conversion';fail(()=>fmt.manifest(badPlatform));badPlatform.platform.type='system';fail(()=>fmt.manifest(badPlatform));
+ const legacy5=structuredClone(m);legacy5.schema=legacy5.api_version=5;delete legacy5.platform;assert.equal(fmt.manifest(legacy5).api_version,5);
  const staticFile=p.join(root,'a.mfsettings');fs.copyFileSync(p.join(__dirname,'../../docs/sdk/examples/basic-settings.mfsettings'),staticFile);assert.equal(JSON.parse(command(['validate',staticFile])).manifest.api_version,5);
  if(process.platform==='linux'){
-  command(['build','--platform','linux-dev'],root);
+  fs.mkdirSync(p.join(root,'build'),{recursive:true});let build=cp.spawnSync('g++',['-std=c++17','-O2','-shared','-fPIC','-Isdk','src/plugin.cpp','-o','build/plugin-dev.so'],{cwd:root,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
   const host=p.join(root,'build/test-host');const cc=cp.spawnSync('g++',['-std=c++17','-O2','-DMOTIONFORGE_PLUGIN_DEV_TEST',p.join(__dirname,'../plugin-host/PluginHost.cpp'),'-ldl','-o',host],{encoding:'utf8'});assert.equal(cc.status,0,cc.stderr);
   const r=cp.spawnSync(host,[p.join(root,'build/plugin-dev.so')],{input:'MFW1\naction inspect-frame\ncontext project.frame 42\nend\n',encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,'MFW1\nreport 42\nend\n');
   const bad=cp.spawnSync(host,[p.join(root,'build/plugin-dev.so')],{input:'MFW1\naction wrong\nend\n',encoding:'utf8'});assert.notEqual(bad.status,0);assert.equal(bad.stdout,'');
-  command(['create','LegacyExe','--language','cpp','--entry','exe']);const oldRoot=p.join(temp,'LegacyExe');command(['build','--platform','linux-dev'],oldRoot);const old=cp.spawnSync(p.join(oldRoot,'build/plugin-dev'),[],{input:'MFW1\naction inspect-frame\ncontext project.frame 7\nend\n',encoding:'utf8'});assert.equal(old.status,0,old.stderr);assert.equal(old.stdout,'MFW1\nreport 7\nend\n');
+  for (const [template,action,expected] of [['camera','camera-dolly','frame 24 40'],['render-provider','warm-output','field r.r'],['particle-provider','embers','field rate 50'],['audio','audio-level','field volume']]){
+   const name='Template'+template.replace(/-/g,'');command(['create',name,'--language','cpp','--template',template]);const example=p.join(temp,name);const manifest=JSON.parse(fs.readFileSync(p.join(example,'manifest.json')));fmt.manifest(manifest);
+   const library=p.join(example,'plugin.so');const res=cp.spawnSync('g++',['-std=c++17','-O2','-shared','-fPIC','-Isdk','src/plugin.cpp','-o',library],{cwd:example,encoding:'utf8'});assert.equal(res.status,0,res.stderr);
+   const actual=cp.spawnSync(host,[library],{input:'MFW1\naction '+action+'\ncontext project.frame 42\nend\n',encoding:'utf8'});assert.equal(actual.status,0,actual.stderr);assert(actual.stdout.includes(expected),actual.stdout);
+  }
+  command(['create','LegacyExe','--language','cpp','--entry','exe']);const oldRoot=p.join(temp,'LegacyExe');fs.mkdirSync(p.join(oldRoot,'build'));build=cp.spawnSync('g++',['-std=c++17','-O2','-Isdk','src/plugin.cpp','-o','build/plugin-dev'],{cwd:oldRoot,encoding:'utf8'});assert.equal(build.status,0,build.stderr);const old=cp.spawnSync(p.join(oldRoot,'build/plugin-dev'),[],{input:'MFW1\naction inspect-frame\ncontext project.frame 7\nend\n',encoding:'utf8'});assert.equal(old.status,0,old.stderr);assert.equal(old.stdout,'MFW1\nreport 7\nend\n');
  }
  if(process.env.MF_TEST_ARCHIVE){fs.copyFileSync(file,process.env.MF_TEST_ARCHIVE)}
- console.log('SDK 5 DLL CLI: scaffold, signature, archive, tampering, paths, PE header, static pack, registry entry and development C++ IPC passed.');
+ console.log('SDK 6 DLL CLI: scaffold, signature, archive, tampering, paths, PE header, static pack, registry entry and development C++ IPC passed.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

@@ -1,4 +1,4 @@
-#include "../../CppProject/Plugins/PluginCatalog.hpp"
+#include "../../CppProject/Plugins/PluginPlatform.hpp"
 #include "../../CppProject/Plugins/PluginProjectProfile.hpp"
 #include "../../CppProject/Plugins/PluginRenderOutput.hpp"
 #include <cassert>
@@ -121,5 +121,20 @@ int main()
     updated=verified;updated.sha=QString(64,'a');assert(!projectAllows(reopened,updated));
     assert(!projectAllows(projectProfile(""),verified));
     blocked=false;try{projectProfile("{\"schema\":1,\"plugins\":[{\"id\":\"../bad\",\"version\":\"1.0.0\",\"sha256\":\"bad\"}]}");}catch(const std::exception&){blocked=true;}assert(blocked);
+    // Actual Qt SDK 6 platform validator and registry entry (Windows/Qt QA target).
+    Package platformPackage;RuntimeAction render;render.id="grade-image";render.target="render-output";platformPackage.runtime.append(render);
+    QJsonObject platformData{{"type","system"},{"compatibility",QJsonObject{{"application",QJsonObject{{"min","0.1.0"},{"max","2.0.0"}}},{"api_min",6},{"api_max",6},{"allow_prerelease",true}}},
+        {"dependencies",QJsonArray{}},{"conflicts",QJsonArray{}},{"load_after",QJsonArray{}},{"permissions",QJsonArray{"editor.read","render.output"}},
+        {"providers",QJsonArray{QJsonObject{{"id","grade-provider"},{"service","render.output"},{"action","grade-image"},{"priority",20}}}},{"update_channel","beta"}};
+    const auto meta=platform(platformData,"studio.render.grade",platformPackage);
+    assert(meta.providers.size()==1&&meta.providers.front().priority==20&&meta.channel=="beta");
+    auto invalidPlatform=platformData;invalidPlatform.insert("permissions",QJsonArray{"editor.read","network"});
+    blocked=false;try{platform(invalidPlatform,"studio.render.grade",platformPackage);}catch(const std::exception&){blocked=true;}assert(blocked);
+    invalidPlatform=platformData;invalidPlatform.insert("type","total-conversion");
+    blocked=false;try{platform(invalidPlatform,"studio.render.grade",platformPackage);}catch(const std::exception&){blocked=true;}assert(blocked);
+    auto r6=r5;r6.insert("api_version",6);r6.insert("id","studio.render.grade");r6.insert("capabilities",QJsonArray{"render-output"});r6.insert("update_channel","beta");
+    assert(entry(r6).native()&&entry(r6).channel=="beta");
+    r6.remove("update_channel");blocked=false;try{entry(r6);}catch(const std::exception&){blocked=true;}assert(blocked);
+
 }
 

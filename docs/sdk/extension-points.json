@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "api_version": 6,
+  "status": "development-draft",
+  "platform": "windows-x64",
+  "abi": "mfplugin_run_v1",
+  "services": [
+    {
+      "id": "render.output",
+      "target": "render-output",
+      "permission": "render.output",
+      "phase": "explicitly selected before still/PNG export; cached RGB transform on completed images",
+      "fallback": "built-in image output; explicit retry after failure",
+      "status": "integrated-source-windows-qa-pending"
+    },
+    {
+      "id": "particle.emitter",
+      "target": "particle",
+      "permission": "scene.modify",
+      "phase": "explicit Particle Studio selection; validated editable emitter",
+      "fallback": "built-in particle preset",
+      "status": "integrated-source-windows-qa-pending"
+    }
+  ],
+  "planned_not_implemented": [
+    "renderer.gpu",
+    "viewport",
+    "timeline.engine",
+    "animation.engine",
+    "scene.components",
+    "asset.importer",
+    "asset.exporter",
+    "project.serializer",
+    "ui.shell",
+    "ui.widgets",
+    "event.subscriptions",
+    "workflow.scheduler",
+    "ai.network",
+    "migration.execution",
+    "total-conversion"
+  ]
+}

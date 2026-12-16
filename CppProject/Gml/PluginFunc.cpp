@@ -6,6 +6,11 @@
 #include "../Plugins/PluginRenderOutput.hpp"
 #include "Asset/Surface.hpp"
 #include <QDialogButtonBox>
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QLockFile>
+#include <QDateTime>
+#include <QComboBox>
 #include <QImageWriter>
 #include <QPlainTextEdit>
 #include <optional>
@@ -14,6 +19,7 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDir>
+#include <QDirIterator>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileDialog>
@@ -62,6 +68,46 @@ namespace CppProject
             settings.setAtomicSyncRequired(true);settings.setValue(id+"/enabled",value);settings.sync();
             require(settings.status()==QSettings::NoError,"Cannot save plugin settings");
         }
+        bool safeMode()
+        {
+            if(QCoreApplication::arguments().contains("--safe-plugins"))return true;
+            QSettings settings(QDir(root()).filePath("settings.ini"),QSettings::IniFormat);
+            return settings.value("kernel/safe-mode",false).toBool();
+        }
+        void setSafeMode(bool value)
+        {
+            QSettings settings(QDir(root()).filePath("settings.ini"),QSettings::IniFormat);
+            settings.setAtomicSyncRequired(true);settings.setValue("kernel/safe-mode",value);settings.sync();
+            require(settings.status()==QSettings::NoError,"Cannot save safe mode");
+        }
+        void diagnostic(const QString& id,const QString& state,const QString& error={},qint64 ms=-1) noexcept
+        {
+            try{QSettings settings(QDir(root()).filePath("settings.ini"),QSettings::IniFormat);
+                settings.setValue(id+"/state",state);settings.setValue(id+"/message",error.left(2048));settings.setValue(id+"/time",QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+                if(ms>=0)settings.setValue(id+"/duration_ms",ms);settings.sync();}catch(...){}
+        }
+        QString diagnosticText(const QString& id)
+        {
+            QSettings settings(QDir(root()).filePath("settings.ini"),QSettings::IniFormat);
+            return settings.value(id+"/state","Installed").toString()+" · "+settings.value(id+"/time").toString()+"\n"+settings.value(id+"/message").toString()+"\nLast worker duration: "+settings.value(id+"/duration_ms","—").toString()+" ms";
+        }
+        QString historyDir(const QString& id)
+        {
+            require(Kernel::id(id.toStdString()),"Invalid history ID");
+            auto base=QDir(root()).filePath("Versions");
+            require(QDir().mkpath(base)&&!QFileInfo(base).isSymLink(),"Unsafe version history directory");
+            auto path=QDir(base).filePath(id);
+            require(QDir().mkpath(path)&&!QFileInfo(path).isSymLink(),"Unsafe version directory");
+            return path;
+        }
+        QString historyPath(const QString& id,const QString& sha)
+        {require(match(sha,"^[a-f0-9]{64}$"),"Invalid history digest");return QDir(historyDir(id)).filePath(sha+".json");}
+        void writeRecord(const QString& path,const QByteArray& data)
+        {
+            require(!QFileInfo(path).isSymLink(),"Unsafe plugin record path");
+            QSaveFile file(path);file.setDirectWriteFallback(false);
+            require(file.open(QIODevice::WriteOnly)&&file.write(data)==data.size()&&file.commit(),"Cannot write plugin record atomically");
+        }
         QString archivePath(const Entry& e)
         {
             const auto dir=QDir(root()).filePath("NativePackages");
@@ -75,44 +121,84 @@ namespace CppProject
             auto bytes=f.read(limit+1);require(!bytes.isEmpty()&&bytes.size()<=limit,"Invalid package size");return bytes;
         }
         struct Installed {Entry info;QByteArray bytes;Package data;};
-        Installed readInstalled(const QString& path)
+        Installed readInstalled(const QString& path,bool retained=false)
         {
             QFile f(path);
             require(!QFileInfo(f).isSymLink() && f.open(QIODevice::ReadOnly) && f.size()<=MaxPackage*2,"Invalid installed manifest");
             const auto o=QJsonDocument::fromJson(f.readAll()).object();
             const auto e=entry(o.value("entry").toObject());
-            require(QFileInfo(path).fileName()==QFileInfo(manifestPath(e.id)).fileName(),"Plugin ID does not match filename");
+            require(retained?QDir::cleanPath(path)==historyPath(e.id,e.sha):QFileInfo(path).fileName()==QFileInfo(manifestPath(e.id)).fileName(),"Plugin ID/digest does not match record filename");
             if(e.native())return {e,{},nativePackage(readPackageFile(archivePath(e),MaxNativePackage),&e).data};
             const auto bytes=QByteArray::fromBase64(o.value("package").toString().toLatin1());
             return {e,bytes,package(bytes,e)};
         }
+        bool samePublisher(const Entry& a,const Entry& b)
+        {return a.id==b.id&&a.native()==b.native()&&a.publisherKey==b.publisherKey&&a.repository.compare(b.repository,Qt::CaseInsensitive)==0;}
+        QMap<QString,QString> invalidRecords;
         QMap<QString,Installed> installed()
         {
-            QMap<QString,Installed> result;
+            QMap<QString,Installed> result;invalidRecords.clear();
             const QDir dir(root());
             int visited=0;
             for (const auto& name:dir.entryList({"plugin-*.json"},QDir::Files,QDir::Name))
             {
                 if(++visited>512||result.size()>=256)break;
                 try {auto p=readInstalled(dir.filePath(name));result.insert(p.info.id,p);}
-                catch (const std::exception&) { /* Invalid local data is not activated. */ }
+                catch (const std::exception& e) {invalidRecords.insert(name,QString::fromUtf8(e.what()).left(2048));}
             }
             return result;
         }
         ProjectProfile projectPins;
+        QByteArray preservedProjectProfile;
+        QMap<QString,Installed> projectPackages(const QMap<QString,Installed>& current)
+        {
+            auto out=current;
+            for(auto it=projectPins.constBegin();it!=projectPins.constEnd();++it){
+                if(!current.contains(it.key())||projectAllows(projectPins,current.value(it.key()).info))continue;
+                try{auto old=readInstalled(historyPath(it.key(),it.value().sha),true);
+                    if(samePublisher(old.info,current.value(it.key()).info)&&projectAllows(projectPins,old.info))out.insert(it.key(),old);
+                }catch(const std::exception&){}
+            }
+            return out;
+        }
+        std::map<std::string,Kernel::Candidate> candidates(const QMap<QString,Installed>& packages,bool project)
+        {
+            std::map<std::string,Kernel::Candidate> out;
+            for(auto& p:packages){auto id=p.info.id.toStdString();out.emplace(id,Kernel::Candidate{id,Kernel::version(p.info.version.toStdString()),p.data.platform,enabled(p.info.id),!project||projectAllows(projectPins,p.info)});}
+            return out;
+        }
+        Kernel::Resolution resolve(const std::map<std::string,Kernel::Candidate>& all)
+        {
+            const auto version=QCoreApplication::applicationVersion();
+            try{return Kernel::resolve(all,Kernel::version(version.section('-',0,0).toStdString()),version.contains('-'),safeMode());}
+            catch(const std::exception&){return Kernel::resolve(all,{0,0,0},true,true);}
+        }
+        QMap<QString,Installed> activePackages(bool project)
+        {
+            if(safeMode())return {};auto packages=installed();if(project)packages=projectPackages(packages);
+            const auto resolved=resolve(candidates(packages,project));QMap<QString,Installed> active;
+            for(auto& id:resolved.order){auto key=QString::fromStdString(id);active.insert(key,packages.value(key));}
+            return active;
+        }
         uint64_t projectRevision=0;
         PluginRuntime::Context runtimeContext;
-        struct ActiveOutput {RuntimeAction action;PluginRuntime::Context input;};
+        std::vector<Kernel::Choice> registeredProviders(const QMap<QString,Installed>& packages,const char* service)
+        {
+            auto all=candidates(packages,true);return Kernel::providers(all,resolve(all),service);
+        }
+        struct ActiveOutput {RuntimeAction action;PluginRuntime::Context input;std::optional<PluginRuntime::ColorTransform> nativeTransform;};
         std::optional<ActiveOutput> activeOutput;
-        bool canUse(const Installed& plugin,bool project)
-        {return enabled(plugin.info.id)&&(!project||projectAllows(projectPins,plugin.info));}
         PluginRuntime::Output nativeOutput(const QString& id,const QString& version,const RuntimeAction& a,const PluginRuntime::Context& context)
         {
-            auto current=readInstalled(manifestPath(id));
-            require(current.info.native()&&current.info.version==version&&canUse(current,true),"Native plugin is not pinned to this project");
+            const auto packages=activePackages(true);const auto current=packages.value(id);
+            require(current.info.native()&&current.info.version==version,"Native plugin is disabled, incompatible, blocked, or not pinned to this project");
             auto bytes=readPackageFile(archivePath(current.info),MaxNativePackage);
             nativePackage(bytes,&current.info);
-            auto out=runNativeWorker(bytes,a,context);require(a.target=="tool"||!out.reported,"Only native tool actions may report");return out;
+            QElapsedTimer timer;timer.start();diagnostic(id,"Initializing");
+            try{
+                auto out=runNativeWorker(bytes,a,context);require(a.target=="tool"||!out.reported,"Only native tool actions may report");
+                diagnostic(id,"Completed",{},timer.elapsed());return out;
+            }catch(const std::exception& e){diagnostic(id,"Failed",QString::fromUtf8(e.what()),timer.elapsed());throw;}
         }
         bool localDeveloper(const Entry& e){return e.raw.value("local_developer").toBool();}
         QJsonObject activeUi;
@@ -135,7 +221,7 @@ namespace CppProject
             const auto version=settings.value("appearance/version").toString();
             const auto command=settings.value("appearance/command").toString();
             if(id.isEmpty())return {};
-            const auto plugins=installed();
+            const auto plugins=activePackages(false);
             const auto it=plugins.constFind(id);
             if(it==plugins.constEnd() || it.value().info.version!=version || !enabled(id))return {};
             for(const auto& c:it.value().data.commands)
@@ -156,7 +242,7 @@ namespace CppProject
                 require(networkHost(url) && (!registryOnly || url==QUrl(CatalogUrl)),"Unexpected plugin download host");
                 QNetworkRequest request(url);
                 request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-                request.setRawHeader("User-Agent","MotionForge-PluginSDK/5");
+                request.setRawHeader("User-Agent","MotionForge-PluginSDK/6");
                 request.setRawHeader("Accept-Encoding","identity");
                 auto* reply=manager.get(request);
                 QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);
@@ -184,30 +270,107 @@ namespace CppProject
             }
             throw std::runtime_error("Too many plugin download redirects");
         }
+        void checkStorageBudget(qint64 incoming)
+        {
+            constexpr qint64 budget=4LL*1024*1024*1024;
+            QDirIterator files(root(),QDir::Files|QDir::NoSymLinks,QDirIterator::Subdirectories);
+            qint64 used=0;int count=0;
+            while(files.hasNext()){
+                files.next();used+=files.fileInfo().size();
+                require(++count<=20000&&used<=budget,"Plugin storage limit reached; remove unused packages");
+            }
+            require(incoming>=0&&incoming<=budget-used,"Plugin storage limit reached; remove unused retained versions");
+        }
         void saveInstalled(const Entry& e,const QByteArray& bytes)
         {
+            QLockFile lock(QDir(root()).filePath("kernel.lock"));require(lock.tryLock(2000),"Plugin registry is busy");
+            checkStorageBudget(qint64(bytes.size())*3+MaxPackage*4); // allowance for atomic record writes
             const auto current=installed();
             require(current.contains(e.id)||current.size()<256,"Installed plugin limit exceeded");
+            const auto history=QDir(historyDir(e.id));const auto existing=history.entryList({"*.json"},QDir::Files);
+            require(existing.size()<64||existing.contains(e.sha+".json"),"Version history limit reached; remove unused retained versions explicitly");
             if(current.contains(e.id)){
                 const auto old=current.value(e.id).info;
-                require(old.repository.compare(e.repository,Qt::CaseInsensitive)==0&&old.native()==e.native()&&old.publisherKey==e.publisherKey,"Publisher or package kind changed; remove the old package first");
+                require(samePublisher(old,e),"Publisher or package kind changed; remove the old package first");
                 require(QVersionNumber::compare(QVersionNumber::fromString(e.version),QVersionNumber::fromString(old.version))>0,"Update must have a newer version");
+                writeRecord(historyPath(old.id,old.sha),readPackageFile(manifestPath(old.id),MaxPackage*2));
             }
             if(e.native()){
-                nativePackage(bytes,&e);const auto archive=archivePath(e);
-                require(!QFileInfo(archive).isSymLink(),"Unsafe native archive path");
-                QSaveFile file(archive);file.setDirectWriteFallback(false);
-                require(file.open(QIODevice::WriteOnly)&&file.write(bytes)==bytes.size()&&file.commit(),"Cannot save verified native archive");
+                const auto verified=nativePackage(bytes,&e);const auto version=QCoreApplication::applicationVersion();
+                require(verified.data.platform.app.contains(Kernel::version(version.section('-',0,0).toStdString()))&&
+                    (!version.contains('-')||verified.data.platform.allowPrerelease),"Plugin is incompatible with this MotionForge version");
+                writeRecord(archivePath(e),bytes);
             }else package(bytes,e);
-            const auto path=manifestPath(e.id);
-            require(!QFileInfo(path).isSymLink(),"Unsafe plugin storage path");
-            QSaveFile file(path);
             const auto data=QJsonDocument(QJsonObject{{"entry",e.raw},{"package",e.native()?QString():QString::fromLatin1(bytes.toBase64())}}).toJson(QJsonDocument::Compact);
-            require(file.open(QIODevice::WriteOnly) && file.write(data)==data.size() && file.commit(),"Cannot install plugin atomically");
-            if(current.contains(e.id)&&current.value(e.id).info.native()){const auto old=archivePath(current.value(e.id).info);if(!QFileInfo(old).isSymLink())QFile::remove(old);}
+            writeRecord(historyPath(e.id,e.sha),data);
+            writeRecord(manifestPath(e.id),data); // The old record and package remain available.
+            if(!current.contains(e.id))enable(e.id,true);diagnostic(e.id,"Installed");
         }
-        void install(const Entry& e)
-        {saveInstalled(e,download(e.download(),e.native()?MaxNativePackage:MaxPackage));}
+        QVector<Entry> history(const Entry& active)
+        {
+            QVector<Entry> out;const QDir dir(historyDir(active.id));int count=0;
+            for(const auto& name:dir.entryList({"*.json"},QDir::Files,QDir::Name)){
+                if(++count>64)break;
+                try{auto p=readInstalled(dir.filePath(name),true);if(samePublisher(p.info,active)&&p.info.sha!=active.sha)out.append(p.info);}catch(const std::exception&){}
+            }
+            std::sort(out.begin(),out.end(),[](const Entry& a,const Entry& b){return Kernel::version(a.version.toStdString())>Kernel::version(b.version.toStdString());});
+            return out;
+        }
+        void rollback(const Entry& active,const Entry& retained)
+        {
+            QLockFile lock(QDir(root()).filePath("kernel.lock"));require(lock.tryLock(2000),"Plugin registry is busy");
+            auto current=readInstalled(manifestPath(active.id));auto previous=readInstalled(historyPath(retained.id,retained.sha),true);
+            require(current.info.sha==active.sha&&samePublisher(current.info,previous.info),"Plugin changed or publisher mismatch");
+            writeRecord(historyPath(current.info.id,current.info.sha),readPackageFile(manifestPath(current.info.id),MaxPackage*2));
+            writeRecord(manifestPath(active.id),readPackageFile(historyPath(retained.id,retained.sha),MaxPackage*2));
+            diagnostic(active.id,"Rolled back",retained.version);
+        }
+        void removeRetained(const Entry& active,const Entry& retained)
+        {
+            QLockFile lock(QDir(root()).filePath("kernel.lock"));require(lock.tryLock(2000),"Plugin registry is busy");
+            auto current=readInstalled(manifestPath(active.id));auto previous=readInstalled(historyPath(retained.id,retained.sha),true);
+            require(current.info.sha==active.sha&&previous.info.sha!=current.info.sha&&samePublisher(current.info,previous.info),"Refusing to remove active/different publisher version");
+            require(!projectAllows(projectPins,previous.info),"Cannot remove a version pinned to the current project");
+            const auto path=historyPath(previous.info.id,previous.info.sha);require(!QFileInfo(path).isSymLink()&&QFile::remove(path),"Cannot remove retained metadata");
+            if(previous.info.native()){const auto archive=archivePath(previous.info);if(!QFileInfo(archive).isSymLink())QFile::remove(archive);}
+        }
+        bool confirm(QWidget* parent,const QString& title,const QString& body);
+        QString metadataText(const Package& p)
+        {
+            QStringList permissions,deps,providers,conflicts,after;
+            auto versionText=[](const Kernel::Version& v){return QString::number(v[0])+"."+QString::number(v[1])+"."+QString::number(v[2]);};
+            for(auto& x:p.platform.permissions)permissions.append(QString::fromStdString(x));
+            for(auto& x:p.platform.dependencies)deps.append(QString::fromStdString(x.id)+" ["+versionText(x.range.min)+", "+versionText(x.range.max)+")"+(x.optional?" (optional)":" (required)"));
+            for(auto& x:p.platform.conflicts)conflicts.append(QString::fromStdString(x));
+            for(auto& x:p.platform.loadAfter)after.append(QString::fromStdString(x));
+            for(auto& x:p.platform.providers)providers.append(QString::fromStdString(x.service)+" / "+QString::fromStdString(x.id)+" ("+QString::number(x.priority)+")");
+            return "Type: "+QString::fromStdString(p.platform.type)+" · Channel: "+QString::fromStdString(p.platform.channel)+
+                "\nPermissions: "+(permissions.isEmpty()?QString("Legacy bounded capabilities"):permissions.join(", "))+
+                "\nApplication: ["+versionText(p.platform.app.min)+", "+versionText(p.platform.app.max)+") · API "+QString::number(p.platform.apiMin)+"–"+QString::number(p.platform.apiMax)+(p.platform.allowPrerelease?" · prerelease allowed":" · stable only")+
+                "\nDependencies: "+(deps.isEmpty()?QString("None"):deps.join(", "))+
+                "\nConflicts: "+(conflicts.isEmpty()?QString("None"):conflicts.join(", "))+
+                "\nLoad after: "+(after.isEmpty()?QString("None"):after.join(", "))+
+                "\nProviders: "+(providers.isEmpty()?QString("None"):providers.join(", "));
+        }
+        bool install(const Entry& e,QWidget* parent)
+        {
+            auto bytes=download(e.download(),e.native()?MaxNativePackage:MaxPackage);
+            if(e.native()){auto verified=nativePackage(bytes,&e);
+                if(!confirm(parent,"Verified signed package",e.id+" "+e.version+"\nKey: "+e.publisherKey+"\n"+metadataText(verified.data)+"\nInstall without running code?"))return false;}
+            saveInstalled(e,bytes);return true;
+        }
+        void uninstall(const Entry& active)
+        {
+            QLockFile lock(QDir(root()).filePath("kernel.lock"));require(lock.tryLock(2000),"Plugin registry is busy");
+            const auto current=readInstalled(manifestPath(active.id));require(current.info.sha==active.sha,"Plugin changed");
+            auto versions=history(current.info);versions.append(current.info);
+            const auto path=manifestPath(active.id);require(!QFileInfo(path).isSymLink()&&QFile::remove(path),"Cannot remove active plugin record");
+            for(auto& e:versions){
+                const auto record=historyPath(e.id,e.sha);if(!QFileInfo(record).isSymLink())QFile::remove(record);
+                if(e.native()){const auto archive=archivePath(e);if(!QFileInfo(archive).isSymLink())QFile::remove(archive);}
+            }
+            diagnostic(active.id,"Removed");
+        }
         QByteArray localFile(const QString& path)
         {
             auto data=readPackageFile(path,MaxNativePackage);
@@ -245,15 +408,16 @@ namespace CppProject
               {"release_tag","v"+version},{"asset",api==5&&!native?"motionforge-plugin.mfsettings":api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"},
               {"sha256",digest(bytes)},{"api_version",api},{"kind",native?"native-plugin":"editor-extensions"},{"capabilities",o.value("capabilities")},{"local_developer",true}};
             if(native)raw.insert("publisher_key_sha256",verified.fingerprint);
+            if(api==6)raw.insert("update_channel",QString::fromStdString(verified.data.platform.channel));
             const auto e=entry(raw);
             if(!confirm(parent,"Install local developer package",
-                id+" "+version+(native?"\nPublisher key SHA-256: "+verified.fingerprint:"")+ "\nLocal package, not a marketplace identity verification. It will not execute automatically. Enable it for a project after installation."))return false;
+                id+" "+version+(native?"\nPublisher key SHA-256: "+verified.fingerprint+"\n"+metadataText(verified.data):"")+ "\nLocal package, not a marketplace identity verification. It will not execute automatically. Enable it for a project after installation."))return false;
             saveInstalled(e,bytes);return true;
         }
         bool installLocal(QWidget* parent){return installLocalBytes(parent,chooseLocalPackage(parent));}
         bool runAllowed(QWidget* parent,const RuntimeAction& action,const QString& origin,bool native=false)
         {
-            return confirm(parent,native?"Run signed native worker":"Run sandboxed plugin code",origin+"\n"+action.name+"\n"+action.description+
+            return confirm(parent,native?"Run signed native worker":"Run sandboxed plugin code",origin+"\n"+action.name+"\n"+action.description+"\nRequested action: "+action.target+
               (native?"\n\nRun the Windows AppContainer worker with the numeric editor snapshot? It is third-party native code. Only reviewed outputs can modify the project.":"\n\nRun bounded numeric code with the current editor snapshot? No filesystem, network or external process access. Generated scene edits require a second confirmation."));
         }
         bool confirmGenerated(QWidget* parent,const Command& c,const QString& summary)
@@ -276,8 +440,11 @@ namespace CppProject
             QMap<QString,Installed> local;
             QListWidget* list;
             QLineEdit* search;
-            QLabel *detail,*status,*icon;
-            QPushButton *refresh,*installButton,*removeButton,*settingsButton,*siteButton,*iconButton;
+            QComboBox *filter,*channel;
+            Kernel::Resolution availability;
+            QPlainTextEdit* detail;
+            QLabel *status,*icon;
+            QPushButton *refresh,*installButton,*removeButton,*settingsButton,*siteButton,*iconButton,*versionsButton,*safeButton,*diagButton;
             QMap<QString,Entry> rows;
             bool busy=false;
             Entry current() const
@@ -313,19 +480,25 @@ namespace CppProject
             }
             void fill()
             {
-                local=installed();rows.clear();
+                local=installed();availability=resolve(candidates(local,false));rows.clear();
                 for(const auto& p:local) rows.insert(p.info.id,p.info);
                 for(const auto& e:catalog) rows.insert(e.id,e);
                 const auto previous=current().id;
                 list->clear();
                 const auto words=search->text().left(256).simplified().toCaseFolded().split(' ',Qt::SkipEmptyParts);
                 QVector<QPair<int,Entry>> ranked;
-                for(const auto& e:rows){const int rank=score(e,words);if(rank>=0)ranked.append(qMakePair(rank,e));}
+                for(const auto& e:rows){
+                    const bool has=local.contains(e.id),on=has&&enabled(e.id),blocked=has&&!availability.active(e.id.toStdString());
+                    const bool update=has&&samePublisher(local.value(e.id).info,e)&&Kernel::version(e.version.toStdString())>Kernel::version(local.value(e.id).info.version.toStdString());
+                    const int f=filter->currentIndex();
+                    if((f==1&&!has)||(f==2&&has)||(f==3&&!update)||(f==4&&(!has||on))||(f==5&&(!on||!blocked))||(f==6&&(!has||!localDeveloper(local.value(e.id).info))))continue;
+                    if(channel->currentIndex()>0&&channel->currentText()!=e.channel)continue;
+                    const int rank=score(e,words);if(rank>=0)ranked.append(qMakePair(rank,e));}
                 std::sort(ranked.begin(),ranked.end(),[](const auto& a,const auto& b){return a.first!=b.first?a.first>b.first:a.second.id<b.second.id;});
                 for(const auto& hit:ranked)
                 {
                     const auto& e=hit.second;
-                    auto* item=new QListWidgetItem(e.name+"  •  "+e.version+(local.contains(e.id)?"  (installed)":""),list);
+                    auto* item=new QListWidgetItem(e.name+"  •  "+e.version+(local.contains(e.id)?(availability.active(e.id.toStdString())?"  (available locally)":"  (blocked/disabled)"):""),list);
                     item->setData(Qt::UserRole,e.id);
                     if(e.id==previous) list->setCurrentItem(item);
                 }
@@ -343,12 +516,15 @@ namespace CppProject
                     notes+="\nSDK "+QString::number(e.api)+" · "+(e.native()?"Native .mfplugin":e.api==5?"Settings .mfsettings":"Legacy extension")+" · "+types.join(", ");
                     if(e.native())notes+="\nPublisher key SHA-256: "+e.publisherKey;
                 }
-                if(has) notes+="\n\nInstalled: "+local.value(e.id).info.version+(enabled(e.id)?" (enabled)":" (disabled)");
-                detail->setText(notes);
+                if(has){notes+="\n\nInstalled: "+local.value(e.id).info.version+(enabled(e.id)?" (enabled)":" (disabled)")+"\n"+metadataText(local.value(e.id).data);
+                    auto reason=availability.blocked.find(e.id.toStdString());if(reason!=availability.blocked.end())notes+="\nBlocked: "+QString::fromStdString(reason->second);
+                    notes+="\n"+diagnosticText(e.id);
+                }
+                detail->setPlainText(notes);
                 const bool newer=has && QVersionNumber::compare(QVersionNumber::fromString(e.version),QVersionNumber::fromString(local.value(e.id).info.version))>0;
                 installButton->setText(has?"Update":"Install");
                 installButton->setEnabled(!busy && selected && (!has || newer));
-                removeButton->setEnabled(!busy && has);settingsButton->setEnabled(!busy && has);
+                removeButton->setEnabled(!busy && has);settingsButton->setEnabled(!busy && has);versionsButton->setEnabled(!busy&&has);settingsButton->setText(has&&enabled(e.id)?"Disable":"Enable");safeButton->setText(safeMode()?"Exit safe mode":"Enter safe mode");
                 siteButton->setEnabled(!busy && selected);iconButton->setEnabled(!busy && selected && !e.icon.isEmpty());
             }
             template<class F> void run(F operation)
@@ -363,20 +539,23 @@ namespace CppProject
         public:
             explicit Marketplace(QWidget* parent):QDialog(parent)
             {
-                setWindowTitle("MotionForge Marketplace");resize(740,510);
+                setWindowTitle("MotionForge Plugin Manager");resize(920,720);
                 auto* layout=new QVBoxLayout(this);
-                auto* intro=new QLabel("Community extensions · Native plugins and settings packs · SDK 1–5",this);layout->addWidget(intro);
-                search=new QLineEdit(this);search->setPlaceholderText("Search plugins by name, author, keyword…");layout->addWidget(search);
+                auto* intro=new QLabel("Community extensions · Native plugins and settings packs · SDK 1–6",this);layout->addWidget(intro);
+                search=new QLineEdit(this);search->setPlaceholderText("Search plugins by name, author, keyword…");search->setMaxLength(256);layout->addWidget(search);
+                auto* filters=new QHBoxLayout;filter=new QComboBox(this);filter->addItems({"All","Installed","Available","Updates","Disabled","Incompatible / blocked","Development"});
+                channel=new QComboBox(this);channel->addItems({"All channels","stable","beta","alpha","development"});filters->addWidget(filter);filters->addWidget(channel);layout->addLayout(filters);
                 auto* body=new QHBoxLayout;list=new QListWidget(this);body->addWidget(list,1);
                 auto* card=new QVBoxLayout;icon=new QLabel(this);icon->setFixedSize(64,64);icon->setAlignment(Qt::AlignCenter);card->addWidget(icon);
-                detail=new QLabel(this);detail->setTextFormat(Qt::PlainText);detail->setWordWrap(true);card->addWidget(detail);card->addStretch();
+                detail=new QPlainTextEdit(this);detail->setReadOnly(true);card->addWidget(detail,1);
                 siteButton=new QPushButton("Website",this);iconButton=new QPushButton("Load icon",this);
                 card->addWidget(siteButton);card->addWidget(iconButton);body->addLayout(card,1);layout->addLayout(body,1);
                 auto* buttons=new QHBoxLayout;
                 refresh=new QPushButton("Search / Refresh GitHub",this);installButton=new QPushButton("Install",this);
-                settingsButton=new QPushButton("Settings",this);removeButton=new QPushButton("Remove",this);
-                for(auto* b:{refresh,installButton,settingsButton,removeButton})buttons->addWidget(b);
+                settingsButton=new QPushButton("Enable",this);removeButton=new QPushButton("Uninstall",this);versionsButton=new QPushButton("Versions / rollback",this);
+                for(auto* b:{refresh,installButton,settingsButton,removeButton,versionsButton})buttons->addWidget(b);
                 layout->addLayout(buttons);
+                auto* recovery=new QHBoxLayout;safeButton=new QPushButton("Enter safe mode",this);diagButton=new QPushButton("Diagnostics",this);recovery->addWidget(safeButton);recovery->addWidget(diagButton);layout->addLayout(recovery);
                 status=new QLabel("Search to retrieve the public GitHub Pages catalog. Installed packages work offline.",this);
                 status->setWordWrap(true);status->setTextFormat(Qt::PlainText);layout->addWidget(status);
                 auto* localButton=new QPushButton("Install local developer package…",this);layout->addWidget(localButton);
@@ -396,19 +575,40 @@ namespace CppProject
                     QStringList permissions;for(const auto& type:e.permissions)permissions.append(type);permissions.sort();
                     if(e.id.isEmpty() || !confirm(this,"Install verified plugin",
                         "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nNative packages run only on explicit action requests in AppContainer; legacy VM code is bounded. Enable plugins separately for each project."))return;
-                    run([this,e]{install(e);fill();status->setText("Installed. Open Extension Studio or Particle Studio in the editor.");});
+                    run([this,e]{if(install(e,this)){fill();status->setText("Installed. Enable project pins to invoke actions.");}});
                 });
                 connect(settingsButton,&QPushButton::clicked,this,[this]{
                     const auto e=current();if(!local.contains(e.id))return;
                     const bool next=!enabled(e.id);
                     if(QMessageBox::question(this,"Plugin settings",next?"Enable this plugin's contributions?":"Disable this plugin? Previously applied project edits remain unchanged.")==QMessageBox::Yes)
-                        run([this,e,next]{enable(e.id,next);status->setText(next?"Plugin enabled.":"Plugin disabled.");});
+                        run([this,e,next]{enable(e.id,next);diagnostic(e.id,next?"Enabled":"Disabled");fill();status->setText(next?"Plugin enabled.":"Plugin disabled.");});
                 });
                 connect(removeButton,&QPushButton::clicked,this,[this]{
                     const auto e=current();if(!local.contains(e.id))return;
-                    if(confirm(this,"Remove plugin","Remove "+e.name+"? Existing project edits are preserved."))
-                        run([this,e]{const auto path=manifestPath(e.id);require(!QFileInfo(path).isSymLink() && QFile::remove(path),"Cannot remove plugin");if(local.value(e.id).info.native()){const auto archive=archivePath(local.value(e.id).info);if(!QFileInfo(archive).isSymLink())QFile::remove(archive);}fill();status->setText("Plugin removed.");});
+                    if(confirm(this,"Uninstall plugin","Remove "+e.name+" and its retained versions? Existing project edits remain; projects pinned to this plugin will report it missing."))
+                        run([this,e]{uninstall(local.value(e.id).info);fill();status->setText("Plugin uninstalled.");});
                 });
+                connect(filter,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){if(!busy)fill();});
+                connect(channel,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){if(!busy)fill();});
+                connect(safeButton,&QPushButton::clicked,this,[this]{run([this]{
+                    if(QCoreApplication::arguments().contains("--safe-plugins")){status->setText("Restart without --safe-plugins to leave this recovery session.");return;}
+                    const bool next=!safeMode();if(confirm(this,"Plugin recovery",next?"Disable all plugin contributions and restore built-in appearance?":"Allow enabled plugins again? Native actions still require approval.")){setSafeMode(next);activeUi=QJsonObject{};activeOutput.reset();fill();status->setText(next?"Safe mode enabled.":"Safe mode disabled.");}
+                });});
+                connect(diagButton,&QPushButton::clicked,this,[this]{run([this]{
+                    QStringList lines;for(auto it=invalidRecords.begin();it!=invalidRecords.end();++it)lines.append(it.key()+": "+it.value());
+                    for(auto& p:local){auto why=availability.blocked.find(p.info.id.toStdString());lines.append(p.info.id+" "+p.info.version+"\n"+(why==availability.blocked.end()?QString("Eligible"):QString::fromStdString(why->second))+"\n"+diagnosticText(p.info.id));}
+                    QDialog d(this);d.setWindowTitle("Plugin diagnostics");d.resize(700,500);auto* l=new QVBoxLayout(&d);auto* log=new QPlainTextEdit(lines.isEmpty()?"No plugin records or errors.":lines.join("\n\n"),&d);log->setReadOnly(true);l->addWidget(log);auto* ok=new QDialogButtonBox(QDialogButtonBox::Close,&d);l->addWidget(ok);connect(ok,&QDialogButtonBox::rejected,&d,&QDialog::reject);App->ExecDialog(&d);
+                });});
+                connect(versionsButton,&QPushButton::clicked,this,[this]{const auto e=current();if(!local.contains(e.id))return;run([this,e]{
+                    const auto active=local.value(e.id).info;const auto versions=history(active);if(versions.isEmpty()){status->setText("No verified retained versions.");return;}
+                    QStringList options;for(const auto& v:versions)options.append(v.version+" · "+v.sha.left(12));
+                    QInputDialog picker(this);picker.setWindowTitle("Retained plugin versions");picker.setLabelText("Choose a retained version");picker.setComboBoxItems(options);picker.setComboBoxEditable(false);if(!App->ExecDialog(&picker))return;
+                    const int index=options.indexOf(picker.textValue());if(index<0)return;
+                    QMessageBox action(QMessageBox::Question,"Version action","Restore or remove this retained version? Other projects may rely on it.",QMessageBox::NoButton,this);
+                    auto* restore=action.addButton("Rollback / restore",QMessageBox::AcceptRole);auto* remove=action.addButton("Remove retained version",QMessageBox::DestructiveRole);action.addButton(QMessageBox::Cancel);action.exec();
+                    if(action.clickedButton()==restore){rollback(active,versions.at(index));fill();status->setText("Active version restored. Existing project pins unchanged.");}
+                    else if(action.clickedButton()==remove&&confirm(this,"Remove retained version","This version cannot be used by other projects after removal. Continue?")){removeRetained(active,versions.at(index));fill();status->setText("Retained version removed.");}
+                });});
                 connect(siteButton,&QPushButton::clicked,this,[this]{const auto e=current();if(https(e.website))QDesktopServices::openUrl(QUrl(e.website));});
                 connect(iconButton,&QPushButton::clicked,this,[this]{
                     const auto e=current();QPixmap picture;
@@ -448,6 +648,40 @@ namespace CppProject
         try{return installLocalBytes(App->mainWindow,localFile(filename.QStr()));}
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"MotionForge Plugin installer",QString::fromUtf8(e.what()));return false;}
     }
+    BoolType motionforge_plugin_manage_file(StringType filename)
+    {
+        if(App->headless)return false;
+        try{
+            auto request=parseNativeJson(readPackageFile(filename.QStr(),8192));exact(request,{"schema","id","operation","action"});
+            auto id=string(request,"id",64),op=string(request,"operation",24);
+            require(request.value("schema").toDouble()==1&&Kernel::id(id.toStdString())&&QStringList{"enable","disable","uninstall","test"}.contains(op),"Invalid plugin management request");
+            auto packages=installed();require(packages.contains(id),"Plugin is not installed");
+            const auto plugin=packages.value(id);
+            if(op=="test"){
+                require(!safeMode()&&resolve(candidates(packages,false)).active(id.toStdString())&&plugin.info.native(),"Test requires an enabled, compatible native plugin with resolved dependencies");
+                auto action=string(request,"action",48);std::optional<RuntimeAction> selected;
+                for(auto& a:plugin.data.runtime)if(a.id==action)selected=a;
+                require(selected.has_value(),"Unknown plugin test action");
+                if(!confirm(App->mainWindow,"Test isolated plugin",id+" "+plugin.info.version+" / "+action+"\nRun with synthetic numeric data? No project edits will be applied."))return false;
+                auto bytes=readPackageFile(archivePath(plugin.info),MaxNativePackage);nativePackage(bytes,&plugin.info);
+                PluginRuntime::Context input{{"project.frame",42},{"project.tempo",30},{"project.width",1920},{"project.height",1080},{"selection.count",1},{"selected.camera.fov",60},{"selected.audio.volume",1}};
+                QElapsedTimer timer;timer.start();diagnostic(id,"Testing");
+                try{
+                    auto output=runNativeWorker(bytes,*selected,input);require(selected->target=="tool"||!output.reported,"Only tool actions may report");
+                    if(selected->target=="render-output")PluginRuntime::colorTransform(output);
+                    else if(selected->target=="particle")presetFromOutput(*selected,output);
+                    else commandFromOutput(*selected,output);
+                    diagnostic(id,"Test passed",action,timer.elapsed());
+                    QMessageBox::information(App->mainWindow,"Plugin test passed","Validated native response. No editor changes applied.");return true;
+                }catch(const std::exception& e){diagnostic(id,"Test failed",QString::fromUtf8(e.what()),timer.elapsed());throw;}
+            }
+            require(!request.contains("action"),"Unexpected management action");
+            if(!confirm(App->mainWindow,"Plugin management request",op+" "+id+" "+plugin.info.version+"? Uninstall removes retained versions; project edits remain."))return false;
+            if(op=="uninstall")uninstall(plugin.info);
+            else{enable(id,op=="enable");diagnostic(id,op=="enable"?"Enabled":"Disabled");}
+            return true;
+        }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Plugin request",QString::fromUtf8(e.what()));return false;}
+    }
     StringType motionforge_particle_preset()
     {
         if(App->headless)return "";
@@ -459,14 +693,20 @@ namespace CppProject
             QVector<ScriptChoice> scripts;
             const auto context=runtimeContext;
             const auto revision=projectRevision;
-            const auto extensions=installed();
+            const auto extensions=activePackages(true);
             for(const auto& extension:extensions)
-                if(canUse(extension,true))
                     for(const auto& p:extension.data.presets){presets.append(p);names.append(extension.info.name+" ["+extension.info.id+"] / "+p.name);}
             for(const auto& extension:extensions)
-                if(canUse(extension,true))
                     for(const auto& a:extension.data.runtime)
                         if(a.target=="particle"){scripts.append({a,extension.info.name,extension.info.id,extension.info.version,extension.info.native()});names.append(extension.info.name+" ["+extension.info.id+"] / "+a.name+" (code: "+a.id+")");}
+            auto providers=registeredProviders(extensions,"particle.emitter");
+            if(!providers.empty()){
+                const auto& provider=providers.front();const auto plugin=extensions.value(QString::fromStdString(provider.plugin));
+                for(const auto& a:plugin.data.runtime)if(a.id.toStdString()==provider.action){
+                    scripts.append({a,plugin.info.name,plugin.info.id,plugin.info.version,true});
+                    names.append("Highest-priority registered emitter / "+plugin.info.name+" ("+a.name+")");break;
+                }
+            }
             QInputDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Particle Studio");
             dialog.setLabelText("Add an editable particle emitter");dialog.setComboBoxItems(names);dialog.setComboBoxEditable(false);
             if(!App->ExecDialog(&dialog))return "";
@@ -505,9 +745,8 @@ namespace CppProject
                 if(runtime)for(const auto& a:package.runtime)
                     if(contexts.contains(a.context()))choices.append({prefix+a.name+" (code: "+a.id+")",{},a,plugin,version,true,native});
             };
-            const auto extensions=installed();
+            const auto extensions=activePackages(projectScope);
             for(const auto& extension:extensions)
-                if(canUse(extension,projectScope))
                     add(extension.data,extension.info.name+" ["+extension.info.id+"] / ",extension.info.id,extension.info.version,projectScope,extension.info.native());
             QStringList options;
             for(const auto& item:choices)options.append(item.label);
@@ -528,6 +767,7 @@ namespace CppProject
             }
             if(chosen==preview)
             {
+                require(!safeMode(),"Safe mode disables local plugin previews");
                 auto bytes=chooseLocalPackage(App->mainWindow);if(bytes.isEmpty())return "";
                 const auto local=previewPackage(bytes);
                 choices.clear();options.clear();add(local,"Local preview / ","","",projectScope);
@@ -612,15 +852,27 @@ namespace CppProject
         if(contextField(key)&&std::isfinite(value)&&std::abs(value)<=1e12&&runtimeContext.size()<PluginRuntime::MaxInputs)
             runtimeContext[key.toStdString()]=value;
     }
-    void motionforge_plugin_project_reset(){++projectRevision;projectPins.clear();runtimeContext.clear();activeOutput.reset();}
+    void motionforge_plugin_project_reset(){++projectRevision;projectPins.clear();preservedProjectProfile.clear();runtimeContext.clear();activeOutput.reset();}
     BoolType motionforge_plugin_project_load(StringType raw)
     {
-        ++projectRevision;projectPins.clear();runtimeContext.clear();activeOutput.reset();
-        try{projectPins=projectProfile(raw.QStr().toUtf8());return true;}
-        catch(const std::exception&){return false;} // Never load executable code or install plugins from a project.
+        ++projectRevision;projectPins.clear();preservedProjectProfile.clear();runtimeContext.clear();activeOutput.reset();
+        const auto bytes=raw.QStr().toUtf8();try{projectPins=projectProfile(bytes);return true;}
+        catch(const std::exception&){preservedProjectProfile=bytes;return false;} // Never load executable code or install plugins from a project.
+    }
+    StringType motionforge_plugin_project_status()
+    {
+        if(App->headless||projectPins.isEmpty())return "";
+        try{
+            const auto packages=projectPackages(installed());const auto result=resolve(candidates(packages,true));QStringList missing;
+            for(auto it=projectPins.constBegin();it!=projectPins.constEnd();++it){
+                const auto id=it.key().toStdString();
+                if(!result.active(id)){auto why=result.blocked.find(id);missing.append(it.key()+": "+(why==result.blocked.end()?QString("not installed"):QString::fromStdString(why->second)));}
+            }
+            return missing.isEmpty()?QString():QString("Project plugins unavailable: ")+missing.join("; ").left(1000);
+        }catch(...){return "Project plugin status could not be read; plugin actions remain disabled if invalid";}
     }
     StringType motionforge_plugin_project_profile()
-    {return QString::fromUtf8(serializeProjectProfile(projectPins));}
+    {return QString::fromUtf8(preservedProjectProfile.isEmpty()?serializeProjectProfile(projectPins):preservedProjectProfile);}
     BoolType motionforge_plugin_project_manage()
     {
         if(App->headless)return false;
@@ -631,7 +883,7 @@ namespace CppProject
             auto* intro=new QLabel("Choose plugins for this project only. Exact package version and SHA-256 are saved with the project. Missing, disabled or updated packages will not run. Changes are saved with the project; installed plugins are shared.",&dialog);
             intro->setWordWrap(true);layout->addWidget(intro);
             auto* list=new QListWidget(&dialog);layout->addWidget(list,1);
-            const auto plugins=installed();
+            const auto current=installed();const auto pinned=projectPackages(current);const auto plugins=current;
             struct Candidate {QString id;ProjectPin pin;};
             QVector<Candidate> candidates;
             auto add=[&](const QString& label,const QString& id,const ProjectPin& pin,bool checked,bool enabledRow){
@@ -644,7 +896,7 @@ namespace CppProject
             for(auto it=projectPins.constBegin();it!=projectPins.constEnd();++it)
             {
                 if(!plugins.contains(it.key())||!projectAllows(projectPins,plugins.value(it.key()).info))
-                    add(it.key()+" "+it.value().version+" · saved pin unavailable (uncheck to remove)",it.key(),it.value(),true,true);
+                    add(it.key()+" "+it.value().version+(pinned.contains(it.key())&&projectAllows(projectPins,pinned.value(it.key()).info)?" · retained version":" · saved pin unavailable")+" (uncheck to remove)",it.key(),it.value(),true,true);
             }
             for(auto it=plugins.constBegin();it!=plugins.constEnd();++it)
             {
@@ -665,34 +917,58 @@ namespace CppProject
                     next.insert(candidates[index].id,candidates[index].pin);}
             // Current-version rows follow unavailable pins; selecting the new row explicitly replaces the old pin.
             require(next.size()<=128,"At most 128 plugins per project");
-            if(serializeProjectProfile(next)==serializeProjectProfile(projectPins))return false;
-            projectPins=std::move(next);++projectRevision;activeOutput.reset();return true;
+            if(preservedProjectProfile.isEmpty()&&serializeProjectProfile(next)==serializeProjectProfile(projectPins))return false;
+            if(!preservedProjectProfile.isEmpty()&&!confirm(&dialog,"Replace unknown plugin profile","The original profile is preserved in the project. Replace it with this selection?"))return false;
+            projectPins=std::move(next);preservedProjectProfile.clear();++projectRevision;activeOutput.reset();return true;
         }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Project Plugins",QString::fromUtf8(e.what()));return false;}
     }
     void motionforge_plugin_render_end(){activeOutput.reset();}
-    void motionforge_plugin_render_begin(BoolType eligible)
+    BoolType motionforge_plugin_render_begin(BoolType eligible)
     {
         activeOutput.reset();
-        if(!eligible||App->headless)return;
+        if(!eligible||App->headless)return true;
         try{
+            if(safeMode())return true;
             const auto revision=projectRevision;
             const auto input=runtimeContext;
-            struct Choice {QString label,origin;RuntimeAction action;};
+            struct Choice {QString label,origin,version;RuntimeAction action;bool native=false;};
             QVector<Choice> choices;QStringList options{"Built-in image output"};
-            const auto plugins=installed();
-            for(const auto& plugin:plugins)if(canUse(plugin,true))
+            const auto plugins=activePackages(true);
+            const auto providers=registeredProviders(plugins,"render.output");
+            for(auto& provider:providers){
+                auto plugin=plugins.value(QString::fromStdString(provider.plugin));
+                for(const auto& a:plugin.data.runtime)if(a.id.toStdString()==provider.action){
+                    auto label=plugin.info.name+" / "+a.name+" ["+QString::fromStdString(provider.id)+"] · priority "+QString::number(provider.priority);
+                    choices.append({label,plugin.info.id,plugin.info.version,a,true});options.append(label);
+                }
+            }
+            const QString automatic="Highest-priority registered provider";
+            if(!choices.isEmpty())options.append(automatic);
+            for(const auto& plugin:plugins)if(!plugin.info.native())
                 for(const auto& a:plugin.data.runtime)if(a.target=="render-output"){
                     auto label=plugin.info.name+" ["+plugin.info.id+"] / "+a.name+" ("+a.id+")";
-                    choices.append({label,plugin.info.id,a});options.append(label);}
-            if(choices.isEmpty())return;
+                    choices.append({label,plugin.info.id,plugin.info.version,a,false});options.append(label);}
+            if(choices.isEmpty())return true;
             QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Render Output Provider");
             picker.setLabelText("Choose the output stage for this image/PNG sequence. Native 3D rendering stays unchanged.");
             picker.setComboBoxItems(options);picker.setComboBoxEditable(false);
-            if(!App->ExecDialog(&picker))return;
-            for(const auto& c:choices)if(c.label==picker.textValue()&&confirm(App->mainWindow,"Run render output provider",
-                c.origin+"\n"+c.action.name+"\n"+c.action.description+"\n\nRun this bounded program once per finished image? It can modify RGB but not alpha, depth or destination path."))
-            {if(revision==projectRevision)activeOutput=ActiveOutput{c.action,input};break;}
-        }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Render Output Provider",QString::fromUtf8(e.what()));}
+            if(!App->ExecDialog(&picker)||revision!=projectRevision)return false;
+            const auto chosen=picker.textValue();if(chosen==options.front())return true;
+            for(const auto& c:choices)if(c.label==chosen||(chosen==automatic&&c.native)){
+                if(!confirm(App->mainWindow,"Run render output provider",c.origin+" / "+c.action.name+"\n"+c.action.description+
+                   (c.native?"\n\nRun signed DLL once before export, then apply its validated RGB transform to each completed image?":"\n\nRun the bounded program once per completed image?")+
+                    "\nIt cannot modify alpha, depth, geometry or destination path."))return false;
+                if(revision!=projectRevision)return false;
+                if(c.native){
+                    auto output=nativeOutput(c.origin,c.version,c.action,input);
+                    auto transform=PluginRuntime::colorTransform(output);
+                    if(revision!=projectRevision)return false;
+                    activeOutput=ActiveOutput{c.action,input,transform};
+                }else activeOutput=ActiveOutput{c.action,input,std::nullopt};
+                return true;
+            }
+            return false;
+        }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Render Output Provider",QString::fromUtf8(e.what())+"\nExport cancelled. Start again and select built-in image output.");return false;}
     }
     IntType motionforge_plugin_render_save(IntType surfaceId,StringType filename,RealType frame)
     {
@@ -703,7 +979,7 @@ namespace CppProject
             require(surface->size.width()>0&&surface->size.height()>0&&qint64(surface->size.width())*surface->size.height()<=67108864,"Render provider image size limit");
             auto input=activeOutput->input;input["project.frame"]=PluginRuntime::finite(frame);
             input["project.width"]=surface->size.width();input["project.height"]=surface->size.height();
-            const auto transform=PluginRuntime::colorTransform(PluginRuntime::run(activeOutput->action.program,input));
+            const auto transform=activeOutput->nativeTransform?*activeOutput->nativeTransform:PluginRuntime::colorTransform(PluginRuntime::run(activeOutput->action.program,input));
             auto image=surface->ToImage();
             require(!image.isNull()&&image.format()==QImage::Format_RGBA8888,"Cannot read rendered image");
             PluginRuntime::transformRgba(image.bits(),size_t(image.width()),size_t(image.height()),size_t(image.bytesPerLine()),transform);
