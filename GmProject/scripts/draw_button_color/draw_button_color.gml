@@ -53,19 +53,18 @@ function draw_button_color(name, xx, yy, w, color, def, hsvmode, script, samerow
 	col = merge_color(col, c_accent_overlay, microani_arr[e_microani.ACTIVE])
 	alpha = lerp(0, a_overlay, microani_arr[e_microani.HOVER])
 	alpha = lerp(alpha, a_accent_overlay, microani_arr[e_microani.ACTIVE])
-	draw_box(buttonx, yy, buttonw, h, false, c_level_top, 1)
-	draw_box(buttonx, yy, buttonw, h, false, col, alpha)
+	var fillcol = col, fillalpha = alpha;
 	
 	// Fill border
 	col = merge_color(c_border, c_text_tertiary, microani_arr[e_microani.HOVER])
 	col = merge_color(col, c_accent, microani_arr[e_microani.ACTIVE])
 	alpha = lerp(a_border, a_text_tertiary, microani_arr[e_microani.HOVER])
 	alpha = lerp(alpha, a_accent, microani_arr[e_microani.ACTIVE])
-	draw_outline(buttonx, yy, buttonw, h, 1, col, alpha, true)
+	draw_control_surface(buttonx, yy, buttonw, h, c_level_top, col, alpha)
+	draw_button_surface(buttonx + 1, yy + 1, buttonw - 2, h - 2, fillcol, fillalpha, 4)
 	
 	// Color
-	draw_box(buttonx + 4, yy + 4, buttonw - 8, h - 8, false, color, 1)
-	draw_outline(buttonx + 4, yy + 4, buttonw - 8, h - 8, 1, c_border, a_border, 1)
+	draw_control_surface(buttonx + 3, yy + 3, buttonw - 6, h - 6, color, c_border, a_border, 1, 4)
 	
 	// Hover
 	draw_box_hover(buttonx, yy, buttonw, h, microani_arr[e_microani.PRESS])

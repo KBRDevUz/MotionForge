@@ -163,7 +163,7 @@ set must be matched to the final build.
 | PCRE2 / sljit | 10.45; University of Cambridge and Zoltan Herczeg; BSD-3-Clause with the PCRE2 binary-like-packages exception, and separate sljit BSD-2-Clause notice. |
 | zlib | 1.3.1; Jean-loup Gailly and Mark Adler; Zlib license. |
 | TinyCBOR | 0.6.1; Copyright (C) 2015–2021 Intel Corporation; MIT. |
-| MD4C | 0.5.2; Copyright © 2016–2024 Martin Mitáš; MIT. |
+| MD4C | 0.5.2; Copyright © 2016–2024 Martin Mitáš; MIT. Enabled in the Alpha.7 Windows Qt build for the release-notes viewer; exact Qt-bundled [license](LICENSES/MD4C-MIT.md) is included. |
 | Easing equations | Copyright (c) 2001 Robert Penner; BSD-3-Clause. |
 
 The complete original license texts, copyright lists, exceptions and required

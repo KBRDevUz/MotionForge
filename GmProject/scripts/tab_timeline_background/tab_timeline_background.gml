@@ -34,11 +34,15 @@ function tab_timeline_background(tlx, tly, tlw, tlh, itemh, mouseinnames, mouset
 		
 		var tl = tree_visible_list[|t];
 		
-		draw_divide(dx, dy + itemh, tlw)
+		if (t mod 2 == 1)
+			draw_box(dx, dy, tlw, itemh, false, c_level_top, .45)
+		draw_box(dx, dy + itemh - 1, tlw, 1, false, c_border, a_border * .45)
 		
 		// Select highlight
-		if (tl.selected || (mouseinnames && tl = mousetl))
+		if (tl.selected)
 			draw_box(dx, dy, tlw, itemh, false, c_accent_overlay, a_accent_overlay)
+		else if (mouseinnames && tl == mousetl)
+			draw_box(dx, dy, tlw, itemh, false, c_overlay, a_overlay)
 		
 		// Hidden
 		if (tl.hide)

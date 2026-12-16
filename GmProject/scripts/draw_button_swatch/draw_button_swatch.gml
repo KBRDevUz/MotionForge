@@ -22,8 +22,7 @@ function draw_button_swatch(xx, yy, wid, hei, name, color)
 	
 	tip_set(text_get(name), xx, yy, wid, hei)
 	
-	draw_box(xx, yy, wid, hei, false, color, 1)
-	draw_outline(xx, yy, wid, hei, 1, c_black, .1, true)
+	draw_control_surface(xx, yy, wid, hei, color, c_black, .15, 1, 4)
 	
 	// Hover/press animation
 	var buttoncolor, buttonalpha;
@@ -31,7 +30,7 @@ function draw_button_swatch(xx, yy, wid, hei, name, color)
 	buttonalpha = lerp(0, .17, microani_arr[e_microani.HOVER] * (1 - microani_arr[e_microani.PRESS]))
 	buttonalpha = lerp(buttonalpha, .20, microani_arr[e_microani.PRESS])
 	
-	draw_box(xx, yy, wid, wid, false, buttoncolor, buttonalpha)
+	draw_button_surface(xx, yy, wid, hei, buttoncolor, buttonalpha, 4)
 	draw_box_hover(xx, yy, wid, hei, microani_arr[e_microani.HOVER])
 	
 	if (mouseon && mouse_left_released)

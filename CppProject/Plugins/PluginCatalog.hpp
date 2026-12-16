@@ -492,6 +492,7 @@ namespace MotionForge::Plugins
         QVector<Command> commands;
         QVector<RuntimeAction> runtime;
         PluginKernel::Metadata platform;
+        QJsonArray workspace; // Verified optional native SDK 6 UI resource
     };
     inline Package package(const QByteArray& bytes,const Entry& e)
     {

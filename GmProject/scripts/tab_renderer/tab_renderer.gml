@@ -31,34 +31,34 @@ function tab_renderer()
 	render_preset_edit = render_preset_map[?presetid]
 	rendererset = render_preset_edit.renderer[renderer_edit]
 	
-	tab_control(24)
+	var grid = draw_action_grid_layout(dw, presetid != "custom" ? 5 : 4);
+	tab_control(grid[1])
+	draw_action_grid_surface(dx, dy, dw, grid)
 	
 	// Reset render settings
-	var setx = dx;
-	draw_button_icon("render/reset", setx, dy, 24, 24, false, icons.RESET, action_project_render_preset_reset, render_preset_edit.locked, "tooltip/settings/reset")
+	var pos = draw_action_grid_position(dx, dy, grid, 0);
+	draw_button_icon("render/reset", pos[0], pos[1], 24, 24, false, icons.RESET, action_project_render_preset_reset, render_preset_edit.locked, "tooltip/settings/reset")
 	
-	setx += 28
-	draw_divide_vertical(setx, dy, 24)
-	setx += 4
+	pos = draw_action_grid_position(dx, dy, grid, 1)
 	
 	// Import render settings
-	if (draw_button_icon("render/import", setx, dy, 24, 24, false, icons.SETTINGS_IMPORT, null, render_preset_edit.locked, "tooltip/settings/import"))
+	if (draw_button_icon("render/import", pos[0], pos[1], 24, 24, false, icons.SETTINGS_IMPORT, null, render_preset_edit.locked, "tooltip/settings/import"))
 		action_project_render_preset_import()
-	setx += 28
+	pos = draw_action_grid_position(dx, dy, grid, 2)
 	
 	// Export render settings
-	if (draw_button_icon("render/export", setx, dy, 24, 24, false, icons.SETTINGS_EXPORT, null, false, "tooltip/settings/export"))
+	if (draw_button_icon("render/export", pos[0], pos[1], 24, 24, false, icons.SETTINGS_EXPORT, null, false, "tooltip/settings/export"))
 		action_project_render_preset_export()
-	setx += 28
+	pos = draw_action_grid_position(dx, dy, grid, 3)
 	
 	// Set current render settings as default
-	if (draw_button_icon("render/setdefault", setx, dy, 24, 24, false, icons.SETTINGS_SETDEFAULT, null, false, "tooltip/settings/set_default"))
+	if (draw_button_icon("render/setdefault", pos[0], pos[1], 24, 24, false, icons.SETTINGS_SETDEFAULT, null, false, "tooltip/settings/set_default"))
 		action_project_render_preset_export(render_default_file)
-	setx += 28
+	pos = draw_action_grid_position(dx, dy, grid, 4)
 	
 	if (presetid != "custom")
 	{
-		if (draw_button_icon("render/unlock", setx, dy, 24, 24, false, render_preset_edit.locked ? icons.LOCK : icons.UNLOCK, null, false, render_preset_edit.locked ? "tooltip/settings/unlock" : "tooltip/settings/lock"))
+		if (draw_button_icon("render/unlock", pos[0], pos[1], 24, 24, false, render_preset_edit.locked ? icons.LOCK : icons.UNLOCK, null, false, render_preset_edit.locked ? "tooltip/settings/unlock" : "tooltip/settings/lock"))
 			render_preset_edit.locked = !render_preset_edit.locked
 	}
 	tab_next()
@@ -81,8 +81,8 @@ function tab_renderer()
 	draw_divide(content_x, dy, dividew)
 	dy += 12
 
-	tab_control(16)
-	draw_label(text_get("render/special_effects"), dx, dy + 8, fa_left, fa_middle, c_text_tertiary, a_text_tertiary, font_subheading)
+	tab_control(28)
+	draw_section_heading("render/special_effects", dx, dy, dw, 28)
 	tab_next()
 
 	// God ray quality
@@ -398,8 +398,8 @@ function tab_renderer()
 	draw_divide(content_x, dy, dividew)
 	dy += 12
 
-	tab_control(16)
-	draw_label(text_get("render/graphics"), dx, dy + 8, fa_left, fa_middle, c_text_tertiary, a_text_tertiary, font_subheading)
+	tab_control(28)
+	draw_section_heading("render/graphics", dx, dy, dw, 28)
 	tab_next()
 
 
@@ -476,8 +476,8 @@ function tab_renderer()
 	draw_divide(content_x, dy, dividew)
 	dy += 12
 
-	tab_control(16)
-	draw_label(text_get("render/materials"), dx, dy + 8, fa_left, fa_middle, c_text_tertiary, a_text_tertiary, font_subheading)
+	tab_control(28)
+	draw_section_heading("render/materials", dx, dy, dw, 28)
 	tab_next()
 
 

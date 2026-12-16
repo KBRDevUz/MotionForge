@@ -112,12 +112,12 @@ function draw_dragger(name, xx, yy, wid, value, mul, minval, maxval, def, snapva
 	}
 	
 	if (value < minval || value > maxval)
-		draw_box(fieldx, yy, wid, hei, false, c_error, a_accent_overlay)
+		draw_button_surface(fieldx + 1, yy + 1, wid - 2, hei - 2, c_error, a_accent_overlay)
 	else if ((abs(maxval) + abs(minval)) < 100000)
 	{
 		// Idle
 		var perc = percent(value, minval, maxval);
-		draw_box(fieldx, yy, wid * perc, hei, false, c_accent_hover, a_accent_overlay)
+		draw_button_surface(fieldx + 1, yy + 1, max(0, (wid - 2) * clamp(perc, 0, 1)), hei - 2, c_accent_hover, a_accent_overlay)
 	}
 	
 	if (window_busy = name + "/drag")

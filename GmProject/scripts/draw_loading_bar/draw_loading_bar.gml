@@ -24,7 +24,6 @@ function draw_loading_bar(xx, yy, wid, hei, perc, text, hinttext = "")
 		yy += 16
 	}
 	
-	draw_box(xx, yy, wid, hei, false, c_input_background, 1)
-	draw_outline(xx, yy, wid, hei, 1, c_border, a_border)
-	draw_box(xx, yy, wid * perc, hei, false, c_accent, 1)
+	draw_button_surface(xx, yy, wid, hei, c_input_background, 1, hei / 2)
+	draw_button_surface(xx, yy, wid * clamp(perc, 0, 1), hei, c_accent, 1, hei / 2)
 }

@@ -142,8 +142,7 @@ function draw_button_menu(name, type, xx, yy, wid, hei, value, text, script, dis
 	borderalpha = lerp(borderalpha, a_accent, microani_arr[e_microani.PRESS])
 	borderalpha = lerp(borderalpha, a_accent, microani_arr[e_microani.ACTIVE])
 	
-	draw_box(xx, yy, wid, hei, false, c_input_background, draw_get_alpha())
-	draw_outline(xx, yy, wid, hei, 1, bordercolor, borderalpha * fadealpha, true)
+	draw_control_surface(xx, yy, wid, hei, c_input_background, bordercolor, borderalpha * fadealpha)
 	
 	draw_box_hover(xx, yy, wid, hei, microani_arr[e_microani.PRESS])
 	
@@ -246,7 +245,7 @@ function draw_button_menu(name, type, xx, yy, wid, hei, value, text, script, dis
 	draw_image(spr_icons, icons.CHEVRON_UP_TINY, xx + wid - 12, yy + hei / 2, 1, 1, chevroncolor, chevronalpha * microani_arr[e_microani.CUSTOM_LINEAR])
 	
 	// Disabled overlay
-	draw_box(xx, yy, wid, hei, false, c_overlay, a_overlay * microani_arr[e_microani.DISABLED])
+	draw_button_surface(xx, yy, wid, hei, c_overlay, a_overlay * microani_arr[e_microani.DISABLED])
 	
 	current_microani = animation
 	microani_update(mouseon, mouseon && mouse_left, (menuactive && !menuhide), disabled, ((menuactive && !menuhide) ? !flip : flip), 0.5)

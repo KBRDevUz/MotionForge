@@ -24,8 +24,7 @@ function draw_button_icon(name, xx, yy, wid, hei, value, icon, script = null, di
 
 	if (background)
 	{
-		draw_box(xx - 4, yy - 4, wid + 8, hei + 8, false, c_level_middle, 1)
-		draw_outline(xx - 4, yy - 4, wid + 8, hei + 8, 1, c_border, a_border, true)
+		draw_control_surface(xx - 4, yy - 4, wid + 8, hei + 8, c_level_middle, c_border, a_border)
 	}
 	
 	var mouseon, animated, image;
@@ -77,8 +76,8 @@ function draw_button_icon(name, xx, yy, wid, hei, value, icon, script = null, di
 
 		oniconcolor = merge_color(c_accent, c_accent_hover, microani_arr[e_microani.HOVER])
 		oniconcolor = merge_color(oniconcolor, c_accent_pressed, microani_arr[e_microani.PRESS])
-		oniconalpha = merge_color(a_accent, a_accent_hover, microani_arr[e_microani.HOVER])
-		oniconalpha = merge_color(oniconalpha, a_accent_pressed, microani_arr[e_microani.PRESS])
+		oniconalpha = lerp(a_accent, a_accent_hover, microani_arr[e_microani.HOVER])
+		oniconalpha = lerp(oniconalpha, a_accent_pressed, microani_arr[e_microani.PRESS])
 
 		oniconcolor = merge_color(officoncolor, oniconcolor, microani_arr[e_microani.ACTIVE] * !animated)
 		oniconalpha = lerp(officonalpha, oniconalpha, microani_arr[e_microani.ACTIVE] * !animated)
@@ -86,7 +85,7 @@ function draw_button_icon(name, xx, yy, wid, hei, value, icon, script = null, di
 		oniconalpha = lerp(oniconalpha, a_text_tertiary * disabledbuttonalpha, microani_arr[e_microani.DISABLED])
 	}
 	
-	draw_box(xx, yy, wid, hei, false, onbackcolor, onbackalpha)
+	draw_button_surface(xx + 1, yy + 1, wid - 2, hei - 2, onbackcolor, onbackalpha, 5)
 	
 	if (image)
 		draw_image(spr, 0, xx, yy, 1, 1, oniconcolor, oniconalpha)

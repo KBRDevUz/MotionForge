@@ -62,7 +62,7 @@ foreach ($key in @($uninstallKey, "$classes\$progId", "Software\MotionForge\Inst
     if (Registry-Exists $key) { throw "Test refuses to alter an existing installation or registration: $key" }
 }
 $before = @{}
-foreach ($extension in $extensions + @('.zip', '.json')) {
+foreach ($extension in $extensions + @('.zip', '.json', '.mfplugin', '.mfsettings', '.mfrequest')) {
     $before[$extension] = Registry-State "$classes\$extension"
     $before["$extension/openwith"] = Registry-State "$classes\$extension\OpenWithProgids"
 }
@@ -118,10 +118,10 @@ try {
         }
         finally { if ($null -ne $key) { $key.Dispose() } }
     }
-    foreach ($extension in $extensions + @('.zip', '.json')) {
+    foreach ($extension in $extensions + @('.zip', '.json', '.mfplugin', '.mfsettings', '.mfrequest')) {
         if ((Registry-State "$classes\$extension") -ne $before[$extension]) { throw "Setup changed an existing extension default: $extension" }
     }
-    foreach ($extension in @('.zip', '.json')) {
+    foreach ($extension in @('.zip', '.json', '.mfplugin', '.mfsettings', '.mfrequest')) {
         if ((Registry-State "$classes\$extension\OpenWithProgids") -ne $before["$extension/openwith"]) { throw "Setup registered an unrelated format: $extension" }
     }
     $preserved = @{}
@@ -177,7 +177,7 @@ try {
             throw "Uninstall changed user data: $path"
         }
     }
-    foreach ($extension in $extensions + @('.zip', '.json')) {
+    foreach ($extension in $extensions + @('.zip', '.json', '.mfplugin', '.mfsettings', '.mfrequest')) {
         if ((Registry-State "$classes\$extension") -ne $before[$extension] -or
             (Registry-State "$classes\$extension\OpenWithProgids") -ne $before["$extension/openwith"]) {
             throw "Uninstall changed another association for $extension"

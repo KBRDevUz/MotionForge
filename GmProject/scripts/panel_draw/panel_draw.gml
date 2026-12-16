@@ -156,12 +156,12 @@ function panel_draw(panel)
 			
 			// Adjust tab widths
 			var minwid, maxwid, selnamew, unselnamew;
-			minwid = 45 // 28
+			minwid = min(45, boxw / max(1, panel.tab_list_amount))
 			maxwid = 192 // 144
 			selnamew = tabw[panel.tab_selected]
-			unselnamew = max(minwid, (boxw - selnamew) / (panel.tab_list_amount - 1)) // Set new unactive tab save
-			selnamew = min(selnamew, maxwid, boxw - (unselnamew * (panel.tab_list_amount - 1))) // Update tab size based on new unactive tab save
-			unselnamew = max(minwid, (boxw - selnamew) / (panel.tab_list_amount - 1)) // Update unactive tab size based on new active tab size
+			unselnamew = max(minwid, (boxw - selnamew) / max(1, panel.tab_list_amount - 1)) // Set new unactive tab save
+			selnamew = max(0, min(selnamew, maxwid, boxw - (unselnamew * (panel.tab_list_amount - 1)))) // Update tab size based on new unactive tab save
+			unselnamew = max(minwid, (boxw - selnamew) / max(1, panel.tab_list_amount - 1)) // Update unactive tab size based on new active tab size
 			unselnamew = min(unselnamew, maxwid)
 			
 			for (var t = 0; t < panel.tab_list_amount; t++)
@@ -225,12 +225,14 @@ function panel_draw(panel)
 			}
 			
 			if (sel)
-				draw_box(dx, dy, dw, dh + 1, false, c_level_middle, 1)
+				draw_box(dx, dy, dw, dh, false, c_level_middle, 1)
+			else if (hover && content_mouseon)
+				draw_button_surface(dx + 2, dy + 2, dw - 4, dh - 4, c_overlay, a_overlay)
 			
-			var limit = dw - 16;
+			var limit = max(0, dw - 16);
 			
 			if ((hover || sel) && tab.closeable)
-				limit -= 20
+				limit = max(0, limit - 20)
 			
 			draw_set_font(sel ? font_label : font_value)
 			
@@ -256,23 +258,10 @@ function panel_draw(panel)
 			// Label
 			draw_label(tabtitle[t], floor(dx + 8), round(dy + (dh/2)), fa_left, fa_center, (sel ? c_accent : (hover ? c_text_main : c_text_secondary)), (sel ? 1 : (hover ? a_text_main : a_text_secondary)), sel ? font_label : font_value)
 			
-			// Outline/border
-			if (sel)
-			{
-				if (t != 0)
-					draw_box(dx - 1, dy, 1, dh, false, c_border, a_border)
-				
-				draw_box(dx + dw - 1, dy, 1, dh + 1, false, c_border, a_border)
-			}
-			else
-			{
-				if (t < panel.tab_list_amount)
-				{
-					if (panel.tab_selected != t + 1)
-						draw_box(dx + dw, dy, 1, dh, false, c_border, a_border)
-				}
-			}
-			
+			// Thin active indicator instead of heavy alternating tab borders.
+			if (sel && dw > 8)
+				draw_button_surface(dx + 4, dy + dh - 2, dw - 8, 2, c_accent, 1)
+
 			// List glow
 			tab.glow = max(0, tab.glow - 0.05)
 			if (window_busy = "tab/move")

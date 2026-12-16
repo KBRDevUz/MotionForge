@@ -54,8 +54,7 @@ function context_menu_draw_level(levelindex)
 	draw_set_alpha(alphaease)
 	
 	draw_dropshadow(dx, dy, dw, dh, c_black, 1)
-	draw_box(dx, dy, dw, dh, false, c_input_background, 1)
-	draw_outline(dx, dy, dw, dh, 1, c_border, a_border, true)
+	draw_control_surface(dx, dy, dw, dh, c_level_top, c_border, a_border, 1, 7)
 	
 	var clipped = level.ani < 1;
 	if (clipped)

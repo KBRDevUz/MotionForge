@@ -32,185 +32,110 @@ function window_draw_startup()
 	content_height = window_height
 	content_mouseon = app_mouse_box(content_x, content_y, content_width, content_height) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
 	
-	// Draw background
-	var headersize = 144;
-	draw_clear_alpha(c_level_middle, 1)
-	draw_pattern(0, headersize, window_width, window_height - headersize)
-	
-	// Header
-	draw_box(0, 0, window_width, headersize, false, c_level_top, 1)
-	draw_divide(0, headersize, window_width)
-	
-	// Logo
-	draw_label("MotionForge", window_width / 2, headersize / 2 - 12, fa_center, fa_middle, c_text_main, 1, font_heading_big)
-	
-	// Version
-	var trial = (trial_version ? " " + text_get("startup/trial") : "");
-	draw_button_text(text_get("startup/version", version_get() + trial), (window_width / 2) - 50, floor(headersize / 2 + 24), popup_switch, popup_about)
-	
-	dy = headersize + 18
-	dw = min(window_width - 48, 1008)
-    var navx = (window_width-dw)/2;
-    var navwid = floor((dw-24)/4);
-    if (draw_button_label("toolbar/edit/preferences", navx, dy, navwid, null))
-        window_state = "home_settings"
-    if (draw_button_label("settings/updates", navx+navwid+8, dy, navwid, null))
-        motionforge_updates_open(!project_changed)
-    if (draw_button_label("home/marketplace", navx+2*(navwid+8), dy, navwid, null))
-    {
-        motionforge_marketplace_open()
-        plugin_sdk_sync_ui()
-    }
-    if (draw_button_label("toolbar/help/about", navx+3*(navwid+8), dy, navwid, null))
-        popup_show(popup_about)
-    dy += 42
-    if (draw_button_label("home/license", navx, dy, navwid, null))
-        open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md")
-    if (project_name != "" || project_changed)
-        if (draw_button_label("home/resume", navx+navwid+8, dy, max(navwid, 144), null, e_button.FILLED))
-            window_state = ""
-    if (is_cpp())
-    {
-        if (draw_button_label("home/extensions",navx+2*(navwid+8),dy,navwid,null)) plugin_sdk_open("ui");
-        if (motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools",navx+3*(navwid+8),dy,navwid,null)) plugin_sdk_ui_tools();
-    }
-    dy += 40
-    if (is_cpp() && (project_name != "" || project_changed))
-    {
-        if (draw_button_label("home/project_plugins",navx,dy,max(navwid,144),null)) plugin_sdk_manage_project();
-        dy += 40
-    }
-    var available = motionforge_update_available();
-    if (available != "")
-        draw_label(text_get("home/update_available", available), window_width-24, dy+16, fa_right, fa_middle, c_accent, 1, font_value)
-    dy += 48
-	
-	// No recent projects text
-	if (recent_list_amount = 0)
-	{
-		draw_label(text_get("recent/none"), window_width / 2, dy, fa_center, fa_middle, c_accent, 1, font_heading_big)
-		dy += 48
-	}
-	
-	// Draw buttons
-	var newprojectwidth, browsewidth, centerx;
-	newprojectwidth = button_label_width("startup/new_project", icons.FILE)
-	browsewidth = button_label_width("startup/browse", icons.FOLDER)
-	centerx = round((window_width / 2) - ((browsewidth + newprojectwidth) / 2))
-	
-	if (ds_list_size(recent_list) > 0)
-		dx = (window_width / 2) + (dw / 2)
-	else
-		dx = centerx + (browsewidth + 24 + newprojectwidth)
-	
-	// New project
-	dx -= newprojectwidth
-	if (draw_button_label("startup/new_project", dx, dy, null, icons.FILE))
-	{
-        action_toolbar_new()
-	}
-	
-	if (recent_list_amount > 0)
-		dx -= 12 + browsewidth
-	else
-		dx = centerx
-	
-	// Browse
-	if (draw_button_label("startup/browse", dx, dy, null, icons.FOLDER, e_button.NORMAL))
-	{
-		if (action_toolbar_open())
-			window_state = ""
-	}
-	
-	// List style
-	if (recent_list_amount > 0)
-	{
-		if (draw_button_icon("startup/recentdisplay", dx - 24 - 8, dy + 4, 24, 24, false, recent_display_mode = "grid" ? icons.VIEW_LIST : icons.VIEW_GRID, null, false, recent_display_mode = "grid" ? "tooltip/view_list" : "tooltip/view_grid"))
-		{
-			if (recent_display_mode = "list")
-				recent_display_mode = "grid"
-			else
-				recent_display_mode = "list"
-		}
-	}
-	
-	// Source-specific project and asset workflows are also available when
-	// there are no recent projects, not just in the optional startup popup.
-	dy += 44
-	var importx = (window_width - dw) / 2;
-	var importwidth = floor((dw - 16) / 3);
-	var stacked = importwidth < 172;
-	if (stacked)
-		importwidth = dw
-	if (draw_button_label("startup/import_mineimator", importx, dy, importwidth, icons.FILE, e_button.NORMAL))
-		startup_open_source("mineimator")
-	if (draw_button_label("startup/import_prisma", importx + (stacked ? 0 : importwidth + 8), dy + (stacked ? 36 : 0), importwidth, icons.FILE, e_button.NORMAL))
-		startup_open_source("prisma")
-	if (draw_button_label("startup/import_blockbench", importx + (stacked ? 0 : 2 * (importwidth + 8)), dy + (stacked ? 72 : 0), importwidth, icons.FILE, e_button.NORMAL))
-		startup_open_source("blockbench")
-	dy += stacked ? 120 : 48
+    // Home is a project workspace, not an editor toolbar. Keep all original
+    // open/new/recovery actions and the recent-list's own scrolling logic.
+    var wide = window_width >= 900;
+    var side = wide ? 208 : 0;
+    var inset = 24;
+    var mainx = side + inset;
+    var mainw = max(1, window_width - side - inset * 2);
+    var isproject = project_name != "" || project_changed;
+    draw_clear_alpha(c_level_bottom, 1)
+    draw_box(side, 0, window_width - side, window_height, false, c_level_middle, 1)
 
-	// Show recent projects
-	if (recent_list_amount > 0)
-	{
-		// Recent project grid/list button
-		dx -= (12 + 28)
-		
-		dx = (window_width / 2) - (dw / 2)
-		
-		draw_set_font(font_heading)
-		
-		// Recent projects label
-		draw_label(text_get("startup/recent_projects"), dx, dy + 16, fa_left, fa_middle, c_accent, 1)
-		
-		var labelwid = string_width(text_get("startup/recent_projects"));
-		
-		if (draw_button_label("startup/sort_by", dx + labelwid + 16, dy, null, icons.SORT_DOWN, e_button.NO_FILL))
-		{
-			menu_settings_set(dx + labelwid + 16, dy, "startup/sort_by", 32)
-			settings_menu_script = null
-		}
-		
-		if (settings_menu_name = "startup/sort_by" && settings_menu_ani_type != "hide")
-			current_microani.active.value = true
-		
-		dy += 40
-		tab_control(24)
-		draw_textfield("recent/search", dx, dy, 240, 24, tbx_recent_search, action_recent_search, text_get("recent/search_caption"), "none")
-		tab_next()
-		dy += 32
-		
-		// No searched projects text
-		if (recent_list_amount > 0 && recent_list_amount_display = 0)
-		{
-			draw_label(text_get("recent/search_none"), window_width / 2, dy, fa_center, fa_middle, c_accent, 1, font_heading_big)
-			//dy += 48
-		}
-		
-		var listheight;
-		if (recent_display_mode = "list")
-			listheight = min(max(0, window_height - dy), 28 + min(ds_list_size(recent_list), 8) * 44)
-		else
-			listheight = min(max(0, window_height - dy), ceil(recent_list_amount / 4) * 256)
-		
-		if (listheight > 0)
-		{
-			tab_control(listheight)
-			draw_recent(dx, dy, dw, listheight)
-			tab_next()
-		}
-	}
-	else
-	{
-		// Jonathan splash
-		var midx, midy;
-		midx = snap(window_width / 2, 2)
-		midy = snap((2 * headersize) + ((window_height - (2 * headersize)) / 2), 2)
-		
-		// Only draw splash if it fits well on screen
-		if ((midy + (sprite_get_height(spr_jonathan_splash) / 2)) <= window_height)
-			draw_image(spr_jonathan_splash, 0, midx, midy)
-	}
+    if (wide)
+    {
+        draw_box(0, 0, side, window_height, false, c_level_top, 1)
+        draw_label("MotionForge", 20, 30, fa_left, fa_middle, c_text_main, 1, font_heading)
+        draw_label(version_get(), 20, 57, fa_left, fa_middle, c_text_secondary, 1, font_value)
+        draw_button_label("home/title", 12, 89, side - 24, null, e_button.FILLED)
+        if (draw_button_label("toolbar/edit/preferences", 12, 131, side - 24, null, e_button.NO_FILL)) window_state = "home_settings";
+        if (draw_button_label("home/marketplace", 12, 173, side - 24, null, e_button.NO_FILL)) { motionforge_marketplace_open(); plugin_sdk_sync_ui(); }
+        if (is_cpp() && draw_button_label("home/extensions", 12, 215, side - 24, null, e_button.NO_FILL)) plugin_sdk_open("ui");
+        if (is_cpp() && isproject && draw_button_label("home/project_plugins", 12, 257, side - 24, null, e_button.NO_FILL)) plugin_sdk_manage_project();
+        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", 12, 299, side - 24, null, e_button.NO_FILL)) plugin_sdk_ui_tools();
+        var bottom = max(341, window_height - 138);
+        if (draw_button_label("settings/updates", 12, bottom, side - 24, null, e_button.NO_FILL)) motionforge_updates_open(!project_changed);
+        if (draw_button_label("toolbar/help/about", 12, bottom + 42, side - 24, null, e_button.NO_FILL)) popup_show(popup_about);
+        if (draw_button_label("home/license", 12, bottom + 84, side - 24, null, e_button.NO_FILL)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
+        dy = 24
+    }
+    else
+    {
+        draw_label("MotionForge", mainx, 24, fa_left, fa_middle, c_text_main, 1, font_heading)
+        draw_label(version_get(), window_width - inset, 24, fa_right, fa_middle, c_text_secondary, 1, font_value)
+        var smallw = floor((mainw - 16) / 3);
+        if (draw_button_label("toolbar/edit/preferences", mainx, 48, smallw)) window_state = "home_settings";
+        if (draw_button_label("home/marketplace", mainx + smallw + 8, 48, smallw)) { motionforge_marketplace_open(); plugin_sdk_sync_ui(); }
+        if (draw_button_label("settings/updates", mainx + 2 * (smallw + 8), 48, smallw)) motionforge_updates_open(!project_changed);
+        if (is_cpp() && draw_button_label("home/extensions", mainx, 88, smallw)) plugin_sdk_open("ui");
+        if (draw_button_label("toolbar/help/about", mainx + smallw + 8, 88, smallw)) popup_show(popup_about);
+        if (draw_button_label("home/license", mainx + 2 * (smallw + 8), 88, smallw)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
+        dy = 130
+        if (is_cpp() && isproject && draw_button_label("home/project_plugins", mainx, dy, smallw)) plugin_sdk_manage_project();
+        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", mainx + smallw + 8, dy, smallw)) plugin_sdk_ui_tools();
+        if (isproject || (is_cpp() && motionforge_plugin_ui_has_tools())) dy += 40;
+    }
+
+    draw_label(text_get("home/title"), mainx, dy + 16, fa_left, fa_middle, c_text_main, 1, font_heading_big)
+    var available = motionforge_update_available();
+    if (wide && available != "")
+        draw_label(text_get("home/update_available", available), window_width - inset, dy + 16, fa_right, fa_middle, c_accent, 1, font_value)
+    dy += 48
+    // Group frequent actions in a single bordered card.
+    draw_box(mainx, dy, mainw, isproject ? 100 : 64, false, c_level_top, 1)
+    var actw = floor((mainw - 32) / 2);
+    if (draw_button_label("startup/new_project", mainx + 12, dy + 14, actw, icons.FILE, e_button.FILLED)) action_toolbar_new();
+    if (draw_button_label("startup/browse", mainx + 20 + actw, dy + 14, actw, icons.FOLDER, e_button.NORMAL))
+        if (action_toolbar_open()) window_state = "";
+    if (isproject && draw_button_label("home/resume", mainx + 12, dy + 54, mainw - 24, null, e_button.NO_FILL)) window_state = "";
+    dy += isproject ? 116 : 80
+
+    var importw = floor((mainw - 16) / 3);
+    var stacked = importw < 168;
+    if (stacked) importw = mainw;
+    if (draw_button_label("startup/import_mineimator", mainx, dy, importw, icons.FILE)) startup_open_source("mineimator");
+    if (draw_button_label("startup/import_prisma", mainx + (stacked ? 0 : importw + 8), dy + (stacked ? 36 : 0), importw, icons.FILE)) startup_open_source("prisma");
+    if (draw_button_label("startup/import_blockbench", mainx + (stacked ? 0 : 2 * (importw + 8)), dy + (stacked ? 72 : 0), importw, icons.FILE)) startup_open_source("blockbench");
+    dy += stacked ? 124 : 52
+
+    // Recent projects retain sort, filter, list/grid and the existing file-open
+    // guards. No fixed tile area that hides the bottom of a short display.
+    draw_label(text_get("startup/recent_projects"), mainx, dy + 16, fa_left, fa_middle, c_text_main, 1, font_heading)
+    if (recent_list_amount == 0)
+    {
+        dy += 44
+        draw_box(mainx, dy, mainw, 68, false, c_level_top, 1)
+        draw_label(text_get("recent/none"), mainx + mainw / 2, dy + 34, fa_center, fa_middle, c_text_secondary, 1, font_value)
+        return
+    }
+    var sortw = button_label_width("startup/sort_by", icons.SORT_DOWN);
+    var sortx = window_width - inset - sortw - 42;
+    if (draw_button_label("startup/sort_by", sortx, dy, sortw, icons.SORT_DOWN, e_button.NO_FILL))
+    {
+        menu_settings_set(sortx, dy, "startup/sort_by", 32)
+        settings_menu_script = null
+    }
+    if (settings_menu_name == "startup/sort_by" && settings_menu_ani_type != "hide") current_microani.active.value = true;
+    if (draw_button_icon("startup/recentdisplay", window_width - inset - 28, dy + 4, 24, 24, false, recent_display_mode == "grid" ? icons.VIEW_LIST : icons.VIEW_GRID, null, false, recent_display_mode == "grid" ? "tooltip/view_list" : "tooltip/view_grid"))
+        recent_display_mode = recent_display_mode == "list" ? "grid" : "list";
+    dy += 42
+    tab_control(24)
+    draw_textfield("recent/search", mainx, dy, mainw, 24, tbx_recent_search, action_recent_search, text_get("recent/search_caption"), "none")
+    tab_next()
+    dy += 36
+    if (recent_list_amount_display == 0)
+        draw_label(text_get("recent/search_none"), mainx + mainw / 2, dy + 16, fa_center, fa_middle, c_text_secondary, 1, font_value)
+    else
+    {
+        var listheight = max(0, window_height - dy - 12);
+        if (listheight > 0)
+        {
+            tab_control(listheight)
+            draw_recent(mainx, dy, mainw, listheight, mainw < 260 ? "list" : recent_display_mode)
+            tab_next()
+        }
+    }
 }
 
 

@@ -18,7 +18,10 @@ function draw_button_collapse(name, open, script, active, caption, tip = "", exp
 	if (xx + wid < content_x || xx > content_x + content_width || dy + 24 < content_y || dy > content_y + content_height)
 		return 0
 	
-	// Button
+	// Inset accordion row without changing click targets
+	draw_button_surface(dx - 8, dy + 1, dw + 8, 22, c_level_top, open ? .8 : .35, 5)
+	if (mouseon)
+		draw_button_surface(dx - 8, dy + 1, dw + 8, 22, c_overlay, a_overlay, 5)
 	draw_button_icon(name + "_collapse", xx, yy, 20, 20, open && active, null, null, !active, "", spr_chevron_ani)
 	microani_update(mouseon, mousepress, open && active, !active)
 	

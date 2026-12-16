@@ -227,18 +227,8 @@ function render_world_particle()
 		else
 			m = max(0, frame) mod type.sprite_vbuffer_amount
 		
-		// Environment emitters use the native sprite atlas and may stretch drops
-		// or lay deposited particles flat instead of billboarding them
-		if (creator = app)
-		{
-			if (weather_ground_particle)
-				matrix_set(matrix_world, matrix_create(pos, vec3(90, 0, sprite_angle), weather_sprite_scale))
-			else
-				matrix_set(matrix_world, matrix_create(pos, vec3(zang, sprite_angle, xyang), weather_sprite_scale))
-		}
-		else
-			matrix_set(matrix_world, matrix_create(pos, vec3(zang, sprite_angle, xyang), vec3(scale)))
-		
+		matrix_set(matrix_world, matrix_create(pos, vec3(zang, sprite_angle, xyang), vec3(scale)))
+
 		vbuffer_render(type.sprite_vbuffer[m])
 	}
 	

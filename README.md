@@ -21,7 +21,7 @@ See [the current draft scope, testing and release gates](docs/v1-platform.md). T
 
 ## Development status
 
-MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); The latest published build is [Alpha.6](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.6). The published Alpha.6 targets commit 3290ec53795c694bc64964899c0ae60696628ad7, before SDK 6. The merged SDK 6 source prepares a future 1.0 release; it is not a new published installer. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
+MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); This source is the [Alpha.8 release candidate](docs/releases/0.1.0-alpha.8.md), retaining SDK 6. [Alpha.7](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.7) is the previous prerelease. Check [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for successful publication of this candidate; its exact-commit automated gate does not establish full interactive Windows QA. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
 
 This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
@@ -38,7 +38,7 @@ The following capabilities are supported by source code and focused tests, withi
 | Scene animation | Inherited Minecraft scene objects, hierarchy, keyframes, cameras, lighting, audio and renderer workflows | Most of the editor and engine are inherited; current desktop behavior still needs application QA |
 | Blockbench import | Convert selected `.bbmodel` geometry, textures, hierarchy and one numeric animation clip into editable native objects | No embedded Blockbench editor, Molang runtime, animation-controller engine or general plugin compatibility |
 | Prisma3D import | Inspect and convert supported project/container/object/clip data, including selected geometry, materials, animation, cameras, lights, skinning and resolved audio | Partial compatibility; unsupported data is retained or diagnosed, not automatically reproduced |
-| Particle Studio (1.0 draft) | Native editable emitters, original deterministic sampling, bounded data-only particle plugin presets | Retires the older Dynamic Weather runtime; legacy serialization retained. Device/GPU and render QA pending |
+| Particle extensions | Original native particle editor and editable .miparticles; signed plugins can contribute emitters | Custom particle simulator and built-in extra presets removed; legacy weather values remain readable |
 | Physics baking | Gravity, primitive sphere/AABB collisions, static obstacles and distance-linked chains baked into editable position keyframes | Translational, bounded solver; no cloth, soft bodies, contact torque or articulated ragdolls |
 | Cinematic cameras | Native camera paths/tracking, movement presets, deterministic shake and projection squeeze | Squeeze needs matching desqueeze; no claim of complete optical lens simulation |
 | Export preview | Persisted controls for showing or hiding the export preview | No published numerical performance gain is asserted |
@@ -82,7 +82,7 @@ Setup enforces Windows 10+ x64 and checks installed physical RAM (3.5 GiB usable
 
 Use [BUILD.md](BUILD.md) for the inherited/native build process and dependency setup. `CppProject/` is the native CMake project; `CppProject/Generated/` is translator output, not the authoritative place to edit application logic. [AGENTS.md](AGENTS.md) records repository development conventions.
 
-Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. The Alpha.6 historical release added project-name preservation, bounded resource relinking, climate-driven mesh snow coating and source-matched DX11 shader caching. Current 1.0 preparation retires Dynamic Weather; Particle Studio is independent. See [follow-up QA](docs/qa/prisma-resource-snow-regression.md) for the validation boundary. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
+Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. The Alpha.6 historical release added project-name preservation, bounded resource relinking, climate-driven mesh snow coating and source-matched DX11 shader caching. Current 1.0 preparation retires Dynamic Weather; The custom Particle Studio runtime and presets are removed; original particles and the SDK 6 emitter bridge remain. See [follow-up QA](docs/qa/prisma-resource-snow-regression.md) for the validation boundary. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
 
 ## Documentation
 
@@ -107,3 +107,15 @@ Original Mine-imator is credited to **David Andrei and its contributors**; the S
 ## Legacy SDK 4 compatibility
 
 The legacy SDK 4 format runs bounded numeric MotionForge Script and a JavaScript syntax subset embedded in `motionforge-plugin.mfplugin`. A plugin can calculate dynamic native keyframes, profiles, particle emitters, UI palettes and numeric tools. Each project stores exact ID/version/SHA-256 pins, and a separately selected RGB transform provider can modify completed still images and PNG sequence output. SDK 1–3 remain compatible; unrestricted code, full 3D backend replacement, encoded-video processors and AI model workers are not implemented. See the [runtime integration guide](docs/plugin-runtime.md), [machine contract](docs/sdk/runtime.json) and [extension platform roadmap](docs/sdk-platform-roadmap.md). Read the [legacy integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.
+
+### ReUI-inspired workspace and developer mapping
+
+See [editor integration map](docs/editor-integration-map.md) for each public action, where it appears, what it changes, and what remains unavailable. The SDK version and native ABI are unchanged.
+
+### Workspace UI extensions (development)
+
+SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; these changes are included in the Alpha.8 candidate.
+
+### Native editor UI refresh
+
+See [ReUI-inspired editor surfaces and responsive timeline](docs/reui-editor.md) for the native component updates and source test command. Interactive Windows validation is pending.

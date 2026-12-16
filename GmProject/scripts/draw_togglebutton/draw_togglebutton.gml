@@ -48,8 +48,7 @@ function draw_togglebutton(name, xx, yy, labels = true, showcaption = true, tip 
 	axis = X
 	
 	// Draw frame
-	draw_box(xx, yy, w, buttonh * buttonrows, false, c_level_top, draw_get_alpha())
-	draw_outline(xx, yy, w, buttonh * buttonrows, 1, c_border, a_border, true)
+	draw_control_surface(xx, yy, w, buttonh * buttonrows, c_level_top, c_border, a_border)
 	for (var i = 1; i < buttonrows; i++)
 		draw_line_ext(xx, yy + buttonh * i, xx + w, yy + buttonh * i, c_border, a_border)
 		
@@ -109,7 +108,7 @@ function draw_togglebutton(name, xx, yy, labels = true, showcaption = true, tip 
 		linealpha = lerp(0, a_text_tertiary, microani_arr[e_microani.HOVER])
 		linealpha = lerp(linealpha, a_accent, focus)
 		
-		draw_box(buttonx, buttony, boxwid, buttonh, false, backcolor, backalpha)
+		draw_button_surface(buttonx + 2, buttony + 2, boxwid - 4, buttonh - 4, backcolor, backalpha)
 		
 		var icon, buttonname, totalwidth, startx;
 		icon = button[e_togglebutton.ICON]

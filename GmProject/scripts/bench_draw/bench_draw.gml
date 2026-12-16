@@ -133,8 +133,7 @@ function bench_draw()
 	
 	draw_set_alpha(ani)
 	draw_dropshadow(content_x, content_y, content_width, content_height, c_black, 1)
-	draw_box(content_x, content_y, content_width, content_height, false, c_level_top, 1)
-	draw_outline(content_x, content_y, content_width, content_height, 1, c_border, a_border, true)
+	draw_control_surface(content_x, content_y, content_width, content_height, c_level_top, c_border, a_border, 1, 8)
 	
 	// Draw workbench
 	var startdx, startdy, maxdy;

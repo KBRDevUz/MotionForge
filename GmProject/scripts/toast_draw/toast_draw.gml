@@ -41,13 +41,13 @@ function toast_draw(toast)
 	dh = content_height
 	
 	// Background
-	draw_box(dx, dy, dw, dh, false, c_level_top, 1)
-	draw_outline(dx, dy, dw, dh, 1, color, 1, true)
 	draw_dropshadow(dx, dy, dw, dh, c_black, 1)
+	draw_control_surface(dx, dy, dw, dh, c_level_top, c_border, a_border, 1, 8)
+	draw_button_surface(dx + 3, dy + 6, 3, max(0, dh - 12), color, 1, 2)
 	
 	// Dismiss bar
 	if (!toast.mouseon && toast.dismiss_time != no_limit)
-		draw_box(dx, dy + dh - 3, dw * (1 - ((current_time - toast.time_created) / (toast.dismiss_time * 1000))), 2, false, color, 1)
+		draw_button_surface(dx + 8, dy + dh - 4, max(0, dw - 16) * clamp(1 - ((current_time - toast.time_created) / max(1, toast.dismiss_time * 1000)), 0, 1), 2, color, 1, 1)
 	
 	dx = dx_start + 8
 	dy = dy_start + 8

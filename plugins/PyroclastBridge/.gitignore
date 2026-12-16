@@ -1,0 +1,5 @@
+.mfkeys/
+build/
+binaries/*.exe
+binaries/*.dll
+*.mfplugin

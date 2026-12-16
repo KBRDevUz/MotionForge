@@ -1,0 +1,425 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MotionForge Native Plugin SDK 6 manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "api_version",
+    "kind",
+    "id",
+    "version",
+    "name",
+    "author",
+    "description",
+    "capabilities",
+    "runtime",
+    "actions",
+    "platform"
+  ],
+  "properties": {
+    "schema": {
+      "const": 6
+    },
+    "api_version": {
+      "const": 6
+    },
+    "kind": {
+      "const": "native-plugin"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]{0,30}(?:\\.[a-z][a-z0-9-]{0,30})+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 13,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "camera",
+          "timeline",
+          "camera-effect",
+          "material",
+          "light",
+          "physics",
+          "particle",
+          "environment",
+          "render",
+          "audio",
+          "ui",
+          "tool",
+          "render-output"
+        ]
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "entry",
+        "platform",
+        "protocol"
+      ],
+      "properties": {
+        "engine": {
+          "enum": [
+            "native-dll-v1",
+            "native-worker-v1"
+          ]
+        },
+        "entry": {
+          "enum": [
+            "binaries/plugin.dll",
+            "binaries/plugin.exe"
+          ]
+        },
+        "platform": {
+          "const": "windows-x64"
+        },
+        "protocol": {
+          "const": 1
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "engine": {
+              "const": "native-dll-v1"
+            },
+            "entry": {
+              "const": "binaries/plugin.dll"
+            }
+          }
+        },
+        {
+          "properties": {
+            "engine": {
+              "const": "native-worker-v1"
+            },
+            "entry": {
+              "const": "binaries/plugin.exe"
+            }
+          }
+        }
+      ]
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "target"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,47}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "target": {
+            "enum": [
+              "camera",
+              "timeline",
+              "camera-effect",
+              "material",
+              "light",
+              "physics",
+              "particle",
+              "environment",
+              "render",
+              "audio",
+              "ui",
+              "tool",
+              "render-output"
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          },
+          "transition": {
+            "enum": [
+              "linear",
+              "instant",
+              "easeinoutquad",
+              "easeinoutcubic",
+              "easeinoutsine"
+            ]
+          },
+          "effect": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "ui": {
+            "type": "object"
+          },
+          "particle_mode": {
+            "enum": [
+              "plume",
+              "falling",
+              "rising",
+              "circle",
+              "random"
+            ]
+          }
+        }
+      }
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "compatibility",
+        "dependencies",
+        "conflicts",
+        "load_after",
+        "permissions",
+        "providers",
+        "update_channel"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "extension",
+            "system"
+          ]
+        },
+        "compatibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "application",
+            "api_min",
+            "api_max",
+            "allow_prerelease"
+          ],
+          "properties": {
+            "application": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+                },
+                "max": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+                }
+              }
+            },
+            "api_min": {
+              "const": 6
+            },
+            "api_max": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 999
+            },
+            "allow_prerelease": {
+              "type": "boolean"
+            }
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "range",
+              "optional"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 64,
+                "pattern": "^[a-z][a-z0-9-]{0,30}(?:\\.[a-z][a-z0-9-]{0,30})+$"
+              },
+              "range": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "properties": {
+                  "min": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+                  },
+                  "max": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+                  }
+                }
+              },
+              "optional": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]{0,30}(?:\\.[a-z][a-z0-9-]{0,30})+$"
+          },
+          "uniqueItems": true
+        },
+        "load_after": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]{0,30}(?:\\.[a-z][a-z0-9-]{0,30})+$"
+          },
+          "uniqueItems": true
+        },
+        "permissions": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "enum": [
+              "editor.read",
+              "scene.modify",
+              "project.modify",
+              "ui.modify",
+              "render.output"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "providers": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "service",
+              "action",
+              "priority"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,47}$"
+              },
+              "service": {
+                "enum": [
+                  "render.output",
+                  "particle.emitter"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,47}$"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": -100,
+                "maximum": 100
+              }
+            }
+          }
+        },
+        "update_channel": {
+          "enum": [
+            "stable",
+            "beta",
+            "alpha",
+            "development"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "system"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "providers": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "providers": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

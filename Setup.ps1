@@ -682,8 +682,8 @@ function Build-Qt {
             "OPENSSL_LIBS_DEBUG=$openSslLibraries",
             "OPENSSL_LIBS_RELEASE=$openSslLibraries",
             "-qt-libpng", "-qt-libjpeg", "-qt-zlib", "-qt-harfbuzz", "-qt-pcre", "-qt-doubleconversion",
-            "-no-feature-textmarkdownreader", "-no-feature-textmarkdownwriter", "-no-feature-bearermanagement",
-            "-no-libinput", "-no-libmd4c", "-no-icu",
+            "-feature-textmarkdownreader", "-no-feature-textmarkdownwriter", "-no-feature-bearermanagement",
+            "-no-libinput", "-qt-libmd4c", "-no-icu",
             "-nomake", "tests", "-nomake", "examples", "-nomake", "tools"
         )
 

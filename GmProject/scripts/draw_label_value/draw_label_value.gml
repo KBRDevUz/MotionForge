@@ -8,13 +8,14 @@
 
 function draw_label_value(xx, yy, w, h, caption, value, vertical = false)
 {
+	if (w <= 0 || h <= 0) return 0;
 	var capwid, valuex, valuefull, valuewid, valuew;
 	
 	if (!vertical)
 		caption = caption + ": "
 	
 	draw_set_font(font_label)
-	caption = string_limit(caption, w)
+	caption = string_limit(caption, vertical ? max(0, w) : max(0, floor(w * .55)))
 	capwid = string_width(caption)
 	valuex = xx + capwid + 2
 	

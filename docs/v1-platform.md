@@ -1,6 +1,6 @@
 # MotionForge 1.0 preparation — development source
 
-The current source is a platform foundation, not a published 1.0.0 release. The installed version remains unchanged. Builds, merges and publication require explicit approval and the existing exact-commit release gate.
+The current source is a platform foundation, not a published 1.0.0 release. The [Alpha.8 candidate](releases/0.1.0-alpha.8.md) can be published only after its exact-commit SDK and Windows release gate passes. The final 1.0 release remains a separate milestone; interactive and distribution issues below remain open.
 
 ## Source changes
 - Single interactive editor per user, local file-open forwarding, visible startup splash and no unsolicited updater popup.

@@ -144,13 +144,13 @@ function draw_meter_range(name, xx, yy, wid, minrange, maxrange, snapval, minval
 	alpha = lerp(a_text_tertiary, a_text_secondary, max(microani_arr[e_microani.HOVER], microani_arr[e_microani.ACTIVE], microani_arr[e_microani.PRESS]))
 	alpha = lerp(alpha, a_border, microani_arr[e_microani.DISABLED])
 	
-	draw_box(linex, thumby - 1, minthumbpos - linex, 2, false, color, alpha)
-	draw_box(maxthumbpos, thumby - 1, (linex + linewid) - maxthumbpos, 2, false, color, alpha)
+	draw_button_surface(linex, thumby - 2, minthumbpos - linex, 4, color, alpha, 2)
+	draw_button_surface(maxthumbpos, thumby - 2, (linex + linewid) - maxthumbpos, 4, color, alpha, 2)
 	
 	// Selected region
 	color = merge_color(c_accent, c_text_tertiary, microani_arr[e_microani.DISABLED])
 	alpha = merge_color(a_accent, a_text_tertiary, microani_arr[e_microani.DISABLED])
-	draw_box(minthumbpos, thumby - 1, maxthumbpos - minthumbpos, 2, false, color, alpha)
+	draw_button_surface(minthumbpos, thumby - 2, maxthumbpos - minthumbpos, 4, color, alpha, 2)
 	
 	// Minimum dragger
 	microani_set(name + "/min", minscript, (window_busy = name + "/min") || minmouseon, minmouseon && mouse_left, false)
@@ -161,9 +161,8 @@ function draw_meter_range(name, xx, yy, wid, minrange, maxrange, snapval, minval
 	color = merge_color(color, c_text_tertiary, microani_arr[e_microani.DISABLED])
 	alpha = lerp(1, a_text_tertiary, microani_arr[e_microani.DISABLED])
 	
-	draw_box(minthumbpos, thumby - 10, 12, 20, false, c_level_middle, 1)
-	draw_box(minthumbpos, thumby - 10, 12, 20, false, color, alpha)
-	draw_box_bevel(minthumbpos, thumby - 10, 12, 20, 1)
+	draw_button_surface(minthumbpos, thumby - 6, 12, 12, c_level_middle, 1, 6)
+	draw_button_surface(minthumbpos, thumby - 6, 12, 12, color, alpha, 6)
 	draw_box_hover(minthumbpos, thumby - 10, 12, 20, microani_arr[e_microani.ACTIVE])
 	
 	// Maximum dragger
@@ -175,8 +174,7 @@ function draw_meter_range(name, xx, yy, wid, minrange, maxrange, snapval, minval
 	color = merge_color(color, c_text_tertiary, microani_arr[e_microani.DISABLED])
 	alpha = lerp(1, a_text_tertiary, microani_arr[e_microani.DISABLED])
 	
-	draw_box(maxthumbpos, thumby - 10, 12, 20, false, c_level_middle, 1)
-	draw_box(maxthumbpos, thumby - 10, 12, 20, false, color, alpha)
-	draw_box_bevel(maxthumbpos, thumby - 10, 12, 20, 1)
+	draw_button_surface(maxthumbpos, thumby - 6, 12, 12, c_level_middle, 1, 6)
+	draw_button_surface(maxthumbpos, thumby - 6, 12, 12, color, alpha, 6)
 	draw_box_hover(maxthumbpos, thumby - 10, 12, 20, microani_arr[e_microani.ACTIVE])
 }

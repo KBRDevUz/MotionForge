@@ -1,6 +1,7 @@
 #pragma once
 #include "PluginPlatform.hpp"
 #include "PluginArchive.hpp"
+#include "PluginWorkspace.hpp"
 #include "PluginWorkerProtocol.hpp"
 namespace MotionForge::Plugins {
 constexpr int MaxNativePackage=int(PluginArchive::MaxArchive);
@@ -33,6 +34,11 @@ inline NativePackage nativePackage(const QByteArray& bytes,const Entry* expected
  auto signedData=parseNativeJson(payload);exact(signedData,{"schema","id","version","files"});auto signedFiles=signedData.value("files").toArray();
  require(signedData.value("schema").toDouble()==1&&signedData.value("id").toString()==id&&signedData.value("version").toString()==version&&signedData.value("files").isArray()&&signedFiles.size()==int(files.size()-1),"Signature identity mismatch");
  int i=0;for(auto& [name,data]:files){if(name=="signature.mf")continue;auto f=signedFiles.at(i++).toObject();exact(f,{"path","size","sha256"});require(f.value("path").toString()==QString::fromStdString(name)&&f.value("size").toDouble()==double(data.size())&&f.value("sha256").toString()==digest(array(data)),"Signed package file mismatch");}
+ if(files.count("ui/layouts/workspace.json")){
+  const auto& layout=files.at("ui/layouts/workspace.json");
+  require(api==6&&layout.size()<=32768,"Workspace UI requires SDK 6 and at most 32 KiB");
+  p.workspace=workspaceLayout(parseNativeJson(array(layout)),p.runtime);
+ }
  auto fingerprint=digest(pub);
  if(expected)require(expected->native()&&expected->api==api&&(api!=6||expected->channel==QString::fromStdString(p.platform.channel))&&expected->id==id&&expected->version==version&&expected->publisherKey==fingerprint&&expected->sha==digest(bytes)&&expected->permissions==caps&&expected->name==m.value("name").toString()&&expected->author==m.value("author").toString()&&expected->description==m.value("description").toString(),"Package does not match registry or pinned publisher");
  return {m,fingerprint,std::move(p)};

@@ -46,10 +46,10 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 				// Animation
 			microani_set("recent" + string(item), null, mouseon, mouseon && mouse_left, false)
 			
-				draw_box(xx, recenty, wid, 44, false, c_overlay, a_overlay * microani_arr[e_microani.HOVER])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_overlay, a_overlay * microani_arr[e_microani.HOVER], 5)
 				draw_box_hover(xx, recenty, wid, 44, microani_arr[e_microani.HOVER])
 			
-				draw_box(xx, recenty, wid, 44, false, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS], 5)
 			
 				microani_update(mouseon, mouseon && mouse_left, false)
 			
@@ -83,6 +83,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 	
 		case "list":
 		{
+            if (hei < 72) return 0;
 			draw_set_font(font_label)
 		
 			// Set scrollbar
@@ -156,10 +157,10 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 				// Animation
 			microani_set("recent" + string(item), null, mouseon, mouseon && mouse_left, false)
 			
-				draw_box(xx, recenty, wid, 44, false, c_overlay, a_overlay * microani_arr[e_microani.HOVER])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_overlay, a_overlay * microani_arr[e_microani.HOVER], 5)
 				draw_box_hover(xx, recenty, wid, 44, microani_arr[e_microani.HOVER])
 			
-				draw_box(xx, recenty, wid, 44, false, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS])
+				draw_button_surface(xx + 2, recenty + 2, wid - 4, 40, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS], 5)
 			
 				microani_update(mouseon, mouseon && mouse_left, false)
 			
@@ -195,19 +196,20 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 		{
 			// Set scrollbar
 			var liststart = 0;
+            var columns = max(1, floor((wid + 16) / 256));
 		
-			if ((recent_list_amount_display * 256) > hei)
+			if (ceil(recent_list_amount_display / columns) * 256 > hei)
 			{
 				window_scroll_focus = string(recent_scrollbar)
 			
-				scrollbar_draw(recent_scrollbar, e_scroll.VERTICAL, xx + wid + 12, yy, hei, ceil(recent_list_amount_display/4) * 256)
+				scrollbar_draw(recent_scrollbar, e_scroll.VERTICAL, xx + wid + 12, yy, hei, ceil(recent_list_amount_display / columns) * 256)
 				liststart = recent_scrollbar.value
 			}
 	
 			// Draw grid cards
 			var cardx, cardy, item, areamouseon, hover;
-			cardx = dx
-			cardy = dy - liststart
+			cardx = xx
+			cardy = yy - liststart
 			areamouseon = app_mouse_box(xx, yy, wid, hei)
 		
 			clip_begin(xx - 2, yy - 1, wid + 4, hei + 2)
@@ -215,7 +217,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 			for (var i = 0; i < recent_list_amount_display; i++)
 			{
 				// Only draw card if visible
-				if (cardy < yy + hei || cardy + 240 + 16 > yy)
+				if (cardy < yy + hei && cardy + 240 + 16 > yy)
 				{
 					item = recent_list_display[|i]
 					hover = areamouseon && app_mouse_box(cardx, cardy, 240, 240) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
@@ -245,8 +247,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 				
 					if (hover || item.pinned)
 					{
-						draw_box(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, false, c_level_middle, 1)
-						draw_outline(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, 1, c_border, a_border, true)
+						draw_control_surface(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, c_level_middle, c_border, a_border, 1, 6)
 					}
 				
 					// Oh yeah. Pin it
@@ -296,9 +297,9 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 			
 				cardx += 240 + 16
 			
-				if (cardx > (xx + wid))
+				if (cardx + 240 > xx + wid)
 				{
-					cardx = dx
+					cardx = xx
 					cardy += 240 + 16
 				}
 			}

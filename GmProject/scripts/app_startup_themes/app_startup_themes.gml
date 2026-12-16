@@ -125,13 +125,13 @@ function app_startup_themes()
 		array_add(accent_list, make_color_hsv(199, 201, 203))
 		array_add(accent_list, make_color_hsv(237, 193, 233))
 		
-		level_top = make_color_hsv(145, 5, 252)
-		level_middle = make_color_hsv(145, 5, 241)
-		level_bottom = make_color_hsv(139, 12, 226)
+		level_top = make_color_rgb(255, 255, 255)
+		level_middle = make_color_rgb(248, 248, 250)
+		level_bottom = make_color_rgb(235, 235, 239)
 		input_background = level_top
 		toolbar = merge_color(level_top, c_black, 0.75)
 		
-		text_main = make_color_hsv(140, 89, 20)
+		text_main = make_color_rgb(24, 24, 27)
 		text_secondary = text_main
 		text_tertiary = text_main
 		border = text_main
@@ -176,9 +176,9 @@ function app_startup_themes()
 		array_add(accent_list, make_color_hsv(199, 99, 255))
 		array_add(accent_list, make_color_hsv(237, 100, 255))
 		
-		level_top = make_color_hsv(141, 65, 74)
-		level_middle = make_color_hsv(142, 75, 61)
-		level_bottom = make_color_hsv(142, 109, 42)
+		level_top = make_color_rgb(39, 39, 42)
+		level_middle = make_color_rgb(24, 24, 27)
+		level_bottom = make_color_rgb(15, 15, 18)
 		input_background = level_top
 		toolbar = merge_color(level_top, c_black, 0.75)
 		//viewport_top = make_color_hsv(142, 75, 61)
@@ -230,10 +230,9 @@ function app_startup_themes()
 		array_add(accent_list, make_color_hsv(199, 99, 255))
 		array_add(accent_list, make_color_hsv(237, 100, 255))
 		
-		var valinc = 5;
-		level_top = make_color_hsv(0, 0, 28 + valinc)
-		level_middle = make_color_hsv(0, 0, 16 + valinc)
-		level_bottom = make_color_hsv(0, 0, 5 + valinc)
+		level_top = make_color_rgb(28, 28, 33)
+		level_middle = make_color_rgb(18, 18, 22)
+		level_bottom = make_color_rgb(11, 11, 14)
 		input_background = level_top
 		toolbar = merge_color(level_top, c_black, 0.75)
 		//viewport_top = make_color_hsv(0, 0, 72)

@@ -63,13 +63,7 @@ function menu_draw()
 		menuwiddraw = lerp(m.menu_w_start, content_width, aniease)
 		
 		// Draw
-		draw_box(menuxdraw, yy, menuwiddraw, menuh, false, c_input_background, 1)
-		
-		if (menuh > 2)
-			draw_outline(menuxdraw, yy, menuwiddraw, menuh, 1, c_border, a_border, true)
-		
-		// Hide outline touching button
-		draw_box(menuxdraw + 1, yy + (m.menu_flip), menuwiddraw - 2, menuh - 1, false, c_input_background, 1)
+		draw_control_surface(menuxdraw, yy, menuwiddraw, menuh, c_level_top, c_border, a_border, 1, 6)
 		
 		// Drop shadow
 		var shadowy, shadowh;

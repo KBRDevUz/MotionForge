@@ -57,7 +57,7 @@ function draw_radiobutton(name, xx, yy, value, active, script)
 	draw_image(spr_radiobutton_hover, 0, buttonx, buttony, 1, 1, c_accent_hover, a_accent_hover * microani_arr[e_microani.HOVER])
 	
 	// Label
-	draw_label(text, xx + 28, yy + h/2, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_value)
+	draw_label(text, xx + 28, yy + h/2, fa_left, fa_middle, merge_color(c_text_secondary, c_text_main, microani_arr[e_microani.ACTIVE]), lerp(a_text_secondary, a_text_main, microani_arr[e_microani.ACTIVE]), font_value)
 	
 	microani_update(mouseon, mouseclick, active)
 	

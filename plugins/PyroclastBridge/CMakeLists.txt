@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(MotionForgePlugin LANGUAGES CXX)
+add_library(plugin SHARED src/plugin.cpp)
+target_compile_features(plugin PRIVATE cxx_std_17)
+target_include_directories(plugin PRIVATE sdk)
+set_target_properties(plugin PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_SOURCE_DIR}/binaries" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/binaries" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/binaries" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/import-libs" PREFIX "")

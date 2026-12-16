@@ -20,7 +20,7 @@ function preview_draw(preview, xx, yy, width, height)
 	preview.view_height = height
 	
 	// Background
-	draw_box(xx, yy, width, height, false, c_level_bottom, 1)
+	draw_control_surface(xx, yy, width, height, c_level_bottom, c_border, a_border, 1, 6)
 	
 	if (!instance_exists(preview.select))
 	{

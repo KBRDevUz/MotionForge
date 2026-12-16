@@ -6,11 +6,17 @@
 #include "../Plugins/PluginRenderOutput.hpp"
 #include "Asset/Surface.hpp"
 #include <QDialogButtonBox>
+#include <QFrame>
+#include <QAbstractItemView>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QLockFile>
 #include <QDateTime>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QScrollArea>
+#include <QGridLayout>
+#include <functional>
 #include <QImageWriter>
 #include <QPlainTextEdit>
 #include <optional>
@@ -182,16 +188,101 @@ namespace CppProject
         }
         uint64_t projectRevision=0;
         PluginRuntime::Context runtimeContext;
+        struct WorkspaceButton {QString label,key;};
+        QVector<WorkspaceButton> toolbarWorkspace;
+        uint64_t toolbarRevision=0;
+        bool toolbarValid=false;
+        QString workspaceKey(const Installed& extension,const QJsonObject& b)
+        {return extension.info.id+":"+extension.info.sha+":"+b.value("id").toString();}
+        const QVector<WorkspaceButton>& workspaceToolbar()
+        {
+            if(toolbarValid&&toolbarRevision==projectRevision)return toolbarWorkspace;
+            toolbarWorkspace.clear();toolbarValid=true;toolbarRevision=projectRevision;
+            try {
+                for(const auto& extension:activePackages(true))
+                    for(const auto& row:extension.data.workspace)
+                    {
+                        const auto b=row.toObject();
+                        if(b.value("placement").toString()!="toolbar")continue;
+                        toolbarWorkspace.append({b.value("label").toString(),workspaceKey(extension,b)});
+                        if(toolbarWorkspace.size()==3)return toolbarWorkspace;
+                    }
+            }catch(const std::exception&){toolbarWorkspace.clear();}
+            return toolbarWorkspace;
+        }
+        // A host-owned, scrollable dialog. All plugin strings are literal text, not markup.
+        bool workspaceModal(QWidget* parent,const QJsonObject& modal,const QString& origin,PluginRuntime::Context& input)
+        {
+            if(modal.isEmpty())return true;
+            QDialog dialog(parent);dialog.setWindowTitle("MotionForge · "+origin);
+            dialog.resize(modal.value("size").toString()=="wide"?680:480,460);
+            auto* outer=new QVBoxLayout(&dialog);outer->setContentsMargins(24,24,24,20);outer->setSpacing(12);
+            auto label=[&](const QString& value,const char* style,QWidget* owner){
+                auto* l=new QLabel(value,owner);l->setTextFormat(Qt::PlainText);l->setWordWrap(true);
+                if(style)l->setObjectName(style);return l;
+            };
+            outer->addWidget(label(modal.value("title").toString(),"dialogTitle",&dialog));
+            outer->addWidget(label(origin+" · Project extension","dialogSubtitle",&dialog));
+            outer->addWidget(label(modal.value("description").toString(),"dialogSubtitle",&dialog));
+            auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);
+            auto* body=new QWidget(scroll);auto* grid=new QGridLayout(body);
+            grid->setContentsMargins(0,0,0,0);grid->setSpacing(10);
+            const int columns=modal.value("columns").toInt();int row=0,col=0;
+            for(int c=0;c<columns;++c)grid->setColumnStretch(c,1);
+            struct Field {std::string key;std::function<double()> value;};
+            QVector<Field> fields;
+            for(const auto& v:modal.value("controls").toArray())
+            {
+                const auto f=v.toObject();const auto type=f.value("type").toString();
+                if(type=="heading"||type=="text"||type=="separator"){
+                    if(col){++row;col=0;}
+                    if(type=="separator"){auto* line=new QFrame(body);line->setFrameShape(QFrame::HLine);grid->addWidget(line,row++,0,1,columns);}
+                    else grid->addWidget(label(f.value("label").toString(),type=="heading"?"sectionTitle":"dialogSubtitle",body),row++,0,1,columns);
+                    continue;
+                }
+                auto* card=new QFrame(body);card->setObjectName("surfaceCard");
+                auto* l=new QVBoxLayout(card);l->setContentsMargins(12,10,12,10);l->setSpacing(6);
+                auto* title=label(f.value("label").toString(),nullptr,card);
+                l->addWidget(title);
+                const auto key=("ui."+f.value("id").toString()).toStdString();
+                if(type=="number"){
+                    auto* number=new QDoubleSpinBox(card);number->setDecimals(3);
+                    number->setRange(f.value("min").toDouble(),f.value("max").toDouble());number->setSingleStep(f.value("step").toDouble());number->setValue(f.value("default").toDouble());
+                    title->setBuddy(number);number->setAccessibleName(title->text());l->addWidget(number);
+                    fields.append({key,[number]{return number->value();}});
+                }else if(type=="switch"){
+                    auto* toggle=new QCheckBox("Enabled",card);toggle->setChecked(f.value("default").toBool());
+                    title->setBuddy(toggle);toggle->setAccessibleName(title->text());l->addWidget(toggle);
+                    fields.append({key,[toggle]{return toggle->isChecked()?1.0:0.0;}});
+                }else if(type=="select"){
+                    auto* select=new QComboBox(card);for(const auto& option:f.value("options").toArray())select->addItem(option.toString());
+                    select->setCurrentIndex(f.value("default").toInt());title->setBuddy(select);select->setAccessibleName(title->text());l->addWidget(select);
+                    fields.append({key,[select]{return double(select->currentIndex());}});
+                }
+                grid->addWidget(card,row,col);if(++col==columns){++row;col=0;}
+            }
+            grid->setRowStretch(row+(col?1:0),1);scroll->setWidget(body);outer->addWidget(scroll,1);
+            outer->addWidget(label("Only these numeric values are sent to the isolated plugin worker. Review the proposed edits before applying.","dialogSubtitle",&dialog));
+            auto* box=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);
+            box->button(QDialogButtonBox::Ok)->setText(modal.value("submit").toString());
+            outer->addWidget(box);QObject::connect(box,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+            QObject::connect(box,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+            if(App->ExecDialog(&dialog)!=QDialog::Accepted)return false;
+            require(input.size()+size_t(fields.size())<=PluginRuntime::MaxInputs,"Workspace input limit");
+            for(const auto& field:fields)input.emplace(field.key,PluginRuntime::finite(field.value()));
+            return true;
+        }
+
         std::vector<Kernel::Choice> registeredProviders(const QMap<QString,Installed>& packages,const char* service)
         {
             auto all=candidates(packages,true);return Kernel::providers(all,resolve(all),service);
         }
         struct ActiveOutput {RuntimeAction action;PluginRuntime::Context input;std::optional<PluginRuntime::ColorTransform> nativeTransform;};
         std::optional<ActiveOutput> activeOutput;
-        PluginRuntime::Output nativeOutput(const QString& id,const QString& version,const RuntimeAction& a,const PluginRuntime::Context& context)
+        PluginRuntime::Output nativeOutput(const QString& id,const QString& version,const RuntimeAction& a,const PluginRuntime::Context& context,const QString& expectedSha={})
         {
             const auto packages=activePackages(true);const auto current=packages.value(id);
-            require(current.info.native()&&current.info.version==version,"Native plugin is disabled, incompatible, blocked, or not pinned to this project");
+            require(current.info.native()&&current.info.version==version&&(expectedSha.isEmpty()||current.info.sha==expectedSha),"Native plugin is disabled, incompatible, blocked, or not pinned to this project");
             auto bytes=readPackageFile(archivePath(current.info),MaxNativePackage);
             nativePackage(bytes,&current.info);
             QElapsedTimer timer;timer.start();diagnostic(id,"Initializing");
@@ -350,7 +441,8 @@ namespace CppProject
                 "\nDependencies: "+(deps.isEmpty()?QString("None"):deps.join(", "))+
                 "\nConflicts: "+(conflicts.isEmpty()?QString("None"):conflicts.join(", "))+
                 "\nLoad after: "+(after.isEmpty()?QString("None"):after.join(", "))+
-                "\nProviders: "+(providers.isEmpty()?QString("None"):providers.join(", "));
+                "\nProviders: "+(providers.isEmpty()?QString("None"):providers.join(", "))+
+                "\nWorkspace buttons: "+QString::number(p.workspace.size());
         }
         bool install(const Entry& e,QWidget* parent)
         {
@@ -540,9 +632,10 @@ namespace CppProject
             explicit Marketplace(QWidget* parent):QDialog(parent)
             {
                 setWindowTitle("MotionForge Plugin Manager");resize(920,720);
-                auto* layout=new QVBoxLayout(this);
-                auto* intro=new QLabel("Community extensions · Native plugins and settings packs · SDK 1–6",this);layout->addWidget(intro);
-                search=new QLineEdit(this);search->setPlaceholderText("Search plugins by name, author, keyword…");search->setMaxLength(256);layout->addWidget(search);
+                auto* layout=new QVBoxLayout(this);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
+                auto* title=new QLabel("Plugin Manager",this);title->setObjectName("dialogTitle");layout->addWidget(title);
+                auto* intro=new QLabel("Community extensions · Native plugins and settings packs · SDK 1–6",this);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
+                search=new QLineEdit(this);search->setPlaceholderText("Search plugins by name, author, keyword…");search->setMaxLength(256);search->setClearButtonEnabled(true);layout->addWidget(search);
                 auto* filters=new QHBoxLayout;filter=new QComboBox(this);filter->addItems({"All","Installed","Available","Updates","Disabled","Incompatible / blocked","Development"});
                 channel=new QComboBox(this);channel->addItems({"All channels","stable","beta","alpha","development"});filters->addWidget(filter);filters->addWidget(channel);layout->addLayout(filters);
                 auto* body=new QHBoxLayout;list=new QListWidget(this);body->addWidget(list,1);
@@ -551,7 +644,7 @@ namespace CppProject
                 siteButton=new QPushButton("Website",this);iconButton=new QPushButton("Load icon",this);
                 card->addWidget(siteButton);card->addWidget(iconButton);body->addLayout(card,1);layout->addLayout(body,1);
                 auto* buttons=new QHBoxLayout;
-                refresh=new QPushButton("Search / Refresh GitHub",this);installButton=new QPushButton("Install",this);
+                refresh=new QPushButton("Search / Refresh GitHub",this);installButton=new QPushButton("Install",this);installButton->setObjectName("primaryButton");
                 settingsButton=new QPushButton("Enable",this);removeButton=new QPushButton("Uninstall",this);versionsButton=new QPushButton("Versions / rollback",this);
                 for(auto* b:{refresh,installButton,settingsButton,removeButton,versionsButton})buttons->addWidget(b);
                 layout->addLayout(buttons);
@@ -626,26 +719,56 @@ namespace CppProject
         protected:
             void reject() override {if(!busy)QDialog::reject();}
         };
-        QVector<Preset> builtinPresets()
+        // Searchable, index-based command browser. The selected row's stored
+        // index, rather than display text, identifies the validated contribution.
+        int chooseExtension(QWidget* parent,const QString& title,const QString& subtitle,
+                            const QStringList& names,const QStringList& descriptions)
         {
-            return {{"Plume sparks","plume","#FFC36C",40,2,45,12,.65,1,1},
-                    {"Falling rain","falling","#8DBDFF",180,4,110,4,.55,.8,160},
-                    {"Rising smoke","rising","#A0A0A0",35,4,12,5,2,.7,2},
-                    {"Horizontal ring","circle","#63D5FF",60,2,48,0,.6,1,0},
-                    {"Random burst","random","#FFFFFF",50,1.5,30,30,.75,1,1},
-                    {"Falling snow","falling","#FFFFFF",100,8,12,5,.7,.95,160}};
+            QDialog dialog(parent);dialog.setWindowTitle(title);dialog.resize(760,510);
+            auto* layout=new QVBoxLayout(&dialog);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
+            auto* heading=new QLabel(title,&dialog);heading->setObjectName("dialogTitle");layout->addWidget(heading);
+            auto* lead=new QLabel(subtitle,&dialog);lead->setObjectName("dialogSubtitle");lead->setWordWrap(true);layout->addWidget(lead);
+            auto* search=new QLineEdit(&dialog);search->setPlaceholderText("Search actions, plugins or IDs");search->setClearButtonEnabled(true);layout->addWidget(search);
+            auto* content=new QHBoxLayout;layout->addLayout(content,1);
+            auto* list=new QListWidget(&dialog);list->setSelectionMode(QAbstractItemView::SingleSelection);content->addWidget(list,3);
+            auto* card=new QFrame(&dialog);card->setObjectName("surfaceCard");auto* info=new QVBoxLayout(card);
+            auto* section=new QLabel("Action details",card);section->setObjectName("sectionTitle");info->addWidget(section);
+            auto* details=new QPlainTextEdit(card);details->setReadOnly(true);info->addWidget(details,1);
+            auto* docs=new QPushButton("Developer reference",card);info->addWidget(docs);
+            content->addWidget(card,2);
+            auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
+            auto* accept=buttons->button(QDialogButtonBox::Ok);accept->setText("Continue");accept->setObjectName("primaryButton");
+            auto selected=[&](){auto* row=list->currentItem();return row?row->data(Qt::UserRole).toInt():-1;};
+            auto update=[&](){const int i=selected();accept->setEnabled(i>=0);details->setPlainText(i>=0?descriptions.value(i):"No matching actions. Clear the search or enable a compatible plugin for this project.");};
+            auto populate=[&](){
+                list->clear();auto query=search->text().trimmed();
+                for(int i=0;i<names.size();++i)if((names[i]+" "+descriptions.value(i)).contains(query,Qt::CaseInsensitive)){
+                    auto* row=new QListWidgetItem(names[i],list);row->setData(Qt::UserRole,i);
+                    
+                }
+                if(list->count())list->setCurrentRow(0);update();
+            };
+            QObject::connect(search,&QLineEdit::textChanged,&dialog,populate);
+            QObject::connect(list,&QListWidget::currentItemChanged,&dialog,update);
+            QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{if(selected()>=0)dialog.accept();});
+            QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+            QObject::connect(list,&QListWidget::itemDoubleClicked,&dialog,[&]{if(selected()>=0)dialog.accept();});
+            QObject::connect(docs,&QPushButton::clicked,&dialog,[]{QDesktopServices::openUrl(QUrl("https://kbrdevuz.github.io/MotionForgee/api/"));});
+            populate();search->setFocus();
+            return App->ExecDialog(&dialog)==QDialog::Accepted?selected():-1;
         }
+
     }
     void motionforge_marketplace_open()
     {
         if(App->headless)return;
-        try {Marketplace dialog(App->mainWindow);App->ExecDialog(&dialog);}
+        try {Marketplace dialog(App->mainWindow);App->ExecDialog(&dialog);++projectRevision;}
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"MotionForge Marketplace",QString::fromUtf8(e.what()));}
     }
     BoolType motionforge_plugin_install_file(StringType filename)
     {
         if(App->headless)return false;
-        try{return installLocalBytes(App->mainWindow,localFile(filename.QStr()));}
+        try{const bool result=installLocalBytes(App->mainWindow,localFile(filename.QStr()));if(result)++projectRevision;return result;}
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"MotionForge Plugin installer",QString::fromUtf8(e.what()));return false;}
     }
     BoolType motionforge_plugin_manage_file(StringType filename)
@@ -653,13 +776,13 @@ namespace CppProject
         if(App->headless)return false;
         try{
             auto request=parseNativeJson(readPackageFile(filename.QStr(),8192));exact(request,{"schema","id","operation","action"});
-            auto id=string(request,"id",64),op=string(request,"operation",24);
+            auto id=MotionForge::Plugins::string(request,"id",64),op=MotionForge::Plugins::string(request,"operation",24);
             require(request.value("schema").toDouble()==1&&Kernel::id(id.toStdString())&&QStringList{"enable","disable","uninstall","test"}.contains(op),"Invalid plugin management request");
             auto packages=installed();require(packages.contains(id),"Plugin is not installed");
             const auto plugin=packages.value(id);
             if(op=="test"){
                 require(!safeMode()&&resolve(candidates(packages,false)).active(id.toStdString())&&plugin.info.native(),"Test requires an enabled, compatible native plugin with resolved dependencies");
-                auto action=string(request,"action",48);std::optional<RuntimeAction> selected;
+                auto action=MotionForge::Plugins::string(request,"action",48);std::optional<RuntimeAction> selected;
                 for(auto& a:plugin.data.runtime)if(a.id==action)selected=a;
                 require(selected.has_value(),"Unknown plugin test action");
                 if(!confirm(App->mainWindow,"Test isolated plugin",id+" "+plugin.info.version+" / "+action+"\nRun with synthetic numeric data? No project edits will be applied."))return false;
@@ -679,7 +802,7 @@ namespace CppProject
             if(!confirm(App->mainWindow,"Plugin management request",op+" "+id+" "+plugin.info.version+"? Uninstall removes retained versions; project edits remain."))return false;
             if(op=="uninstall")uninstall(plugin.info);
             else{enable(id,op=="enable");diagnostic(id,op=="enable"?"Enabled":"Disabled");}
-            return true;
+            ++projectRevision;return true;
         }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Plugin request",QString::fromUtf8(e.what()));return false;}
     }
     StringType motionforge_particle_preset()
@@ -687,30 +810,28 @@ namespace CppProject
         if(App->headless)return "";
         try
         {
-            auto presets=builtinPresets();QStringList names;
-            for(const auto& p:presets)names.append("MotionForge / "+p.name);
+            QVector<Preset> presets;QStringList names,descriptions;
             struct ScriptChoice {RuntimeAction action;QString origin,id,version;bool native=false;};
             QVector<ScriptChoice> scripts;
             const auto context=runtimeContext;
             const auto revision=projectRevision;
             const auto extensions=activePackages(true);
             for(const auto& extension:extensions)
-                    for(const auto& p:extension.data.presets){presets.append(p);names.append(extension.info.name+" ["+extension.info.id+"] / "+p.name);}
+                    for(const auto& p:extension.data.presets){presets.append(p);names.append(extension.info.name+" ["+extension.info.id+"] / "+p.name);descriptions.append("Settings contribution: creates an editable native emitter.");}
             for(const auto& extension:extensions)
                     for(const auto& a:extension.data.runtime)
-                        if(a.target=="particle"){scripts.append({a,extension.info.name,extension.info.id,extension.info.version,extension.info.native()});names.append(extension.info.name+" ["+extension.info.id+"] / "+a.name+" (code: "+a.id+")");}
+                        if(a.target=="particle"){scripts.append({a,extension.info.name,extension.info.id,extension.info.version,extension.info.native()});names.append(extension.info.name+" ["+extension.info.id+"] / "+a.name+" (code: "+a.id+")");descriptions.append(a.description+"\nCreates an editable native emitter. The original engine performs rendering.");}
             auto providers=registeredProviders(extensions,"particle.emitter");
             if(!providers.empty()){
                 const auto& provider=providers.front();const auto plugin=extensions.value(QString::fromStdString(provider.plugin));
                 for(const auto& a:plugin.data.runtime)if(a.id.toStdString()==provider.action){
                     scripts.append({a,plugin.info.name,plugin.info.id,plugin.info.version,true});
-                    names.append("Highest-priority registered emitter / "+plugin.info.name+" ("+a.name+")");break;
+                    names.append("Highest-priority registered emitter / "+plugin.info.name+" ("+a.name+")");descriptions.append(a.description+"\nRegistered provider: particle.emitter");break;
                 }
             }
-            QInputDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Particle Studio");
-            dialog.setLabelText("Add an editable particle emitter");dialog.setComboBoxItems(names);dialog.setComboBoxEditable(false);
-            if(!App->ExecDialog(&dialog))return "";
-            const int index=names.indexOf(dialog.textValue());if(index<0||revision!=projectRevision)return "";
+            const int index=chooseExtension(App->mainWindow,"Particle extensions",
+                "Add an editable native emitter from an enabled project plugin. The original particle editor is unchanged.",names,descriptions);
+            if(index<0||revision!=projectRevision)return "";
             Preset presetData;
             if(index<presets.size())presetData=presets[index];
             else {
@@ -729,7 +850,17 @@ namespace CppProject
         }
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Particle Studio",QString::fromUtf8(e.what()));return "";}
     }
-    StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)
+    StringType motionforge_plugin_workspace_label(IntType index)
+    {
+        if(App->headless||index<0||index>=3)return "";
+        const auto& buttons=workspaceToolbar();return index<buttons.size()?buttons.at(index).label:QString();
+    }
+    StringType motionforge_plugin_workspace_key(IntType index)
+    {
+        if(App->headless||index<0||index>=3)return "";
+        const auto& buttons=workspaceToolbar();return index<buttons.size()?buttons.at(index).key:QString();
+    }
+    static StringType choosePlugin(StringType requestedContext,BoolType projectScope,const QString& requestedKey)
     {
         if(App->headless)return "";
         try
@@ -737,7 +868,7 @@ namespace CppProject
             const auto contexts=requestedContext.QStr().split('|');
             const auto input=runtimeContext;
             const auto revision=projectRevision;
-            struct Choice{QString label;Command command;RuntimeAction script;QString plugin,version;bool scripted=false,native=false;};
+            struct Choice{QString label;Command command;RuntimeAction script;QString plugin,version;bool scripted=false,native=false;QString key,sha;QJsonObject modal;};
             QVector<Choice> choices;
             auto add=[&](const Package& package,const QString& prefix,const QString& plugin,const QString& version,bool runtime,bool native=false){
                 for(const auto& c:package.commands)
@@ -747,46 +878,61 @@ namespace CppProject
             };
             const auto extensions=activePackages(projectScope);
             for(const auto& extension:extensions)
+            {
+                if(projectScope)
+                    for(const auto& row:extension.data.workspace)
+                    {
+                        const auto b=row.toObject();const auto id=b.value("action").toString();
+                        const auto a=std::find_if(extension.data.runtime.begin(),extension.data.runtime.end(),[&](const RuntimeAction& r){return r.id==id;});
+                        if(a!=extension.data.runtime.end()&&contexts.contains(a->context()))
+                            choices.append({extension.info.name+" / "+b.value("label").toString()+" · Workspace",{},*a,extension.info.id,extension.info.version,true,true,workspaceKey(extension,b),extension.info.sha,b.value("modal").toObject()});
+                    }
+                if(requestedKey.isEmpty())
                     add(extension.data,extension.info.name+" ["+extension.info.id+"] / ",extension.info.id,extension.info.version,projectScope,extension.info.native());
-            QStringList options;
-            for(const auto& item:choices)options.append(item.label);
-            const QString preview="Preview local SDK 2–5 settings / legacy package…";
-            const QString reset="Reset built-in appearance";
-            if(contexts.contains("ui"))options.append(reset);
-            options.append(preview);
-            QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Extension Studio");
-            picker.setLabelText(projectScope?"Choose a project-enabled extension or local preview":"Choose an application appearance extension");
-            picker.setComboBoxItems(options);picker.setComboBoxEditable(false);picker.setOkButtonText("Continue");
-            if(!App->ExecDialog(&picker))return "";
-            auto chosen=picker.textValue();
+            }
+            QStringList options,descriptions;
+            auto describe=[&](const Choice& item){return (item.scripted?item.script.description:item.command.description)+
+                 "\n\nTarget: "+(item.scripted?item.script.target:item.command.target)+"\n"+
+                 (item.native?"Native signed worker":item.scripted?"Bounded legacy code":"Declarative settings contribution");};
+            for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
+            const int resetIndex=contexts.contains("ui")?options.size():-1;
+            if(resetIndex>=0){options.append("Reset built-in appearance");descriptions.append("Restore the built-in MotionForge appearance and clear the active theme plugin.");}
+            const int previewIndex=options.size();
+            options.append("Preview local SDK 2–5 settings / legacy package…");descriptions.append("Open and validate a local settings contribution without installing it.");
+            int selected=-1;
+            if(!requestedKey.isEmpty()){
+                for(int i=0;i<choices.size();++i)if(choices[i].key==requestedKey){selected=i;break;}
+                require(selected>=0,"This workspace button is not available for the current selection, project or plugin version. Open Extensions to see compatible tools.");
+            }else selected=chooseExtension(App->mainWindow,"MotionForge Extension Studio",
+                projectScope?"Project-enabled extensions · Choose an action to inspect":"Appearance · Choose an application extension",options,descriptions);
+            if(selected<0)return "";
             if(projectScope&&revision!=projectRevision)return "";
-            if(chosen==reset)
+            if(selected==resetIndex)
             {
                 saveUi("","","");activeUi=QJsonObject{};
                 return QStringLiteral("{\"target\":\"ui-reset\"}");
             }
-            if(chosen==preview)
+            if(selected==previewIndex)
             {
                 require(!safeMode(),"Safe mode disables local plugin previews");
                 auto bytes=chooseLocalPackage(App->mainWindow);if(bytes.isEmpty())return "";
                 const auto local=previewPackage(bytes);
-                choices.clear();options.clear();add(local,"Local preview / ","","",projectScope);
-                for(const auto& item:choices)options.append(item.label);
+                choices.clear();options.clear();descriptions.clear();add(local,"Local preview / ","","",projectScope);
+                for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
                 require(!choices.isEmpty(),"This package has no commands for this editor context");
-                QInputDialog select(App->mainWindow);select.setWindowTitle("Local developer preview — not installed");
-                select.setLabelText("Choose a validated local contribution");select.setComboBoxItems(options);
-                select.setComboBoxEditable(false);select.setOkButtonText("Continue");
-                if(!App->ExecDialog(&select))return "";
-                chosen=select.textValue();
+                selected=chooseExtension(App->mainWindow,"Local developer preview","Choose a validated local contribution. The package is not installed.",options,descriptions);
+                if(selected<0)return "";
             }
-            for(const auto& item:choices)
-                if(item.label==chosen)
+            if(selected>=0 && selected<choices.size())
                 {
+                    const auto& item=choices[selected];
                     Command c=item.command;
                     if(item.scripted)
                     {
+                        auto values=input;
+                        if(!item.modal.isEmpty()&&(!workspaceModal(App->mainWindow,item.modal,item.plugin,values)||revision!=projectRevision))return "";
                         if(!runAllowed(App->mainWindow,item.script,item.plugin.isEmpty()?"Local preview":item.plugin,item.native)||revision!=projectRevision)return "";
-                        c=item.native?commandFromOutput(item.script,nativeOutput(item.plugin,item.version,item.script,input)):runtimeCommand(item.script,input);
+                        c=item.native?commandFromOutput(item.script,nativeOutput(item.plugin,item.version,item.script,values,item.sha)):runtimeCommand(item.script,values);
                         if(c.target=="tool")
                         {
                             QMessageBox message(QMessageBox::Information,"Plugin tool result",c.name+"\n"+QString::number(c.normalized.value("report").toDouble(),'g',12),QMessageBox::Ok,App->mainWindow);
@@ -814,6 +960,11 @@ namespace CppProject
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Extension Studio",QString::fromUtf8(e.what()));return "";}
     }
 
+    StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)
+    {return choosePlugin(requestedContext,projectScope,{});}
+    StringType motionforge_plugin_workspace_run(StringType requestedContext,StringType key)
+    {if(key.QStr().isEmpty())return "";return choosePlugin(requestedContext,true,key.QStr());}
+
     StringType motionforge_plugin_ui_active()
     {
         if(App->headless)return "";
@@ -839,10 +990,10 @@ namespace CppProject
             actions.append(row.at(1).toString());
         }
         if(names.isEmpty())return "";
-        QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Plugin Tools");
-        picker.setLabelText("Choose a built-in action");picker.setComboBoxItems(names);picker.setComboBoxEditable(false);
-        if(!App->ExecDialog(&picker))return "";
-        return actions.value(names.indexOf(picker.textValue()));
+        QStringList descriptions;
+        for(const auto& action:actions)descriptions.append("Built-in host action: "+action);
+        const int selected=chooseExtension(App->mainWindow,"MotionForge Plugin Tools","Choose a shortcut exposed by the active appearance extension.",names,descriptions);
+        return selected>=0?actions.value(selected):QString();
     }
 
     void motionforge_plugin_context_clear(){runtimeContext.clear();}
@@ -879,10 +1030,15 @@ namespace CppProject
         try{
             const auto revision=projectRevision;
             QDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Project Plugins");dialog.resize(680,470);
-            auto* layout=new QVBoxLayout(&dialog);
+            auto* layout=new QVBoxLayout(&dialog);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
+            auto* title=new QLabel("Project plugins",&dialog);title->setObjectName("dialogTitle");layout->addWidget(title);
             auto* intro=new QLabel("Choose plugins for this project only. Exact package version and SHA-256 are saved with the project. Missing, disabled or updated packages will not run. Changes are saved with the project; installed plugins are shared.",&dialog);
-            intro->setWordWrap(true);layout->addWidget(intro);
+            intro->setWordWrap(true);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
+            auto* search=new QLineEdit(&dialog);search->setClearButtonEnabled(true);search->setPlaceholderText("Filter installed plugins…");layout->addWidget(search);
             auto* list=new QListWidget(&dialog);layout->addWidget(list,1);
+            QObject::connect(search,&QLineEdit::textChanged,&dialog,[list](const QString& query){
+                for(int i=0;i<list->count();++i)list->item(i)->setHidden(!list->item(i)->text().contains(query.trimmed(),Qt::CaseInsensitive));
+            });
             const auto current=installed();const auto pinned=projectPackages(current);const auto plugins=current;
             struct Candidate {QString id;ProjectPin pin;};
             QVector<Candidate> candidates;
@@ -908,6 +1064,7 @@ namespace CppProject
                     e.id,{e.version,e.sha},current,globallyEnabled||current);
             }
             auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
+            buttons->button(QDialogButtonBox::Ok)->setText("Save project selection");
             QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
             QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
             if(!App->ExecDialog(&dialog)||revision!=projectRevision)return false;
@@ -938,23 +1095,26 @@ namespace CppProject
             for(auto& provider:providers){
                 auto plugin=plugins.value(QString::fromStdString(provider.plugin));
                 for(const auto& a:plugin.data.runtime)if(a.id.toStdString()==provider.action){
-                    auto label=plugin.info.name+" / "+a.name+" ["+QString::fromStdString(provider.id)+"] · priority "+QString::number(provider.priority);
+                    auto label=plugin.info.name+" / "+a.name+" ["+QString::fromStdString(provider.provider)+"] · priority "+QString::number(provider.priority);
                     choices.append({label,plugin.info.id,plugin.info.version,a,true});options.append(label);
                 }
             }
-            const QString automatic="Highest-priority registered provider";
-            if(!choices.isEmpty())options.append(automatic);
+            const int automaticIndex=choices.isEmpty()?-1:options.size();
+            if(automaticIndex>=0)options.append("Highest-priority registered provider");
             for(const auto& plugin:plugins)if(!plugin.info.native())
                 for(const auto& a:plugin.data.runtime)if(a.target=="render-output"){
                     auto label=plugin.info.name+" ["+plugin.info.id+"] / "+a.name+" ("+a.id+")";
                     choices.append({label,plugin.info.id,plugin.info.version,a,false});options.append(label);}
             if(choices.isEmpty())return true;
-            QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Render Output Provider");
-            picker.setLabelText("Choose the output stage for this image/PNG sequence. Native 3D rendering stays unchanged.");
-            picker.setComboBoxItems(options);picker.setComboBoxEditable(false);
-            if(!App->ExecDialog(&picker)||revision!=projectRevision)return false;
-            const auto chosen=picker.textValue();if(chosen==options.front())return true;
-            for(const auto& c:choices)if(c.label==chosen||(chosen==automatic&&c.native)){
+            QStringList descriptions{"Use MotionForge's native image output unchanged."};
+            for(int i=0;i<choices.size();++i)descriptions.append(choices[i].action.description);
+            if(automaticIndex>=0)descriptions.insert(automaticIndex,"Select the first resolved native provider in priority order.");
+            const int selected=chooseExtension(App->mainWindow,"Render Output Provider","Choose the output stage for still/PNG export. Native 3D rendering stays unchanged.",options,descriptions);
+            if(selected<0||revision!=projectRevision)return false;
+            if(selected==0)return true;
+            const int choice=selected==automaticIndex?0:selected-1-(automaticIndex>=0&&selected>automaticIndex?1:0);
+            if(choice>=0&&choice<choices.size()){
+                const auto& c=choices[choice];
                 if(!confirm(App->mainWindow,"Run render output provider",c.origin+" / "+c.action.name+"\n"+c.action.description+
                    (c.native?"\n\nRun signed DLL once before export, then apply its validated RGB transform to each completed image?":"\n\nRun the bounded program once per completed image?")+
                     "\nIt cannot modify alpha, depth, geometry or destination path."))return false;

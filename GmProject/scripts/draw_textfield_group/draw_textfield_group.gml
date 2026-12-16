@@ -56,7 +56,7 @@ function draw_textfield_group(name, xx, yy, wid, mul, minval, maxval, snapval, s
 	fieldy = yy
 	dragw = 16
 	
-	draw_box(xx, yy, wid, (vertical ? amount * hei : hei), false, c_input_background, draw_get_alpha())
+	draw_button_surface(xx, yy, wid, (vertical ? amount * hei : hei), c_input_background, 1)
 	
 	// Draw field backgrounds
 	if (vertical)
@@ -187,12 +187,12 @@ function draw_textfield_group(name, xx, yy, wid, mul, minval, maxval, snapval, s
 		draw_box_hover(fieldx, boxy, boxwid, boxhei, microani_arr[e_microani.PRESS])
 		
 		if (field[e_textfield_group.VALUE] < fieldmin || field[e_textfield_group.VALUE] > fieldmax)
-			draw_box(fieldx, boxy, boxwid, boxhei, false, c_error, a_accent_overlay)
+			draw_button_surface(fieldx + 1, boxy + 1, boxwid - 2, boxhei - 2, c_error, a_accent_overlay)
 		else if ((abs(fieldmax) + abs(fieldmin)) < 100000)
 		{
 			// Idle
 			var perc = percent(field[e_textfield_group.VALUE], fieldmin, fieldmax);
-			draw_box(fieldx, boxy, boxwid * perc, boxhei, false, c_accent_hover, a_accent_overlay)
+			draw_button_surface(fieldx + 1, boxy + 1, max(0, (boxwid - 2) * clamp(perc, 0, 1)), boxhei - 2, c_accent_hover, a_accent_overlay)
 		}
 		
 		active = (active || window_focus = string(field[e_textfield_group.TEXTBOX]))

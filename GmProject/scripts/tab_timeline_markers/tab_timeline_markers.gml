@@ -16,7 +16,7 @@ function tab_timeline_markers(tlx, tly, tlw, bary, barw, barh, markerh, markerba
 	var markerx = floor(timeline_marker * timeline_zoom - timeline.hor_scroll.value);
 	
 	// Auto scrolling
-	if (timeline_playing && setting_timeline_autoscroll && window_busy = "")
+	if (timeline_playing && setting_timeline_autoscroll && window_busy = "" && barw > 0)
 	{
 		while (markerx < 0)
 		{
@@ -40,7 +40,7 @@ function tab_timeline_markers(tlx, tly, tlw, bary, barw, barh, markerh, markerba
 		draw_box(tlx + markerx, bary + barh, 2, markerh, false, c_accent, 1)
 	}
 	
-	if (markerbarh <= 0)
+	if (markerbarh <= 0 || tlw <= 0 || markerbarw <= 0)
 		return 0
 	
 	// Markers
@@ -95,7 +95,7 @@ function tab_timeline_markers(tlx, tly, tlw, bary, barw, barh, markerh, markerba
 			draw_image(spr_marker_stripe, 0, markx, tly + (j * 32), 1, 1, color, a_text_tertiary)	
 		}
 			
-		draw_box(markx, marky, markw, markh, false, color, 1)
+		draw_button_surface(markx, marky, markw, markh, color, 1, 4)
 		draw_text(markx + 4, marky + 16, content_name)
 			
 		if (barmouseon && app_mouse_box(markx, marky, markw, markh, "place"))
