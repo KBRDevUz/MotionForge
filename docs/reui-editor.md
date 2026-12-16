@@ -1,6 +1,6 @@
 # Native editor UI refresh
 
-This is development source, not an Alpha.7 binary. MotionForge is a native C++/GML and Qt application. The ReUI component patterns inspire the visual hierarchy; the desktop does not embed a React/ReUI website or require WebView.
+This document describes the native UI refresh in the Alpha.8 candidate, not the earlier Alpha.7 binary. MotionForge is a native C++/GML and Qt application. The ReUI component patterns inspire the visual hierarchy; the desktop does not embed a React/ReUI website or require WebView.
 
 ## Shared native components
 
@@ -20,7 +20,7 @@ The existing actions, disabled checks, keyboard shortcuts, timeline position and
 
 Run `node tools/ui/test_reui_deep.js` from the source root. It executes the production layout and primitive helpers with mocked drawing functions, checks every action slot over a wide range of panel sizes, verifies bounded rounded geometry, and checks the shared component integration. The existing SDK planning tests stay applicable.
 
-Actual Windows DX11/OpenGL visual validation, click/keyboard interaction and high-DPI contrast review are outstanding. No editor build or release was triggered by this source refresh.
+Actual Windows DX11/OpenGL visual validation, click/keyboard interaction and high-DPI contrast review are outstanding. The exact-commit Alpha.8 build and installer/package gates must pass before publication, separately from interactive QA.
 
 ## Inspector and asset browser
 

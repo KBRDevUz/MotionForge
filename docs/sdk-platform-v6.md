@@ -1,6 +1,6 @@
 # MotionForge Plugin Platform SDK 6.0.0 — implementation and audit
 
-**Merged development source, Windows x64 only.** CLI package 6.0.0; plugin API and native manifest schema 6; native C ABI v1 and MFW1 protocol 1; application VERSION 0.1.0-alpha.7. Earlier published Alpha.6 targeted 3290ec53795c694bc64964899c0ae60696628ad7, before this SDK implementation. This candidate is subject to the exact-commit [Alpha.7 release gate](releases/0.1.0-alpha.7.md); publication does not establish real Windows AppContainer or GPU QA. This phase extends the existing editor rather than replacing it; it is not MotionForge 1.0.
+**Merged development source, Windows x64 only.** CLI package 6.0.0; plugin API and native manifest schema 6; native C ABI v1 and MFW1 protocol 1; application VERSION 0.1.0-alpha.8. Alpha.7 is the previous prerelease. This candidate is subject to the exact-commit [Alpha.8 release gate](releases/0.1.0-alpha.8.md); publication does not establish real Windows AppContainer or GPU QA. This phase extends the existing editor rather than replacing it; it is not MotionForge 1.0.
 
 ## Architecture map
 
@@ -15,7 +15,7 @@
 | Asset/import/export | Existing Mine-imator, Prisma3D, Blockbench code and project asset loader | No general importer/exporter registration in this phase. |
 | Settings and marketplace | Qt plugin management, QSettings, reviewed HTTPS GitHub Pages registry | Enable/disable, filters, update channel, details, diagnostics, rollback. Keep existing settings/VM compatibility. |
 | Native execution | PluginNative.hpp, PluginArchive.hpp, native host, C ABI, worker/job/AppContainer | Signed archives, bounded protocol, separate host. Explicit invocation, no arbitrary DLL in editor. |
-| Build/release | Existing CMake/CppGen, Windows workflows, setup and portable packaging | The Alpha.7 candidate requires SDK source tests, the Windows exact-commit build and package/installer checks before automated publication. Interactive GPU QA remains pending. |
+| Build/release | Existing CMake/CppGen, Windows workflows, setup and portable packaging | The Alpha.8 candidate requires SDK source tests, the Windows exact-commit build and package/installer checks before automated publication. Interactive GPU QA remains pending. |
 
 ## Kernel and compatibility
 
@@ -75,4 +75,4 @@ Remaining: additional actual interfaces for commands, scene components, timeline
 
 ## Optional workspace UI (development)
 
-Signed native plugins can declare editor toolbar buttons and modal forms without changing the SDK 6 ABI. See [Workspace UI](sdk-workspace-ui.md) for the layout contract, native inputs, and host integration. Not present in Alpha.7.
+Signed native plugins can declare editor toolbar buttons and modal forms without changing the SDK 6 ABI. See [Workspace UI](sdk-workspace-ui.md) for the layout contract, native inputs, and host integration. Included in Alpha.8 source; not present in Alpha.7.
