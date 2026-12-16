@@ -79,6 +79,14 @@ jobs:
           "publish=$($publish.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           Write-Host "Building MotionForge $version at $env:GITHUB_SHA with MSVC $msvc"
 
+      # Compile and exercise Setup before the expensive Qt/native build.
+      - name: Verify installer contract and execute isolated Windows fixture
+        shell: pwsh
+        run: |
+          python tools/release/test_installer_contract.py
+          if ($LASTEXITCODE -ne 0) { throw 'Installer contract test failed' }
+          .\tools\release\build-installer.ps1 -FixtureOnly
+
       - name: Build the current GML translator
         shell: pwsh
         run: |
@@ -146,6 +154,17 @@ jobs:
       - name: Build and verify Windows Setup and uninstall
         shell: pwsh
         run: .\tools\release\build-installer.ps1
+
+      - name: Retain installer failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-installer-diagnostics-${{ github.sha }}
+          path: |
+            build-installer/**/*.log
+            build-installer/*verification.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload verified portable ZIP, Setup and checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

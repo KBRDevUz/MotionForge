@@ -88,6 +88,10 @@ foreach ($folder in @('Data', 'Projects', 'Skins', 'Packs', 'Particles', 'Schema
     New-Item -ItemType Directory -Path (Join-Path $fixture $folder) | Out-Null
     Set-Content -LiteralPath (Join-Path $fixture "$folder\fixture.txt") -Value "Installer test payload: $folder" -Encoding utf8NoBOM
 }
+# Include representative application-owned Data files, separately from user Data.
+New-Item -ItemType Directory -Path (Join-Path $fixture 'Data\Languages'), (Join-Path $fixture 'Data\Libraries') | Out-Null
+Set-Content -LiteralPath (Join-Path $fixture 'Data\Languages\english.milanguage') -Value 'Fixture language' -Encoding utf8NoBOM
+Set-Content -LiteralPath (Join-Path $fixture 'Data\Libraries\fixture.dll') -Value 'Fixture native-library payload' -Encoding utf8NoBOM
 $fixtureVersion = '0.0.0-installertest.' + [Guid]::NewGuid().ToString('N')
 $fixtureSetup = Build-Setup $fixture (Join-Path $build 'fixture-output') $fixtureVersion '0.0.0.0'
 $fixtureReport = Join-Path $build 'fixture-verification.json'

@@ -39,6 +39,9 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0
+; Dynamic AppId must not consult a prior language before the script resolves identity
+UsePreviousLanguage=no
+UsePreviousPrivileges=no
 UsePreviousAppDir=yes
 UsePreviousGroup=no
 UsePreviousTasks=yes

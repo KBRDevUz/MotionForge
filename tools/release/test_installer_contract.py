@@ -65,6 +65,23 @@ class InstallerContract(unittest.TestCase):
         self.assertEqual(setup["AppVerName"], "MotionForge")
         self.assertNotRegex(code, r"(?i)DelTree|DeleteFile|RemoveDir")
 
+    def test_dynamic_appid_is_valid_at_compiler_startup(self):
+        setup = dict(line.split("=", 1) for line in self.sections["Setup"])
+        self.assertEqual(setup["AppId"], "{code:GetInstallId}")
+        # Inno Setup rejects the default yes when AppId includes constants.
+        self.assertEqual(setup["UsePreviousLanguage"], "no")
+        self.assertEqual(setup["UsePreviousPrivileges"], "no")
+        self.assertEqual(setup["UsePreviousAppDir"], "yes")
+        self.assertEqual(setup["PrivilegesRequired"], "lowest")
+
+    def test_fixture_preflight_precedes_expensive_build(self):
+        workflow = (ROOT / ".github/workflows/motionforge-windows-release.yml").read_text(encoding="utf-8")
+        preflight = workflow.index("build-installer.ps1 -FixtureOnly")
+        self.assertLess(preflight, workflow.index("Build the current GML translator"))
+        self.assertLess(preflight, workflow.index("Build official static Qt"))
+        self.assertIn("python tools/release/test_installer_contract.py", workflow)
+        self.assertIn("Build and verify Windows Setup and uninstall", workflow)
+
     def test_mutable_folders_have_preservation_flags(self):
         files = [{k.strip(): v.strip() for k, v in fields(line).items()} for line in self.sections["Files"]]
         general = next(item for item in files if item["Source"] == r"{#PackageDir}\*")
