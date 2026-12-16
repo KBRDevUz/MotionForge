@@ -1,8 +1,11 @@
 name: MotionForge Windows x64 release
 
-# PAUSED: user requested no Windows builds until all reported issues are fixed.
-# Keep the workflow callable manually after explicit re-enablement.
+# Explicit owner-approved Alpha.6 release only. No build on main or draft PRs.
+# Publication still requires the exact verified branch commit and artifact gate.
 on:
+  push:
+    branches:
+      - release/motionforge-v0.1.0-alpha.6
   workflow_dispatch:
     inputs:
       publish:
@@ -19,8 +22,11 @@ concurrency:
 
 jobs:
   build:
-    # PAUSED: remove this guard only after the full regression gate is approved.
-    if: ${{ false }}
+    # Restrict expensive build and publishing to the owner-approved release branch.
+    if: >-
+      github.repository == 'KBRDevUz/MotionForge' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.6' &&
+      (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
     timeout-minutes: 180
