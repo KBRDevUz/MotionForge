@@ -1,5 +1,8 @@
 # MotionForge Native Plugin SDK 5 format — compatibility reference
 
+> **SDK 6.0.0 current workflow:** Package structure and native ABI v1 remain compatible; current CLI scaffolds manifest/API 6, not SDK 5. See [CLI reference](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/cli), [new native manifest](sdk/native-manifest-v6.schema.json) and [provider guide](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/providers). SDK 5 manifest is a compatibility contract only. No SDK 6-compatible published Windows binary has been verified.
+
+
 See [SDK 6 platform draft](sdk-platform-v6.md) for current manifest extensions, dependency resolution, provider selection, version history and CLI templates. The ABI and package layout below remain applicable.
 
 SDK 5 separates executable plugins from settings. The marketplace registry is discovery metadata, not a scripting language. The host uses the same native action validators and per-project pins as the earlier SDK.

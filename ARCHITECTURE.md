@@ -1,5 +1,8 @@
 # Architecture
 
+> **Current SDK 6.0.0 source (16 Dec 2026):** [Plugin platform architecture and source map](docs/sdk-platform-v6.md) supersedes older extension and weather descriptions below. SDK 6 provides a bounded C ABI worker, dependency resolution and two provider services; the native scene, timeline and renderer are still host-owned. Dynamic Weather is historical and retired from the active 1.0 preparation runtime. The rest of this document preserves the earlier source audit.
+
+
 ## Scope and source basis
 
 MotionForge is a native desktop animation editor built from **GML editor logic translated to C++17** and a handwritten **C++17 application, rendering and resource layer**. The final application is the CMake `MotionForge` target. GameMaker project files remain authoring and translation inputs; the inspected native application does not require the GameMaker runner to execute its generated editor code. [CMake][cmake] [Translator][translator] [Application lifecycle][app]

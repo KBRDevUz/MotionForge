@@ -1,5 +1,8 @@
 # MotionForge programmable Extension SDK 4 (development draft)
 
+> **Legacy SDK 4 VM compatibility:** SDK 6 still accepts bounded numeric VM packages. These interfaces are not the native C ABI. SDK 6 retains exact older project pins when the matching verified publisher/version is retained; an update alone need not invalidate a pin. See [current native SDK](sdk-platform-v6.md) and [migration guide](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/migration).
+
+
 SDK 4 is not an application release. It adds an original, bounded numeric interpreter to the SDK 1–3 data contract. The build/release guards are unchanged.
 
 ## Runtime and package

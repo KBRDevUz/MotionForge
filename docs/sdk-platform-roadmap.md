@@ -1,5 +1,8 @@
 # MotionForge extension platform — stable service roadmap
 
+> **Current SDK 6.0.0 status:** The native isolated worker and dependency/provider resolver are implemented in merged source, with Windows integration QA pending. The tables below describe the earlier SDK 4 baseline and staged goals: do not treat unimplemented rows as API endpoints. See [current architecture](sdk-platform-v6.md).
+
+
 Goal: make extensions a first-class part of the editor instead of letting packages access implementation details or unrestricted process memory. This is an architecture and staged implementation proposal, not a list of supported APIs. Existing SDK 4 runtime services are described in [plugin-runtime.md](plugin-runtime.md).
 
 ## Service ownership and boundaries
