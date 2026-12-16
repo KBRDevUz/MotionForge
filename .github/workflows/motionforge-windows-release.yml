@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.6 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.7 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.6
+      - release/motionforge-v0.1.0-alpha.7
   workflow_dispatch:
     inputs:
       publish:
@@ -21,11 +21,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  sdk-preflight:
+    name: SDK 6 source and contract gate
+    if: >-
+      github.repository == 'KBRDevUz/MotionForge' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.7' &&
+      (github.event_name == 'push' || inputs.publish == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify SDK CLI, native package format and editor contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
+          node tools/systems/test_plugin_sdk_plan.js
+          for suite in kernel contract runtime native; do
+            g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/systems/test_plugin_${suite}.cpp" -o "$RUNNER_TEMP/sdk-${suite}"
+            if [ "$suite" = native ]; then
+              "$RUNNER_TEMP/sdk-${suite}" "$RUNNER_TEMP/sdk-fixture.mfplugin"
+            else
+              "$RUNNER_TEMP/sdk-${suite}"
+            fi
+          done
+
   build:
+    needs: sdk-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.6' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.7' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
