@@ -18,7 +18,7 @@ function tab_frame_editor_texture_normal()
 				content_name = "frame_editor/" + tl_type_name_list[|tl_edit.type] + "_tex_normal"
 				
 				var modelfile = tl_edit.temp.model_file;
-				if (tl_edit.type = e_temp_type.MODEL_PART)
+				if (tl_edit.type = e_tl_type.MODEL_PART)
 					modelfile = tl_edit.model_part
 				
 				with (tl_edit.temp)

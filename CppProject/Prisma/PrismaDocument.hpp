@@ -320,10 +320,18 @@ namespace MotionForge::Prisma
             return json(t);
         }
     };
+    // 2026 Prisma exports use B5/B6 headers; 8218 is an older modern variant.
+    // Match observed version signatures explicitly instead of accepting arbitrary data.
+    inline bool isModernPrismaDocument(const Bytes& bytes)
+    {
+        return bytes.size()>=4 && bytes[0]==0x14 && bytes[1]==0xd3 &&
+            ((bytes[2]==0x82 && bytes[3]==0x18) ||
+             (bytes[2]==0x81 && (bytes[3]==0xb5 || bytes[3]==0xb6)));
+    }
     inline Document readDocument(const Bytes& bytes,Kind kind)
     {
         Reader reader(bytes);
-        const bool modern=bytes[0]==0x14 && bytes[1]==0xd3 && bytes[2]==0x82 && bytes[3]==0x18;
+        const bool modern=isModernPrismaDocument(bytes);
         const bool legacy=bytes[0]==0x25 && bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
         if (!modern && !legacy) throw std::runtime_error("Unrecognized Prisma3D document version");
         Document doc; doc.modern=modern;
@@ -335,7 +343,9 @@ namespace MotionForge::Prisma
         }
         else
         {
-            if (kind==Kind::Object && (!modern || root.size()!=3)) throw std::runtime_error("Unsupported object layout");
+            if (kind==Kind::Object && (!modern || (root.size()!=3 && root.size()!=4))) throw std::runtime_error("Unsupported object layout");
+            // New Prisma object exports add an asset-reference table as field 4.
+            if (kind==Kind::Object && root.size()==4 && root[3].type!=Token::Array) throw std::runtime_error("Invalid object reference table");
             if (kind==Kind::Project && root.size()!=(modern ? 5u : 4u)) throw std::runtime_error("Unsupported project layout");
             if (kind==Kind::Project)
             {

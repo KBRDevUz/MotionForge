@@ -206,6 +206,26 @@ int main(int argc,char** argv)
     assert(close(evaluateCurve(AnimationCurve{},0,7),7));
     assert(rejected([&]{evaluateCurve(smooth,std::numeric_limits<double>::quiet_NaN());}));
 
+    // B5/B6 clip headers are real Prisma3D modern formats.
+    for(const std::uint8_t revision:{std::uint8_t(0xb5),std::uint8_t(0xb6)})
+    {
+        auto bytes=clip(smooth);bytes[2]=0x81;bytes[3]=revision;
+        const auto parsedVariant=readAnimationClip(bytes);
+        assert(parsedVariant.id=="clip-id" && parsedVariant.channels.size()==1);
+    }
+    // B6 projects encode placements as 14 fields instead of the prior 15.
+    {
+        Pack pack;pack.data[2]=0x81;pack.data[3]=0xb6;
+        pack.array(5);pack.array(5);pack.integer(1280);pack.integer(720);pack.number(30);pack.integer(-1);pack.integer(-1);
+        pack.array(0);pack.array(0);pack.array(1);pack.array(3);pack.text("owner");pack.array(1);pack.array(14);
+        pack.text("clip-id");pack.text("Test clip");pack.number(0);pack.number(0);pack.number(3.3);pack.number(0);
+        pack.array(0);pack.array(3);pack.number(0);pack.number(0);pack.number(0);
+        pack.number(0);pack.boolean(true);pack.number(0);pack.nil();
+        pack.array(3);pack.number(1);pack.number(1);pack.number(1);pack.number(1);
+        pack.array(0);pack.number(0); // placement group paths and project trailing field
+        const auto parsedVariant=readProjectAnimation(pack.data);
+        assert(parsedVariant.modern && parsedVariant.placements.size()==1 && close(parsedVariant.placements[0].duration,3.3));
+    }
     auto parsed=readAnimationClip(clip(smooth));
     assert(parsed.id=="clip-id" && parsed.channels.size()==1 && parsed.keyCount==2);
     assert(parsed.durationTolerance==0 && parsed.channels[0].curves[0].keys[1].timeTolerance==0);

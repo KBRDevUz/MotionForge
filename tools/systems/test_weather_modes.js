@@ -102,7 +102,7 @@ assert.ok(enums.indexOf('ENV_WEATHER_SNOW_RATE,') > enums.indexOf('CAM_FX_SHAKE_
 const cloud = fs.readFileSync(path.join(root, 'GmProject/scripts/env_sky_update/env_sky_update.gml'), 'utf8');
 assert.ok(cloud.includes('render_weather_enabled && render_background'), 'cloud appearance must follow render inclusion');
 assert.ok(cloud.includes('cloudlayers = 1 + floor(cloudweather * 3)'), 'overcast geometry remains bounded to four layers');
-assert.ok(cloud.includes('clouddrift = block_size') && cloud.includes('weather_wind_time(') &&
+assert.ok(cloud.includes('clouddrift = airflow * windtime') && cloud.includes('weather_wind_time(') && cloud.includes('cloudweather > 0') &&
           cloud.includes('lengthdir_x(clouddrift') && cloud.includes('lengthdir_y(clouddrift'),
           'cloud motion must follow authored wind direction and frame-time gust integral');
 assert.ok(cloud.includes('size * 8'), 'cloud layer draw-count bound must resist tiny tiles');

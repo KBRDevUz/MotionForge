@@ -37,7 +37,18 @@ assert 'export_movie/preview_toggle' in settings
 assert 'setting_export_preview' in preview
 assert 'weather_has_precipitation(env_weather)' in weather
 assert 'weather_mode_contains(env_weather, "rain")' in weather_ui
-assert 'mouse_still > 1' in camera and 'mouse_still > 1' in rotate
+assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
+assert 'if (mouse_right_pressed)' in camera and 'if (mouse_right_pressed)' in rotate
 assert 'var cap = "MotionForge"' in title
 assert 'version' not in title.lower()
-print("PASS: Prisma auto-import, shader submenu, Settings, frame preview, weather layers, camera and caption wiring")
+material = read("GmProject/scripts/tab_frame_editor_material/tab_frame_editor_material.gml")
+fullscreen = read("CppProject/AppWindow.cpp")
+assert 'importedshape.type = "motionforge_mesh"' in material
+materialmaps = read("GmProject/scripts/tab_frame_editor_texture_material/tab_frame_editor_texture_material.gml")
+normalmaps = read("GmProject/scripts/tab_frame_editor_texture_normal/tab_frame_editor_texture_normal.gml")
+assert 'sliders = true' in materialmaps and 'tl_edit.model_part.shape_list' in materialmaps
+assert 'e_temp_type.MODEL_PART' not in materialmaps and 'e_temp_type.MODEL_PART' not in normalmaps
+assert 'setting_advanced_mode && !prisma_material' in material
+assert fullscreen.index('releaseAndReset(d3dRTV);') < fullscreen.index('d3dSwapchain->ResizeBuffers(')
+assert fullscreen.index('d3dSwapchain->ResizeBuffers(') < fullscreen.index('surface->Resize(InterfaceSize());')
+print("PASS: Prisma auto-import, editable materials, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")

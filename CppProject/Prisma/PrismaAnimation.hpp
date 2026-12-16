@@ -168,7 +168,7 @@ namespace MotionForge::Prisma
     inline AnimationClip readAnimationClip(const Bytes& bytes)
     {
         Reader reader(bytes);
-        geometryRequire(bytes[0]==0x14 && bytes[1]==0xd3 && bytes[2]==0x82 && bytes[3]==0x18,"Unrecognized Prisma3D clip version");
+        geometryRequire(isModernPrismaDocument(bytes),"Unrecognized Prisma3D clip version");
         const auto root=reader.fields(reader.next(),32);
         geometryRequire(root.size()==9,"Unsupported Prisma3D clip layout");
         AnimationClip clip;
@@ -235,7 +235,7 @@ namespace MotionForge::Prisma
     {
         Reader reader(bytes);
         AnimationProject out;
-        out.modern=bytes[0]==0x14 && bytes[1]==0xd3 && bytes[2]==0x82 && bytes[3]==0x18;
+        out.modern=isModernPrismaDocument(bytes);
         const bool legacy=bytes[0]==0x25 && bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
         geometryRequire(out.modern || legacy,"Unrecognized animated project version");
         const auto root=reader.fields(reader.next(),32);
@@ -291,13 +291,16 @@ namespace MotionForge::Prisma
                 {
                     geometryRequire(out.placements.size()<10000,"Animation placement budget exceeded");
                     const auto data=reader.fields(reference,32);
-                    geometryRequire(data.size()==15,"Unsupported animation placement layout");
+                    // Modern projects in Prisma3D B5/B6 use 14 fields (no last
+                    // optional timing value); earlier 8218 exports use 15.
+                    geometryRequire(data.size()==14 || data.size()==15,"Unsupported animation placement layout");
                     ClipPlacement placement;
                     placement.owner=owner;placement.clip=reader.value(data[0]);placement.name=reader.value(data[1]);
                     geometryRequire(!placement.owner.empty() && !placement.clip.empty(),"Missing clip placement ID");
                     placement.rawJson=reader.json(reference);placement.pathPointsJson=paths;
-                    const std::array<unsigned,8> indices={2,3,4,5,8,10,13,14};
+                    const std::array<unsigned,7> indices={2,3,4,5,8,10,13};
                     for(std::size_t i=0;i<indices.size();++i) placement.rawTiming[i]=animationNumber(reader,data[indices[i]],10000000.);
+                    placement.rawTiming[7]=data.size()==15 ? animationNumber(reader,data[14],10000000.) : 0.;
                     placement.duration=placement.rawTiming[2];
                     placement.durationTolerance=animationFloatTolerance(data[4],placement.duration);
                     geometryRequire(placement.duration>=0,"Invalid clip placement duration");

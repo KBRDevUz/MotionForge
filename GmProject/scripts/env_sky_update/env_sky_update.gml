@@ -71,7 +71,7 @@ function env_sky_update()
 	var cloudweather, cloudlayers, cloudtint;
 	cloudweather = (render_weather_enabled && render_background) ? weather_cloud_amount(env_weather, env_weather_intensity) : 0
 	cloudlayers = 1 + floor(cloudweather * 3)
-	cloudtint = env_weather = "blizzard" ? make_color_rgb(78, 88, 103) : make_color_rgb(24, 29, 39)
+	cloudtint = weather_mode_contains(env_weather, "blizzard") ? make_color_rgb(78, 88, 103) : make_color_rgb(24, 29, 39)
 	env_sky_clouds_final = merge_color(env_sky_clouds_final, cloudtint, cloudweather * 0.9)
 	env_clouds_alpha = lerp(env_clouds_alpha, 1, cloudweather)
 	if (cloudweather > 0)
@@ -82,14 +82,17 @@ function env_sky_update()
 	size = max(1, env_sky_clouds_size_xy * 256)
 	offset = mod_fix(env_sky_clouds_speed * (env_time * 0.25 + env_sky_time * 100) + env_sky_clouds_offset_y, size)
 	clouddrift = 0
-	if (env_wind && setting_wind_enable && render_weather_enabled && render_background)
+	if (render_weather_enabled && render_background && cloudweather > 0)
 	{
-		// Use the same deterministic gust integral as precipitation: cloud motion
-		// has no frame-to-frame integration drift when seeking the timeline.
+		// Storm/overcast clouds must advect even if the optional scene wind is off.
+		// Absolute timeline time makes preview and exported frames deterministic.
 		windgust = weather_number(env_weather_gust, 0, 0, 3)
 		windtime = weather_wind_time(weather_seconds(), weather_number(env_wind_directional_speed, 0.2, 0, 10),
 			windgust, env_weather_seed)
-		clouddrift = block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100) * 0.35 * windtime
+		var airflow = block_size * (0.4 + cloudweather * 0.6);
+		if (env_wind && setting_wind_enable)
+			airflow += block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100) * 0.35
+		clouddrift = airflow * windtime
 	}
 	xo = (cam_from[X] div size) * size + mod_fix(lengthdir_x(clouddrift, env_wind_direction), size)
 	yo = (cam_from[Y] div size) * size + offset + mod_fix(lengthdir_y(clouddrift, env_wind_direction), size)

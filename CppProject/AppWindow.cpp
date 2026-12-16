@@ -264,23 +264,34 @@ namespace CppProject
 	void AppWindow::resizeEvent(QResizeEvent* event)
 	{
 	#if OS_WINDOWS
-		if (IS_D3D11)
+		if (IS_D3D11 && surface && d3dSwapchain && width() > 0 && height() > 0)
 		{
-			surface->Resize(InterfaceSize());
-
+			// Fullscreen switches can sharply increase render-target commitment.
+			// Release the old swap-chain view first and recreate the app surface
+			// only once the swap-chain successfully accepted its new dimensions.
+			D3DContext->OMSetRenderTargets(0, nullptr, nullptr);
 			releaseAndReset(d3dRTV);
+			const HRESULT resizeResult = d3dSwapchain->ResizeBuffers(
+				2, width(), height(), DXGI_FORMAT_B8G8R8A8_UNORM, 0);
 
-			D3DCheckError(d3dSwapchain->ResizeBuffers(2, width(), height(), DXGI_FORMAT_B8G8R8A8_UNORM, 0));
-
-			// Create RTV from window swapchain backbuffer
+			// DXGI retains the previous back buffer when ResizeBuffers fails.
+			// Recover the view before reverting an unsuccessful fullscreen switch.
 			ID3D11Texture2D* backBufferTex = nullptr;
-			d3dSwapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&backBufferTex);
+			D3DCheckError(d3dSwapchain->GetBuffer(
+				0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&backBufferTex)));
 			if (!backBufferTex)
 				FATAL("Could not get back buffer texture");
-			else
-				D3DCheckError(D3DDevice->CreateRenderTargetView(backBufferTex, NULL, &d3dRTV));
-			
+			D3DCheckError(D3DDevice->CreateRenderTargetView(backBufferTex, nullptr, &d3dRTV));
 			backBufferTex->Release();
+
+			if (FAILED(resizeResult))
+			{
+				WARNING("Could not resize the DX11 swap chain. Restore windowed mode or reduce display resolution.");
+				if (isFullScreen())
+					QTimer::singleShot(0, this, [this]() { if (isFullScreen()) SetFullscreen(false); });
+				return;
+			}
+			surface->Resize(InterfaceSize());
 		}
 	#endif
 	}

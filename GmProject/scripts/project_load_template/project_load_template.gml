@@ -271,7 +271,10 @@ function project_load_template(map)
 		else if (type = e_temp_type.MODEL)
 		{
 			model = value_get_save_id(map[?"model"], model)
-			model_tex = value_get_save_id(map[?"model_tex"], model_tex)	
+			model_tex = value_get_save_id(map[?"model_tex"], model_tex)
+			// Explicit imported model tint should be adjustable, saved and reopened.
+			model_use_blend_color = value_get_real(map[?"model_use_blend_color"], model_use_blend_color)
+			model_blend_color = value_get_color(map[?"model_blend_color"], model_blend_color)	
 			
 			if (load_format >= e_project.FORMAT_200_PRE_5)
 			{

@@ -699,7 +699,7 @@ namespace MotionForge::Prisma
                     QJsonObject shape{{"type","motionforge_mesh"},{"description","Prisma mesh "+text(source->id)+" / "+QString::number(group.first)},
                         {"from",array(lo)},{"to",array(hi)},{"uv",QJsonArray{0,0}},{"texture",mat.texture.name},
                         {"texture_size",QJsonArray{mat.texture.width,mat.texture.height}},{"color_blend",scene?QString("#ffffff"):materialValues(mat,0).value("RGB_MUL").toString()},
-                        {"color_alpha",scene?1.:materialValues(mat,0).value("ALPHA").toDouble()},{"bend",false},{"vertices",vertices},{"normals",normals}};
+                        {"color_alpha",scene?1.:materialValues(mat,0).value("ALPHA").toDouble()},{"use_model_color",scene},{"bend",false},{"vertices",vertices},{"normals",normals}};
                     if(!mat.normal.name.isEmpty()) shape.insert("texture_normal",mat.normal.name);
                     if(skin) shape.insert("skin",QJsonObject{{"bones",boneNames},{"bind_matrices",bindMatrices},{"weights",weights}});
                     const QString name=partNames.at(node.id)+"_material_"+QString::number(group.first);
@@ -718,6 +718,9 @@ namespace MotionForge::Prisma
                 const auto scale=scene?Vec3{1,1,1}:nativeScale(vector(node.transform,"localScale",1));
                 QJsonObject out{{"name",partNames.at(id)},{"position",array(position)},{"rotation",array(rotation)},
                     {"scale",array(scale)},{"show_position",true},{"backfaces",true}};
+                // Preserve authored skeletal hierarchy as editable native model parts.
+                if(node.componentProperties.count("PBone"))
+                    out.insert("description","Prisma3D bone: edit the matching Bone timeline to pose this joint.");
                 QJsonArray parts,shapes;
                 for(const auto& bucket:geometry[id])
                 {
@@ -736,7 +739,8 @@ namespace MotionForge::Prisma
                 {
                     const auto& node=entry.second;
                     const auto parent=timelineIds.find(node.parent);
-                    QJsonObject timeline{{"id",timelineIds.at(node.id)},{"name",text(node.name)},{"type",hasGeometry?"model_part":"folder"},
+                    const bool bone=node.componentProperties.count("PBone")>0;
+                    QJsonObject timeline{{"id",timelineIds.at(node.id)},{"name",bone?QString("Bone: ")+text(node.name):text(node.name)},{"type",hasGeometry?"model_part":"folder"},
                         {"parent",parent==timelineIds.end()?root:parent->second},{"has_temp",hasGeometry},{"prisma_source_id",text(node.id)}};
                     if(hasGeometry)
                     {
@@ -762,9 +766,11 @@ namespace MotionForge::Prisma
                         QJsonObject child{{"id",timelineIds.at(node.id)+"_camera"},{"name",text(node.name)+" / camera"},{"type","camera"},
                             {"parent",timelineIds.at(node.id)},{"has_temp",false},
                             {"prisma_camera",QJsonObject{{"orthographic",orthographic},{"orthographicSize",number(p,"orthographicSize",5)},
+                                {"sourceOutputWidth",number(document.projectSettings,"width",1280)},
+                                {"sourceOutputHeight",number(document.projectSettings,"height",720)},
                                 {"backgroundRaw",text(property(p,"background"))}}}};
                         appendTimeline(child,node.id,[&](double t){return QJsonObject{{"CAM_FOV",nativeLimit(scalar(node.id,"camera","fieldOfView",t,number(p,"fieldOfView",60)),1.,170.,node.id,"fieldOfView")},
-                            {"CAM_SIZE_USE_PROJECT",false},{"CAM_WIDTH",number(document.projectSettings,"width",1280)},
+                            {"CAM_SIZE_USE_PROJECT",true},{"CAM_WIDTH",number(document.projectSettings,"width",1280)},
                             {"CAM_HEIGHT",number(document.projectSettings,"height",720)}};});
                     }
                     const auto light=node.componentProperties.find("PLight");
@@ -855,7 +861,8 @@ namespace MotionForge::Prisma
                     {
                         resourceList.append(QJsonObject{{"id",resource},{"type","model"},{"filename",modelName}});
                         templates.append(QJsonObject{{"id",modelTemplate},{"name","Prisma3D / "+sourceName},{"type","model"},{"model",resource},
-                            {"model_tex",QJsonValue::Null},{"model_tex_material",QJsonValue::Null},{"model_tex_normal",QJsonValue::Null}});
+                            {"model_tex",QJsonValue::Null},{"model_tex_material",QJsonValue::Null},{"model_tex_normal",QJsonValue::Null},
+                            {"model_use_blend_color",true},{"model_blend_color","#ffffff"}});
                     }
                     buildTimelines(root,modelTemplate,triangles>0);
                     for(const auto& target:bindings)
