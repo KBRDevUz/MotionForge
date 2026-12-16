@@ -116,12 +116,15 @@ inline void paint(std::vector<Influence>& influences,std::size_t bone,double amo
   check(seen.insert(v.bone).second,"Duplicate skin influence");
   if(v.weight>0){work.push_back(v);sum+=v.weight;}
  }
+ check(std::isfinite(sum),"Invalid skin weight total");
  if(sum>0)for(auto& v:work)v.weight/=sum;
  if(amount==0){influences=work;return;}
  for(auto& v:work)v.weight*=1-amount;
  bool found=false;
  for(auto& v:work)if(v.bone==bone){v.weight+=amount;found=true;break;}
  if(!found)work.push_back({bone,amount});
+ // A full-strength stroke leaves exactly the selected bone, not three zeros.
+ work.erase(std::remove_if(work.begin(),work.end(),[](auto v){return v.weight<=0;}),work.end());
  std::stable_sort(work.begin(),work.end(),[](auto a,auto b){return a.weight>b.weight;});
  if(work.size()>4)work.resize(4);
  sum=0;for(auto v:work)sum+=v.weight;
@@ -233,7 +236,14 @@ inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
   Quat parentRot=output[idx].parent>=0
     ?current.rotations[static_cast<std::size_t>(output[idx].parent)]:Quat{};
   Quat localDesired=normalized(mul(conjugate(parentRot),worldDesired));
-  output[idx].rotation=slerp(initial[idx].rotation,localDesired,blend);
+  output[idx].rotation=localDesired;
+ }
+ // Solve every joint at full IK first. Applying blend inside the solve makes
+ // each child depend on a partially blended parent and produces a different
+ // pose from interpolation of the actual FK and IK solutions.
+ for(std::size_t i=0;i+1<chain.size();++i){
+  const auto idx=chain[i];
+  output[idx].rotation=slerp(initial[idx].rotation,output[idx].rotation,blend);
  }
  return output;
 }
@@ -281,6 +291,10 @@ inline void erase(std::vector<Influence>& weights,std::size_t bone,double streng
  check(total>1e-12,"Cannot erase the last skin influence");
  for(auto& item:next)item.weight/=total;
  next.erase(std::remove_if(next.begin(),next.end(),[](auto v){return v.weight<1e-10;}),next.end());
+ // Removing negligible influences must not leave the remaining weights unnormalized.
+ total=0;for(const auto& item:next)total+=item.weight;
+ check(total>0&&std::isfinite(total),"Invalid remaining skin weights");
+ for(auto& item:next)item.weight/=total;
  weights=std::move(next);
 }
 }

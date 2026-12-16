@@ -72,9 +72,9 @@ function tl_update_ik_calculate()
 	haspole = (value[e_value.IK_TARGET_ANGLE] != null && value[e_value.IK_TARGET] != null)
 	if (haspole)
 	{
-		polepos = value[e_value.IK_TARGET_ANGLE].world_pos
+		polepos = array_copy_1d(value[e_value.IK_TARGET_ANGLE].world_pos)
 		
-		ik_target_angle_pos = polepos
+		ik_target_angle_pos = array_copy_1d(polepos)
 		
 		if (polepos[X] = world_pos[X])
 			polepos[X] += 0.0001
@@ -124,14 +124,14 @@ function tl_update_ik_calculate()
 	// Only calculate IK if target is set
 	if (value[e_value.IK_TARGET] != null)
 	{
-		endpos = value[e_value.IK_TARGET].world_pos
+		endpos = array_copy_1d(value[e_value.IK_TARGET].world_pos)
+		// Cache the actual target, not the blend-dependent solver position
+		ik_target_pos = array_copy_1d(endpos)
 		
 		for (var i = 0; i <= Z; i++)
 			endpos[i] = lerp(jointpos[2][i], endpos[i], value[e_value.IK_BLEND])
 		
 		//endpos = point3D_mul_matrix(endpos, mat)
-		
-		ik_target_pos = endpos
 		
 		// Calculate lengths of bones between joints
 		jointlength[0] = point3D_distance(jointpos[0], jointpos[1])
@@ -165,7 +165,8 @@ function tl_update_ik_calculate()
 				abs(dir1[Z]) = abs(dir2[Z]))
 					endpos = point3D_add(endpos, vec3_mul(vec3_normalize(vec3_cross(dir1, vec3(-1, 0, 0))), 0.0001))
 			
-			var dis = point3D_distance(jointpos[0], endpos);
+			// The root is fixed: convergence is measured at the end effector
+			var dis = point3D_distance(jointpos[2], endpos);
 			
 			for (var t = 0; t < 30 && (dis > 0.01); t++)
 			{
@@ -184,7 +185,7 @@ function tl_update_ik_calculate()
 					jointpos[i] = point3D_add(jointpos[i - 1], vec3_mul(vec3_direction(jointpos[i - 1], jointpos[i]), jointlength[i - 1]))
 				
 				// Update distance
-				dis = point3D_distance(jointpos[0], endpos)
+				dis = point3D_distance(jointpos[2], endpos)
 			}
 			
 			nobend = false
@@ -279,7 +280,7 @@ function tl_update_ik_calculate()
 	part_joints_bone_matrix[2] = part_joints_bone_matrix[1]
 	
 	// Bend angle
-	part_joint_bend_angle = radtodeg(arccos(vec3_dot(ab, bc)))
+	part_joint_bend_angle = radtodeg(arccos(clamp(vec3_dot(ab, bc), -1, 1)))
 	
 	// Update matrix
 	if (value[e_value.IK_TARGET] != null || targetupdate)
