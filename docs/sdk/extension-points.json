@@ -38,5 +38,14 @@
     "ai.network",
     "migration.execution",
     "total-conversion"
+  ],
+  "ui_contributions": [
+    {
+      "id": "editor.workspace",
+      "resource": "ui/layouts/workspace.json",
+      "status": "integrated-source-windows-qa-pending",
+      "phase": "explicit project-pinned button selection; optional host-rendered modal",
+      "fallback": "Extension Studio for compatible actions when toolbar is narrow"
+    }
   ]
 }

@@ -111,7 +111,37 @@
   ],
   "limitations": [
     "No raw renderer.gpu or viewport replacement",
-    "No native custom layouts/widgets, arbitrary process launch, importer registration or global event subscriptions",
+    "No arbitrary injected widgets, arbitrary process launch, importer registration or global event subscriptions",
     "No automatic execution on install; package and project approval required"
-  ]
+  ],
+  "workspace_ui": {
+    "status": "development-draft",
+    "resource": "ui/layouts/workspace.json",
+    "layout_schema": 1,
+    "entry_points": [
+      "editor.toolbar",
+      "editor.extension-studio"
+    ],
+    "modal_inputs": "ui.<control-id>",
+    "supported_targets": [
+      "camera",
+      "timeline",
+      "camera-effect",
+      "material",
+      "light",
+      "environment",
+      "physics",
+      "audio",
+      "render",
+      "ui",
+      "tool"
+    ],
+    "host_reference": "CppProject/Plugins/PluginWorkspace.hpp; motionforge_plugin_workspace_run; plugin_sdk_open",
+    "limits": {
+      "buttons_per_package": 12,
+      "toolbar_per_package": 3,
+      "toolbar_total": 3,
+      "controls_per_modal": 16
+    }
+  }
 }

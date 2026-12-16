@@ -22,7 +22,7 @@ SDK version, manifest schema, C ABI v1 and MFW1 protocol are unchanged. The nati
 
 - Declare an action in manifest.json; choose target, ID, capabilities, channels and effect where required. Use `mf::Request::get`, `mf::Reply::frame`, `field` or `report` in C++. A valid reply still needs the correct selection and project pin.
 - See [channel registry](sdk/channels.json), [provider registry](sdk/extension-points.json) and [native SDK](sdk-native.md). The map is also available in [JSON](sdk/editor-map.json).
-- Do not call internal functions directly across the worker boundary. Raw GPU renderer replacement, custom UI layouts/widgets, arbitrary native code in the editor process, scene enumeration, custom format registration and persistent events are not supported.
+- Do not call internal functions directly across the worker boundary. Raw GPU renderer replacement, arbitrary injected native UI widgets, arbitrary native code in the editor process, scene enumeration, custom format registration and persistent events are not supported.
 - Pyroclast Bridge is a separate source plugin for the existing emitter service. It uses an Apache-2.0 upstream wind formula, sampled at the playhead. It does not replace DX11/OpenGL or implement Pyroclast's volumetric smoke.
 
 ## Example: editor-to-code trace
@@ -54,3 +54,7 @@ Select a particle spawner → Library properties → Extension Studio. The host 
 Home now has a compact navigation rail on wide windows; narrower windows retain all major destinations in compact buttons. Extension Studio exposes a search list, details, actual target and source type. ReUI's open component patterns inform spacing, hierarchy and surfaces; no React dependency or ReUI Pro block was copied. Existing editor themes and plugin palette contracts remain compatible.
 
 Windows visual, worker and GPU testing is outstanding for this redesign. The Alpha.7 release predates these changes.
+
+## Workspace UI contributions
+
+A signed SDK 6 resource can bind toolbar and Extension Studio entries to a declared native action and pass validated modal values as `ui.<id>`. See [Workspace UI](sdk-workspace-ui.md) for supported targets and exact host source.

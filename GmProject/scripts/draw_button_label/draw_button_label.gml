@@ -8,10 +8,10 @@
 /// @arg [anchor]
 /// @arg [disabled]
 
-function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_button.NORMAL, script = null, anchor = e_anchor.LEFT, disabled = false, padding = button_padding_x)
+function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_button.NORMAL, script = null, anchor = e_anchor.LEFT, disabled = false, padding = button_padding_x, literal = null)
 {
 	var font, cap, contentwid, hei;
-	cap = text_get(name)
+	cap = literal == null ? text_get(name) : literal
 	
 	if (type = e_button.FILLED_BIG || type = e_button.NORMAL_BIG)
 	{
@@ -36,11 +36,17 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 	
 	// Calculate width/position
 	draw_set_font(font)
-	contentwid = button_label_width(name, icon, 0, font)
+	contentwid = literal == null ? button_label_width(name, icon, 0, font) : string_width(cap) + (icon != null ? 32 : 0)
 	
 	if (wid = null)
 		wid = contentwid + padding * 2
 	
+	if (literal != null)
+	{
+		cap = string_limit(cap, max(0, wid - padding * 2 - (icon != null ? 32 : 0)))
+		contentwid = string_width(cap) + (icon != null ? 32 : 0)
+	}
+
 	if (anchor = e_anchor.CENTER)
 		xx = xx - floor(wid/2)
 	else if (anchor = e_anchor.RIGHT)
@@ -89,20 +95,18 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 		linealpha = lerp(a_border, a_accent, focus)
 	}
 	
-	// Background
-	draw_box(xx, yy, wid, hei, false, backcolor, backalpha)
-	
-	// Bevel
-	if (type = e_button.FILLED || type = e_button.FILLED_BIG || type = e_button.IMPORT_SELECTION)
-		draw_box_bevel(xx, yy, wid, hei, 1)
-	
-	// Background
+	// Draw the base before the interaction overlay so hover and press remain visible.
 	if (type = e_button.NORMAL || type = e_button.NORMAL_BIG)
 	{
-		draw_box(xx, yy, wid, hei, false, c_level_top, draw_get_alpha())
-		draw_outline(xx, yy, wid, hei, 1, linecolor, linealpha, 1)
+		draw_button_surface(xx, yy, wid, hei, linecolor, linealpha)
+		draw_button_surface(xx + 1, yy + 1, wid - 2, hei - 2, c_level_top, 1)
+		draw_button_surface(xx + 1, yy + 1, wid - 2, hei - 2, backcolor, backalpha)
 	}
-	
+	else if (type = e_button.TOOLBAR)
+		draw_button_surface(xx + 2, yy + 3, wid - 4, hei - 6, backcolor, backalpha)
+	else
+		draw_button_surface(xx, yy, wid, hei, backcolor, backalpha)
+
 	// Focus ring
 	draw_box_hover(xx, yy, wid, hei, microani_arr[e_microani.PRESS])
 	
@@ -127,4 +131,23 @@ function draw_button_label(name, xx, yy, wid = null, icon = null, type = e_butto
 		
 		return true
 	}
+}
+
+/// Small pixel-aligned corner treatment; no additional textures or GPU shader required.
+function draw_button_surface(xx, yy, wid, hei, color, alpha)
+{
+	if (wid <= 0 || hei <= 0 || alpha <= 0) return 0
+	var r = min(3, floor(wid / 2), floor(hei / 2));
+	alpha *= draw_get_alpha()
+	draw_primitive_begin(pr_trianglefan)
+	draw_vertex_color(xx + r, yy, color, alpha)
+	draw_vertex_color(xx + wid - r, yy, color, alpha)
+	draw_vertex_color(xx + wid, yy + r, color, alpha)
+	draw_vertex_color(xx + wid, yy + hei - r, color, alpha)
+	draw_vertex_color(xx + wid - r, yy + hei, color, alpha)
+	draw_vertex_color(xx + r, yy + hei, color, alpha)
+	draw_vertex_color(xx, yy + hei - r, color, alpha)
+	draw_vertex_color(xx, yy + r, color, alpha)
+	draw_vertex_color(xx + r, yy, color, alpha)
+	draw_primitive_end()
 }

@@ -28,6 +28,25 @@ try{
  const invalidM=structuredClone(m);invalidM.actions[0].target='render-output';fail(()=>fmt.manifest(invalidM));invalidM.actions[0].target='camera';fail(()=>fmt.manifest(invalidM));
  const badPlatform=structuredClone(m);badPlatform.platform.permissions.push('network.access');fail(()=>fmt.manifest(badPlatform));badPlatform.platform.permissions.pop();badPlatform.platform.dependencies.push({id:m.id,range:{min:'1.0.0',max:'2.0.0'},optional:false});fail(()=>fmt.manifest(badPlatform));badPlatform.platform.dependencies=[];badPlatform.platform.type='total-conversion';fail(()=>fmt.manifest(badPlatform));badPlatform.platform.type='system';fail(()=>fmt.manifest(badPlatform));
  const legacy5=structuredClone(m);legacy5.schema=legacy5.api_version=5;delete legacy5.platform;assert.equal(fmt.manifest(legacy5).api_version,5);
+ // Optional signed workspace resource: strict layout validation and signature enforcement.
+ command(['create','WorkspaceEditor','--language','cpp','--template','workspace']);const workspace=p.join(temp,'WorkspaceEditor');
+ const wm=JSON.parse(fs.readFileSync(p.join(workspace,'manifest.json'))),layoutFile='ui/layouts/workspace.json';
+ const layout=JSON.parse(fs.readFileSync(p.join(workspace,layoutFile))),wv=require('./workspace').validate;
+ assert.equal(wv(layout,wm).buttons[0].action,'lens-studio');
+ const corrupt=(change)=>{const copy=structuredClone(layout);change(copy);fail(()=>wv(copy,wm))};
+ corrupt(x=>x.buttons[0].action='missing');corrupt(x=>x.buttons[0].placement='global');
+ corrupt(x=>x.buttons[0].html='<script>');corrupt(x=>x.buttons.push(structuredClone(x.buttons[0])));
+ corrupt(x=>x.buttons[0].modal.columns=3);corrupt(x=>x.buttons[0].modal.controls[1].default=4);
+ corrupt(x=>x.buttons[0].modal.controls[2].default=1000);corrupt(x=>x.buttons[0].modal.controls[2].step=0);
+ corrupt(x=>x.buttons[0].modal.controls[2].step=0.0001);corrupt(x=>x.buttons[0].modal.controls[2].id='preset');
+ corrupt(x=>x.buttons[0].modal.controls[1].options.push('Custom'));corrupt(x=>x.buttons[0].modal.controls[2].type='html');
+ corrupt(x=>x.buttons[0].modal.controls[6].default=1);
+ corrupt(x=>x.buttons[0].modal.controls=Array.from({length:17},()=>({type:'separator'})));
+ const oldWorkspace=structuredClone(wm);oldWorkspace.api_version=5;fail(()=>wv(layout,oldWorkspace));
+ fs.writeFileSync(p.join(workspace,'binaries/plugin.dll'),pe);command(['keygen'],workspace);command(['validate'],workspace);command(['package'],workspace);
+ const wf=fmt.unzip(fs.readFileSync(p.join(workspace,'motionforge-plugin.mfplugin')));
+ assert(wf.has(layoutFile));const validChange=structuredClone(layout);validChange.buttons[0].label='Different label';
+ wf.set(layoutFile,Buffer.from(JSON.stringify(validChange)));fail(()=>fmt.verify(fmt.zip(wf)));
  const staticFile=p.join(root,'a.mfsettings');fs.copyFileSync(p.join(__dirname,'../../docs/sdk/examples/basic-settings.mfsettings'),staticFile);assert.equal(JSON.parse(command(['validate',staticFile])).manifest.api_version,5);
  if(process.platform==='linux'){
   fs.mkdirSync(p.join(root,'build'),{recursive:true});let build=cp.spawnSync('g++',['-std=c++17','-O2','-shared','-fPIC','-Isdk','src/plugin.cpp','-o','build/plugin-dev.so'],{cwd:root,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
@@ -39,8 +58,16 @@ try{
    const library=p.join(example,'plugin.so');const res=cp.spawnSync('g++',['-std=c++17','-O2','-shared','-fPIC','-Isdk','src/plugin.cpp','-o',library],{cwd:example,encoding:'utf8'});assert.equal(res.status,0,res.stderr);
    const actual=cp.spawnSync(host,[library],{input:'MFW1\naction '+action+'\ncontext project.frame 42\nend\n',encoding:'utf8'});assert.equal(actual.status,0,actual.stderr);assert(actual.stdout.includes(expected),actual.stdout);
   }
+  const lib=p.join(workspace,'workspace.so');
+  const wc=cp.spawnSync('g++',['-std=c++17','-O2','-shared','-fPIC','-Isdk','src/plugin.cpp','-o',lib],{cwd:workspace,encoding:'utf8'});assert.equal(wc.status,0,wc.stderr);
+  for(const [input,expected] of [
+   ['context selected.camera.fov 68\ncontext ui.preset 2\ncontext ui.duration 36\ncontext ui.keep-current 1\n','MFW1\nframe 0 68\nframe 36 85\nend\n'],
+   ['context selected.camera.fov 89\ncontext ui.preset 0\ncontext ui.fov 51\ncontext ui.duration 12\ncontext ui.keep-current 0\n','MFW1\nframe 0 60\nframe 12 51\nend\n']
+  ]){
+   const out=cp.spawnSync(host,[lib],{input:'MFW1\naction lens-studio\n'+input+'end\n',encoding:'utf8'});assert.equal(out.status,0,out.stderr);assert.equal(out.stdout,expected);
+  }
   command(['create','LegacyExe','--language','cpp','--entry','exe']);const oldRoot=p.join(temp,'LegacyExe');fs.mkdirSync(p.join(oldRoot,'build'));build=cp.spawnSync('g++',['-std=c++17','-O2','-Isdk','src/plugin.cpp','-o','build/plugin-dev'],{cwd:oldRoot,encoding:'utf8'});assert.equal(build.status,0,build.stderr);const old=cp.spawnSync(p.join(oldRoot,'build/plugin-dev'),[],{input:'MFW1\naction inspect-frame\ncontext project.frame 7\nend\n',encoding:'utf8'});assert.equal(old.status,0,old.stderr);assert.equal(old.stdout,'MFW1\nreport 7\nend\n');
  }
  if(process.env.MF_TEST_ARCHIVE){fs.copyFileSync(file,process.env.MF_TEST_ARCHIVE)}
- console.log('SDK 6 DLL CLI: scaffold, signature, archive, tampering, paths, PE header, static pack, registry entry and development C++ IPC passed.');
+ console.log('SDK 6 DLL CLI: scaffold, signature, archive, tampering, paths, PE header, static pack, registry entry and signed workspace validation, tamper protection, modal input C++ IPC and legacy development C++ IPC passed.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

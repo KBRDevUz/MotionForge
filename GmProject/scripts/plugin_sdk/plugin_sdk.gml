@@ -451,7 +451,7 @@ function plugin_sdk_apply(tl, command, start)
 }
 
 /// Select a contribution and revalidate the editor context after the modal dialog.
-function plugin_sdk_open(category = "")
+function plugin_sdk_open(category = "", workspacekey = "")
 {
     if (!is_cpp() || (app.window_state != "" && app.window_state != "startup" && app.window_state != "home_settings")) return 0;
     var original = app.tl_edit;
@@ -473,7 +473,8 @@ function plugin_sdk_open(category = "")
     var name = app.project_name;
     var epoch = sdk_project_epoch;
     plugin_sdk_runtime_snapshot();
-    var json = motionforge_plugin_choose(context,editor);
+    if (workspacekey != "" && !editor) return 0;
+    var json = workspacekey == "" ? motionforge_plugin_choose(context,editor) : motionforge_plugin_workspace_run(context,workspacekey);
     if (json == "") return 0;
     var command = json_load_from_string(json,null);
     if (!ds_map_valid(command)) return 0;

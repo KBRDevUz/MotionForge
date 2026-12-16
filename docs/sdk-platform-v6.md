@@ -72,3 +72,7 @@ Templates: tool, camera, render-provider, particle-provider, audio. The CLI gene
 Standalone checks: kernel dependency/range/pin/conflict/cycle/priority/safe-mode tests; canonical archive and signature/tampering/path/PE-header checks; actual C++ ABI invocation and MFW1 parsing, including generated templates; existing GML preflight and channel contracts. These do not establish Windows compilation, valid Windows PE execution, process isolation, or actual rendered frame results. No Windows x64 AppContainer, DX11/OpenGL, setup/update, template projects, interactive project reopen or plugin manager QA has been performed by these tests.
 
 Remaining: additional actual interfaces for commands, scene components, timeline/animation engines, raw GPU/viewport, asset and importer/exporter registration, project serializers, custom panels/workspaces/widgets, persistent plugin lifecycle/events, transactional settings/schema migrations, AI services, automatic crash rollback, performance benchmarks and total conversion. Do not add manifest categories or APIs without their actual host call site, security boundary, failure handling and tests. Inherited-source/redistribution licensing remains a release concern.
+
+## Optional workspace UI (development)
+
+Signed native plugins can declare editor toolbar buttons and modal forms without changing the SDK 6 ABI. See [Workspace UI](sdk-workspace-ui.md) for the layout contract, native inputs, and host integration. Not present in Alpha.7.

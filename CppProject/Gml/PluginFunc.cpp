@@ -13,6 +13,10 @@
 #include <QLockFile>
 #include <QDateTime>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QScrollArea>
+#include <QGridLayout>
+#include <functional>
 #include <QImageWriter>
 #include <QPlainTextEdit>
 #include <optional>
@@ -184,16 +188,101 @@ namespace CppProject
         }
         uint64_t projectRevision=0;
         PluginRuntime::Context runtimeContext;
+        struct WorkspaceButton {QString label,key;};
+        QVector<WorkspaceButton> toolbarWorkspace;
+        uint64_t toolbarRevision=0;
+        bool toolbarValid=false;
+        QString workspaceKey(const Installed& extension,const QJsonObject& b)
+        {return extension.info.id+":"+extension.info.sha+":"+b.value("id").toString();}
+        const QVector<WorkspaceButton>& workspaceToolbar()
+        {
+            if(toolbarValid&&toolbarRevision==projectRevision)return toolbarWorkspace;
+            toolbarWorkspace.clear();toolbarValid=true;toolbarRevision=projectRevision;
+            try {
+                for(const auto& extension:activePackages(true))
+                    for(const auto& row:extension.data.workspace)
+                    {
+                        const auto b=row.toObject();
+                        if(b.value("placement").toString()!="toolbar")continue;
+                        toolbarWorkspace.append({b.value("label").toString(),workspaceKey(extension,b)});
+                        if(toolbarWorkspace.size()==3)return toolbarWorkspace;
+                    }
+            }catch(const std::exception&){toolbarWorkspace.clear();}
+            return toolbarWorkspace;
+        }
+        // A host-owned, scrollable dialog. All plugin strings are literal text, not markup.
+        bool workspaceModal(QWidget* parent,const QJsonObject& modal,const QString& origin,PluginRuntime::Context& input)
+        {
+            if(modal.isEmpty())return true;
+            QDialog dialog(parent);dialog.setWindowTitle("MotionForge · "+origin);
+            dialog.resize(modal.value("size").toString()=="wide"?680:480,460);
+            auto* outer=new QVBoxLayout(&dialog);outer->setContentsMargins(24,24,24,20);outer->setSpacing(12);
+            auto label=[&](const QString& value,const char* style,QWidget* owner){
+                auto* l=new QLabel(value,owner);l->setTextFormat(Qt::PlainText);l->setWordWrap(true);
+                if(style)l->setObjectName(style);return l;
+            };
+            outer->addWidget(label(modal.value("title").toString(),"dialogTitle",&dialog));
+            outer->addWidget(label(origin+" · Project extension","dialogSubtitle",&dialog));
+            outer->addWidget(label(modal.value("description").toString(),"dialogSubtitle",&dialog));
+            auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);
+            auto* body=new QWidget(scroll);auto* grid=new QGridLayout(body);
+            grid->setContentsMargins(0,0,0,0);grid->setSpacing(10);
+            const int columns=modal.value("columns").toInt();int row=0,col=0;
+            for(int c=0;c<columns;++c)grid->setColumnStretch(c,1);
+            struct Field {std::string key;std::function<double()> value;};
+            QVector<Field> fields;
+            for(const auto& v:modal.value("controls").toArray())
+            {
+                const auto f=v.toObject();const auto type=f.value("type").toString();
+                if(type=="heading"||type=="text"||type=="separator"){
+                    if(col){++row;col=0;}
+                    if(type=="separator"){auto* line=new QFrame(body);line->setFrameShape(QFrame::HLine);grid->addWidget(line,row++,0,1,columns);}
+                    else grid->addWidget(label(f.value("label").toString(),type=="heading"?"sectionTitle":"dialogSubtitle",body),row++,0,1,columns);
+                    continue;
+                }
+                auto* card=new QFrame(body);card->setObjectName("surfaceCard");
+                auto* l=new QVBoxLayout(card);l->setContentsMargins(12,10,12,10);l->setSpacing(6);
+                auto* title=label(f.value("label").toString(),nullptr,card);
+                l->addWidget(title);
+                const auto key=("ui."+f.value("id").toString()).toStdString();
+                if(type=="number"){
+                    auto* number=new QDoubleSpinBox(card);number->setDecimals(3);
+                    number->setRange(f.value("min").toDouble(),f.value("max").toDouble());number->setSingleStep(f.value("step").toDouble());number->setValue(f.value("default").toDouble());
+                    title->setBuddy(number);number->setAccessibleName(title->text());l->addWidget(number);
+                    fields.append({key,[number]{return number->value();}});
+                }else if(type=="switch"){
+                    auto* toggle=new QCheckBox("Enabled",card);toggle->setChecked(f.value("default").toBool());
+                    title->setBuddy(toggle);toggle->setAccessibleName(title->text());l->addWidget(toggle);
+                    fields.append({key,[toggle]{return toggle->isChecked()?1.0:0.0;}});
+                }else if(type=="select"){
+                    auto* select=new QComboBox(card);for(const auto& option:f.value("options").toArray())select->addItem(option.toString());
+                    select->setCurrentIndex(f.value("default").toInt());title->setBuddy(select);select->setAccessibleName(title->text());l->addWidget(select);
+                    fields.append({key,[select]{return double(select->currentIndex());}});
+                }
+                grid->addWidget(card,row,col);if(++col==columns){++row;col=0;}
+            }
+            grid->setRowStretch(row+(col?1:0),1);scroll->setWidget(body);outer->addWidget(scroll,1);
+            outer->addWidget(label("Only these numeric values are sent to the isolated plugin worker. Review the proposed edits before applying.","dialogSubtitle",&dialog));
+            auto* box=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);
+            box->button(QDialogButtonBox::Ok)->setText(modal.value("submit").toString());
+            outer->addWidget(box);QObject::connect(box,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+            QObject::connect(box,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+            if(App->ExecDialog(&dialog)!=QDialog::Accepted)return false;
+            require(input.size()+size_t(fields.size())<=PluginRuntime::MaxInputs,"Workspace input limit");
+            for(const auto& field:fields)input.emplace(field.key,PluginRuntime::finite(field.value()));
+            return true;
+        }
+
         std::vector<Kernel::Choice> registeredProviders(const QMap<QString,Installed>& packages,const char* service)
         {
             auto all=candidates(packages,true);return Kernel::providers(all,resolve(all),service);
         }
         struct ActiveOutput {RuntimeAction action;PluginRuntime::Context input;std::optional<PluginRuntime::ColorTransform> nativeTransform;};
         std::optional<ActiveOutput> activeOutput;
-        PluginRuntime::Output nativeOutput(const QString& id,const QString& version,const RuntimeAction& a,const PluginRuntime::Context& context)
+        PluginRuntime::Output nativeOutput(const QString& id,const QString& version,const RuntimeAction& a,const PluginRuntime::Context& context,const QString& expectedSha={})
         {
             const auto packages=activePackages(true);const auto current=packages.value(id);
-            require(current.info.native()&&current.info.version==version,"Native plugin is disabled, incompatible, blocked, or not pinned to this project");
+            require(current.info.native()&&current.info.version==version&&(expectedSha.isEmpty()||current.info.sha==expectedSha),"Native plugin is disabled, incompatible, blocked, or not pinned to this project");
             auto bytes=readPackageFile(archivePath(current.info),MaxNativePackage);
             nativePackage(bytes,&current.info);
             QElapsedTimer timer;timer.start();diagnostic(id,"Initializing");
@@ -352,7 +441,8 @@ namespace CppProject
                 "\nDependencies: "+(deps.isEmpty()?QString("None"):deps.join(", "))+
                 "\nConflicts: "+(conflicts.isEmpty()?QString("None"):conflicts.join(", "))+
                 "\nLoad after: "+(after.isEmpty()?QString("None"):after.join(", "))+
-                "\nProviders: "+(providers.isEmpty()?QString("None"):providers.join(", "));
+                "\nProviders: "+(providers.isEmpty()?QString("None"):providers.join(", "))+
+                "\nWorkspace buttons: "+QString::number(p.workspace.size());
         }
         bool install(const Entry& e,QWidget* parent)
         {
@@ -672,13 +762,13 @@ namespace CppProject
     void motionforge_marketplace_open()
     {
         if(App->headless)return;
-        try {Marketplace dialog(App->mainWindow);App->ExecDialog(&dialog);}
+        try {Marketplace dialog(App->mainWindow);App->ExecDialog(&dialog);++projectRevision;}
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"MotionForge Marketplace",QString::fromUtf8(e.what()));}
     }
     BoolType motionforge_plugin_install_file(StringType filename)
     {
         if(App->headless)return false;
-        try{return installLocalBytes(App->mainWindow,localFile(filename.QStr()));}
+        try{const bool result=installLocalBytes(App->mainWindow,localFile(filename.QStr()));if(result)++projectRevision;return result;}
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"MotionForge Plugin installer",QString::fromUtf8(e.what()));return false;}
     }
     BoolType motionforge_plugin_manage_file(StringType filename)
@@ -712,7 +802,7 @@ namespace CppProject
             if(!confirm(App->mainWindow,"Plugin management request",op+" "+id+" "+plugin.info.version+"? Uninstall removes retained versions; project edits remain."))return false;
             if(op=="uninstall")uninstall(plugin.info);
             else{enable(id,op=="enable");diagnostic(id,op=="enable"?"Enabled":"Disabled");}
-            return true;
+            ++projectRevision;return true;
         }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Plugin request",QString::fromUtf8(e.what()));return false;}
     }
     StringType motionforge_particle_preset()
@@ -760,7 +850,17 @@ namespace CppProject
         }
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Particle Studio",QString::fromUtf8(e.what()));return "";}
     }
-    StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)
+    StringType motionforge_plugin_workspace_label(IntType index)
+    {
+        if(App->headless||index<0||index>=3)return "";
+        const auto& buttons=workspaceToolbar();return index<buttons.size()?buttons.at(index).label:QString();
+    }
+    StringType motionforge_plugin_workspace_key(IntType index)
+    {
+        if(App->headless||index<0||index>=3)return "";
+        const auto& buttons=workspaceToolbar();return index<buttons.size()?buttons.at(index).key:QString();
+    }
+    static StringType choosePlugin(StringType requestedContext,BoolType projectScope,const QString& requestedKey)
     {
         if(App->headless)return "";
         try
@@ -768,7 +868,7 @@ namespace CppProject
             const auto contexts=requestedContext.QStr().split('|');
             const auto input=runtimeContext;
             const auto revision=projectRevision;
-            struct Choice{QString label;Command command;RuntimeAction script;QString plugin,version;bool scripted=false,native=false;};
+            struct Choice{QString label;Command command;RuntimeAction script;QString plugin,version;bool scripted=false,native=false;QString key,sha;QJsonObject modal;};
             QVector<Choice> choices;
             auto add=[&](const Package& package,const QString& prefix,const QString& plugin,const QString& version,bool runtime,bool native=false){
                 for(const auto& c:package.commands)
@@ -778,7 +878,18 @@ namespace CppProject
             };
             const auto extensions=activePackages(projectScope);
             for(const auto& extension:extensions)
+            {
+                if(projectScope)
+                    for(const auto& row:extension.data.workspace)
+                    {
+                        const auto b=row.toObject();const auto id=b.value("action").toString();
+                        const auto a=std::find_if(extension.data.runtime.begin(),extension.data.runtime.end(),[&](const RuntimeAction& r){return r.id==id;});
+                        if(a!=extension.data.runtime.end()&&contexts.contains(a->context()))
+                            choices.append({extension.info.name+" / "+b.value("label").toString()+" · Workspace",{},*a,extension.info.id,extension.info.version,true,true,workspaceKey(extension,b),extension.info.sha,b.value("modal").toObject()});
+                    }
+                if(requestedKey.isEmpty())
                     add(extension.data,extension.info.name+" ["+extension.info.id+"] / ",extension.info.id,extension.info.version,projectScope,extension.info.native());
+            }
             QStringList options,descriptions;
             auto describe=[&](const Choice& item){return (item.scripted?item.script.description:item.command.description)+
                  "\n\nTarget: "+(item.scripted?item.script.target:item.command.target)+"\n"+
@@ -788,7 +899,11 @@ namespace CppProject
             if(resetIndex>=0){options.append("Reset built-in appearance");descriptions.append("Restore the built-in MotionForge appearance and clear the active theme plugin.");}
             const int previewIndex=options.size();
             options.append("Preview local SDK 2–5 settings / legacy package…");descriptions.append("Open and validate a local settings contribution without installing it.");
-            int selected=chooseExtension(App->mainWindow,"MotionForge Extension Studio",
+            int selected=-1;
+            if(!requestedKey.isEmpty()){
+                for(int i=0;i<choices.size();++i)if(choices[i].key==requestedKey){selected=i;break;}
+                require(selected>=0,"This workspace button is not available for the current selection, project or plugin version. Open Extensions to see compatible tools.");
+            }else selected=chooseExtension(App->mainWindow,"MotionForge Extension Studio",
                 projectScope?"Project-enabled extensions · Choose an action to inspect":"Appearance · Choose an application extension",options,descriptions);
             if(selected<0)return "";
             if(projectScope&&revision!=projectRevision)return "";
@@ -814,8 +929,10 @@ namespace CppProject
                     Command c=item.command;
                     if(item.scripted)
                     {
+                        auto values=input;
+                        if(!item.modal.isEmpty()&&(!workspaceModal(App->mainWindow,item.modal,item.plugin,values)||revision!=projectRevision))return "";
                         if(!runAllowed(App->mainWindow,item.script,item.plugin.isEmpty()?"Local preview":item.plugin,item.native)||revision!=projectRevision)return "";
-                        c=item.native?commandFromOutput(item.script,nativeOutput(item.plugin,item.version,item.script,input)):runtimeCommand(item.script,input);
+                        c=item.native?commandFromOutput(item.script,nativeOutput(item.plugin,item.version,item.script,values,item.sha)):runtimeCommand(item.script,values);
                         if(c.target=="tool")
                         {
                             QMessageBox message(QMessageBox::Information,"Plugin tool result",c.name+"\n"+QString::number(c.normalized.value("report").toDouble(),'g',12),QMessageBox::Ok,App->mainWindow);
@@ -842,6 +959,11 @@ namespace CppProject
         }
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Extension Studio",QString::fromUtf8(e.what()));return "";}
     }
+
+    StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)
+    {return choosePlugin(requestedContext,projectScope,{});}
+    StringType motionforge_plugin_workspace_run(StringType requestedContext,StringType key)
+    {if(key.QStr().isEmpty())return "";return choosePlugin(requestedContext,true,key.QStr());}
 
     StringType motionforge_plugin_ui_active()
     {
@@ -908,10 +1030,15 @@ namespace CppProject
         try{
             const auto revision=projectRevision;
             QDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Project Plugins");dialog.resize(680,470);
-            auto* layout=new QVBoxLayout(&dialog);
+            auto* layout=new QVBoxLayout(&dialog);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
+            auto* title=new QLabel("Project plugins",&dialog);title->setObjectName("dialogTitle");layout->addWidget(title);
             auto* intro=new QLabel("Choose plugins for this project only. Exact package version and SHA-256 are saved with the project. Missing, disabled or updated packages will not run. Changes are saved with the project; installed plugins are shared.",&dialog);
-            intro->setWordWrap(true);layout->addWidget(intro);
+            intro->setWordWrap(true);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
+            auto* search=new QLineEdit(&dialog);search->setClearButtonEnabled(true);search->setPlaceholderText("Filter installed plugins…");layout->addWidget(search);
             auto* list=new QListWidget(&dialog);layout->addWidget(list,1);
+            QObject::connect(search,&QLineEdit::textChanged,&dialog,[list](const QString& query){
+                for(int i=0;i<list->count();++i)list->item(i)->setHidden(!list->item(i)->text().contains(query.trimmed(),Qt::CaseInsensitive));
+            });
             const auto current=installed();const auto pinned=projectPackages(current);const auto plugins=current;
             struct Candidate {QString id;ProjectPin pin;};
             QVector<Candidate> candidates;
@@ -937,6 +1064,7 @@ namespace CppProject
                     e.id,{e.version,e.sha},current,globallyEnabled||current);
             }
             auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
+            buttons->button(QDialogButtonBox::Ok)->setText("Save project selection");
             QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
             QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
             if(!App->ExecDialog(&dialog)||revision!=projectRevision)return false;

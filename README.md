@@ -111,3 +111,7 @@ The legacy SDK 4 format runs bounded numeric MotionForge Script and a JavaScript
 ### ReUI-inspired workspace and developer mapping
 
 See [editor integration map](docs/editor-integration-map.md) for each public action, where it appears, what it changes, and what remains unavailable. The SDK version and native ABI are unchanged.
+
+### Workspace UI extensions (development)
+
+SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; this does not change the released Alpha.7 build.

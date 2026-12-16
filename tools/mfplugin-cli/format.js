@@ -25,6 +25,7 @@ function filesCheck(files,signature=true){
  need(Buffer.isBuffer(b)&&b.length<=FILE,'File size limit');if(/\.(exe|dll)$/i.test(s))pe(b,/\.dll$/i.test(s));}
  for(const s of ['manifest.json','LICENSE','README.md',...(signature?['signature.mf']:[])])need(files.has(s),'Missing '+s);
  need(Number(files.has('binaries/plugin.exe'))+Number(files.has('binaries/plugin.dll'))===1,'Exactly one entry binary required');need(files.get('manifest.json').length<=65536&&(!signature||files.get('signature.mf').length<=262144),'Manifest/signature limit');const m=manifest(json(files.get('manifest.json')));need(files.has(m.runtime.entry),'Manifest runtime entry is missing');
+ const layout=files.get('ui/layouts/workspace.json');if(layout){need(layout.length<=32768,'Workspace layout size limit');require('./workspace').validate(json(layout),m);}
 }
 function zip(files){filesCheck(files);let offset=0;const local=[],central=[];
  for(const [s,b] of [...files].sort(([a],[c])=>a<c?-1:a>c?1:0)){const name=Buffer.from(s),c=crc(b),l=Buffer.alloc(30),h=Buffer.alloc(46);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt32LE(c,14);l.writeUInt32LE(b.length,18);l.writeUInt32LE(b.length,22);l.writeUInt16LE(name.length,26);
