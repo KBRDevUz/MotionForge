@@ -506,6 +506,7 @@ function weather_lightning_at_frame()
 // Called after the normal environment colors are recalculated; never writes saved source colors
 function weather_update_lighting()
 {
+    return 0 // Retained for legacy load/save compatibility; never alters current lighting.
 	var clouds = weather_cloud_amount(env_weather, env_weather_intensity);
 	if (clouds > 0)
 	{

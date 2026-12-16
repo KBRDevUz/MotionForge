@@ -1,4 +1,12 @@
 {
+    "home/": {
+        "title": "Home",
+        "marketplace": "Marketplace",
+        "particles": "Particle Studio",
+        "resume": "Resume editor",
+        "license": "Licenses",
+        "update_available": "Update %1 available"
+    },
 	"alertview": "View",
 	"alertdownload": "Download",
 	"file/": {

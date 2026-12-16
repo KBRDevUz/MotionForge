@@ -1,5 +1,31 @@
 function window_draw_startup()
 {
+    if (window_state = "home_settings")
+    {
+        draw_clear_alpha(c_level_middle, 1)
+        content_x = max(12, floor((window_width - 800) / 2))
+        content_y = 64
+        content_width = min(800, window_width - 24)
+        content_height = max(1, window_height - 64)
+        content_tab = settings
+        content_direction = e_scroll.VERTICAL
+        panel_compact = false
+        content_mouseon = app_mouse_box(content_x, content_y, content_width, content_height) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
+        panel_draw_content()
+        content_x = 0
+        content_y = 0
+        content_width = window_width
+        content_height = 64
+        content_mouseon = app_mouse_box(0, 0, window_width, 64) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
+        draw_box(0, 0, window_width, 64, false, c_level_top, 1)
+        if (draw_button_label("home/title", 16, 14, 112))
+        {
+            settings_save()
+            window_state = "startup"
+        }
+        draw_label(text_get("toolbar/edit/preferences"), window_width / 2, 32, fa_center, fa_middle, c_text_main, 1, font_heading)
+        return
+    }
 	content_x = 0
 	content_y = 0
 	content_width = window_width
@@ -22,8 +48,28 @@ function window_draw_startup()
 	var trial = (trial_version ? " " + text_get("startup/trial") : "");
 	draw_button_text(text_get("startup/version", version_get() + trial), (window_width / 2) - 50, floor(headersize / 2 + 24), popup_switch, popup_about)
 	
-	dy = headersize + 48
+	dy = headersize + 18
 	dw = min(window_width - 48, 1008)
+    var navx = (window_width-dw)/2;
+    var navwid = floor((dw-24)/4);
+    if (draw_button_label("toolbar/edit/preferences", navx, dy, navwid, null))
+        window_state = "home_settings"
+    if (draw_button_label("settings/updates", navx+navwid+8, dy, navwid, null))
+        motionforge_updates_open(!project_changed)
+    if (draw_button_label("home/marketplace", navx+2*(navwid+8), dy, navwid, null))
+        motionforge_marketplace_open()
+    if (draw_button_label("toolbar/help/about", navx+3*(navwid+8), dy, navwid, null))
+        popup_show(popup_about)
+    dy += 42
+    if (draw_button_label("home/license", navx, dy, navwid, null))
+        open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md")
+    if (project_name != "" || project_changed)
+        if (draw_button_label("home/resume", navx+navwid+8, dy, max(navwid, 144), null, e_button.FILLED))
+            window_state = ""
+    var available = motionforge_update_available();
+    if (available != "")
+        draw_label(text_get("home/update_available", available), window_width-24, dy+16, fa_right, fa_middle, c_accent, 1, font_value)
+    dy += 48
 	
 	// No recent projects text
 	if (recent_list_amount = 0)
@@ -47,8 +93,7 @@ function window_draw_startup()
 	dx -= newprojectwidth
 	if (draw_button_label("startup/new_project", dx, dy, null, icons.FILE))
 	{
-		popup_new_project_clear()
-		popup_switch(popup_new_project)
+        action_toolbar_new()
 	}
 	
 	if (recent_list_amount > 0)
@@ -168,8 +213,9 @@ function startup_open_source(kind)
 			break
 		case "prisma":
 			filter = "Prisma3D|*.prisma;*.proj;*.pobject;*.pclip"
-			if (directory_exists_lib(folder + "/prisma3d"))
-				folder += "/prisma3d"
+            var prismroot = motionforge_prisma_workspace_root();
+            if (prismroot != "")
+                folder = prismroot
 			break
 		case "blockbench":
 			filter = "Blockbench|*.bbmodel"

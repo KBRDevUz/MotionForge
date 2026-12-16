@@ -81,23 +81,11 @@ function app_startup_interface()
 	
 		project_reset()
 
-		// Choose startup popup
-		var startup = null;
-		if (!file_exists_lib(settings_file))
-			startup = popup_welcome
-		else if (!setting_home_screen_fullscreen)
-			startup = popup_startup
+        // Always open Home. Onboarding, licensing, and updates must not open a
+        // second editor or an unsolicited startup modal.
+        window_state = "startup"
+        setting_home_screen_fullscreen = true
 
-		// Expired key
-		if (key_expired && !key_expired_dismissed)
-		{
-			message_set_caption("Error")
-			show_message(text_get("upgrade/expired_key"))
-			popup_show(popup_upgrade)
-			popup_upgrade.revert_to = startup
-		}
-		else if (startup != null)
-			popup_show(startup)
 	}
 	
 	window_main_restore(setting_main_window_rect, setting_main_window_maximized)

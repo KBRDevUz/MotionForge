@@ -39,6 +39,7 @@ namespace MotionForge::Updates
         Asset package;
         Asset manifest;
         Asset setup;
+        QString notes;
     };
 
     struct Manifest
@@ -78,6 +79,7 @@ namespace MotionForge::Updates
                                          const QString& installedVersion, bool includeBeta);
     Manifest parseManifest(const QByteArray& json, const Release& release);
     QUrl releasesUrl(int page = 1);
+    QUrl releaseNotesUrl(const Release& release);
     QUrl assetUrl(qint64 id);
     QUrl publicAssetUrl(const Release& release, const Asset& asset);
     QUrl releasePage(const Release& release);

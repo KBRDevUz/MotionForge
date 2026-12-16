@@ -45,13 +45,11 @@ function particle_spawner_spawn(type)
 		{
 			case "sphere":
 			{
-				var xyang, zang, dis;
-				xyang = random(360)
-				zang = random_range(-180, 180)
-				dis = random_range(-temp.pc_spawn_region_sphere_radius, temp.pc_spawn_region_sphere_radius)
-				pt.pos[X] += lengthdir_x(dis, xyang) * lengthdir_x(1, zang)
-				pt.pos[Y] += lengthdir_y(dis, xyang) * lengthdir_x(1, zang)
-				pt.pos[Z] += lengthdir_z(dis, zang)
+                // Independent uniform-volume sampling from the MotionForge core.
+                var index = spawn_currentstep * 65536 + ds_list_size(particle_list);
+                for (var a = X; a <= Z; a++)
+                    pt.pos[a] += motionforge_particle_sphere(baseseed, index, a) * temp.pc_spawn_region_sphere_radius
+
 				break
 			}
 			

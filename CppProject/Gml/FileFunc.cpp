@@ -6,6 +6,7 @@
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Resource/ProjectResourcePath.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
+#include "../Particles/ParticleSimulation.hpp"
 
 #include <QDir>
 #include <QDirIterator>
@@ -14,6 +15,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QCoreApplication>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QHash>
@@ -79,15 +81,89 @@ namespace CppProject
 		}
 	}
 
+    RealType motionforge_particle_sphere(RealType seed, RealType index, RealType axis)
+    {
+        const auto bounded=[](double v) {return std::isfinite(v) ? static_cast<std::uint64_t>(std::clamp(v,0.,9007199254740991.)) : std::uint64_t(0);};
+        const auto point=MotionForge::Particles::sphere(bounded(seed),bounded(index));
+        return point[std::isfinite(axis)?static_cast<unsigned>(std::clamp(axis,0.,2.)):0];
+    }
+
 	StringType motionforge_prisma_inspect(StringType filename)
 	{
 		return MotionForge::Prisma::inspectFile(filename.QStr());
 	}
 
+    namespace
+    {
+        QString prismaWorkspaceRoot()
+        {
+            return QDir(projects_directory_get().QStr()).absoluteFilePath("../prism");
+        }
+        QString ownedPrismaWorkspace(const QString& directory)
+        {
+            if (directory.isEmpty()) return {};
+            const QFileInfo info(QDir::cleanPath(directory));
+            const auto root = QDir(prismaWorkspaceRoot()).canonicalPath();
+            const auto path = info.canonicalFilePath();
+            if (root.isEmpty() || path.isEmpty() || info.isSymLink() || !info.isDir() ||
+                QFileInfo(path).absolutePath() != root || !info.fileName().startsWith("prism-")) return {};
+            QFile marker(QDir(path).filePath(".motionforge-import-session"));
+            if (QFileInfo(marker).isSymLink() || !marker.open(QIODevice::ReadOnly) ||
+                marker.read(64) != QByteArray("MotionForge Prisma workspace v1\n")) return {};
+            return path;
+        }
+    }
+
+    StringType motionforge_prisma_workspace_root()
+    {
+        const auto root = prismaWorkspaceRoot();
+        return QDir().mkpath(root) ? QDir(root).canonicalPath() + "/" : QString();
+    }
+
+    BoolType motionforge_prisma_is_workspace(StringType directory)
+    {
+        return !ownedPrismaWorkspace(directory.QStr()).isEmpty();
+    }
+
+    BoolType motionforge_prisma_discard_workspace(StringType directory)
+    {
+        const auto path = ownedPrismaWorkspace(directory.QStr());
+        return !path.isEmpty() && QDir(path).removeRecursively();
+    }
+
+    // Promote a full imported session before saving the native project. Never
+    // overwrite an existing directory or delete the only asset copy on error.
+    BoolType motionforge_prisma_copy_workspace(StringType directory, StringType destination)
+    {
+        const auto path = ownedPrismaWorkspace(directory.QStr());
+        const auto target = QDir(destination.QStr()).canonicalPath();
+        if (path.isEmpty() || target.isEmpty() || target == path ||
+            target.startsWith(path + "/") || QFileInfo(destination.QStr()).isSymLink() ||
+            !QDir(target).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty()) return false;
+        QDirIterator entries(path, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (entries.hasNext())
+        {
+            const auto input = entries.next();
+            const auto relative = QDir(path).relativeFilePath(input);
+            if (relative == ".motionforge-import-session") continue;
+            const QFileInfo info(input);
+            if (info.isSymLink()) return false;
+            const auto output = QDir(target).filePath(relative);
+            if (info.isDir())
+            {
+                if (!QDir().mkpath(output)) return false;
+            }
+            else if (!info.isFile() || !QDir().mkpath(QFileInfo(output).absolutePath()) || !QFile::copy(input, output))
+                return false;
+        }
+        return true;
+    }
+
 	StringType motionforge_prisma_convert(StringType filename, RealType targetFps, StringType projectsDirectory)
 	{
-		// Import output is created alongside the source, not in an unrelated
-		// configured folder. Missing references require a deliberate choice.
+        (void)projectsDirectory;
+        const QString root = motionforge_prisma_workspace_root().QStr();
+        if (root.isEmpty()) return "Prisma3D conversion blocked: cannot create Projects/prism.";
 		MotionForge::Prisma::AudioResolver resolver;
 		if (!App->headless)
 			resolver = [](const QString& reference,const QStringList& candidates) -> QString
@@ -110,7 +186,17 @@ namespace CppProject
 				if (!App->ExecDialog(&dialog) || selection.currentIndex() <= 0) return {};
 				return candidates.at(selection.currentIndex()-1);
 			};
-		return MotionForge::Prisma::convertFile(filename.QStr(), projectsDirectory.QStr(), targetFps,resolver);
+        const auto converted = MotionForge::Prisma::convertFile(filename.QStr(), root, targetFps, resolver);
+        if (!QFileInfo(converted).isFile()) return converted;
+        const auto session = QFileInfo(converted).absolutePath();
+        QSaveFile marker(QDir(session).filePath(".motionforge-import-session"));
+        const QByteArray identifier("MotionForge Prisma workspace v1\n");
+        if (!marker.open(QIODevice::WriteOnly) || marker.write(identifier) != identifier.size() || !marker.commit())
+        {
+            // A session that cannot be marked is not eligible for automatic deletion.
+            return "Prisma3D conversion blocked: could not mark the workspace; the extracted files remain in Projects/prism.";
+        }
+        return converted;
 	}
 
 

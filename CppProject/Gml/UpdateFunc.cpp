@@ -28,11 +28,12 @@ namespace CppProject
         if (App->headless) return;
         MotionForge::Updates::scheduleStartupCheck(MOTIONFORGE_VERSION, [](const MotionForge::Updates::Release& release)
         {
-            if (App->headless || App->blocked || QApplication::activeModalWidget()) return;
-            QMessageBox notice(QMessageBox::Information, "MotionForge update available",
-                "MotionForge " + release.version + " is available. Open Settings > Program > Updates to read the release notes and install the verified update.",
-                QMessageBox::Ok);
-            App->ExecDialog(&notice);
+            if (!App->headless) App->startupUpdateVersion = release.version;
         });
+    }
+
+    StringType motionforge_update_available()
+    {
+        return App->startupUpdateVersion;
     }
 }

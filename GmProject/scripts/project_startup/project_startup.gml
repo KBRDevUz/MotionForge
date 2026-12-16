@@ -5,6 +5,9 @@ function project_startup()
 			  temp_creator, res_creator, save_id_seed, save_id_map, tl_focus;
 	
 	load_queue = ds_priority_create()
+    project_folder = ""
+    project_file = ""
+    project_changed = false
 	
 	temp_edit = null
 	ptype_edit = null

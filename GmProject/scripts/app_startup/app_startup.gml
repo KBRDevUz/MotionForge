@@ -3,6 +3,7 @@ function app_startup()
 	startup_error = true
 	recovery_startup_pending = false
 	startup_open_pending = ""
+    prisma_asset_sessions = []
 	
 	if (!lib_startup())
 		return false

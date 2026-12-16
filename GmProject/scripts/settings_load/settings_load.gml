@@ -121,7 +121,7 @@ function settings_load()
 			
 			if (!debug_mode)
 				setting_project_folder = value_get_string(programmap[?"project_folder"], setting_project_folder)
-			if (!directory_exists_lib(setting_project_folder))
+			if (setting_project_folder = working_directory + "Projects/" || !directory_exists_lib(setting_project_folder))
 				setting_project_folder = projects_directory_get()
 			
 			setting_project_pack = value_get_string(programmap[?"project_pack"], setting_project_pack)

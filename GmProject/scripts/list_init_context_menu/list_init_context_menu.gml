@@ -292,8 +292,6 @@ function list_init_context_menu(name)
 			list_item_add(text_get("toolbar/edit/build_tool"), null, text_control_name(keybinds[e_keybind.BUILD_TOOL].keybind), null, icons.BLOCK, null, action_toolbar_build_mode, true)
 			list_item_last.toggled = place_build
 			
-			list_item_add(text_get("toolbar/edit/preferences"), settings, "", null, icons.SETTINGS, null, settings.show ? tab_close : tab_show, true)
-			list_item_last.toggled = settings.show
 			
 			break
 		}
@@ -357,11 +355,6 @@ function list_init_context_menu(name)
 		// Help menu
 		case "toolbar/help":
 		{
-			list_item_add(text_get("toolbar/help/about"), popup_about, "", null, icons.INFO, null, popup_show)
-			
-			if (trial_version)
-				list_item_add(text_get("toolbar/help/upgrade"), popup_upgrade, "", null, icons.KEY, null, popup_show)
-			
 			list_item_add(text_get("toolbar/help/tutorials"), link_tutorials, "", null, icons.TUTORIALS, null, open_url)
 			
 			list_item_add(text_get("toolbar/help/report"), link_forums_bugs, "", null, icons.BUG, null, open_url, true)

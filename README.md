@@ -15,9 +15,13 @@ The Alpha.2 source also contains an **experimental native tool API** for future 
 
 The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON requests, but there are no integrated visual paint brushes, live rigging handles, skin animation editors, production hair/cloth render meshes or new GPU shader packs in this release. These are infrastructure **for later features**, not a promise of full mob compatibility. See [the rig and shader technical guide](docs/rig-shader-secondary-motion.md).
 
+## MotionForge 1.0 preparation
+
+See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. Plugin SDK 1 supports data-only particle presets; DLLs and arbitrary executable plugins are not supported.
+
 ## Development status
 
-MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); Alpha.6 is in development and is not a published release. The latest released build before this work is [Alpha.5](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.5). Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
+MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); The latest published build is [Alpha.6](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.6). This draft prepares a future 1.0 release; it is not version 1.0.0 or a published installer. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
 
 This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
@@ -34,7 +38,7 @@ The following capabilities are supported by source code and focused tests, withi
 | Scene animation | Inherited Minecraft scene objects, hierarchy, keyframes, cameras, lighting, audio and renderer workflows | Most of the editor and engine are inherited; current desktop behavior still needs application QA |
 | Blockbench import | Convert selected `.bbmodel` geometry, textures, hierarchy and one numeric animation clip into editable native objects | No embedded Blockbench editor, Molang runtime, animation-controller engine or general plugin compatibility |
 | Prisma3D import | Inspect and convert supported project/container/object/clip data, including selected geometry, materials, animation, cameras, lights, skinning and resolved audio | Partial compatibility; unsupported data is retained or diagnosed, not automatically reproduced |
-| Dynamic weather | Multiple simultaneous appearances, wind/gust, dark storm clouds, keyframed temperature and ground-plane snow/water/ice accumulation | Visual, deterministic ground-plane effects; generated water-level previews are not saved native block objects; no arbitrary-mesh fluid simulation |
+| Particle Studio (1.0 draft) | Native editable emitters, original deterministic sampling, bounded data-only particle plugin presets | Retires the older Dynamic Weather runtime; legacy serialization retained. Device/GPU and render QA pending |
 | Physics baking | Gravity, primitive sphere/AABB collisions, static obstacles and distance-linked chains baked into editable position keyframes | Translational, bounded solver; no cloth, soft bodies, contact torque or articulated ragdolls |
 | Cinematic cameras | Native camera paths/tracking, movement presets, deterministic shake and projection squeeze | Squeeze needs matching desqueeze; no claim of complete optical lens simulation |
 | Export preview | Persisted controls for showing or hiding the export preview | No published numerical performance gain is asserted |

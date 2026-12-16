@@ -84,6 +84,8 @@ function scenario(options = {}) {
     history_undo: false, history_redo: false, history_data: {filename: ''}, history_count: 4,
     benchmark_mode: options.benchmark || false, startup_error: false,
     window_state: '', window_busy: '', recovery_startup_pending: false, startup_open_pending: '',
+    popup_current: null, prisma_asset_sessions: [], view_main: {camera: 'work', effects: false}, view_camera_work: 'work',
+    array_length: a => a.length, array_add: (a,b) => a.push(b),
     load_folder: '/previous-load/', save_folder: '/previous-save/',
     json_filename: '/prior.json', json_indent: 3, json_empty: false, json_add_comma: true,
     buffer_current: 41, buffer_grow: 1, setting_backup_amount: 5,
@@ -100,6 +102,7 @@ function scenario(options = {}) {
     gml_instances: value => value == null ? [] : Array.isArray(value) ? value : [value],
     is_cpp: () => options.cpp !== false,
     motionforge_startup_file: () => options.startupFile || '',
+    motionforge_forwarded_file: () => '',
     file_exists_lib: file => files.has(file), directory_exists_lib: folder => directories.has(folder),
     directory_create_lib: folder => { record('mkdir', folder); if (!options.mkdirFail) directories.add(folder); },
     filename_ext: file => path.posix.extname(file), filename_name: file => path.posix.basename(file),
@@ -121,6 +124,10 @@ function scenario(options = {}) {
     file_dialog_open_project: () => { record('project-browser'); return options.browserFile || ''; },
     file_dialog_open_asset: () => { record('asset-browser'); return options.browserFile || ''; },
     motionforge_prisma_inspect: file => { record('inspect', file); return options.inspection ?? 'Prisma3D native format analysis\nOK'; },
+    motionforge_prisma_workspace_root: () => '/projects/prism/',
+    motionforge_prisma_is_workspace: folder => Boolean(options.prismaWorkspace && (folder === '/converted/' || folder === '/draft/')),
+    motionforge_prisma_copy_workspace: (source, destination) => {record('prisma-copy', source, destination);return !options.copyFail;},
+    motionforge_prisma_discard_workspace: folder => {record('prisma-discard',folder);return true;},
     motionforge_prisma_convert: (file, tempo) => { record('convert', file, tempo); return options.converted ?? '/converted/scene.miobject'; },
     motionforge_blockbench_convert: (file, tempo) => { record('blockbench-convert', file, tempo); return options.converted ?? '/converted/scene.miobject'; },
     motionforge_prisma_extract: file => { record('extract', file); return 'extracted'; },
@@ -449,6 +456,29 @@ test('Prisma display name survives opaque converter path and native save/reopen'
   const reopened = scenario({projectData: {...meta, project: {name: 'Readable scene', tempo: 30}, prisma_import: undefined}});
   assert.equal(reopened.c.project_load('/input/native.miproject'), true);
   assert.equal(reopened.c.project_name, 'Readable scene');
+});
+test('Prisma workspace opens directly instead of manufacturing a second copy', () => {
+  const s = scenario({prismaWorkspace: true});
+  assert.equal(s.c.project_load('/input/scene.prisma'), true);
+  assert.equal(s.c.project_folder, '/converted/'); assert.equal(s.count('workspace'), 0);
+});
+test('Prisma Save As copies first and removes only after successful native write', () => {
+  const s = scenario({prismaWorkspace: true, draft: true});
+  assert.equal(s.c.project_save_as(), true);
+  assert.ok(s.index('prisma-copy') < s.index('write') && s.index('write') < s.index('prisma-discard'));
+});
+test('Failed Prisma Save As keeps the only original workspace', () => {
+  for (const failure of [{copyFail: true}, {saveFail: true}]) {
+    const s = scenario({prismaWorkspace: true, draft: true, ...failure});
+    const before=identity(s.c);assert.equal(s.c.project_save_as(), false);preserved(s,before);
+    assert.equal(s.count('prisma-discard'),0);
+  }
+});
+test('Explicit discard removes an imported workspace, cancellation does not', () => {
+  for (const answer of [1,2]) {
+    const s=scenario({prismaWorkspace:true,draft:true,answers:[answer]});
+    assert.equal(s.c.app_event_game_end(),answer===1);assert.equal(s.count('prisma-discard'),answer===1?1:0);
+  }
 });
 let failures = 0;
 for (const {name, run} of cases) {

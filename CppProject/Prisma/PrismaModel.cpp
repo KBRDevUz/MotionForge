@@ -133,7 +133,7 @@ namespace MotionForge::Prisma
             std::map<std::string,MeshRecord> meshes,primitives;
             std::map<std::string,std::vector<std::string>> children;
             std::map<std::string,std::string> fallbackMeshes;
-            std::vector<std::string> roots;
+            std::vector<std::string> roots, projectNodeOrder;
             std::map<std::string,QString> partNames,timelineIds;
             std::map<std::string,std::vector<MeshPart>> geometry;
             std::map<std::string,Material> materials;
@@ -328,7 +328,9 @@ namespace MotionForge::Prisma
                     if(found==nodes.end())
                     {
                         geometryRequire(nodes.size()<MaxNodes,"Scene node budget exceeded");
-                        const auto id=node.id;nodes.emplace(id,std::move(node));
+                        const auto id=node.id;
+                        if (&source == &document) projectNodeOrder.push_back(id);
+                        nodes.emplace(id,std::move(node));
                     }
                     else if(node.id==root)
                     {
@@ -976,7 +978,31 @@ namespace MotionForge::Prisma
                             outputIds.insert(id);
                         }
                     result=QDir(output).filePath(prefix+".miobject");
-                    writeJson(result,QJsonObject{{"format",36},{"created_with","MotionForge Prisma3D importer"},{"project",QJsonObject{{"name",sourceName},{"tempo",fps}}},{"resources",resourceList},
+                    // The source document has authored ordering. std::map iteration is
+                    // UUID order and can select an unrelated camera in multi-camera scenes.
+                    QString preferredCamera;
+                    for (const auto& id : projectNodeOrder)
+                    {
+                        const auto& node=nodes.at(id);
+                        if (!node.visible || !node.componentProperties.count("PCamera")) continue;
+                        bool visible=true;
+                        auto parent=node.parent;
+                        for (unsigned depth=0;depth<96 && nodes.count(parent);++depth)
+                        {
+                            const auto& ancestor=nodes.at(parent);
+                            if (!ancestor.visible) {visible=false;break;}
+                            parent=ancestor.parent;
+                        }
+                        if (!visible) continue;
+                        preferredCamera=timelineIds.at(id)+"_camera";
+                        break;
+                    }
+                    const auto width=std::clamp(number(document.projectSettings,"width",1280),1.,16384.);
+                    const auto height=std::clamp(number(document.projectSettings,"height",720),1.,16384.);
+                    QJsonObject project{{"name",sourceName},{"tempo",fps},
+                        {"video_width",width},{"video_height",height},{"video_keep_aspect_ratio",true}};
+                    if (!preferredCamera.isEmpty()) project.insert("view_main_camera",preferredCamera);
+                    writeJson(result,QJsonObject{{"format",36},{"created_with","MotionForge Prisma3D importer"},{"project",project},{"resources",resourceList},
                         {"templates",templates},{"timelines",timelineList},
                         {"prisma_import",QJsonObject{{"schema",2},{"sourceName",sourceName},{"sourceFps",animation.fps},{"destinationFps",fps},{"sourceDuration",duration},
                             {"report","motionforge-conversion-report.json"},{"metadata","motionforge-source-metadata.json"}}}});

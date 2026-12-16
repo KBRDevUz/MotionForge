@@ -29,6 +29,19 @@ function app_event_game_end()
 	}
 
 	audio_stop_all()
+    if (is_cpp())
+    {
+        var i = 0;
+        while (i < array_length(prisma_asset_sessions))
+        {
+            if (motionforge_prisma_is_workspace(prisma_asset_sessions[i]))
+                motionforge_prisma_discard_workspace(prisma_asset_sessions[i])
+            i++
+        }
+    }
+    if (is_cpp() && motionforge_prisma_is_workspace(project_folder))
+        if (!motionforge_prisma_discard_workspace(project_folder))
+            log("Prisma workspace retained", project_folder)
 	
 	log("Closing...")
 	

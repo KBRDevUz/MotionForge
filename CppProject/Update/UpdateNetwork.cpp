@@ -277,6 +277,28 @@ namespace MotionForge::Updates
             }, this);
     }
 
+    void GitHubClient::notes(const Release& release, const QByteArray& token,
+                             std::function<void(const QString&, const QString&)> finished)
+    {
+        cancel();
+        transfer = new Transfer(manager, releaseNotesUrl(release), token, 512 * 1024, -1, {}, true, {},
+            [this, release, finished](const QByteArray& bytes, const QString& error)
+            {
+                transfer=nullptr;
+                if (!error.isEmpty()) { finished(release.notes, error); return; }
+                const auto object=QJsonDocument::fromJson(bytes).object();
+                const auto raw=QByteArray::fromBase64(object.value("content").toString().toLatin1());
+                if (object.value("encoding").toString()!="base64" ||
+                    object.value("path").toString()!="docs/releases/"+release.version+".md" ||
+                    raw.size()>128*1024 || raw.isEmpty() || raw.size()!=object.value("size").toInt(-1))
+                {
+                    finished(release.notes, "The tagged Markdown file is missing or invalid.");
+                    return;
+                }
+                finished(QString::fromUtf8(raw), {});
+            }, this);
+    }
+
     void GitHubClient::manifest(const Release& release, const QByteArray& token,
                                std::function<void(std::optional<Manifest>, const QString&)> finished)
     {

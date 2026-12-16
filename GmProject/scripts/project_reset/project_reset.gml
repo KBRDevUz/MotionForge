@@ -1,6 +1,7 @@
-function project_reset()
+function project_reset(preserve_workspace = "")
 {
 	log("Resetting project")
+    var previous_prisma_workspace = project_folder;
 	
 	if (place_build || place_selection)
 		app_place_stop()
@@ -105,6 +106,16 @@ function project_reset()
 	}
 	
 	texture_page_reset()
+    if (is_cpp())
+    {
+        for (var i = 0; i < array_length(prisma_asset_sessions); i++)
+            if (prisma_asset_sessions[i] != preserve_workspace && motionforge_prisma_is_workspace(prisma_asset_sessions[i]))
+                motionforge_prisma_discard_workspace(prisma_asset_sessions[i])
+        prisma_asset_sessions = []
+    }
+    if (is_cpp() && previous_prisma_workspace != preserve_workspace && motionforge_prisma_is_workspace(previous_prisma_workspace))
+        if (!motionforge_prisma_discard_workspace(previous_prisma_workspace))
+            log("Prisma workspace could not be removed; kept for manual recovery", previous_prisma_workspace)
 
 	render_apply_settings(render_default_settings, e_renderer.STANDARD)
 	render_apply_settings(render_default_settings, e_renderer.REALISTIC)
