@@ -1,8 +1,11 @@
 name: MotionForge Windows x64 release
 
-# PAUSED: user requested no Windows builds until all reported issues are fixed.
-# Keep the workflow callable manually after explicit re-enablement.
+# One approved, artifact-only build for Draft PR #25.
+# Restrict the push trigger and the job itself to this draft branch.
 on:
+  push:
+    branches: ['fix/prisma-v12-editor-weather-camera-20261215']
+    paths: ['.github/workflows/motionforge-windows-release.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -19,8 +22,7 @@ concurrency:
 
 jobs:
   build:
-    # PAUSED: remove this guard only after the full regression gate is approved.
-    if: ${{ false }}
+    if: ${{ github.ref == 'refs/heads/fix/prisma-v12-editor-weather-camera-20261215' }}
     name: Build and verify Windows x64
     runs-on: windows-2022
     timeout-minutes: 180
@@ -150,35 +152,4 @@ jobs:
           retention-days: 30
           compression-level: 0
 
-  publish:
-    name: Tag the verified commit and publish prerelease
-    needs: build
-    if: >-
-      github.repository == 'KBRDevUz/MotionForge' &&
-      startsWith(github.ref, 'refs/heads/release/motionforge-v') &&
-      needs.build.outputs.publish == 'true' &&
-      (github.event_name == 'push' || inputs.publish == true)
-    runs-on: windows-2022
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - name: Check out the verified source commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Download this run's verified artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.build.outputs.artifact }}
-          path: dist
-
-      - name: Create immutable tag and prerelease assets
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.build.outputs.version }}
-          MANUAL_PUBLISH: ${{ inputs.publish }}
-        run: .\tools\release\publish-windows.ps1
+  # Release publishing is deliberately disabled for this draft-only build.
