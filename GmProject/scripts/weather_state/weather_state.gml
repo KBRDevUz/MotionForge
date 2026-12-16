@@ -289,6 +289,22 @@ function weather_cloud_amount(mode, intensity)
 	return amount * weather_number(intensity, 1, 0, 1)
 }
 
+// A primary rainbow needs liquid droplets and direct sun below 42 degrees.
+// Residual wetness permits a short post-rain window; wetness is a proxy,
+// not a full atmospheric humidity simulation.
+function weather_rainbow_strength(mode, intensity, wetness, ice, sunheight)
+{
+	if (sunheight <= 0 || sunheight >= sin(degtorad(42)))
+		return 0
+	if (weather_mode_contains(mode, "storm") || weather_mode_contains(mode, "downpour"))
+		return 0
+	var droplets = max(0, wetness - ice - 0.04) * 0.65;
+	if (weather_rain_mode(mode))
+		droplets = max(droplets, intensity * 0.7)
+	var sunlight = max(0, 1 - weather_cloud_amount(mode, intensity) / 0.8);
+	return clamp(droplets * sunlight * 0.5, 0, 0.45)
+}
+
 function weather_cloud_scale()
 {
 	if (!render_weather_enabled || !render_background)

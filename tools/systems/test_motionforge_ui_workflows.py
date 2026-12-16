@@ -38,7 +38,9 @@ assert 'setting_export_preview' in preview
 assert 'weather_has_precipitation(env_weather)' in weather
 assert 'weather_mode_contains(env_weather, "rain")' in weather_ui
 assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
-assert 'if (mouse_right_pressed)' in camera and 'if (mouse_right_pressed)' in rotate
+for control in (camera, rotate):
+    assert 'if (!window_has_focus())' in control
+    assert 'if (mouse_right_pressed || mouse_left_pressed || abs(mx) > 96 || abs(my) > 96)' in control
 assert 'var cap = "MotionForge"' in title
 assert 'version' not in title.lower()
 material = read("GmProject/scripts/tab_frame_editor_material/tab_frame_editor_material.gml")
@@ -80,3 +82,26 @@ assert 'render_effects = view.effects' in read("GmProject/scripts/view_update_su
 assert 'owner = app.view_main || owner = app.view_second' in read("GmProject/scripts/render_start/render_start.gml")
 assert 'other.view_main.camera = view_camera_active' in read("GmProject/scripts/project_load/project_load.gml")
 print("PASS: Prisma auto-import, appearance inheritance, texture browsing, render/effects, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")
+
+# Issue #14: both startup paths use the same source routing, and audio
+# is associated by native resource ID without silently guessing a match.
+startup = read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
+popup = read("GmProject/scripts/popup_startup_draw/popup_startup_draw.gml")
+for kind in ("mineimator", "prisma", "blockbench"):
+    assert f'startup_open_source("{kind}")' in startup and f'startup_open_source("{kind}")' in popup
+assert 'result = action_toolbar_open(fn)' in startup and 'result = asset_load(fn)' in startup
+assert 'sourcePathAllowed' in converter and 'motionforge-conversion-report.json' in converter and 'soundResourceIds.contains(canonical)' in converter
+assert converter.index('buildTimelines(root,modelTemplate,triangles>0);') < converter.index('Register tagged audio first')
+assert 'Associate Prisma3D audio' in convert and 'Leave unassigned' in convert
+assert 'unassignedAudioTracks' in converter
+print("PASS: Issue #14 source routing, audio association and deduplicated resources")
+
+# A failed authenticated binary asset request retries the actual public URL,
+# not API JSON metadata; the transfer's existing URL/size/checksum guards remain.
+updater = read("CppProject/Update/UpdateNetwork.cpp")
+assert 'publicFallbackUrl : requestUrl' in updater
+for asset_name in ("manifest", "package", "setup"):
+    assert f'this, publicAssetUrl(release, release.{asset_name})' in updater
+assert 'canAuthorize(url) && !accessToken.isEmpty()' in updater
+assert 'received != expected' in updater
+print("PASS: updater public asset fallback wiring")

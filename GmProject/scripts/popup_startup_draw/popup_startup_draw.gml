@@ -76,7 +76,7 @@ function popup_startup_draw()
 	
 	// Main version
 	draw_label(
-		"MotionForge " + string(mineimator_version) + trial,
+		string(mineimator_version) + trial,
 		dx + afterlogo, dy + 37,
 		fa_left, fa_bottom,
 		c_white, a_text_main,
@@ -212,7 +212,7 @@ function popup_startup_draw()
 	
 	if (draw_button_label("startup/browse", buttonx, dy, buttonwidth, icons.FOLDER, e_button.NORMAL))
 	{
-		if (project_load())
+		if (action_toolbar_open())
 		{
 			window_state = ""
 			popup_close()
@@ -224,34 +224,22 @@ function popup_startup_draw()
 	// No follow-up file picker is needed for a successfully converted Prisma scene.
 	if (draw_button_label("startup/import_mineimator", buttonx, dy, buttonwidth, icons.FILE, e_button.NORMAL))
 	{
-		var minefile = file_dialog_open("Mine-imator|*.miproject;*.miobject;*.mimodel;*.miparticles;*.mproj;*.object", "", "", text_get("startup/import_mineimator"))
-		if (minefile != "")
-		{
-			if (asset_load(minefile))
-				popup_close()
-		}
+		if (startup_open_source("mineimator"))
+			popup_close()
 	}
 	dy += 32 + 4
 
 	if (draw_button_label("startup/import_prisma", buttonx, dy, buttonwidth, icons.FILE, e_button.NORMAL))
 	{
-		var prismafile = file_dialog_open("Prisma3D|*.prisma;*.proj;*.pobject;*.pclip", "", "", text_get("startup/import_prisma"))
-		if (prismafile != "")
-		{
-			if (asset_load(prismafile))
-				popup_close()
-		}
+		if (startup_open_source("prisma"))
+			popup_close()
 	}
 	dy += 32 + 4
 
 	if (draw_button_label("startup/import_blockbench", buttonx, dy, buttonwidth, icons.FILE, e_button.NORMAL))
 	{
-		var blockfile = file_dialog_open("Blockbench|*.bbmodel", "", "", text_get("startup/import_blockbench"))
-		if (blockfile != "")
-		{
-			if (asset_load(blockfile))
-				popup_close()
-		}
+		if (startup_open_source("blockbench"))
+			popup_close()
 	}
 	dy += 32 + 4
 

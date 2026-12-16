@@ -70,12 +70,31 @@ namespace CppProject
 
 	StringType motionforge_prisma_convert(StringType filename, RealType targetFps, StringType projectsDirectory)
 	{
-		// Keep Prisma imports with the application instead of asking users to
-		// find a generated scene in a second file picker.
-		const QString destination = QDir(projectsDirectory.QStr()).absolutePath();
-		if (!QDir().mkpath(destination))
-			return "Prisma3D import failed: cannot create the configured Projects/prisma3d folder. Check folder permissions.";
-		return MotionForge::Prisma::convertFile(filename.QStr(), destination, targetFps);
+		// Import output is created alongside the source, not in an unrelated
+		// configured folder. Missing references require a deliberate choice.
+		MotionForge::Prisma::AudioResolver resolver;
+		if (!App->headless)
+			resolver = [](const QString& reference,const QStringList& candidates) -> QString
+			{
+				QDialog dialog;
+				dialog.setWindowTitle("Associate Prisma3D audio");
+				QVBoxLayout layout(&dialog);
+				QLabel label("Missing audio reference: "+reference.left(512)+"\nChoose an embedded audio file, or leave the track unassigned.");
+				label.setTextFormat(Qt::PlainText);
+				label.setWordWrap(true);
+				layout.addWidget(&label);
+				QComboBox selection;
+				selection.addItem("Leave unassigned");
+				selection.addItems(candidates);
+				layout.addWidget(&selection);
+				QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+				QObject::connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+				QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+				layout.addWidget(&buttons);
+				if (!App->ExecDialog(&dialog) || selection.currentIndex() <= 0) return {};
+				return candidates.at(selection.currentIndex()-1);
+			};
+		return MotionForge::Prisma::convertFile(filename.QStr(), projectsDirectory.QStr(), targetFps,resolver);
 	}
 
 

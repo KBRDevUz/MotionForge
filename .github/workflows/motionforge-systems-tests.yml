@@ -71,6 +71,7 @@ jobs:
         run: |
           python3 tools/systems/test_weather.py
           node tools/systems/test_weather_modes.js
+          node tools/systems/test_audio_timing.js
       - name: Verify updater channels, archive integrity and user-data recovery
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/updater/test_updater.cpp CppProject/Update/UpdateCore.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/motionforge-updater-test

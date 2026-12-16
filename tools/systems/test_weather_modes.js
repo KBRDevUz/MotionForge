@@ -24,7 +24,7 @@ const context = vm.createContext({
   string_pos: (needle, haystack) => haystack.indexOf(needle) + 1,
   string_split_escaped: (value, sep) => value.split(sep), array_length: value => value.length,
   abs: Math.abs,
-  sin: Math.sin, cos: Math.cos, floor: Math.floor, pi: Math.PI, min: Math.min, max: Math.max,
+  sin: Math.sin, degtorad: degrees => degrees * Math.PI / 180, cos: Math.cos, floor: Math.floor, pi: Math.PI, min: Math.min, max: Math.max,
   mod_fix: (value, bound) => ((value % bound) + bound) % bound,
   clamp: (value, lo, hi) => Math.max(lo, Math.min(hi, value)),
   render_weather_enabled: true, render_background: true,
@@ -32,7 +32,7 @@ const context = vm.createContext({
 });
 for (const name of ['weather_number', 'weather_hash', 'weather_mode_contains', 'weather_family', 'weather_mode_valid',
   'weather_mode', 'weather_toggle_mode', 'weather_has_precipitation', 'weather_rain_mode',
-  'weather_cloud_amount', 'weather_cloud_scale', 'weather_fog_haze', 'weather_effective_temperature', 'weather_climate_step', 'weather_water_level'])
+  'weather_cloud_amount', 'weather_rainbow_strength', 'weather_cloud_scale', 'weather_fog_haze', 'weather_effective_temperature', 'weather_climate_step', 'weather_water_level'])
   vm.runInContext(extract(name), context, {filename: name + '.gml'});
 
 const modes = ['clear', 'rain', 'snow', 'hail', 'storm', 'drizzle', 'downpour', 'blizzard', 'overcast', 'mist', 'fog'];
@@ -170,3 +170,15 @@ assert.equal(melted[2], 0);
 assert.equal(melted[1], 0);
 assert.deepEqual(climate([0, 0, 0, 20], 'snow', 1, 20, 0, 0, 0, 120), snowy);
 console.log('Climate accumulation, freeze/thaw, water-level and drying tests passed');
+
+const rainbow = context.weather_rainbow_strength;
+assert.equal(rainbow('rain', 0.5, 0.4, 0, -0.2), 0, 'no rainbow at night');
+assert.equal(rainbow('rain', 0.5, 0.4, 0, 0.8), 0, 'sun too high for primary arc');
+assert.equal(rainbow('clear', 1, 0, 0, 0.3), 0, 'no dry-weather rainbow');
+assert.ok(rainbow('rain', 0.4, 0.2, 0, 0.3) > 0);
+assert.ok(rainbow('clear', 1, 0.4, 0, 0.3) > 0, 'residual liquid moisture after rain');
+assert.equal(rainbow('clear', 1, 0.4, 0.4, 0.3), 0, 'frozen moisture is not liquid');
+assert.equal(rainbow('storm+fog', 1, 1, 0, 0.3), 0);
+const sky = fs.readFileSync(path.join(root, 'GmProject/scripts/render_world_sky/render_world_sky.gml'), 'utf8');
+assert.ok(sky.includes('var sunheight = env_sun_direction[Z]') && sky.includes('degtorad(42 - band * 2 / 7)'));
+console.log('PASS: daylight, post-rain, frozen moisture, storm and high-sun rainbow gates');

@@ -19,9 +19,10 @@ namespace MotionForge::Updates
         Transfer(QNetworkAccessManager& network, const QUrl& url, const QByteArray& token,
                  qint64 limit, qint64 exactSize, const QString& filename, bool metadata,
                  std::function<void(qint64, qint64)> progress,
-                 std::function<void(const QByteArray&, const QString&)> finished, QObject* parent)
+                 std::function<void(const QByteArray&, const QString&)> finished, QObject* parent,
+                 const QUrl& publicFallback = {})
             : QObject(parent), manager(network), accessToken(token), maximum(limit), expected(exactSize),
-              apiMetadata(metadata), progress(std::move(progress)), finished(std::move(finished))
+              apiMetadata(metadata), publicFallbackUrl(publicFallback), progress(std::move(progress)), finished(std::move(finished))
         {
             if (!filename.isEmpty())
             {
@@ -142,14 +143,16 @@ namespace MotionForge::Updates
             }
             // Public GitHub releases must work even when an old, revoked or
             // insufficient token was saved on this Windows account.
-            if ((status == 401 || status == 404 || (status == 403 && replyRateLimitRemaining != "0")) &&
+            if ((status == 401 || status == 404 || (status == 403 && (!apiMetadata || replyRateLimitRemaining != "0"))) &&
                 !retriedPublic && !accessToken.isEmpty() && canAuthorize(requestUrl))
             {
                 retriedPublic = true;
                 accessToken.clear();
                 received = 0;
                 data.clear();
-                send(requestUrl);
+                // GitHub's anonymous asset API can return JSON metadata instead of
+                // binary bytes. Retry the validated public release download URL.
+                send(!apiMetadata && !publicFallbackUrl.isEmpty() ? publicFallbackUrl : requestUrl);
                 return;
             }
             if (status == 401)
@@ -221,6 +224,7 @@ namespace MotionForge::Updates
         bool apiMetadata = false;
         bool done = false;
         bool retriedPublic = false;
+        QUrl publicFallbackUrl;
         std::function<void(qint64, qint64)> progress;
         std::function<void(const QByteArray&, const QString&)> finished;
     };
@@ -284,7 +288,7 @@ namespace MotionForge::Updates
                 if (!error.isEmpty()) { finished({}, error); return; }
                 try { finished(parseManifest(bytes, release), {}); }
                 catch (const std::exception& exception) { finished({}, QString::fromUtf8(exception.what())); }
-            }, this);
+            }, this, publicAssetUrl(release, release.manifest));
     }
 
     void GitHubClient::download(const Release& release, const Manifest& manifest, const QByteArray& token,
@@ -293,7 +297,7 @@ namespace MotionForge::Updates
     {
         transfer = new Transfer(manager, (token.isEmpty() ? publicAssetUrl(release, release.package) : assetUrl(release.package.id)), token, manifest.size,
             manifest.size, filename, false, std::move(progress),
-            [this, finished](const QByteArray&, const QString& error) { transfer = nullptr; finished(error); }, this);
+            [this, finished](const QByteArray&, const QString& error) { transfer = nullptr; finished(error); }, this, publicAssetUrl(release, release.package));
     }
 
     void GitHubClient::downloadSetup(const Release& release, const QByteArray& token,
@@ -317,7 +321,7 @@ namespace MotionForge::Updates
                     finished({});
                 }
                 catch (const std::exception& exception) { finished(QString::fromUtf8(exception.what())); }
-            }, this);
+            }, this, publicAssetUrl(release, release.setup));
     }
 
     void GitHubClient::cancel()

@@ -45,7 +45,7 @@ function render_weather()
 	key = env_weather + "|" + string(env_weather_density) + "|" + string(env_weather_intensity) + "|" +
 		string(cx) + "|" + string(cy) + "|" + string(cz) + "|" + string(timeline_marker) + "|" + string(project_tempo) + "|" +
 		string(windx) + "|" + string(windy) + "|" + string(env_weather_gust) + "|" + string(gustspeed) + "|" + string(env_weather_seed) + "|" +
-		string(env_ground_show) + "|" + string(ground) + "|" + string(weather_ground_wetness()) + "|" + string(weather_ground_ice()) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
+		string(env_ground_show) + "|" + string(ground) + "|" + string(weather_ground_wetness()) + "|" + string(weather_ground_ice()) + "|" + string(app.env_weather_climate[3]) + "|" + string(env_weather_lightning_interval) + "|" + string(flash)
 
 	submit_batch()
 	if (render_weather_key != key)

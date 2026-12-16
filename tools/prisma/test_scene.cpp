@@ -164,7 +164,7 @@ namespace
             if(timeline.contains("parent")) assert(timelines.contains(timeline.value("parent").toString()));
             if(timeline.value("has_temp").toBool()) assert(templates.contains(timeline.value("temp").toString()));
             if(timeline.contains("part_of")) assert(timelines.contains(timeline.value("part_of").toString()));
-            for(const auto& field:{"TEXTURE_OBJ","TEXTURE_NORMAL_OBJ"})
+            for(const auto& field:{"TEXTURE_OBJ","TEXTURE_NORMAL_OBJ","SOUND_OBJ"})
             {
                 const auto ref=timeline.value("default_values").toObject().value(field);
                 if(!ref.isUndefined() && !ref.isNull())
@@ -324,6 +324,58 @@ namespace
         checkAnimationCounts(report);
         assert(report.value("triangles").toInt()==2 && report.value("missingAssets").toInt()==0);
         assert(findChild(scene,"camera_0","camera").value("id").toString().endsWith("_node_0_camera"));
+    }
+    void testAudioAssociation(const QDir& directory)
+    {
+        // Match the real archive topology: extracted source is INSIDE output.
+        const auto output=directory.filePath("audio-output"), bundle=QDir(output).filePath("content");
+        assert(QDir().mkpath(QDir(bundle).filePath("Media")));
+        assert(QDir().mkpath(QDir(bundle).filePath("Project")));
+        write(QDir(bundle).filePath("Media/Voice.wav"),"fixture bytes; decoder is covered by Windows QA");
+        write(QDir(bundle).filePath("Media/Other.wav"),"other fixture");
+        write(QDir(bundle).filePath("Media/Orphan.wav"),"unlinked fixture");
+        // A previous conversion snapshot with the same media basename must not
+        // compete with the source file or generate a second audio resource.
+        assert(QDir().mkpath(QDir(bundle).filePath("Prior-MotionForge/content")));
+        write(QDir(bundle).filePath("Prior-MotionForge/motionforge-conversion-report.json"),"{}");
+        write(QDir(bundle).filePath("Prior-MotionForge/content/Voice.wav"),"old snapshot");
+        const auto placement=[](const QString& name,const QString& reference){
+            return A{"audio",name,0,0,3,0,A{A{"PAudioClipTag",A{prop("audioClip",reference),prop("audioVolume","0.4")}}},
+                false,0,false,0,false,false,1,4};
+        };
+        const A placements{placement("first","media/voice.wav"),placement("duplicate","Voice.wav"),
+            placement("missing","missing.wav"),placement("remain","remaining.wav")};
+        write(QDir(bundle).filePath("Project/project.proj"),document(
+            A{A{1280,720,30,0,90},A{node("root",A{})},A{},A{A{"root",placements,A{}}},QJsonValue::Null},true));
+        int choices=0;
+        const auto scene=json(prepareScene(bundle,output,30,[&](const QString& reference,const QStringList& candidates){
+            ++choices;
+            assert(candidates.size()==3 && candidates.contains("Media/Voice.wav") && candidates.contains("Media/Other.wav"));
+            return reference=="missing.wav"?QString("Media/Other.wav"):QString();
+        }));
+        checkReferences(scene);
+        const auto report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+        assert(choices==2 && report.value("audioTracks").toInt()==3);
+        assert(report.value("unassignedAudioTracks").toInt()==1 && report.value("unlinkedAudioAssets").toInt()==1);
+        int resources=0,assigned=0,unassigned=0;QString first;
+        for(const auto& item:scene.value("resources").toArray())
+        {
+            const auto resource=item.toObject();
+            if(resource.value("type")!="sound") continue;
+            ++resources;assert(QFileInfo::exists(QDir(output).filePath(resource.value("filename").toString())));
+        }
+        for(const auto& item:scene.value("timelines").toArray())
+        {
+            const auto timeline=item.toObject();
+            if(timeline.value("type")!="audio") continue;
+            const auto values=timeline.value("default_values").toObject();
+            if(values.value("SOUND_OBJ").isNull()) {++unassigned;continue;}
+            ++assigned;
+            assert(close(values.value("SOUND_VOLUME").toDouble(),0.4));
+            if(timeline.value("name")=="first") first=values.value("SOUND_OBJ").toString();
+            if(timeline.value("name")=="duplicate") assert(first==values.value("SOUND_OBJ").toString());
+        }
+        assert(resources==3 && assigned==3 && unassigned==1 && !first.isEmpty());
     }
     void testEndpointFrames(const QDir& directory)
     {
@@ -520,6 +572,6 @@ int main(int argc,char** argv)
     checkAnimationCounts(unsupportedReport);
     assert(!unsupportedReport.value("animationPrepared").toBool() && !unsupportedReport.value("animationImported").toBool());
     assert(unsupportedReport.value("destinationKeyframes").toInt()==0);
-    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testEndpointFrames(directory);
+    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testEndpointFrames(directory);testAudioAssociation(directory);
     std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }

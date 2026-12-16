@@ -78,7 +78,7 @@ Setup enforces Windows 10+ x64 and checks installed physical RAM (3.5 GiB usable
 
 Use [BUILD.md](BUILD.md) for the inherited/native build process and dependency setup. `CppProject/` is the native CMake project; `CppProject/Generated/` is translator output, not the authoritative place to edit application logic. [AGENTS.md](AGENTS.md) records repository development conventions.
 
-Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
+Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
 
 ## Documentation
 
