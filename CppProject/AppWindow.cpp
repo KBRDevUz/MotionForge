@@ -1,6 +1,7 @@
 #include "AppWindow.hpp"
 #include "AppHandler.hpp"
 #include "InterfaceScale.hpp"
+#include "UI/NativeDialogTheme.hpp"
 #include "Asset/Surface.hpp"
 #include "Render/GLWidget.hpp"
 #include "Render/GraphicsApiHandler.hpp"
@@ -204,6 +205,8 @@ namespace CppProject
 	void AppWindow::Present()
 	{
 	#if OS_WINDOWS
+		if (global::_app && !global::_app->startup_error)
+			MotionForge::Ui::ApplyNativeCaption(this, GFX->IntToQColor(global::c_level_top), GFX->IntToQColor(global::c_text_main));
 		if (IS_D3D11)
 		{
 			GFX->ResetTextureBindings();

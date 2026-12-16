@@ -39,7 +39,7 @@ function view_toolbar_draw(view)
 	
 	draw_set_alpha(view.toolbar_alpha)
 	
-	draw_box_rounded(xx, yy, wid, hei, c_level_top, 1)
+	draw_control_surface(xx, yy, wid, hei, c_level_top, c_border, a_border, 1, 9)
 	
 	xx += padding
 	yy += padding

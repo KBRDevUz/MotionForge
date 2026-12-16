@@ -50,6 +50,9 @@ DisableWelcomePage=no
 DisableProgramGroupPage=yes
 DirExistsWarning=no
 WizardStyle=modern
+WizardSizePercent=110
+WizardImageFile={#HelperDir}\wizard-panel.bmp
+WizardSmallImageFile={#HelperDir}\wizard-brand.bmp
 SetupIconFile={#IconFile}
 UninstallDisplayName=MotionForge
 UninstallDisplayIcon={app}\MotionForge.exe
@@ -261,8 +264,35 @@ end;
 
 procedure InitializeWizard();
 begin
-  if ExistingPath <> '' then WizardForm.DirEdit.Text := RemoveBackslashUnlessRoot(ExistingPath);
+  WizardForm.Caption := 'MotionForge Setup';
+  WizardForm.WelcomeLabel1.Font.Style := [fsBold];
+  if ExistingPath <> '' then begin
+    WizardForm.DirEdit.Text := RemoveBackslashUnlessRoot(ExistingPath);
+    WizardForm.WelcomeLabel1.Caption := 'Update MotionForge';
+  end else
+    WizardForm.WelcomeLabel1.Caption := 'Install MotionForge';
   WizardForm.WelcomeLabel2.Caption := 'Install or update MotionForge in its existing folder. Windows 10/11 x64 and at least 4 GB of RAM are required.' + #13#10#13#10 +
     'Setup updates application files and preserves existing Data, Projects, Packs, Skins, Particles, Schematics and recovery. Close MotionForge before continuing.' + #13#10#13#10 +
     'Optional Open with entries do not change existing default apps.';
+end;
+
+// Presentation only: preserve page navigation, system checks and install actions
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpInstalling then begin
+    if ExistingPath <> '' then
+      WizardForm.PageNameLabel.Caption := 'Updating MotionForge'
+    else
+      WizardForm.PageNameLabel.Caption := 'Installing MotionForge';
+    WizardForm.PageDescriptionLabel.Caption := 'Writing verified application files. Please keep Setup open.';
+  end;
+  if CurPageID = wpFinished then
+    WizardForm.FinishedHeadingLabel.Caption := 'MotionForge is ready';
+end;
+
+procedure InitializeUninstallProgressForm();
+begin
+  UninstallProgressForm.Caption := 'MotionForge Uninstall';
+  UninstallProgressForm.PageNameLabel.Caption := 'Removing MotionForge';
+  UninstallProgressForm.PageDescriptionLabel.Caption := 'Removing installed program files. Your project and data folders are retained.';
 end;

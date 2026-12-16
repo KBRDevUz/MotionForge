@@ -7,6 +7,8 @@
 #include "Asset/Surface.hpp"
 #include <QDialogButtonBox>
 #include <QFrame>
+#include <QStyle>
+#include <QSplitter>
 #include <QAbstractItemView>
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -535,7 +537,7 @@ namespace CppProject
             QComboBox *filter,*channel;
             Kernel::Resolution availability;
             QPlainTextEdit* detail;
-            QLabel *status,*icon;
+            QLabel *status,*icon,*detailTitle,*detailMeta;
             QPushButton *refresh,*installButton,*removeButton,*settingsButton,*siteButton,*iconButton,*versionsButton,*safeButton,*diagButton;
             QMap<QString,Entry> rows;
             bool busy=false;
@@ -590,7 +592,10 @@ namespace CppProject
                 for(const auto& hit:ranked)
                 {
                     const auto& e=hit.second;
-                    auto* item=new QListWidgetItem(e.name+"  •  "+e.version+(local.contains(e.id)?(availability.active(e.id.toStdString())?"  (available locally)":"  (blocked/disabled)"):""),list);
+                    const auto state=local.contains(e.id)?(availability.active(e.id.toStdString())?"Installed":"Blocked or disabled"):"Available";
+                    auto* item=new QListWidgetItem(style()->standardIcon(e.native()?QStyle::SP_ComputerIcon:QStyle::SP_FileIcon),
+                        e.name+"\n"+e.author+" · "+e.version+" · "+state,list);
+                    item->setToolTip(e.name+" · "+e.id);
                     item->setData(Qt::UserRole,e.id);
                     if(e.id==previous) list->setCurrentItem(item);
                 }
@@ -601,7 +606,9 @@ namespace CppProject
             {
                 const auto e=current();const bool selected=!e.id.isEmpty();const bool has=local.contains(e.id);
                 icon->setPixmap(QPixmap());icon->setText(selected?e.name.left(2).toUpper():"—");
-                QString notes=selected?e.name+"\n"+e.author+" · "+e.version+"\n\n"+e.description+"\n\n"+e.website:"No plugins listed.";
+                detailTitle->setText(selected?e.name:"Select a plugin");
+                detailMeta->setText(selected?e.author+" · "+e.version+" · "+(has?"Installed":"Available"):"Search the community catalog");
+                QString notes=selected?e.description+"\n\n"+e.website:"No plugins listed.";
                 if(selected)
                 {
                     QStringList types;for(const auto& type:e.permissions)types.append(type);types.sort();
@@ -631,29 +638,39 @@ namespace CppProject
         public:
             explicit Marketplace(QWidget* parent):QDialog(parent)
             {
-                setWindowTitle("MotionForge Plugin Manager");resize(920,720);
+                setWindowTitle("MotionForge Plugin Manager");resize(960,720);
                 auto* layout=new QVBoxLayout(this);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
                 auto* title=new QLabel("Plugin Manager",this);title->setObjectName("dialogTitle");layout->addWidget(title);
-                auto* intro=new QLabel("Community extensions · Native plugins and settings packs · SDK 1–6",this);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
-                search=new QLineEdit(this);search->setPlaceholderText("Search plugins by name, author, keyword…");search->setMaxLength(256);search->setClearButtonEnabled(true);layout->addWidget(search);
+                auto* intro=new QLabel("Discover, install and manage plugins and settings packs.",this);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
+                auto* searchRow=new QHBoxLayout;
+                search=new QLineEdit(this);search->setPlaceholderText("Search by name, author, keyword…");search->setMaxLength(256);search->setClearButtonEnabled(true);
+                searchRow->addWidget(search,1);refresh=new QPushButton(style()->standardIcon(QStyle::SP_BrowserReload),"Search GitHub",this);refresh->setObjectName("primaryButton");searchRow->addWidget(refresh);layout->addLayout(searchRow);
                 auto* filters=new QHBoxLayout;filter=new QComboBox(this);filter->addItems({"All","Installed","Available","Updates","Disabled","Incompatible / blocked","Development"});
-                channel=new QComboBox(this);channel->addItems({"All channels","stable","beta","alpha","development"});filters->addWidget(filter);filters->addWidget(channel);layout->addLayout(filters);
-                auto* body=new QHBoxLayout;list=new QListWidget(this);body->addWidget(list,1);
-                auto* card=new QVBoxLayout;icon=new QLabel(this);icon->setFixedSize(64,64);icon->setAlignment(Qt::AlignCenter);card->addWidget(icon);
-                detail=new QPlainTextEdit(this);detail->setReadOnly(true);card->addWidget(detail,1);
-                siteButton=new QPushButton("Website",this);iconButton=new QPushButton("Load icon",this);
-                card->addWidget(siteButton);card->addWidget(iconButton);body->addLayout(card,1);layout->addLayout(body,1);
-                auto* buttons=new QHBoxLayout;
-                refresh=new QPushButton("Search / Refresh GitHub",this);installButton=new QPushButton("Install",this);installButton->setObjectName("primaryButton");
-                settingsButton=new QPushButton("Enable",this);removeButton=new QPushButton("Uninstall",this);versionsButton=new QPushButton("Versions / rollback",this);
-                for(auto* b:{refresh,installButton,settingsButton,removeButton,versionsButton})buttons->addWidget(b);
-                layout->addLayout(buttons);
-                auto* recovery=new QHBoxLayout;safeButton=new QPushButton("Enter safe mode",this);diagButton=new QPushButton("Diagnostics",this);recovery->addWidget(safeButton);recovery->addWidget(diagButton);layout->addLayout(recovery);
+                filter->setAccessibleName("Filter plugins");
+                channel=new QComboBox(this);channel->addItems({"All channels","stable","beta","alpha","development"});channel->setAccessibleName("Release channel");
+                filters->addWidget(filter,1);filters->addWidget(channel,1);layout->addLayout(filters);
+                auto* body=new QSplitter(Qt::Horizontal,this);body->setChildrenCollapsible(false);layout->addWidget(body,1);
+                auto* left=new QWidget(body);auto* leftLayout=new QVBoxLayout(left);leftLayout->setContentsMargins(0,0,0,0);leftLayout->setSpacing(8);
+                auto* listTitle=new QLabel("Packages",left);listTitle->setObjectName("sectionTitle");leftLayout->addWidget(listTitle);
+                list=new QListWidget(left);list->setSpacing(3);list->setWordWrap(true);list->setIconSize(QSize(26,26));leftLayout->addWidget(list,1);
+                body->addWidget(left);
+                auto* detailsCard=new QFrame(body);detailsCard->setObjectName("surfaceCard");auto* card=new QVBoxLayout(detailsCard);card->setContentsMargins(16,16,16,16);card->setSpacing(10);
+                auto* profile=new QHBoxLayout;icon=new QLabel(detailsCard);icon->setObjectName("pluginIcon");icon->setFixedSize(64,64);icon->setAlignment(Qt::AlignCenter);profile->addWidget(icon);
+                auto* identity=new QVBoxLayout;detailTitle=new QLabel("Select a plugin",detailsCard);detailTitle->setObjectName("sectionTitle");detailTitle->setTextFormat(Qt::PlainText);detailTitle->setWordWrap(true);identity->addWidget(detailTitle);
+                detailMeta=new QLabel(detailsCard);detailMeta->setObjectName("dialogSubtitle");detailMeta->setTextFormat(Qt::PlainText);detailMeta->setWordWrap(true);identity->addWidget(detailMeta);profile->addLayout(identity,1);card->addLayout(profile);
+                detail=new QPlainTextEdit(detailsCard);detail->setReadOnly(true);card->addWidget(detail,1);
+                installButton=new QPushButton(style()->standardIcon(QStyle::SP_ArrowDown),"Install",detailsCard);installButton->setObjectName("primaryButton");
+                settingsButton=new QPushButton("Enable",detailsCard);removeButton=new QPushButton(style()->standardIcon(QStyle::SP_TrashIcon),"Uninstall",detailsCard);removeButton->setObjectName("dangerButton");
+                versionsButton=new QPushButton("Versions / rollback",detailsCard);
+                siteButton=new QPushButton(style()->standardIcon(QStyle::SP_DialogOpenButton),"Website",detailsCard);iconButton=new QPushButton("Load icon",detailsCard);
+                auto* actions=new QGridLayout;actions->setSpacing(8);actions->addWidget(installButton,0,0);actions->addWidget(settingsButton,0,1);
+                actions->addWidget(versionsButton,1,0);actions->addWidget(removeButton,1,1);actions->addWidget(siteButton,2,0);actions->addWidget(iconButton,2,1);card->addLayout(actions);
+                body->addWidget(detailsCard);body->setStretchFactor(0,2);body->setStretchFactor(1,3);
                 status=new QLabel("Search to retrieve the public GitHub Pages catalog. Installed packages work offline.",this);
-                status->setWordWrap(true);status->setTextFormat(Qt::PlainText);layout->addWidget(status);
-                auto* localButton=new QPushButton("Install local developer package…",this);layout->addWidget(localButton);
+                status->setObjectName("statusPanel");status->setWordWrap(true);status->setTextFormat(Qt::PlainText);layout->addWidget(status);
+                auto* recovery=new QHBoxLayout;safeButton=new QPushButton("Enter safe mode",this);diagButton=new QPushButton(style()->standardIcon(QStyle::SP_MessageBoxInformation),"Diagnostics",this);recovery->addWidget(safeButton);recovery->addWidget(diagButton);layout->addLayout(recovery);
+                auto* footer=new QHBoxLayout;auto* localButton=new QPushButton(style()->standardIcon(QStyle::SP_DialogOpenButton),"Install local package…",this);footer->addWidget(localButton);footer->addStretch();auto* close=new QPushButton("Close",this);footer->addWidget(close);layout->addLayout(footer);
                 connect(localButton,&QPushButton::clicked,this,[this]{run([this]{if(installLocal(this)){fill();status->setText("Local plugin installed. Enable it for a project.");}});});
-                auto* close=new QPushButton("Close",this);layout->addWidget(close);
                 connect(close,&QPushButton::clicked,this,[this]{if(!busy)reject();});
                 connect(list,&QListWidget::currentItemChanged,this,[this]{showDetails();});
                 connect(search,&QLineEdit::returnPressed,refresh,&QPushButton::click);
@@ -724,26 +741,29 @@ namespace CppProject
         int chooseExtension(QWidget* parent,const QString& title,const QString& subtitle,
                             const QStringList& names,const QStringList& descriptions)
         {
-            QDialog dialog(parent);dialog.setWindowTitle(title);dialog.resize(760,510);
+            QDialog dialog(parent);dialog.setWindowTitle(title);dialog.resize(900,620);
             auto* layout=new QVBoxLayout(&dialog);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
             auto* heading=new QLabel(title,&dialog);heading->setObjectName("dialogTitle");layout->addWidget(heading);
             auto* lead=new QLabel(subtitle,&dialog);lead->setObjectName("dialogSubtitle");lead->setWordWrap(true);layout->addWidget(lead);
             auto* search=new QLineEdit(&dialog);search->setPlaceholderText("Search actions, plugins or IDs");search->setClearButtonEnabled(true);layout->addWidget(search);
-            auto* content=new QHBoxLayout;layout->addLayout(content,1);
-            auto* list=new QListWidget(&dialog);list->setSelectionMode(QAbstractItemView::SingleSelection);content->addWidget(list,3);
+            auto* content=new QSplitter(Qt::Horizontal,&dialog);content->setChildrenCollapsible(false);layout->addWidget(content,1);
+            auto* left=new QWidget(content);auto* leftLayout=new QVBoxLayout(left);leftLayout->setContentsMargins(0,0,0,0);
+            auto* listTitle=new QLabel("Available actions",left);listTitle->setObjectName("sectionTitle");leftLayout->addWidget(listTitle);
+            auto* list=new QListWidget(left);list->setSelectionMode(QAbstractItemView::SingleSelection);list->setWordWrap(true);list->setSpacing(4);list->setIconSize(QSize(24,24));leftLayout->addWidget(list,1);content->addWidget(left);
             auto* card=new QFrame(&dialog);card->setObjectName("surfaceCard");auto* info=new QVBoxLayout(card);
             auto* section=new QLabel("Action details",card);section->setObjectName("sectionTitle");info->addWidget(section);
             auto* details=new QPlainTextEdit(card);details->setReadOnly(true);info->addWidget(details,1);
             auto* docs=new QPushButton("Developer reference",card);info->addWidget(docs);
-            content->addWidget(card,2);
+            content->addWidget(card);content->setStretchFactor(0,3);content->setStretchFactor(1,2);
             auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
-            auto* accept=buttons->button(QDialogButtonBox::Ok);accept->setText("Continue");accept->setObjectName("primaryButton");
+            auto* accept=buttons->button(QDialogButtonBox::Ok);accept->setText("Open selected action");accept->setObjectName("primaryButton");
             auto selected=[&](){auto* row=list->currentItem();return row?row->data(Qt::UserRole).toInt():-1;};
             auto update=[&](){const int i=selected();accept->setEnabled(i>=0);details->setPlainText(i>=0?descriptions.value(i):"No matching actions. Clear the search or enable a compatible plugin for this project.");};
             auto populate=[&](){
                 list->clear();auto query=search->text().trimmed();
                 for(int i=0;i<names.size();++i)if((names[i]+" "+descriptions.value(i)).contains(query,Qt::CaseInsensitive)){
-                    auto* row=new QListWidgetItem(names[i],list);row->setData(Qt::UserRole,i);
+                    auto* row=new QListWidgetItem(dialog.style()->standardIcon(QStyle::SP_ArrowRight),names[i],list);
+                    row->setData(Qt::UserRole,i);row->setToolTip(names[i]);
                     
                 }
                 if(list->count())list->setCurrentRow(0);update();
@@ -1029,13 +1049,13 @@ namespace CppProject
         if(App->headless)return false;
         try{
             const auto revision=projectRevision;
-            QDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Project Plugins");dialog.resize(680,470);
+            QDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Project Plugins");dialog.resize(760,540);
             auto* layout=new QVBoxLayout(&dialog);layout->setContentsMargins(24,24,24,20);layout->setSpacing(12);
             auto* title=new QLabel("Project plugins",&dialog);title->setObjectName("dialogTitle");layout->addWidget(title);
             auto* intro=new QLabel("Choose plugins for this project only. Exact package version and SHA-256 are saved with the project. Missing, disabled or updated packages will not run. Changes are saved with the project; installed plugins are shared.",&dialog);
             intro->setWordWrap(true);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
             auto* search=new QLineEdit(&dialog);search->setClearButtonEnabled(true);search->setPlaceholderText("Filter installed plugins…");layout->addWidget(search);
-            auto* list=new QListWidget(&dialog);layout->addWidget(list,1);
+            auto* list=new QListWidget(&dialog);list->setWordWrap(true);list->setSpacing(3);layout->addWidget(list,1);
             QObject::connect(search,&QLineEdit::textChanged,&dialog,[list](const QString& query){
                 for(int i=0;i<list->count();++i)list->item(i)->setHidden(!list->item(i)->text().contains(query.trimmed(),Qt::CaseInsensitive));
             });
@@ -1043,7 +1063,7 @@ namespace CppProject
             struct Candidate {QString id;ProjectPin pin;};
             QVector<Candidate> candidates;
             auto add=[&](const QString& label,const QString& id,const ProjectPin& pin,bool checked,bool enabledRow){
-                auto* item=new QListWidgetItem(label,list);
+                auto* item=new QListWidgetItem(dialog.style()->standardIcon(QStyle::SP_FileIcon),label,list);item->setToolTip(label);
                 item->setData(Qt::UserRole,candidates.size());item->setFlags(item->flags()|Qt::ItemIsUserCheckable);
                 item->setCheckState(checked?Qt::Checked:Qt::Unchecked);
                 if(!enabledRow)item->setFlags(item->flags()&~Qt::ItemIsEnabled);

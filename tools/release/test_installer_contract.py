@@ -68,6 +68,19 @@ class InstallerContract(unittest.TestCase):
         self.assertEqual(setup["AppVerName"], "MotionForge")
         self.assertNotRegex(code, r"(?i)DelTree|DeleteFile|RemoveDir")
 
+    def test_setup_and_uninstall_artwork_share_brand_and_preserve_gate(self):
+        setup = dict(line.split("=", 1) for line in self.sections["Setup"])
+        self.assertEqual(setup["WizardStyle"], "modern")
+        self.assertTrue(setup["WizardImageFile"].endswith("wizard-panel.bmp"))
+        self.assertTrue(setup["WizardSmallImageFile"].endswith("wizard-brand.bmp"))
+        code = "\n".join(self.sections["Code"])
+        self.assertIn("procedure InitializeUninstallProgressForm", code)
+        self.assertIn("procedure CurPageChanged", code)
+        build = (ROOT / "tools/release/build-installer.ps1").read_text(encoding="utf-8")
+        self.assertLess(build.index("New-WizardArtwork -Path"), build.index("function Build-Setup"))
+        self.assertIn("System.Drawing.Imaging.ImageFormat]::Bmp", build)
+        self.assertIn("verify-installer.ps1", build)
+
     def test_dynamic_appid_is_valid_at_compiler_startup(self):
         setup = dict(line.split("=", 1) for line in self.sections["Setup"])
         self.assertEqual(setup["AppId"], "{code:GetInstallId}")

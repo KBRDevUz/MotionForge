@@ -28,7 +28,7 @@ function draw_list_header(list, xx, yy, wid, hei, filter = true, name = "", sele
 	ispicker = (list.object_index = obj_picker)
 	searchwid = max(0, wid - (ispicker ? 28 : 0) - (filter ? 32 : 0))
 	if (filter || name != "")
-		searchwid = min(144, searchwid)
+		searchwid = min(max(64, floor(wid * .45)), searchwid)
 	searchx = xx + wid - (ispicker ? 28 : 0) - searchwid
 
 	// Filter menu

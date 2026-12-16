@@ -34,9 +34,9 @@ function window_draw_startup()
 	
     // Home is a project workspace, not an editor toolbar. Keep all original
     // open/new/recovery actions and the recent-list's own scrolling logic.
-    var wide = window_width >= 900;
-    var side = wide ? 208 : 0;
-    var inset = 24;
+    var wide = window_width >= 900 && window_height >= 490;
+    var side = wide ? 224 : 0;
+    var inset = window_width < 650 ? 14 : 24;
     var mainx = side + inset;
     var mainw = max(1, window_width - side - inset * 2);
     var isproject = project_name != "" || project_changed;
@@ -46,18 +46,20 @@ function window_draw_startup()
     if (wide)
     {
         draw_box(0, 0, side, window_height, false, c_level_top, 1)
+        draw_box(side - 1, 0, 1, window_height, false, c_border, a_border)
+        draw_button_surface(12, 14, side - 24, 56, c_level_middle, 1, 8)
         draw_label("MotionForge", 20, 30, fa_left, fa_middle, c_text_main, 1, font_heading)
         draw_label(version_get(), 20, 57, fa_left, fa_middle, c_text_secondary, 1, font_value)
-        draw_button_label("home/title", 12, 89, side - 24, null, e_button.FILLED)
-        if (draw_button_label("toolbar/edit/preferences", 12, 131, side - 24, null, e_button.NO_FILL)) window_state = "home_settings";
-        if (draw_button_label("home/marketplace", 12, 173, side - 24, null, e_button.NO_FILL)) { motionforge_marketplace_open(); plugin_sdk_sync_ui(); }
-        if (is_cpp() && draw_button_label("home/extensions", 12, 215, side - 24, null, e_button.NO_FILL)) plugin_sdk_open("ui");
-        if (is_cpp() && isproject && draw_button_label("home/project_plugins", 12, 257, side - 24, null, e_button.NO_FILL)) plugin_sdk_manage_project();
-        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", 12, 299, side - 24, null, e_button.NO_FILL)) plugin_sdk_ui_tools();
+        draw_button_label("home/title", 12, 89, side - 24, icons.ARROW_LEFT, e_button.FILLED)
+        if (draw_button_label("toolbar/edit/preferences", 12, 131, side - 24, icons.SETTINGS, e_button.NO_FILL)) window_state = "home_settings";
+        if (draw_button_label("home/marketplace", 12, 173, side - 24, icons.ASSET_LIST, e_button.NO_FILL)) { motionforge_marketplace_open(); plugin_sdk_sync_ui(); }
+        if (is_cpp() && draw_button_label("home/extensions", 12, 215, side - 24, icons.WAND, e_button.NO_FILL)) plugin_sdk_open("ui");
+        if (is_cpp() && isproject && draw_button_label("home/project_plugins", 12, 257, side - 24, icons.ASSET, e_button.NO_FILL)) plugin_sdk_manage_project();
+        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", 12, 299, side - 24, icons.SETTINGS, e_button.NO_FILL)) plugin_sdk_ui_tools();
         var bottom = max(341, window_height - 138);
-        if (draw_button_label("settings/updates", 12, bottom, side - 24, null, e_button.NO_FILL)) motionforge_updates_open(!project_changed);
-        if (draw_button_label("toolbar/help/about", 12, bottom + 42, side - 24, null, e_button.NO_FILL)) popup_show(popup_about);
-        if (draw_button_label("home/license", 12, bottom + 84, side - 24, null, e_button.NO_FILL)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
+        if (draw_button_label("settings/updates", 12, bottom, side - 24, icons.REFRESH, e_button.NO_FILL)) motionforge_updates_open(!project_changed);
+        if (draw_button_label("toolbar/help/about", 12, bottom + 42, side - 24, icons.INFO, e_button.NO_FILL)) popup_show(popup_about);
+        if (draw_button_label("home/license", 12, bottom + 84, side - 24, icons.SHIELD, e_button.NO_FILL)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
         dy = 24
     }
     else
@@ -65,15 +67,15 @@ function window_draw_startup()
         draw_label("MotionForge", mainx, 24, fa_left, fa_middle, c_text_main, 1, font_heading)
         draw_label(version_get(), window_width - inset, 24, fa_right, fa_middle, c_text_secondary, 1, font_value)
         var smallw = floor((mainw - 16) / 3);
-        if (draw_button_label("toolbar/edit/preferences", mainx, 48, smallw)) window_state = "home_settings";
-        if (draw_button_label("home/marketplace", mainx + smallw + 8, 48, smallw)) { motionforge_marketplace_open(); plugin_sdk_sync_ui(); }
-        if (draw_button_label("settings/updates", mainx + 2 * (smallw + 8), 48, smallw)) motionforge_updates_open(!project_changed);
-        if (is_cpp() && draw_button_label("home/extensions", mainx, 88, smallw)) plugin_sdk_open("ui");
-        if (draw_button_label("toolbar/help/about", mainx + smallw + 8, 88, smallw)) popup_show(popup_about);
-        if (draw_button_label("home/license", mainx + 2 * (smallw + 8), 88, smallw)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
+        if (draw_button_label("toolbar/edit/preferences", mainx, 48, smallw, icons.SETTINGS)) window_state = "home_settings";
+        if (draw_button_label("home/marketplace", mainx + smallw + 8, 48, smallw, icons.ASSET_LIST)) { motionforge_marketplace_open(); plugin_sdk_sync_ui(); }
+        if (draw_button_label("settings/updates", mainx + 2 * (smallw + 8), 48, smallw, icons.REFRESH)) motionforge_updates_open(!project_changed);
+        if (is_cpp() && draw_button_label("home/extensions", mainx, 88, smallw, icons.WAND)) plugin_sdk_open("ui");
+        if (draw_button_label("toolbar/help/about", mainx + smallw + 8, 88, smallw, icons.INFO)) popup_show(popup_about);
+        if (draw_button_label("home/license", mainx + 2 * (smallw + 8), 88, smallw, icons.SHIELD)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
         dy = 130
-        if (is_cpp() && isproject && draw_button_label("home/project_plugins", mainx, dy, smallw)) plugin_sdk_manage_project();
-        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", mainx + smallw + 8, dy, smallw)) plugin_sdk_ui_tools();
+        if (is_cpp() && isproject && draw_button_label("home/project_plugins", mainx, dy, smallw, icons.ASSET)) plugin_sdk_manage_project();
+        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", mainx + smallw + 8, dy, smallw, icons.SETTINGS)) plugin_sdk_ui_tools();
         if (isproject || (is_cpp() && motionforge_plugin_ui_has_tools())) dy += 40;
     }
 
@@ -83,20 +85,20 @@ function window_draw_startup()
         draw_label(text_get("home/update_available", available), window_width - inset, dy + 16, fa_right, fa_middle, c_accent, 1, font_value)
     dy += 48
     // Group frequent actions in a single bordered card.
-    draw_box(mainx, dy, mainw, isproject ? 100 : 64, false, c_level_top, 1)
+    draw_control_surface(mainx, dy, mainw, isproject ? 100 : 64, c_level_top, c_border, a_border, 1, 10)
     var actw = floor((mainw - 32) / 2);
-    if (draw_button_label("startup/new_project", mainx + 12, dy + 14, actw, icons.FILE, e_button.FILLED)) action_toolbar_new();
+    if (draw_button_label("startup/new_project", mainx + 12, dy + 14, actw, icons.FILE_ADD, e_button.FILLED)) action_toolbar_new();
     if (draw_button_label("startup/browse", mainx + 20 + actw, dy + 14, actw, icons.FOLDER, e_button.NORMAL))
         if (action_toolbar_open()) window_state = "";
-    if (isproject && draw_button_label("home/resume", mainx + 12, dy + 54, mainw - 24, null, e_button.NO_FILL)) window_state = "";
+    if (isproject && draw_button_label("home/resume", mainx + 12, dy + 54, mainw - 24, icons.ARROW_RIGHT, e_button.NORMAL)) window_state = "";
     dy += isproject ? 116 : 80
 
     var importw = floor((mainw - 16) / 3);
     var stacked = importw < 168;
     if (stacked) importw = mainw;
-    if (draw_button_label("startup/import_mineimator", mainx, dy, importw, icons.FILE)) startup_open_source("mineimator");
-    if (draw_button_label("startup/import_prisma", mainx + (stacked ? 0 : importw + 8), dy + (stacked ? 36 : 0), importw, icons.FILE)) startup_open_source("prisma");
-    if (draw_button_label("startup/import_blockbench", mainx + (stacked ? 0 : 2 * (importw + 8)), dy + (stacked ? 72 : 0), importw, icons.FILE)) startup_open_source("blockbench");
+    if (draw_button_label("startup/import_mineimator", mainx, dy, importw, icons.FILE_IMPORT)) startup_open_source("mineimator");
+    if (draw_button_label("startup/import_prisma", mainx + (stacked ? 0 : importw + 8), dy + (stacked ? 36 : 0), importw, icons.ASSET_IMPORT)) startup_open_source("prisma");
+    if (draw_button_label("startup/import_blockbench", mainx + (stacked ? 0 : 2 * (importw + 8)), dy + (stacked ? 72 : 0), importw, icons.BLOCK)) startup_open_source("blockbench");
     dy += stacked ? 124 : 52
 
     // Recent projects retain sort, filter, list/grid and the existing file-open
@@ -105,8 +107,9 @@ function window_draw_startup()
     if (recent_list_amount == 0)
     {
         dy += 44
-        draw_box(mainx, dy, mainw, 68, false, c_level_top, 1)
-        draw_label(text_get("recent/none"), mainx + mainw / 2, dy + 34, fa_center, fa_middle, c_text_secondary, 1, font_value)
+        draw_control_surface(mainx, dy, mainw, 68, c_level_top, c_border, a_border, 1, 8)
+        draw_image(spr_icons, icons.FOLDER_RECENTS, mainx + mainw / 2, dy + 20, 1, 1, c_text_secondary, a_text_secondary)
+        draw_label(text_get("recent/none"), mainx + mainw / 2, dy + 46, fa_center, fa_middle, c_text_secondary, 1, font_value)
         return
     }
     var sortw = button_label_width("startup/sort_by", icons.SORT_DOWN);

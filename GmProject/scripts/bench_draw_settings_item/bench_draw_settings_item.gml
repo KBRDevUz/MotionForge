@@ -1,9 +1,10 @@
 function bench_draw_settings_item()
 {
 	var res = res_eval(bench_settings.item_tex);
-	draw_label(text_get("type/item") + ":", dx, dy + 12, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_label)
+	draw_image(spr_icons, icons.ASSET, dx + 8, dy + 12, .85, .85, c_text_secondary, 1)
+	draw_label(text_get("type/item") + ":", dx + 22, dy + 12, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_label)
 
-	content_capwid = text_caption_width("type/item")
+	content_capwid = text_caption_width("type/item") + 22
 	
 	if (res.item_sheet_texture[e_item_sheet.SIZE16] != null)
 	{

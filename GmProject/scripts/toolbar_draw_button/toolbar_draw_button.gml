@@ -4,7 +4,7 @@
 /// @arg width
 /// @arg [menu]
 
-function toolbar_draw_button(name, xx, yy, wid, hasmenu = true)
+function toolbar_draw_button(name, xx, yy, wid, hasmenu = true, icon = null, compact = false)
 {
 	var trigger, font, click;
 	trigger = false
@@ -13,7 +13,7 @@ function toolbar_draw_button(name, xx, yy, wid, hasmenu = true)
 	if (window_busy = "context_menu")
 		window_busy = ""
 	
-	if (draw_button_label(name, xx, yy, wid, null, e_button.TOOLBAR, null, e_anchor.LEFT))
+	if (compact ? draw_button_icon(name, xx, yy, wid, toolbar_size, context_menu_name = name, icon) : draw_button_label(name, xx, yy, wid, icon, e_button.TOOLBAR, null, e_anchor.LEFT, false, 4))
 	{
 		click = true
 		trigger = true
@@ -54,6 +54,8 @@ function toolbar_draw_button(name, xx, yy, wid, hasmenu = true)
 	
 	if (context_menu_name = name)
 		current_microani.hover.value = true
+	else if (compact)
+		tip_set(text_get(name), xx, yy, wid, toolbar_size)
 	
 	if (context_menu_name != "")
 		window_busy = "context_menu"

@@ -4,6 +4,7 @@
 #include <QString>
 
 class QDialog;
+class QWidget;
 
 namespace MotionForge::Ui
 {
@@ -22,5 +23,6 @@ namespace MotionForge::Ui
 
 	QColor Blend(const QColor& background, const QColor& foreground, double opacity);
 	QString DialogStyleSheet(const DialogTheme& theme);
+	void ApplyNativeCaption(QWidget* window, const QColor& background, const QColor& text);
 	void ApplyDialogTheme(QDialog* dialog, const DialogTheme& theme);
 }

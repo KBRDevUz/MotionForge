@@ -10,6 +10,10 @@
 #include <QScreen>
 #include <QStyle>
 #include <QStyleFactory>
+#include <QVariant>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 #include <algorithm>
 #include <cmath>
 
@@ -21,6 +25,35 @@ namespace MotionForge::Ui
 		return QColor::fromRgbF(background.redF() * (1 - opacity) + foreground.redF() * opacity,
 			background.greenF() * (1 - opacity) + foreground.greenF() * opacity,
 			background.blueF() * (1 - opacity) + foreground.blueF() * opacity);
+	}
+
+	// Keep real OS caption buttons, keyboard navigation, snap layouts, and
+	// maximize/restore behavior. Unavailable DWM attributes are harmless.
+	void ApplyNativeCaption(QWidget* window, const QColor& background, const QColor& text)
+	{
+#ifdef Q_OS_WIN
+		if (!window || !background.isValid() || !text.isValid()) return;
+		const auto handle = window->winId();
+		const auto key = background.name() + text.name() + QString::number(qulonglong(handle));
+		if (window->property("mfCaptionTheme").toString() == key) return;
+		window->setProperty("mfCaptionTheme", key);
+		using SetAttribute = HRESULT (WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+		static const auto module = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+		static const auto apply = module ? reinterpret_cast<SetAttribute>(GetProcAddress(module, "DwmSetWindowAttribute")) : nullptr;
+		if (!apply) return;
+		const BOOL dark = background.lightness() < 128 ? TRUE : FALSE;
+		const auto hwnd = reinterpret_cast<HWND>(handle);
+		// Numeric attribute IDs allow older Windows SDKs to build this code.
+		if (FAILED(apply(hwnd, 20, &dark, sizeof(dark)))) apply(hwnd, 19, &dark, sizeof(dark));
+		const COLORREF bg = RGB(background.red(), background.green(), background.blue());
+		const COLORREF fg = RGB(text.red(), text.green(), text.blue());
+		apply(hwnd, 35, &bg, sizeof(bg));
+		apply(hwnd, 36, &fg, sizeof(fg));
+#else
+		Q_UNUSED(window)
+		Q_UNUSED(background)
+		Q_UNUSED(text)
+#endif
 	}
 
 	QString DialogStyleSheet(const DialogTheme& theme)
@@ -38,6 +71,10 @@ namespace MotionForge::Ui
 			"QLabel#dialogTitle { font-size: " + px(24) + "; font-weight: 600; }"
 			"QLabel#sectionTitle { font-size: " + px(16) + "; font-weight: 600; }"
 			"QFrame#surfaceCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(10) + "; }"
+			"QLabel#pluginIcon { background: " + input + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; color: " + text + "; font-size: " + px(20) + "; font-weight: 600; }"
+			"QLabel#inlineStatus { background: " + hover + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(6) + "; padding: " + px(6) + "; }"
+			"QPushButton#dangerButton:hover { border-color: #ef6262; color: #ef6262; }"
+			"QToolTip { background: " + panel + "; color: " + text + "; border: 1px solid " + border + "; padding: " + px(7) + "; }"
 			"QLabel#dialogSubtitle { color: " + muted + "; }"
 			"QLabel#statusPanel { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(12) + "; }"
 			"QScrollArea { border: none; background: " + bg + "; }"
@@ -116,6 +153,7 @@ namespace MotionForge::Ui
 		palette.setColor(QPalette::Disabled, QPalette::Text, theme.secondary);
 		palette.setColor(QPalette::Disabled, QPalette::ButtonText, theme.secondary);
 		dialog->setPalette(palette);
+		ApplyNativeCaption(dialog, theme.panel, theme.text);
 		QFont font = QApplication::font();
 		if (QFontDatabase().families().contains("Noto Sans"))
 			font.setFamily("Noto Sans");

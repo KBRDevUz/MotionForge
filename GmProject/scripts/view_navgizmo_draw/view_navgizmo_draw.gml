@@ -12,23 +12,23 @@ function view_navgizmo_draw(view)
 	if (setting_z_is_up)
 	{
 		buttons = [
-			[ [ vec3(1, 0, 0) ], "X", c_axisred, e_button.FILLED, 8 ],
-			[ [ vec3(0, 1, 0) ], "Y", c_axisgreen, e_button.FILLED, 8 ],
-			[ [ vec3(0, 0, 1) ], "Z", c_axisblue, e_button.FILLED, 8 ],
-			[ [ vec3(-1, 0, 0) ], "-X", c_axisred, e_button.NORMAL, 8 ],
-			[ [ vec3(0, -1, 0) ], "-Y", c_axisgreen, e_button.NORMAL, 8 ],
-			[ [ vec3(0, 0, -1) ], "-Z", c_axisblue, e_button.NORMAL, 8 ]
+			[ [ vec3(1, 0, 0) ], "X", c_axisred, e_button.FILLED, 9 ],
+			[ [ vec3(0, 1, 0) ], "Y", c_axisgreen, e_button.FILLED, 9 ],
+			[ [ vec3(0, 0, 1) ], "Z", c_axisblue, e_button.FILLED, 9 ],
+			[ [ vec3(-1, 0, 0) ], "-X", c_axisred, e_button.NORMAL, 9 ],
+			[ [ vec3(0, -1, 0) ], "-Y", c_axisgreen, e_button.NORMAL, 9 ],
+			[ [ vec3(0, 0, -1) ], "-Z", c_axisblue, e_button.NORMAL, 9 ]
 		]
 	}
 	else
 	{
 		buttons = [
-			[ [ vec3(1, 0, 0) ], "X", c_axisred, e_button.FILLED, 8 ],
-			[ [ vec3(0, 1, 0) ], "Z", c_axisblue, e_button.FILLED, 8 ],
-			[ [ vec3(0, 0, 1) ], "Y", c_axisgreen, e_button.FILLED, 8 ],
-			[ [ vec3(-1, 0, 0) ], "-X", c_axisred, e_button.NORMAL, 8 ],
-			[ [ vec3(0, -1, 0) ], "-Z", c_axisblue, e_button.NORMAL, 8 ],
-			[ [ vec3(0, 0, -1) ], "-Y", c_axisgreen, e_button.NORMAL, 8 ]
+			[ [ vec3(1, 0, 0) ], "X", c_axisred, e_button.FILLED, 9 ],
+			[ [ vec3(0, 1, 0) ], "Z", c_axisblue, e_button.FILLED, 9 ],
+			[ [ vec3(0, 0, 1) ], "Y", c_axisgreen, e_button.FILLED, 9 ],
+			[ [ vec3(-1, 0, 0) ], "-X", c_axisred, e_button.NORMAL, 9 ],
+			[ [ vec3(0, -1, 0) ], "-Z", c_axisblue, e_button.NORMAL, 9 ],
+			[ [ vec3(0, 0, -1) ], "-Y", c_axisgreen, e_button.NORMAL, 9 ]
 		]
 	}
 	
@@ -84,7 +84,9 @@ function view_navgizmo_draw(view)
 	    }
 	}
 	
-	draw_image(spr_circle_84, 0, dx+1, dy+1, 1, 1, c_toolbar, a_toolbar, 0)
+	draw_circle_ext(center[X], center[Y], 42, false, 48, c_border, alpha)
+	draw_circle_ext(center[X], center[Y], 41, false, 48, c_level_top, alpha * .9)
+	draw_circle_ext(center[X], center[Y], 29, true, 40, c_border, alpha * .8)
 	
 	draw_set_alpha(alpha)
 	render_set_culling(false)

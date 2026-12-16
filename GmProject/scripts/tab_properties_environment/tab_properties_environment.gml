@@ -1,7 +1,7 @@
 function tab_properties_environment()
 {
 	// Time/rotation
-	if (window_compact || panel_compact)
+	if (dw < 120)
 	{
 		tab_control_dragger()
 		draw_dragger_sky("environment/sky/time", dx, dy, env_sky_time, 45, action_env_sky_time, tab.environment.tbx_sky_time, true)
@@ -9,6 +9,15 @@ function tab_properties_environment()
 		
 		tab_control_dragger()
 		draw_dragger_sky("environment/sky/rotation", dx, dy, env_sky_rotation, -45, action_env_sky_rotation, tab.environment.tbx_sky_rotation, false)
+		tab_next()
+	}
+	else if (dw < 248 || window_compact || panel_compact)
+	{
+		tab_control(120)
+		draw_wheel_sky("environment/sky/time", dx + floor(dw / 2), dy + 60, env_sky_time, 45, action_env_sky_time, tab.environment.tbx_sky_time, true)
+		tab_next()
+		tab_control(120)
+		draw_wheel_sky("environment/sky/rotation", dx + floor(dw / 2), dy + 60, env_sky_rotation, -45, action_env_sky_rotation, tab.environment.tbx_sky_rotation, false)
 		tab_next()
 	}
 	else
@@ -623,32 +632,22 @@ function tab_properties_environment()
 		tab_collapse_start()
 		
 		// Wind strength
-		tab_control_dragger()
-		draw_dragger("environment/wind/speed", dx, dy, dragger_width, round(env_wind_speed * 100), .1, 0, no_limit * 100, 10, 1, tab.environment.tbx_wind_speed, action_env_wind_speed)
-		tab_next()
+		draw_environment_number("environment/wind/speed", icons.CLOCK, round(env_wind_speed * 100), .1, 0, no_limit * 100, 10, 1, tab.environment.tbx_wind_speed, action_env_wind_speed)
 		
 		// Wind amount
-		tab_control_dragger()
-		draw_dragger("environment/wind/strength", dx, dy, dragger_width, env_wind_strength, .1, 0, no_limit, 0.5, 0.05, tab.environment.tbx_wind_strength, action_env_wind_strength)
-		tab_next()
+		draw_environment_number("environment/wind/strength", icons.WIND, env_wind_strength, .1, 0, no_limit, 0.5, 0.05, tab.environment.tbx_wind_strength, action_env_wind_strength)
 		
 		// Advanced mode only
 		if (setting_advanced_mode)
 		{
 			// Wind angle
-			tab_control_dragger()
-			draw_dragger("environment/wind/direction", dx, dy, dragger_width, env_wind_direction, .1, -no_limit, no_limit, 45, 1, tab.environment.tbx_wind_direction, action_env_wind_direction)
-			tab_next()
+			draw_environment_number("environment/wind/direction", icons.ROTATE, env_wind_direction, .1, -no_limit, no_limit, 45, 1, tab.environment.tbx_wind_direction, action_env_wind_direction)
 			
 			// Wind direction speed
-			tab_control_dragger()
-			draw_dragger("environment/wind/directional_speed", dx, dy, dragger_width, round(env_wind_directional_speed * 100), .1, 0, no_limit, 20, 1, tab.environment.tbx_wind_directional_speed, action_env_wind_directional_speed)
-			tab_next()
+			draw_environment_number("environment/wind/directional_speed", icons.CLOCK, round(env_wind_directional_speed * 100), .1, 0, no_limit, 20, 1, tab.environment.tbx_wind_directional_speed, action_env_wind_directional_speed)
 			
 			// Wind direction strength
-			tab_control_dragger()
-			draw_dragger("environment/wind/directional_strength", dx, dy, dragger_width, env_wind_directional_strength, .01, 0, no_limit, 1.5, 0.05, tab.environment.tbx_wind_directional_strength, action_env_wind_directional_strength)
-			tab_next()
+			draw_environment_number("environment/wind/directional_strength", icons.WIND, env_wind_directional_strength, .01, 0, no_limit, 1.5, 0.05, tab.environment.tbx_wind_directional_strength, action_env_wind_directional_strength)
 		}
 		
 		tab_collapse_end()
@@ -657,8 +656,26 @@ function tab_properties_environment()
 	// Animation speed (Advanced mode only)
 	if (setting_advanced_mode)
 	{
-		tab_control_dragger()
-		draw_dragger("environment/texture_animation_speed", dx, dy, dragger_width, round(env_texture_animation_speed * 100), .5, -no_limit, no_limit, 100, 1, tab.environment.tbx_texture_animation_speed, action_env_texture_animation_speed)
-		tab_next()
+		draw_environment_number("environment/texture_animation_speed", icons.TEXTURE, round(env_texture_animation_speed * 100), .5, -no_limit, no_limit, 100, 1, tab.environment.tbx_texture_animation_speed, action_env_texture_animation_speed)
 	}
+}
+
+
+// A labeled full-width numeric input. Long translated labels no longer compete
+// with the numeric field; original drag, context menu and keyframe actions remain.
+function draw_environment_number(name, icon, value, mul, minval, maxval, def, snapval, tbx, script)
+{
+	var compass = (name = "environment/wind/direction" && dw >= 120);
+	tab_control(compass ? 72 : ui_small_height + 23)
+	draw_image(spr_icons, icon, dx + 8, dy + 9, .8, .8, c_text_secondary, a_text_secondary)
+	draw_set_font(font_label)
+	draw_label(string_limit(text_get(name), max(0, dw - 24)), dx + 23, dy + 9, fa_left, fa_middle, c_text_main, a_text_main, font_label)
+	if (compass)
+	{
+		draw_wheel(name + "/dial", dx + 27, dy + 46, c_accent, value, minval, maxval, def, snapval, tbx, script)
+		draw_dragger(name, dx + 60, dy + 35, dw - 60, value, mul, minval, maxval, def, snapval, tbx, script, 0, false)
+	}
+	else
+		draw_dragger(name, dx, dy + 22, dw, value, mul, minval, maxval, def, snapval, tbx, script, 0, false)
+	tab_next()
 }

@@ -22,8 +22,8 @@ function draw_texture_picker(picker, select, texlist, slots, sheetsizes, xx, yy,
 	var pickermouseon, previoustipslot, slotoffset, searchx, searchwid;
 	scroll = picker.scroll
 
-	searchx = xx + wid - 144
-	searchwid = 144
+	searchwid = min(144, max(0, wid / 2))
+	searchx = xx + wid - searchwid
 	if (searchstretch)
 	{
 		searchx = xx
@@ -69,7 +69,7 @@ function draw_texture_picker(picker, select, texlist, slots, sheetsizes, xx, yy,
 		return 0
 	
 	// Background
-	draw_box(xx + 1, yy + 1, wid - 2, hei - 2, false, c_input_background)
+	draw_control_surface(xx, yy, wid, hei, c_level_bottom, c_border, a_border, 1, 7)
 	
 	// Outline
 	if (window_focus = string(scroll))
@@ -83,7 +83,7 @@ function draw_texture_picker(picker, select, texlist, slots, sheetsizes, xx, yy,
 	else
 		draw_outline(xx, yy, wid, hei, 1, c_border, a_border, true)
 	
-	off = 1
+	off = 3
 	slotwid = 32
 	slothei = 32
 	slotsize = slotwid + off * 2
@@ -129,6 +129,15 @@ function draw_texture_picker(picker, select, texlist, slots, sheetsizes, xx, yy,
 	lastslot = clamp(ceil((scroll.value + hei) / slotsize) * itemsx, 0, displaycount)
 
 	shader_texture_filter_linear = false
+	// Draw the padded tile surfaces together, then batch the texture sheets.
+	for (var displayslot = firstslot; displayslot < lastslot; displayslot++)
+	{
+		var combinedslot = picker.search ? picker.search_slots[displayslot] : displayslot;
+		var tx = gridx + (displayslot mod itemsx) * slotsize;
+		var ty = floor(yy + 1 - scroll.value + (displayslot div itemsx) * slotsize);
+		var hovered = pickermouseon && app_mouse_box(tx, ty, slotsize, slotsize);
+		draw_control_surface(tx + 1, ty + 1, slotsize - 2, slotsize - 2, hovered ? c_level_top : c_level_middle, select = combinedslot ? c_accent : c_border, select = combinedslot ? 1 : .36, 1, 5)
+	}
 	draw_texture_start()
 	
 	for (var displayslot = firstslot; displayslot < lastslot; displayslot++)
@@ -157,13 +166,6 @@ function draw_texture_picker(picker, select, texlist, slots, sheetsizes, xx, yy,
 		if (res != null && namelists != null && ds_list_valid(namelists[sheet]))
 			col = block_texture_get_blend(namelists[sheet][|slot], res)
 
-		// Keep the selection behind the cell texture
-		if (select = combinedslot)
-		{
-			draw_texture_done()
-			draw_box(tx, ty, slotsize, slotsize, false, c_accent_hover, a_accent_hover)
-			draw_texture_start()
-		}
 
 		draw_texture_slot(tex, slot, tx + off, ty + off, slotwid, slothei, sheetsize[X], sheetsize[Y], col, true)
 		

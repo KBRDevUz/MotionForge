@@ -31,6 +31,7 @@
 #include <QVariant>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QStyle>
 #include <atomic>
 #include <memory>
 #include <stdexcept>
@@ -161,7 +162,7 @@ namespace MotionForge::Updates
                 : QDialog(parent), client(this), version(currentVersion), currentDirectory(installDirectory), projectSaved(saved)
             {
                 setWindowTitle("MotionForge updates");
-                setMinimumWidth(540);
+                setMinimumWidth(520);
                 auto* outer = new QVBoxLayout(this);
                 outer->setContentsMargins(20, 20, 20, 16);
                 outer->setSpacing(14);
@@ -187,26 +188,26 @@ namespace MotionForge::Updates
                 content->setObjectName("motionforgeDialogContent");
                 auto* layout = new QVBoxLayout(content);
                 layout->setContentsMargins(2, 10, 12, 10);
-                layout->setSpacing(14);
+                layout->setSpacing(12);
                 scroll->setWidget(content);
                 outer->addWidget(scroll);
-                auto* source = paragraph("Official releases from github.com/KBRDevUz/MotionForge", this);
-                source->setObjectName("dialogSubtitle");
-                layout->addWidget(source);
-
                 const auto value = preferences();
+                auto* preferencesCard = new QGroupBox("Update preferences", content);
+                auto* preferencesLayout = new QVBoxLayout(preferencesCard);
+                preferencesLayout->setSpacing(10);
                 auto* form = new QFormLayout;
                 form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-                channel = new QComboBox(this);
+                channel = new QComboBox(preferencesCard);
                 channel->addItem("Stable — ordinary releases", false);
                 channel->addItem("Beta — stable and prerelease builds", true);
                 channel->setCurrentIndex(value.beta ? 1 : 0);
                 form->addRow("Update channel", channel);
-                layout->addLayout(form);
-                startup = new QCheckBox("Check for updates when MotionForge starts", this);
+                preferencesLayout->addLayout(form);
+                startup = new QCheckBox("Check for updates when MotionForge starts", preferencesCard);
                 startup->setChecked(value.startup);
-                layout->addWidget(startup);
-                layout->addWidget(paragraph("Startup checks only notify you. Downloads and installation always start from this window. Beta includes alpha, beta and release-candidate versions.", this));
+                preferencesLayout->addWidget(startup);
+                preferencesLayout->addWidget(paragraph("Startup checks notify you. Downloads require your confirmation.", preferencesCard));
+                layout->addWidget(preferencesCard);
 
                 auto* access = new QGroupBox("Advanced: GitHub API token (optional)", this);
                 auto* accessLayout = new QVBoxLayout(access);
@@ -233,7 +234,13 @@ namespace MotionForge::Updates
                 credentialButtons->addWidget(forgetToken);
                 credentialButtons->addStretch();
                 accessLayout->addLayout(credentialButtons);
+                auto* accessToggle = new QPushButton(style()->standardIcon(QStyle::SP_ArrowRight), "GitHub access settings", content);
+                accessToggle->setCheckable(true);
+                accessToggle->setChecked(false);
+                layout->addWidget(accessToggle);
                 layout->addWidget(access);
+                access->setVisible(false);
+                connect(accessToggle, &QPushButton::toggled, access, &QWidget::setVisible);
 
                 layout->addWidget(paragraph("Installed copies update in place through verified Windows Setup. Portable copies use a separate verified folder. Save your work and close other MotionForge windows before installation.", this));
                 if (!projectSaved)
@@ -244,28 +251,28 @@ namespace MotionForge::Updates
                 status = paragraph("Beta includes alpha builds. Click Check for updates to compare against the latest release.", this);
                 status->setObjectName("statusPanel");
                 status->setMinimumHeight(56);
-                layout->addWidget(status);
+                outer->addWidget(status);
                 progress = new QProgressBar(this);
                 progress->setRange(0, 100);
                 progress->setValue(0);
                 progress->setFormat("%p%");
                 progress->setVisible(false);
-                layout->addWidget(progress);
+                outer->addWidget(progress);
                 auto* actions = new QHBoxLayout;
-                checkButton = new QPushButton("Check for updates", this);
+                checkButton = new QPushButton(style()->standardIcon(QStyle::SP_BrowserReload), "Check for updates", this);
                 checkButton->setObjectName("primaryButton");
-                releaseButton = new QPushButton("Release notes", this);
+                releaseButton = new QPushButton(style()->standardIcon(QStyle::SP_FileIcon), "Release notes", this);
                 releaseButton->setEnabled(false);
                 actions->addWidget(checkButton);
                 actions->addWidget(releaseButton);
                 actions->addStretch();
                 outer->addLayout(actions);
-                installButton = new QPushButton("Download and install update", this);
+                installButton = new QPushButton(style()->standardIcon(QStyle::SP_ArrowDown), "Download and install update", this);
                 installButton->setObjectName("primaryButton");
                 installButton->setEnabled(false);
                 outer->addWidget(installButton);
                 auto* bottom = new QHBoxLayout;
-                folderButton = new QPushButton("Open new version folder", this);
+                folderButton = new QPushButton(style()->standardIcon(QStyle::SP_DirOpenIcon), "Open new version folder", this);
                 folderButton->setVisible(false);
                 bottom->addWidget(folderButton);
                 bottom->addStretch();

@@ -177,6 +177,10 @@ function view_draw(view)
 	captionh = 32
 	
 	clip_begin(boxx, boxy, boxw, 32)
+	draw_box(boxx, boxy, boxw, captionh, false, c_level_top, 1)
+	draw_divide(boxx, boxy + captionh - 1, boxw)
+	if (view = view_second)
+		draw_button_surface(boxx + 3, boxy + 5, 3, captionh - 10, c_accent, .85, 2)
 	
 	// Buttons
 	dw = 24
@@ -203,18 +207,19 @@ function view_draw(view)
 		if (window_get_current() != e_window.VIEW_SECOND)
 		{
 			// Close view
-			if (draw_button_icon("view/close", dx, dy, dw, dh, false, icons.CLOSE, null, false, "view/close"))
+			if (draw_button_icon("view/close", dx, dy, dw, dh, false, icons.CLOSE, null, false, "view/close", null, true))
 				view.show = false
 			
 			dx -= dw + padding
 			
 			// Pop out
-			if (draw_button_icon("view/popout", dx, dy, dw, dh, false, icons.EXTERNAL, null, false, "view/pop_out"))
+			if (draw_button_icon("view/popout", dx, dy, dw, dh, false, icons.EXTERNAL, null, false, "view/pop_out", null, true))
 				window_create(e_window.VIEW_SECOND, boxx, boxy, boxw, boxh)
 
 			dx -= dw + padding
 
 			// Drag handle
+			draw_control_surface(dx, dy, dw, dh, c_level_middle, c_border, a_border, 1, 5)
 			var draghover, dragactive;
 			draghover = (content_mouseon && app_mouse_box(dx, dy, dw, dh) && !mouseonresizehor && !mouseonresizever && !mouseonresizesplit)
 			
@@ -235,7 +240,7 @@ function view_draw(view)
 		else
 		{
 			// Pop back
-			if (draw_button_icon("view/popout", dx, dy, dw, dh, false, icons.INTERNAL, null, false, "view/pop_in"))
+			if (draw_button_icon("view/popout", dx, dy, dw, dh, false, icons.INTERNAL, null, false, "view/pop_in", null, true))
 			{
 				window_close(e_window.VIEW_SECOND)
 				view.location = view.location_last
@@ -247,7 +252,7 @@ function view_draw(view)
 	{
 		// Close/hide second view
 		tip_set_keybind(e_keybind.SECONDARY_VIEW)
-		if (draw_button_icon("view/second", dx, dy, dw, dh, view_second.show, icons.VIEWPORT_SECONDARY, null, false, view_second.show ? "view/second_disable" : "view/second_enable"))
+		if (draw_button_icon("view/second", dx, dy, dw, dh, view_second.show, icons.VIEWPORT_SECONDARY, null, false, view_second.show ? "view/second_disable" : "view/second_enable", null, true))
 			action_setting_secondary_view()
 	}
 	
@@ -409,7 +414,7 @@ function view_draw(view)
 		dx -= dw
 		
 		tip_set_keybind(e_keybind.SNAP)
-		if (draw_button_icon("view/snap", dx, dy, dw, dh, setting_snap, icons.MAGNET, null, false, setting_snap ? "view/snap/disable" : "view/snap/enable"))
+		if (draw_button_icon("view/snap", dx, dy, dw, dh, setting_snap, icons.MAGNET, null, false, setting_snap ? "view/snap/disable" : "view/snap/enable", null, true))
 			setting_snap = !setting_snap
 	}
 	
@@ -466,11 +471,11 @@ function view_draw(view)
 			tip_set(text_get("view/set_transform_space"), transformx - dw - padding - 8, dy, transformwid + dw + padding, dh)
 		}
 
-		draw_image(spr_icons, icons.CAMERA, captionx + 4, dy + dh/2, 1, 1, c_text_secondary, a_text_secondary)
+		draw_image(spr_icons, view = view_second ? icons.VIEWPORT_SECONDARY : icons.CAMERA, captionx + 4, dy + dh/2, 1, 1, c_text_secondary, a_text_secondary)
 		captionx += dw + padding
 
 		draw_set_font(font_value)
-		if (draw_button_menu(listname, e_menu.LIST_SEAMLESS, captionx - 8, dy, camwid, 24, view.camera, camname, action_view_camera))
+		if (draw_button_menu(listname, e_menu.LIST, captionx - 8, dy, camwid, 24, view.camera, camname, action_view_camera))
 			settings_menu_view = view
 
 		current_microani.fade.value = 1
@@ -478,7 +483,8 @@ function view_draw(view)
 		captionx += camwid + 8
 	}
 
-	view_second.title = camname
+	if (view = view_second)
+		view_second.title = camname
 	
 	/*
 	if (draw_button_icon("view/camera", captionx, dy, 16, 24, settings_menu_name = listname, icons.CHEVRON_DOWN_TINY))

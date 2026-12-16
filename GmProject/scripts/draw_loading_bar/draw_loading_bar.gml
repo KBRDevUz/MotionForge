@@ -24,6 +24,6 @@ function draw_loading_bar(xx, yy, wid, hei, perc, text, hinttext = "")
 		yy += 16
 	}
 	
-	draw_button_surface(xx, yy, wid, hei, c_input_background, 1, hei / 2)
-	draw_button_surface(xx, yy, wid * clamp(perc, 0, 1), hei, c_accent, 1, hei / 2)
+	draw_control_surface(xx, yy, wid, hei, c_input_background, c_border, a_border, 1, hei / 2)
+	draw_button_surface(xx + 2, yy + 2, max(0, (wid - 4) * perc), max(1, hei - 4), c_accent, 1, hei / 2)
 }
