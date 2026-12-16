@@ -75,6 +75,33 @@ namespace CppProject
             }
             return result;
         }
+        QJsonObject activeUi;
+        QByteArray encodeUi(const QJsonObject& o)
+        {return QJsonDocument(o).toJson(QJsonDocument::Compact);}
+        void saveUi(const QString& id,const QString& version,const QString& command)
+        {
+            QSettings settings(QDir(root()).filePath("settings.ini"),QSettings::IniFormat);
+            settings.setAtomicSyncRequired(true);
+            settings.setValue("appearance/plugin",id);
+            settings.setValue("appearance/version",version);
+            settings.setValue("appearance/command",command);
+            settings.sync();
+            require(settings.status()==QSettings::NoError,"Cannot save appearance choice");
+        }
+        QJsonObject loadUi()
+        {
+            QSettings settings(QDir(root()).filePath("settings.ini"),QSettings::IniFormat);
+            const auto id=settings.value("appearance/plugin").toString();
+            const auto version=settings.value("appearance/version").toString();
+            const auto command=settings.value("appearance/command").toString();
+            if(id.isEmpty())return {};
+            const auto plugins=installed();
+            const auto it=plugins.constFind(id);
+            if(it==plugins.constEnd() || it.value().info.version!=version || !enabled(id))return {};
+            for(const auto& c:it.value().data.commands)
+                if(c.id==command && c.target=="ui")return c.normalized;
+            return {};
+        }
         bool networkHost(const QUrl& u)
         {
             return https(u.toString()) && QStringList{"kbrdevuz.github.io","github.com",
@@ -89,7 +116,7 @@ namespace CppProject
                 require(networkHost(url) && (!registryOnly || url==QUrl(CatalogUrl)),"Unexpected plugin download host");
                 QNetworkRequest request(url);
                 request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-                request.setRawHeader("User-Agent","MotionForge-PluginSDK/2");
+                request.setRawHeader("User-Agent","MotionForge-PluginSDK/3");
                 request.setRawHeader("Accept-Encoding","identity");
                 auto* reply=manager.get(request);
                 QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);
@@ -195,7 +222,7 @@ namespace CppProject
             {
                 setWindowTitle("MotionForge Marketplace");resize(740,510);
                 auto* layout=new QVBoxLayout(this);
-                auto* intro=new QLabel("Community data-only extensions · Plugin SDK 1–2",this);layout->addWidget(intro);
+                auto* intro=new QLabel("Community data-only extensions · Plugin SDK 1–3",this);layout->addWidget(intro);
                 auto* body=new QHBoxLayout;list=new QListWidget(this);body->addWidget(list,1);
                 auto* card=new QVBoxLayout;icon=new QLabel(this);icon->setFixedSize(64,64);icon->setAlignment(Qt::AlignCenter);card->addWidget(icon);
                 detail=new QLabel(this);detail->setTextFormat(Qt::PlainText);detail->setWordWrap(true);card->addWidget(detail);card->addStretch();
@@ -299,38 +326,45 @@ namespace CppProject
         try
         {
             const auto contexts=requestedContext.QStr().split('|');
-            struct Choice{QString label;Command command;};
+            struct Choice{QString label;Command command;QString plugin,version;};
             QVector<Choice> choices;
             const auto extensions=installed();
             for(const auto& extension:extensions)
                 if(enabled(extension.info.id))
                     for(const auto& c:extension.data.commands)
                         if(contexts.contains(c.context()))
-                            choices.append({extension.info.name+" ["+extension.info.id+"] / "+c.name+" ("+c.id+")",c});
+                            choices.append({extension.info.name+" ["+extension.info.id+"] / "+c.name+" ("+c.id+")",c,extension.info.id,extension.info.version});
             QStringList options;
             for(const auto& item:choices)options.append(item.label);
-            const QString preview="Preview local SDK 2 package…";
+            const QString preview="Preview local SDK 2/3 package…";
+            const QString reset="Reset built-in appearance";
+            if(contexts.contains("ui"))options.append(reset);
             options.append(preview);
             QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Extension Studio");
-            picker.setLabelText("Choose an extension for the selected track");
+            picker.setLabelText("Choose an extension for the current editor context");
             picker.setComboBoxItems(options);picker.setComboBoxEditable(false);picker.setOkButtonText("Continue");
             if(!App->ExecDialog(&picker))return "";
             auto chosen=picker.textValue();
+            if(chosen==reset)
+            {
+                saveUi("","","");activeUi=QJsonObject{};
+                return QStringLiteral("{\"target\":\"ui-reset\"}");
+            }
             if(chosen==preview)
             {
-                QFileDialog browser(App->mainWindow,"Preview local SDK 2 package");
-                browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge plugin (*.json)");
+                QFileDialog browser(App->mainWindow,"Preview local SDK 2/3 package");
+                browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge plugin (*.mfplugin *.json)");
                 if(!App->ExecDialog(&browser) || browser.selectedFiles().isEmpty())return "";
                 const QFileInfo info(browser.selectedFiles().first());
-                require(info.isFile() && !info.isSymLink(),"Choose an ordinary local JSON file");
+                require(info.isFile() && !info.isSymLink(),"Choose an ordinary local plugin file");
                 QFile f(info.filePath());
                 require(f.open(QIODevice::ReadOnly) && f.size()<=MaxPackage,"Cannot open bounded local SDK package");
                 const auto local=previewPackage(f.read(MaxPackage+1));
                 choices.clear();options.clear();
                 for(const auto& c:local.commands)
                     if(contexts.contains(c.context()))
-                    {choices.append({c.name+" ("+c.id+")",c});options.append(choices.last().label);}
-                require(!choices.isEmpty(),"This package has no commands for the selected track");
+                    {choices.append({c.name+" ("+c.id+")",c,{}, {}});options.append(choices.last().label);}
+                require(!choices.isEmpty(),"This package has no commands for this editor context");
                 QInputDialog select(App->mainWindow);select.setWindowTitle("Local developer preview — not installed");
                 select.setLabelText("Choose a validated local contribution");select.setComboBoxItems(options);
                 select.setComboBoxEditable(false);select.setOkButtonText("Continue");
@@ -342,15 +376,54 @@ namespace CppProject
                 {
                     const auto& c=item.command;
                     const auto rows=c.normalized.value("frames").toArray();
-                    const auto summary=c.target=="physics"?QString("Apply a physics profile; baking is separate."):
+                    const auto summary=c.target=="ui"?QString("Change application appearance. Installed themes persist; local preview lasts until resync/restart."):
+                        c.target=="render"?QString("Apply project render settings. Undo/Redo is available."):
+                        c.target=="audio"?QString("Change volume/pitch of the selected native audio keyframe."):
+                        c.target=="physics"?QString("Apply a physics profile; baking is separate.") :
                         QString("Insert %1 native keyframe(s) at the playhead. Existing keys in the range will block the edit.").arg(rows.size());
                     if(!confirm(App->mainWindow,"Apply extension",
-                        c.name+"\n"+c.description+"\n\n"+summary+"\nApply to the selected track?"))return "";
+                        c.name+"\n"+c.description+"\n\n"+summary+"\nApply this validated contribution?"))return "";
+                    if(c.target=="ui")
+                    {
+                        if(!item.plugin.isEmpty())saveUi(item.plugin,item.version,c.id);
+                        activeUi=c.normalized;
+                    }
                     return QString::fromUtf8(QJsonDocument(c.normalized).toJson(QJsonDocument::Compact));
                 }
             return "";
         }
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Extension Studio",QString::fromUtf8(e.what()));return "";}
+    }
+
+    StringType motionforge_plugin_ui_active()
+    {
+        if(App->headless)return "";
+        try {activeUi=loadUi();return activeUi.isEmpty()?QString():QString::fromUtf8(encodeUi(activeUi));}
+        catch(const std::exception&) {activeUi=QJsonObject{};return "";}
+    }
+    bool motionforge_plugin_ui_clear()
+    {
+        try {saveUi("","","");activeUi=QJsonObject{};return true;}
+        catch(const std::exception&) {return false;}
+    }
+    bool motionforge_plugin_ui_has_tools()
+    {return !activeUi.value("shortcuts").toArray().isEmpty();}
+    StringType motionforge_plugin_ui_menu()
+    {
+        if(App->headless)return "";
+        const auto tools=activeUi.value("shortcuts").toArray();
+        QStringList names,actions;
+        for(const auto& item:tools)
+        {
+            const auto row=item.toArray();
+            names.append(row.at(0).toString()+" ["+row.at(1).toString()+"]");
+            actions.append(row.at(1).toString());
+        }
+        if(names.isEmpty())return "";
+        QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Plugin Tools");
+        picker.setLabelText("Choose a built-in action");picker.setComboBoxItems(names);picker.setComboBoxEditable(false);
+        if(!App->ExecDialog(&picker))return "";
+        return actions.value(names.indexOf(picker.textValue()));
     }
 
 }

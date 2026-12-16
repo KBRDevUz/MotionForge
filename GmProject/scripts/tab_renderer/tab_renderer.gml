@@ -1,5 +1,6 @@
 function tab_renderer()
 {
+    plugin_sdk_button("render")
 	var dividew = content_width - floor(tab.scroll.needed * 12);
 	renderer_edit = tab.renderer
 	
@@ -551,3 +552,4 @@ function tab_renderer()
 
 	#endregion
 }
+

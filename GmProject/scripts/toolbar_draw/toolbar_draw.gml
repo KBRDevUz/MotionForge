@@ -77,6 +77,12 @@ function toolbar_draw()
             plugin_sdk_open();
         dx += content_capwid + padding;
     }
+    if (window_state == "" && is_cpp() && motionforge_plugin_ui_has_tools())
+    {
+        content_capwid = button_label_width("home/plugin_tools",null);
+        if (draw_button_label("home/plugin_tools",dx,dy,content_capwid,null,e_button.TOOLBAR)) plugin_sdk_ui_tools();
+        dx += content_capwid + padding;
+    }
 	// Help
 	content_capwid = string_width(text_get("toolbar/help")) + 16
 	toolbar_draw_button("toolbar/help", dx, dy, content_capwid)
@@ -101,4 +107,5 @@ function toolbar_draw()
 		}
 	}
 }
+
 

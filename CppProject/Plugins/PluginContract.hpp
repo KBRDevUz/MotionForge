@@ -72,6 +72,30 @@ namespace MotionForge::Plugins
         {"camera-effect","color-correction","contrast",-1,1,false,false},
         {"camera-effect","color-correction","saturation",0,4,false,false},
         {"camera-effect","color-correction","vibrance",-1,1,false,false},
+        {"environment","","sky.time",-360,360,false,false},
+        {"environment","","sky.rotation",-360,360,false,false},
+        {"environment","","sun.strength",0,16,false,false},
+        {"environment","","sun.specular",0,16,false,false},
+        {"environment","","cloud.speed",-10,10,false,false},
+        {"environment","","brightness",0,8,false,false},
+        {"environment","","fog.distance",10,100000,false,false},
+        {"environment","","fog.size",10,100000,false,false},
+        {"environment","","fog.height",10,2000,false,false},
+        {"environment","","wind.speed",0,1,false,false},
+        {"environment","","wind.strength",0,16,false,false},
+        {"environment","","wind.direction",-360,360,false,false},
+        {"environment","","texture.animation_speed",0,16,false,false},
+        {"environment","","sky.color",0,16777215,true,false},
+        {"environment","","sun.color",0,16777215,true,false},
+        {"environment","","ambient.color",0,16777215,true,false},
+        {"environment","","cloud.color",0,16777215,true,false},
+        {"environment","","fog.color",0,16777215,true,false},
+        {"environment","","night.color",0,16777215,true,false},
+        {"environment","","water.color",0,16777215,true,false},
+        {"environment","","fog.enabled",0,1,false,true},
+        {"environment","","fog.custom_color",0,1,false,true},
+        {"environment","","cloud.enabled",0,1,false,true},
+        {"environment","","wind.enabled",0,1,false,true},
     };
     struct PhysicsRule {std::string_view name;double minimum,maximum;bool integral;};
     inline constexpr PhysicsRule PhysicsRules[]={
@@ -87,6 +111,35 @@ namespace MotionForge::Plugins
         {"gravity_scale",0,10,false},
         {"bake_frames",1,900,true},
     };
+    struct ProfileRule {std::string_view name;double minimum,maximum;bool color,integral;};
+    inline constexpr ProfileRule RenderRules[]={
+        {"exposure",0.1,16,false,false},
+        {"gamma",0.1,5,false,false},
+        {"ssao_radius",0,256,false,false},
+        {"ssao_power",0,8,false,false},
+        {"glow_radius",0,8,false,false},
+        {"glow_intensity",0,8,false,false},
+        {"glint_speed",0,8,false,false},
+        {"glint_strength",0,8,false,false},
+        {"water_roughness",0,1,false,false},
+        {"water_wave_strength",0,1,false,false},
+        {"water_wave_speed",0,8,false,false},
+        {"water_wave_scale",0.01,8,false,false},
+        {"distance",1000,50000,false,false},
+        {"ssao_color",0,16777215,true,false},
+        {"ssao_always_visible",0,1,false,true},
+        {"material_maps",0,1,false,true},
+        {"texture_filtering",0,1,false,true},
+        {"transparent_block_texture_filtering",0,1,false,true},
+        {"opaque_leaves",0,1,false,true},
+        {"liquid_animation",0,1,false,true},
+        {"water_reflections",0,1,false,true},
+        {"texture_filtering_level",0,5,false,true},
+        {"water_wave_detail",1,8,false,true},
+    };
+    inline constexpr ProfileRule AudioRules[]={{"volume",0,1,false,false},{"pitch",0.5,2,false,false}};
+    inline constexpr std::array<std::string_view,12> UiColors={"accent","surface.top","surface.middle","surface.bottom","input","toolbar","text","secondary","tertiary","button.text","border","overlay"};
+    inline constexpr std::array<std::string_view,7> UiActions={"home","settings","extensions","particle","render","environment","resume"};
     inline constexpr std::array<std::string_view,5> Transitions={"linear","instant","easeinoutquad","easeinoutcubic","easeinoutsine"};
-    inline constexpr std::array<std::string_view,7> Capabilities={"camera","timeline","camera-effect","material","light","physics","particle"};
+    inline constexpr std::array<std::string_view,11> Capabilities={"camera","timeline","camera-effect","material","light","physics","particle","environment","render","audio","ui"};
 }

@@ -17,7 +17,7 @@ The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON re
 
 ## MotionForge 1.0 preparation
 
-See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. Plugin SDK 1 supports data-only particle presets; DLLs and arbitrary executable plugins are not supported.
+See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. Plugin SDK 3 draft exposes eleven data-only capabilities, with SDK 1/2 compatibility; DLLs and arbitrary executable plugins are not supported.
 
 ## Development status
 
@@ -102,6 +102,6 @@ This README does not assign a new license to MotionForge or to inherited materia
 
 Original Mine-imator is credited to **David Andrei and its contributors**; the Simply Upscaled codebase is associated with **YogaindoCR and its contributors**. Their code, artwork and other contributions retain their own provenance and terms. MotionForge is not presented as an official release of Mine-imator, Blockbench, Prisma3D or Minecraft, or as endorsed by their authors.
 
-## Extension SDK 2 (1.0 development draft)
+## Extension SDK 3 (1.0 development draft)
 
-SDK 2 adds native camera, timeline, camera-effect, material, light and physics contributions alongside SDK 1-compatible particle presets. Read the [engine integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.
+SDK 3 adds environment clips, project render profiles, sound-keyframe volume/pitch and application appearance/shortcut profiles to the previous seven capabilities. Release files are UTF-8 JSON named `motionforge-plugin.mfplugin`, generated using any language; SDK 1/2 remain compatible. The host does not execute arbitrary code. Read the [engine integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.

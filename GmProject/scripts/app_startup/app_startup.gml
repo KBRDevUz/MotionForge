@@ -4,6 +4,8 @@ function app_startup()
 	recovery_startup_pending = false
 	startup_open_pending = ""
     prisma_asset_sessions = []
+    sdk_ui_palette = []
+    sdk_ui_base_theme = null
 	
 	if (!lib_startup())
 		return false
@@ -48,6 +50,7 @@ function app_startup()
 		return false
 	
 	startup_error = false
+    plugin_sdk_sync_ui()
 	if (is_cpp() && !benchmark_mode)
 		startup_open_pending = motionforge_startup_file()
 	recovery_startup_pending = is_cpp() && !benchmark_mode && (startup_open_pending = "")
@@ -55,3 +58,4 @@ function app_startup()
 	
 	return true
 }
+

@@ -1,4 +1,4 @@
-/// SDK 2 public names are resolved to explicit native channels; never accept enum IDs from a plugin.
+/// SDK 3 public names are resolved to explicit native channels; never accept enum IDs from a plugin.
 function plugin_sdk_channel(tl, category, effect, channel)
 {
     if (tl == null || !instance_exists(tl))
@@ -58,6 +58,36 @@ function plugin_sdk_channel(tl, category, effect, channel)
             {
                 case "strength": return tl.value_type[e_value_type.LIGHT] ? [e_value.LIGHT_STRENGTH, 0] : null;
                 case "color": return tl.value_type[e_value_type.LIGHT] ? [e_value.LIGHT_COLOR, 0] : null;
+            }
+            break;
+        case "environment":
+            if (tl.type != e_tl_type.ENVIRONMENT || !tl.value_type[e_value_type.ENVIRONMENT]) return null;
+            switch (channel)
+            {
+                case "sky.time": return [e_value.ENV_SKY_TIME, 0];
+                case "sky.rotation": return [e_value.ENV_SKY_ROTATION, 0];
+                case "sun.strength": return [e_value.ENV_SUNLIGHT_STRENGTH, 0];
+                case "sun.specular": return [e_value.ENV_SUNLIGHT_SPECULAR_STRENGTH, 0];
+                case "cloud.speed": return [e_value.ENV_SKY_CLOUDS_SPEED, 0];
+                case "brightness": return [e_value.ENV_BRIGHTNESS, 0];
+                case "fog.distance": return [e_value.ENV_FOG_DISTANCE, 0];
+                case "fog.size": return [e_value.ENV_FOG_SIZE, 0];
+                case "fog.height": return [e_value.ENV_FOG_HEIGHT, 0];
+                case "wind.speed": return [e_value.ENV_WIND_SPEED, 0];
+                case "wind.strength": return [e_value.ENV_WIND_STRENGTH, 0];
+                case "wind.direction": return [e_value.ENV_WIND_DIRECTION, 0];
+                case "texture.animation_speed": return [e_value.ENV_TEXTURE_ANI_SPEED, 0];
+                case "sky.color": return [e_value.ENV_SKY_COLOR, 0];
+                case "sun.color": return [e_value.ENV_SUNLIGHT_COLOR, 0];
+                case "ambient.color": return [e_value.ENV_AMBIENT_COLOR, 0];
+                case "cloud.color": return [e_value.ENV_SKY_CLOUDS_COLOR, 0];
+                case "fog.color": return [e_value.ENV_FOG_COLOR, 0];
+                case "night.color": return [e_value.ENV_NIGHT_COLOR, 0];
+                case "water.color": return [e_value.ENV_WATER_COLOR, 0];
+                case "fog.enabled": return [e_value.ENV_FOG_SHOW, 0];
+                case "fog.custom_color": return [e_value.ENV_FOG_CUSTOM_COLOR, 0];
+                case "cloud.enabled": return [e_value.ENV_SKY_CLOUDS_SHOW, 0];
+                case "wind.enabled": return [e_value.ENV_WIND, 0];
             }
             break;
         case "camera-effect":
@@ -162,13 +192,17 @@ function plugin_sdk_effect(tl)
     return "";
 }
 
-/// SDK 2 — one explicitly selected, unlocked track only.
+/// SDK 3 — one explicitly selected, unlocked track only.
 function plugin_sdk_context(tl)
 {
     if (tl == null || !instance_exists(tl) || !tl.selected || tl.lock || app.tl_edit_amount != 1)
         return "";
     if (tl.type == e_tl_type.CAMERA)
         return "camera";
+    if (tl.type == e_tl_type.ENVIRONMENT)
+        return "environment";
+    if (tl.type == e_tl_type.AUDIO_TRACK)
+        return plugin_sdk_audio_key(tl) != null ? "audio" : "";
     if (tl.type == e_tl_type.CAMERA_EFFECT)
     {
         var effect = plugin_sdk_effect(tl);
@@ -416,63 +450,361 @@ function plugin_sdk_apply(tl, command, start)
     return "";
 }
 
-/// Open the native catalog for the selected track. Never executes plugin code.
+/// Select a contribution and revalidate the editor context after the modal dialog.
 function plugin_sdk_open(category = "")
 {
-    if (!is_cpp() || app.window_state != "")
-        return 0;
+    if (!is_cpp() || (app.window_state != "" && app.window_state != "startup" && app.window_state != "home_settings")) return 0;
     var original = app.tl_edit;
-    var context = plugin_sdk_context(original);
-    if (context == "")
-    {
-        toast_new(e_toast.WARNING, "Extensions: select exactly one unlocked, compatible timeline track.");
-        return 0;
-    }
+    var original_state = app.window_state;
+    var editor = original_state == "";
+    var track = editor ? plugin_sdk_context(original) : "";
+    var context = editor ? "render|ui|" + track : "ui";
     if (category != "")
     {
         if (category == "camera-effect") category += ":" + plugin_sdk_effect(original);
-        if (string_pos(category + "|", context + "|") == 0)
-            return 0;
+        if (string_pos(category + "|", context + "|") == 0) return 0;
         context = category;
     }
-    action_tl_play_break();
-    var identity = save_id_get(original);
-    var start = max(0, round(app.timeline_marker));
+    if (editor) action_tl_play_break();
+    var identity = track != "" ? save_id_get(original) : null;
+    var audio = track == "audio" ? plugin_sdk_audio_key(original) : null;
+    var audio_pos = audio != null ? audio.position : -1;
+    var start = max(0,round(app.timeline_marker));
+    var name = app.project_name;
     var json = motionforge_plugin_choose(context);
-    if (json == "")
-        return 0;
-    // A dialog may process native events. Revalidate target, selection and playhead before mutation.
-    var tl = save_id_find(identity);
-    if (tl != original || tl != app.tl_edit || plugin_sdk_context(tl) == "" || start != max(0, round(app.timeline_marker)))
-    {
-        toast_new(e_toast.WARNING, "Extensions: selection or playhead changed; reopen the command.");
-        return 0;
-    }
-    var command = json_load_from_string(json, null);
-    if (!ds_map_valid(command))
-    {
-        toast_new(e_toast.WARNING, "Extensions: invalid native command.");
-        return 0;
-    }
-    var error = plugin_sdk_apply(tl, command, start);
-    ds_map_destroy(command);
-    if (error != "")
-        toast_new(e_toast.WARNING, error);
+    if (json == "") return 0;
+    var command = json_load_from_string(json,null);
+    if (!ds_map_valid(command)) return 0;
+    var target = command[?"target"], error = "";
+    if (target == "ui-reset") plugin_sdk_ui_release();
+    else if (target == "ui") error = plugin_sdk_ui_activate(command);
+    else if (!editor || app.window_state != original_state || app.project_name != name)
+        error = "Project context changed; reopen the command.";
+    else if (target == "render") error = plugin_sdk_render_apply(command);
     else
-        toast_new(e_toast.INFO, "Extension applied. Undo/Redo and normal project saving are available.");
+    {
+        var tl = identity != null ? save_id_find(identity) : null;
+        if (tl == null || tl != original || tl != app.tl_edit || plugin_sdk_context(tl) == "" || start != max(0,round(app.timeline_marker)))
+            error = "Selection or playhead changed; reopen the command.";
+        else if (target == "audio")
+        {
+            var key = plugin_sdk_audio_key(tl);
+            if (key == null || key != audio || key.position != audio_pos) error = "Audio keyframe changed; reopen the command.";
+            else error = plugin_sdk_audio_apply(tl,command);
+        }
+        else error = plugin_sdk_apply(tl,command,start);
+    }
+    ds_map_destroy(command);
+    if (error != "") toast_new(e_toast.WARNING,error);
+    else if (target == "ui" || target == "ui-reset") toast_new(e_toast.INFO,"Application appearance updated.");
+    else toast_new(e_toast.INFO,"Extension applied. Undo/Redo and native project saving are available.");
 }
 
-/// Contextual entry points share the exact same validator and transaction.
 function plugin_sdk_button(category)
 {
-    if (!is_cpp())
-        return 0;
-    var context = plugin_sdk_context(app.tl_edit);
-    var filter = category == "camera-effect" ? category + ":" + plugin_sdk_effect(app.tl_edit) : category;
-    if (context == "" || string_pos(filter + "|", context + "|") == 0)
-        return 0;
+    if (!is_cpp()) return 0;
+    if (category != "render")
+    {
+        var context = plugin_sdk_context(app.tl_edit);
+        var filter = category == "camera-effect" ? category + ":" + plugin_sdk_effect(app.tl_edit) : category;
+        if (context == "" || string_pos(filter + "|", context + "|") == 0) return 0;
+    }
     tab_control_button_label();
-    if (draw_button_label("home/extensions", dx, dy, dw, null, e_button.NORMAL))
-        plugin_sdk_open(category);
+    if (draw_button_label("home/extensions",dx,dy,dw,null,e_button.NORMAL)) plugin_sdk_open(category);
     tab_next();
+}
+
+function plugin_sdk_audio_key(tl)
+{
+    if (tl == null || !instance_exists(tl) || tl.type != e_tl_type.AUDIO_TRACK || tl.lock || tl.keyframe_select_amount != 1)
+        return null;
+    var key = tl.keyframe_select;
+    if (key == null || !instance_exists(key) || !key.selected || key.value[e_value.SOUND_OBJ] == null)
+        return null;
+    for (var i = 0; i < ds_list_size(tl.keyframe_list); i++)
+        if (tl.keyframe_list[|i] == key) return key;
+    return null;
+}
+
+function action_plugin_sdk_audio(tl = null, pos = 0, before = null, after = null)
+{
+    if (history_undo || history_redo)
+    {
+        tl = save_id_find(history_data.sdk_audio_timeline);
+        pos = history_data.sdk_audio_pos;
+        after = history_undo ? history_data.sdk_audio_before : history_data.sdk_audio_after;
+    }
+    if (tl == null || !instance_exists(tl) || tl.type != e_tl_type.AUDIO_TRACK) return 0;
+    var key = null;
+    for (var i = 0; i < ds_list_size(tl.keyframe_list); i++)
+        if (tl.keyframe_list[|i].position == pos) key = tl.keyframe_list[|i];
+    if (key == null || !instance_exists(key)) return 0;
+    if (!history_undo && !history_redo)
+    {
+        var record = history_set(action_plugin_sdk_audio);
+        record.sdk_audio_timeline = save_id_get(tl);
+        record.sdk_audio_pos = pos;
+        record.sdk_audio_before = before;
+        record.sdk_audio_after = after;
+    }
+    key.value[e_value.SOUND_VOLUME] = after[0];
+    key.value[e_value.SOUND_PITCH] = after[1];
+    plugin_sdk_refresh(tl);
+}
+
+function plugin_sdk_audio_apply(tl, command)
+{
+    var key = plugin_sdk_audio_key(tl);
+    if (key == null) return "Select exactly one audio keyframe with a sound.";
+    var fields = command[?"settings"];
+    if (!ds_list_valid(fields) || ds_list_size(fields) < 1 || ds_list_size(fields) > 2) return "Invalid audio profile.";
+    var before = [key.value[e_value.SOUND_VOLUME], key.value[e_value.SOUND_PITCH]];
+    var after = array_copy_1d(before);
+    var used = [];
+    for (var i = 0; i < ds_list_size(fields); i++)
+    {
+        var pair = fields[|i];
+        if (!ds_list_valid(pair) || ds_list_size(pair) != 2) return "Invalid audio field.";
+        var name = pair[|0], val = pair[|1];
+        if (!is_real(val) || array_contains(used,name)) return "Invalid audio value.";
+        array_add(used,name);
+        switch (name)
+        {
+            case "volume": if (val < 0 || val > 1) return "Invalid volume."; after[0] = val; break;
+            case "pitch": if (val < .5 || val > 2) return "Invalid pitch."; after[1] = val; break;
+            default: return "Unknown audio field.";
+        }
+    }
+    action_plugin_sdk_audio(tl,key.position,before,after);
+    return "";
+}
+
+function plugin_sdk_render_read(field)
+{
+    switch (field)
+    {
+        case "exposure": return project_render_exposure;
+        case "gamma": return project_render_gamma;
+        case "ssao_radius": return project_render_ssao_radius;
+        case "ssao_power": return project_render_ssao_power;
+        case "glow_radius": return project_render_glow_radius;
+        case "glow_intensity": return project_render_glow_intensity;
+        case "glint_speed": return project_render_glint_speed;
+        case "glint_strength": return project_render_glint_strength;
+        case "water_roughness": return project_render_water_roughness;
+        case "water_wave_strength": return project_render_water_wave_strength;
+        case "water_wave_speed": return project_render_water_wave_speed;
+        case "water_wave_scale": return project_render_water_wave_scale;
+        case "distance": return project_render_distance;
+        case "ssao_color": return project_render_ssao_color;
+        case "ssao_always_visible": return project_render_ssao_always_visible;
+        case "material_maps": return project_render_material_maps;
+        case "texture_filtering": return project_render_texture_filtering;
+        case "transparent_block_texture_filtering": return project_render_transparent_block_texture_filtering;
+        case "opaque_leaves": return project_render_opaque_leaves;
+        case "liquid_animation": return project_render_liquid_animation;
+        case "water_reflections": return project_render_water_reflections;
+        case "texture_filtering_level": return project_render_texture_filtering_level;
+        case "water_wave_detail": return project_render_water_wave_detail;
+    }
+    return null;
+}
+
+function plugin_sdk_render_write(field, val)
+{
+    switch (field)
+    {
+        case "exposure": project_render_exposure = val; break;
+        case "gamma": project_render_gamma = val; break;
+        case "ssao_radius": project_render_ssao_radius = val; break;
+        case "ssao_power": project_render_ssao_power = val; break;
+        case "glow_radius": project_render_glow_radius = val; break;
+        case "glow_intensity": project_render_glow_intensity = val; break;
+        case "glint_speed": project_render_glint_speed = val; break;
+        case "glint_strength": project_render_glint_strength = val; break;
+        case "water_roughness": project_render_water_roughness = val; break;
+        case "water_wave_strength": project_render_water_wave_strength = val; break;
+        case "water_wave_speed": project_render_water_wave_speed = val; break;
+        case "water_wave_scale": project_render_water_wave_scale = val; break;
+        case "distance": project_render_distance = val; break;
+        case "ssao_color": project_render_ssao_color = val; break;
+        case "ssao_always_visible": project_render_ssao_always_visible = val; break;
+        case "material_maps": project_render_material_maps = val; break;
+        case "texture_filtering": project_render_texture_filtering = val; break;
+        case "transparent_block_texture_filtering": project_render_transparent_block_texture_filtering = val; break;
+        case "opaque_leaves": project_render_opaque_leaves = val; break;
+        case "liquid_animation": project_render_liquid_animation = val; break;
+        case "water_reflections": project_render_water_reflections = val; break;
+        case "texture_filtering_level": project_render_texture_filtering_level = val; break;
+        case "water_wave_detail": project_render_water_wave_detail = val; break;
+    }
+}
+
+function action_plugin_sdk_render(fields = null, before = null, after = null)
+{
+    if (history_undo || history_redo)
+    {
+        fields = history_data.sdk_render_fields;
+        after = history_undo ? history_data.sdk_render_before : history_data.sdk_render_after;
+    }
+    else
+    {
+        var record = history_set(action_plugin_sdk_render);
+        record.sdk_render_fields = fields;
+        record.sdk_render_before = before;
+        record.sdk_render_after = after;
+    }
+    for (var i = 0; i < array_length(fields); i++)
+        plugin_sdk_render_write(fields[i],after[i]);
+    texture_set_mipmap_level(project_render_texture_filtering_level);
+    render_samples = -1;
+    project_update_counts();
+}
+
+function plugin_sdk_render_value_valid(field, val)
+{
+    if (!is_real(val)) return false;
+    switch (field)
+    {
+        case "exposure": return val >= 0.1 && val <= 16;
+        case "gamma": return val >= 0.1 && val <= 5;
+        case "ssao_radius": return val >= 0 && val <= 256;
+        case "ssao_power": return val >= 0 && val <= 8;
+        case "glow_radius": return val >= 0 && val <= 8;
+        case "glow_intensity": return val >= 0 && val <= 8;
+        case "glint_speed": return val >= 0 && val <= 8;
+        case "glint_strength": return val >= 0 && val <= 8;
+        case "water_roughness": return val >= 0 && val <= 1;
+        case "water_wave_strength": return val >= 0 && val <= 1;
+        case "water_wave_speed": return val >= 0 && val <= 8;
+        case "water_wave_scale": return val >= 0.01 && val <= 8;
+        case "distance": return val >= 1000 && val <= 50000;
+        case "ssao_color": return val >= 0 && val <= 16777215 && val == round(val);
+        case "ssao_always_visible": return val >= 0 && val <= 1 && val == round(val);
+        case "material_maps": return val >= 0 && val <= 1 && val == round(val);
+        case "texture_filtering": return val >= 0 && val <= 1 && val == round(val);
+        case "transparent_block_texture_filtering": return val >= 0 && val <= 1 && val == round(val);
+        case "opaque_leaves": return val >= 0 && val <= 1 && val == round(val);
+        case "liquid_animation": return val >= 0 && val <= 1 && val == round(val);
+        case "water_reflections": return val >= 0 && val <= 1 && val == round(val);
+        case "texture_filtering_level": return val >= 0 && val <= 5 && val == round(val);
+        case "water_wave_detail": return val >= 1 && val <= 8 && val == round(val);
+    }
+    return false;
+}
+
+function plugin_sdk_render_apply(command)
+{
+    var settings = command[?"settings"];
+    if (!ds_list_valid(settings) || ds_list_size(settings) < 1 || ds_list_size(settings) > 23) return "Invalid render profile.";
+    var fields = [], before = [], after = [];
+    for (var i = 0; i < ds_list_size(settings); i++)
+    {
+        var pair = settings[|i];
+        if (!ds_list_valid(pair) || ds_list_size(pair) != 2) return "Invalid render field.";
+        var name = pair[|0], val = pair[|1], old = plugin_sdk_render_read(name);
+        if (old == null || !plugin_sdk_render_value_valid(name,val) || array_contains(fields,name)) return "Unknown or duplicate render field.";
+        array_add(fields,name);
+        array_add(before,old);
+        array_add(after,val);
+    }
+    action_plugin_sdk_render(fields,before,after);
+    return "";
+}
+
+// Application-only appearance. Never serialize these overrides into a scene.
+function plugin_sdk_ui_overlay()
+{
+    if (array_length(sdk_ui_palette) != 14) return 0;
+    var p = sdk_ui_palette;
+    c_accent = p[2]; c_level_top = p[3]; c_level_middle = p[4]; c_level_bottom = p[5];
+    c_input_background = p[6]; c_toolbar = p[7]; c_text_main = p[8]; c_text_secondary = p[9];
+    c_text_tertiary = p[10]; c_button_text = p[11]; c_border = p[12]; c_overlay = p[13];
+    a_button_text = 1;
+    interface_update_accent();
+}
+
+function plugin_sdk_ui_release()
+{
+    if (array_length(sdk_ui_palette) == 14 && sdk_ui_base_theme != null)
+        setting_theme = sdk_ui_base_theme;
+    sdk_ui_palette = [];
+    sdk_ui_base_theme = null;
+    interface_update_instant();
+}
+
+function plugin_sdk_ui_base_name()
+{
+    return sdk_ui_base_theme != null ? sdk_ui_base_theme.name : setting_theme.name;
+}
+
+function plugin_sdk_ui_activate(command)
+{
+    var palette = command[?"palette"];
+    if (!ds_list_valid(palette) || ds_list_size(palette) != 14) return "Invalid UI palette.";
+    var p = [];
+    for (var i = 0; i < 14; i++)
+    {
+        var v = palette[|i];
+        if (!is_real(v) || v != round(v) || v < 0 || v > (i == 0 ? 1 : (i == 1 ? 2 : 16777215)))
+            return "Invalid UI role.";
+        p[i] = v;
+    }
+    if (sdk_ui_base_theme == null) sdk_ui_base_theme = setting_theme;
+    sdk_ui_palette = p;
+    setting_theme = p[0] == 1 ? theme_darker : theme_light;
+    interface_update_instant();
+    plugin_sdk_ui_overlay();
+    return "";
+}
+
+function plugin_sdk_sync_ui()
+{
+    if (!is_cpp()) return 0;
+    var json = motionforge_plugin_ui_active();
+    if (json == "") { plugin_sdk_ui_release(); return 0; }
+    var command = json_load_from_string(json,null);
+    if (ds_map_valid(command))
+    {
+        var error = plugin_sdk_ui_activate(command);
+        ds_map_destroy(command);
+        if (error != "") plugin_sdk_ui_release();
+    }
+    else plugin_sdk_ui_release();
+}
+
+function plugin_sdk_ui_tools()
+{
+    if (!is_cpp()) return 0;
+    var current = window_state;
+    var tool = motionforge_plugin_ui_menu();
+    if (current != window_state) return 0;
+    switch (tool)
+    {
+        case "home":
+            if (window_state == "") action_tl_play_break();
+            window_state = "startup";
+            break;
+        case "settings":
+            if (window_state == "") action_tl_play_break();
+            window_state = "home_settings";
+            break;
+        case "resume":
+            if (project_name != "" || project_changed) window_state = "";
+            break;
+        case "extensions":
+            if (window_state == "") plugin_sdk_open(); else plugin_sdk_open("ui");
+            break;
+        case "particle":
+            if (window_state == "")
+            {
+                var file = motionforge_particle_preset();
+                if (file != "") asset_load(file);
+            }
+            break;
+        case "render": if (window_state == "") plugin_sdk_open("render"); break;
+        case "environment":
+            if (window_state == "") { tab_show(properties,true); properties.environment.show = true; }
+            break;
+    }
 }

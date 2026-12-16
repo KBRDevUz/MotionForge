@@ -1,5 +1,5 @@
 {
-  "api_version": 2,
+  "api_version": 3,
   "limits": {
     "max_commands": 32,
     "max_presets": 32,
@@ -7,7 +7,8 @@
     "max_frames": 128,
     "max_frame_offset": 3600,
     "max_channels": 16,
-    "max_package_bytes": 262144
+    "max_package_bytes": 262144,
+    "max_profile_fields": 23
   },
   "transitions": [
     "linear",
@@ -731,6 +732,270 @@
       "effect": "color-correction",
       "mode": "absolute",
       "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sky.time",
+      "native": "ENV_SKY_TIME",
+      "minimum": -360,
+      "maximum": 360,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sky.rotation",
+      "native": "ENV_SKY_ROTATION",
+      "minimum": -360,
+      "maximum": 360,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sun.strength",
+      "native": "ENV_SUNLIGHT_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sun.specular",
+      "native": "ENV_SUNLIGHT_SPECULAR_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "cloud.speed",
+      "native": "ENV_SKY_CLOUDS_SPEED",
+      "minimum": -10,
+      "maximum": 10,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "brightness",
+      "native": "ENV_BRIGHTNESS",
+      "minimum": 0,
+      "maximum": 8,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.distance",
+      "native": "ENV_FOG_DISTANCE",
+      "minimum": 10,
+      "maximum": 100000,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.size",
+      "native": "ENV_FOG_SIZE",
+      "minimum": 10,
+      "maximum": 100000,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.height",
+      "native": "ENV_FOG_HEIGHT",
+      "minimum": 10,
+      "maximum": 2000,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "wind.speed",
+      "native": "ENV_WIND_SPEED",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "wind.strength",
+      "native": "ENV_WIND_STRENGTH",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "wind.direction",
+      "native": "ENV_WIND_DIRECTION",
+      "minimum": -360,
+      "maximum": 360,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "texture.animation_speed",
+      "native": "ENV_TEXTURE_ANI_SPEED",
+      "minimum": 0,
+      "maximum": 16,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sky.color",
+      "native": "ENV_SKY_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "sun.color",
+      "native": "ENV_SUNLIGHT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "ambient.color",
+      "native": "ENV_AMBIENT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "cloud.color",
+      "native": "ENV_SKY_CLOUDS_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.color",
+      "native": "ENV_FOG_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "night.color",
+      "native": "ENV_NIGHT_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "water.color",
+      "native": "ENV_WATER_COLOR",
+      "minimum": 0,
+      "maximum": 16777215,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "color",
+      "integral": false
+    },
+    {
+      "target": "environment",
+      "name": "fog.enabled",
+      "native": "ENV_FOG_SHOW",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "environment",
+      "name": "fog.custom_color",
+      "native": "ENV_FOG_CUSTOM_COLOR",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "environment",
+      "name": "cloud.enabled",
+      "native": "ENV_SKY_CLOUDS_SHOW",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
+    },
+    {
+      "target": "environment",
+      "name": "wind.enabled",
+      "native": "ENV_WIND",
+      "minimum": 0,
+      "maximum": 1,
+      "flag": "ENVIRONMENT",
+      "effect": null,
+      "mode": "absolute",
+      "integral": true
     }
   ],
   "physics": [
@@ -800,5 +1065,256 @@
       "maximum": 900,
       "integral": true
     }
-  ]
+  ],
+  "capabilities": [
+    "camera",
+    "timeline",
+    "camera-effect",
+    "material",
+    "light",
+    "physics",
+    "particle",
+    "environment",
+    "render",
+    "audio",
+    "ui"
+  ],
+  "render": [
+    {
+      "name": "exposure",
+      "native": "project_render_exposure",
+      "minimum": 0.1,
+      "maximum": 16,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "gamma",
+      "native": "project_render_gamma",
+      "minimum": 0.1,
+      "maximum": 5,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "ssao_radius",
+      "native": "project_render_ssao_radius",
+      "minimum": 0,
+      "maximum": 256,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "ssao_power",
+      "native": "project_render_ssao_power",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glow_radius",
+      "native": "project_render_glow_radius",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glow_intensity",
+      "native": "project_render_glow_intensity",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glint_speed",
+      "native": "project_render_glint_speed",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "glint_strength",
+      "native": "project_render_glint_strength",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_roughness",
+      "native": "project_render_water_roughness",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_strength",
+      "native": "project_render_water_wave_strength",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_speed",
+      "native": "project_render_water_wave_speed",
+      "minimum": 0,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_scale",
+      "native": "project_render_water_wave_scale",
+      "minimum": 0.01,
+      "maximum": 8,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "distance",
+      "native": "project_render_distance",
+      "minimum": 1000,
+      "maximum": 50000,
+      "integral": false,
+      "mode": "absolute"
+    },
+    {
+      "name": "ssao_color",
+      "native": "project_render_ssao_color",
+      "minimum": 0,
+      "maximum": 16777215,
+      "integral": false,
+      "mode": "color"
+    },
+    {
+      "name": "ssao_always_visible",
+      "native": "project_render_ssao_always_visible",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "material_maps",
+      "native": "project_render_material_maps",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "texture_filtering",
+      "native": "project_render_texture_filtering",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "transparent_block_texture_filtering",
+      "native": "project_render_transparent_block_texture_filtering",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "opaque_leaves",
+      "native": "project_render_opaque_leaves",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "liquid_animation",
+      "native": "project_render_liquid_animation",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_reflections",
+      "native": "project_render_water_reflections",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "texture_filtering_level",
+      "native": "project_render_texture_filtering_level",
+      "minimum": 0,
+      "maximum": 5,
+      "integral": true,
+      "mode": "absolute"
+    },
+    {
+      "name": "water_wave_detail",
+      "native": "project_render_water_wave_detail",
+      "minimum": 1,
+      "maximum": 8,
+      "integral": true,
+      "mode": "absolute"
+    }
+  ],
+  "audio": [
+    {
+      "name": "volume",
+      "native": "SOUND_VOLUME",
+      "minimum": 0,
+      "maximum": 1,
+      "integral": false
+    },
+    {
+      "name": "pitch",
+      "native": "SOUND_PITCH",
+      "minimum": 0.5,
+      "maximum": 2,
+      "integral": false
+    }
+  ],
+  "ui": {
+    "colors": [
+      "accent",
+      "surface.top",
+      "surface.middle",
+      "surface.bottom",
+      "input",
+      "toolbar",
+      "text",
+      "secondary",
+      "tertiary",
+      "button.text",
+      "border",
+      "overlay"
+    ],
+    "bases": [
+      "dark",
+      "light"
+    ],
+    "densities": [
+      "inherit",
+      "compact",
+      "comfortable"
+    ],
+    "shortcut_actions": [
+      "home",
+      "settings",
+      "extensions",
+      "particle",
+      "render",
+      "environment",
+      "resume"
+    ],
+    "max_shortcuts": 6,
+    "min_text_contrast": 4.5
+  }
 }

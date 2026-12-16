@@ -57,7 +57,10 @@ function window_draw_startup()
     if (draw_button_label("settings/updates", navx+navwid+8, dy, navwid, null))
         motionforge_updates_open(!project_changed)
     if (draw_button_label("home/marketplace", navx+2*(navwid+8), dy, navwid, null))
+    {
         motionforge_marketplace_open()
+        plugin_sdk_sync_ui()
+    }
     if (draw_button_label("toolbar/help/about", navx+3*(navwid+8), dy, navwid, null))
         popup_show(popup_about)
     dy += 42
@@ -66,6 +69,12 @@ function window_draw_startup()
     if (project_name != "" || project_changed)
         if (draw_button_label("home/resume", navx+navwid+8, dy, max(navwid, 144), null, e_button.FILLED))
             window_state = ""
+    if (is_cpp())
+    {
+        if (draw_button_label("home/extensions",navx+2*(navwid+8),dy,navwid,null)) plugin_sdk_open("ui");
+        if (motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools",navx+3*(navwid+8),dy,navwid,null)) plugin_sdk_ui_tools();
+    }
+    dy += 40
     var available = motionforge_update_available();
     if (available != "")
         draw_label(text_get("home/update_available", available), window_width-24, dy+16, fa_right, fa_middle, c_accent, 1, font_value)
@@ -235,3 +244,4 @@ function startup_open_source(kind)
 		window_state = ""
 	return result
 }
+

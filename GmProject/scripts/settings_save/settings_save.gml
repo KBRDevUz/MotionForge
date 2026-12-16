@@ -120,7 +120,7 @@ function settings_save()
 		
 		json_save_var("language_filename", json_string_encode(setting_language_filename))
 		
-		json_save_var("theme", setting_theme.name)
+		json_save_var("theme", plugin_sdk_ui_base_name())
 		json_save_var("accent", setting_accent)
 		json_save_var_color("accent_custom", setting_accent_custom)
 		
@@ -302,3 +302,4 @@ function settings_save()
 	
 	debug("Saved settings")
 }
+

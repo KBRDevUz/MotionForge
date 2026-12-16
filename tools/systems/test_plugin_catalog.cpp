@@ -64,5 +64,23 @@ int main()
     changed=manifest;m=motion;m.insert("target","camera-effect");m.insert("effect","dof");changed.insert("commands",QJsonArray{m,physics,material});rejects(changed);
     changed=manifest;m=material;m.insert("frames",QJsonArray{QJsonArray{0,"#123",.5}});changed.insert("commands",QJsonArray{motion,physics,m});rejects(changed);
     changed=manifest;m=physics;auto settings=physics.value("settings").toObject();settings.insert("mass",0);m.insert("settings",settings);changed.insert("commands",QJsonArray{motion,m,material});rejects(changed);
+
+    auto v3=manifest;v3.insert("schema",3);v3.insert("api_version",3);
+    const QJsonObject audio{{"id","quiet-audio"},{"name","Quiet"},{"description","Native sound key"},
+        {"target","audio"},{"settings",QJsonObject{{"volume",.4},{"pitch",1.1}}}};
+    const QJsonObject render{{"id","soft-render"},{"name","Soft"},{"description","Native project render"},
+        {"target","render"},{"settings",QJsonObject{{"gamma",1.1},{"material_maps",1}}}};
+    v3.insert("capabilities",QJsonArray{"audio","render"});v3.remove("presets");
+    v3.insert("commands",QJsonArray{audio,render});
+    const auto b3=QJsonDocument(v3).toJson();
+    assert(previewPackage(b3).commands.size()==2);
+    auto r3=e2;r3.insert("api_version",3);r3.insert("capabilities",v3.value("capabilities"));
+    r3.insert("asset","motionforge-plugin.mfplugin");r3.insert("sha256",QString::fromLatin1(QCryptographicHash::hash(b3,QCryptographicHash::Sha256).toHex()));
+    assert(package(b3,entry(r3)).commands.size()==2);
+    r3.insert("asset","motionforge-plugin.json");blocked=false;
+    try{entry(r3);}catch(const std::exception&){blocked=true;}assert(blocked);
+    blocked=false;try{command(audio,2);}catch(const std::exception&){blocked=true;}assert(blocked);
+    auto invalidAudio=audio;invalidAudio.insert("settings",QJsonObject{{"pitch",3}});
+    blocked=false;try{command(invalidAudio,3);}catch(const std::exception&){blocked=true;}assert(blocked);
 }
 

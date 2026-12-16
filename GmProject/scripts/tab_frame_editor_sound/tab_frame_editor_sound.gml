@@ -1,5 +1,6 @@
 function tab_frame_editor_sound()
 {
+    plugin_sdk_button("audio")
 	if (tl_edit.value[e_value.SOUND_OBJ] != null)
 		content_text = tl_edit.value[e_value.SOUND_OBJ].display_name
 	else
@@ -26,3 +27,4 @@ function tab_frame_editor_sound()
 	draw_textfield_group("frame_editor/sound/time", dx, dy, dw, max(0.01, 0.005 * abs(tl_edit.value[e_value.SOUND_END])), -no_limit, no_limit, 0, true)
 	tab_next()
 }
+

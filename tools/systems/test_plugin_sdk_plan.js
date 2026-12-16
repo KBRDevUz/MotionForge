@@ -14,11 +14,11 @@ function fn(name,src=source) {
 const nativeNames=[...new Set([...source.matchAll(/e_value\.([A-Z][A-Z0-9_]*)/g)].map(x=>x[1]))];
 const val=Object.fromEntries(nativeNames.map((n,i)=>[n,i]));val.amount=nativeNames.length;
 const flags=Object.fromEntries([...new Set([...source.matchAll(/e_value_type\.([A-Z][A-Z0-9_]*)/g)].map(x=>x[1]))].map(x=>[x,x]));
-const types={CAMERA:1,CAMERA_EFFECT:2,MODEL:3};
+const types={CAMERA:1,CAMERA_EFFECT:2,MODEL:3,ENVIRONMENT:4,AUDIO_TRACK:5};
 const effects=Object.fromEntries([...new Set([...source.matchAll(/e_cam_fx\.([A-Z][A-Z0-9_]*)/g)].map(x=>x[1]))].map(x=>[x,x]));
-let plan=null;const state={e_value:val,e_value_type:flags,e_tl_type:types,e_cam_fx:effects,app:{tl_edit_amount:1,project_tempo:24},instance_exists:x=>!!x,physics_timeline_eligible:x=>!!x.eligible,ds_list_size:x=>x.length,ds_list_valid:Array.isArray,is_real:x=>typeof x==="number"&&Number.isFinite(x),array_length:x=>x.length,array_contains:(x,k)=>x.includes(k),array_add:(x,k)=>x.push(k),array_copy_1d:x=>x.slice(),max:Math.max,min:Math.min,round:Math.round,floor:Math.floor,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),tl_value_clamp:(k,x)=>x,tl_value_get_save_id:(k,x)=>x,action_plugin_sdk_clip:(tl,pos,rows,before)=>{plan={pos,rows,before}},action_plugin_sdk_physics:(tl,settings)=>{plan={settings}}};
+let plan=null;const state={e_value:val,e_value_type:flags,e_tl_type:types,e_cam_fx:effects,app:{tl_edit_amount:1,project_tempo:24},instance_exists:x=>!!x,physics_timeline_eligible:x=>!!x.eligible,ds_list_size:x=>x.length,ds_list_valid:Array.isArray,is_real:x=>typeof x==="number"&&Number.isFinite(x),array_length:x=>x.length,array_contains:(x,k)=>x.includes(k),array_add:(x,k)=>x.push(k),array_copy_1d:x=>x.slice(),max:Math.max,min:Math.min,round:Math.round,floor:Math.floor,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),tl_value_clamp:(k,x)=>x,tl_value_get_save_id:(k,x)=>x,action_plugin_sdk_clip:(tl,pos,rows,before)=>{plan={pos,rows,before}},action_plugin_sdk_physics:(tl,settings)=>{plan={settings}},action_plugin_sdk_audio:(tl,pos,before,after)=>{plan={pos,before,after}},action_plugin_sdk_render:(fields,before,after)=>{plan={fields,before,after}}};
 vm.createContext(state);
-vm.runInContext(["plugin_sdk_channel","plugin_sdk_effect","plugin_sdk_context","plugin_sdk_has_keys","plugin_sdk_apply"].map(n=>fn(n)).join("\n")+fn("physics_setting_clamp",clampSource),state);
+vm.runInContext(["plugin_sdk_channel","plugin_sdk_effect","plugin_sdk_context","plugin_sdk_has_keys","plugin_sdk_apply","plugin_sdk_audio_key","plugin_sdk_audio_apply","plugin_sdk_render_read","plugin_sdk_render_write","plugin_sdk_render_value_valid","plugin_sdk_render_apply"].map(n=>fn(n)).join("\n")+fn("physics_setting_clamp",clampSource),state);
 const track=(type=types.MODEL)=>({type,selected:true,lock:false,value_type:Object.fromEntries(Object.keys(flags).map(k=>[k,true])),value:Array(val.amount).fill(null),keyframe_list:[],eligible:true});
 const clip=(target,channels,frames,effect="")=>({target,channels,frames,effect,transition:"linear"});
 let n=0;
@@ -51,13 +51,26 @@ no(body,{target:"physics",settings:profile.slice(0,10)});
 const oversized=profile.slice();oversized[10]=900;no(body,{target:"physics",settings:oversized});
 const invalid=profile.slice();invalid[2]=0;no(body,{target:"physics",settings:invalid});
 body.eligible=false;no(body,{target:"physics",settings:profile});
-console.log(n+" production GML clip/physics preflight scenarios passed (mocked engine)");
+const env=track(types.ENVIRONMENT);
+ok(env,clip("environment",["fog.enabled","sky.color"],[[0,1,0xB0B0B0],[50,0,0xffffff]]));
+no(env,clip("camera",["fov"],[[0,45]]));
+const audio=track(types.AUDIO_TRACK);
+const key={selected:true,position:10,value:Array(val.amount).fill(null)};
+key.value[val.SOUND_OBJ]=100;key.value[val.SOUND_VOLUME]=1;key.value[val.SOUND_PITCH]=1;
+audio.keyframe_select=key;audio.keyframe_select_amount=1;audio.keyframe_list=[key];
+assert.equal(state.plugin_sdk_context(audio),"audio");
+for(const [settings,yes] of [[[["volume",.4]],true],[[["pitch",1.8]],true],[[["pitch",2.1]],false],[[["volume",.4],["volume",.2]],false],[[["sound","x"]],false]]) {
+  plan=null;assert.equal(state.plugin_sdk_audio_apply(audio,{settings})==="",yes);assert.equal(!!plan,yes);n++;
+}
+audio.keyframe_select_amount=2;
+assert.notEqual(state.plugin_sdk_audio_apply(audio,{settings:[["pitch",1.2]]}),"");n++;
+console.log(n+" production GML clip/physics/audio preflight scenarios passed (mocked engine)");
 
 // Cross-check every public channel against the production native dispatcher and C++ rule table.
 const contract=JSON.parse(fs.readFileSync(path.join(root,"docs/sdk/channels.json"),"utf8"));
 const header=fs.readFileSync(path.join(root,"CppProject/Plugins/PluginContract.hpp"),"utf8");
 for(const r of contract.channels){
-    const tr=track(r.target==="camera"?types.CAMERA:r.target==="camera-effect"?types.CAMERA_EFFECT:types.MODEL);
+    const tr=track(r.target==="camera"?types.CAMERA:r.target==="camera-effect"?types.CAMERA_EFFECT:r.target==="environment"?types.ENVIRONMENT:types.MODEL);
     if(r.effect) tr.camera_effect_type=effects[r.effect.toUpperCase().replaceAll("-","_")];
     const found=state.plugin_sdk_channel(tr,r.target,r.effect||"",r.name);
     assert.ok(found, r.target+":"+r.effect+":"+r.name);
@@ -67,3 +80,29 @@ for(const r of contract.channels){
     assert.ok(header.includes("{"+expected+"}"),"C++ rule drift: "+r.name);
 }
 console.log(contract.channels.length+" public channel mappings match native GML and C++ contract");
+
+for(const r of contract.render){
+    state[r.native]=r.minimum;
+    assert.equal(state.plugin_sdk_render_read(r.name),r.minimum);
+    state.plugin_sdk_render_write(r.name,r.maximum);
+    assert.equal(state[r.native],r.maximum);
+}
+for(const [settings,yes] of [[[["exposure",1]],true],[[["gamma",1],["water_wave_detail",4]],true],[[["gamma",1],["gamma",2]],false],[[["unknown",1]],false],[[["exposure","x"]],false],[[["material_maps",.5]],false],[[["gamma",999]],false]]) {
+    plan=null;assert.equal(state.plugin_sdk_render_apply({settings})==="",yes);assert.equal(!!plan,yes);
+}
+console.log(contract.render.length+" render field read/write mappings and 7 preflight cases passed (mocked engine)");
+
+
+const baseTheme={name:"custom"},darkTheme={name:"dark"},lightTheme={name:"light"};
+Object.assign(state,{sdk_ui_palette:[],sdk_ui_base_theme:null,setting_theme:baseTheme,theme_darker:darkTheme,theme_light:lightTheme,interface_update_instant:()=>{},interface_update_accent:()=>{}});
+vm.runInContext(["plugin_sdk_ui_overlay","plugin_sdk_ui_release","plugin_sdk_ui_base_name","plugin_sdk_ui_activate"].map(n=>fn(n)).join("\n"),state);
+const palette=[1,1,...Array(12).fill(0x112233)];
+assert.equal(state.plugin_sdk_ui_activate({palette}),"");
+assert.equal(state.setting_theme,darkTheme);assert.equal(state.c_accent,0x112233);
+assert.equal(state.plugin_sdk_ui_base_name(),"custom");
+assert.notEqual(state.plugin_sdk_ui_activate({palette:[1,1]}),"");
+assert.equal(state.sdk_ui_palette.length,14);
+assert.equal(state.plugin_sdk_ui_activate({palette:[0,2,...Array(12).fill(0x445566)]}),"");
+assert.equal(state.setting_theme,lightTheme);assert.equal(state.plugin_sdk_ui_base_name(),"custom");
+state.plugin_sdk_ui_release();assert.equal(state.setting_theme,baseTheme);assert.equal(state.sdk_ui_palette.length,0);
+console.log("UI palette activation, invalid input, base switch and reset passed (mocked engine)");
