@@ -330,8 +330,9 @@ namespace MotionForge::Updates
                         view->setOpenLinks(false);
                         const auto notes = markdown.isEmpty() ? QStringLiteral("No release notes returned by GitHub.") : markdown;
 #if QT_CONFIG(textmarkdownreader)
-                         view->document()->setMarkdown(notes,
-                             QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML);
+                        QTextDocument::MarkdownFeatures features(QTextDocument::MarkdownDialectGitHub);
+                        features.setFlag(QTextDocument::MarkdownNoHTML);
+                        view->document()->setMarkdown(notes, features);
 #else
                          // Non-release/custom Qt builds without MD4C retain safe, readable notes.
                          view->setPlainText(notes);
