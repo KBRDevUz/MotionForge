@@ -328,8 +328,14 @@ namespace MotionForge::Updates
                         auto* view = new SafeMarkdownView(&dialog);
                         view->setOpenExternalLinks(false);
                         view->setOpenLinks(false);
-                        view->document()->setMarkdown(markdown.isEmpty() ? "No release notes returned by GitHub." : markdown,
-                            QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML);
+                        const auto notes = markdown.isEmpty() ? QStringLiteral("No release notes returned by GitHub.") : markdown;
+#if QT_CONFIG(textmarkdownreader)
+                         view->document()->setMarkdown(notes,
+                             QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML);
+#else
+                         // Non-release/custom Qt builds without MD4C retain safe, readable notes.
+                         view->setPlainText(notes);
+#endif
                         layout.addWidget(view);
                         auto* web = new QPushButton("View on GitHub", &dialog);
                         connect(web,&QPushButton::clicked,&dialog,[selected]{QDesktopServices::openUrl(releasePage(selected));});

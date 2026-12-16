@@ -54,7 +54,7 @@ namespace MotionForge::Particles
         std::size_t next=0;
     public:
         explicit Pool(std::size_t count) : particles(std::clamp<std::size_t>(count,1,Capacity)) {}
-        void emit(const Particle& p)
+        void spawn(const Particle& p)
         {
             if (!std::isfinite(p.remaining) || p.remaining<=0 || p.remaining>120) return;
             for (unsigned i=0;i<3;++i)

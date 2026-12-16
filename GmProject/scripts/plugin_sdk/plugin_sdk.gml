@@ -477,29 +477,29 @@ function plugin_sdk_open(category = "")
     if (json == "") return 0;
     var command = json_load_from_string(json,null);
     if (!ds_map_valid(command)) return 0;
-    var target = command[?"target"], error = "";
+    var target = command[?"target"], sdkFailure = "";
     if (editor && (sdk_project_epoch != epoch || app.window_state != original_state))
-        error = "Project context changed; reopen the command.";
+        sdkFailure = "Project context changed; reopen the command.";
     else if (target == "ui-reset") plugin_sdk_ui_release();
-    else if (target == "ui") error = plugin_sdk_ui_activate(command);
+    else if (target == "ui") sdkFailure = plugin_sdk_ui_activate(command);
     else if (!editor || app.window_state != original_state || app.project_name != name)
-        error = "Project context changed; reopen the command.";
-    else if (target == "render") error = plugin_sdk_render_apply(command);
+        sdkFailure = "Project context changed; reopen the command.";
+    else if (target == "render") sdkFailure = plugin_sdk_render_apply(command);
     else
     {
         var tl = identity != null ? save_id_find(identity) : null;
         if (tl == null || tl != original || tl != app.tl_edit || plugin_sdk_context(tl) == "" || start != max(0,round(app.timeline_marker)))
-            error = "Selection or playhead changed; reopen the command.";
+            sdkFailure = "Selection or playhead changed; reopen the command.";
         else if (target == "audio")
         {
             var key = plugin_sdk_audio_key(tl);
-            if (key == null || key != audio || key.position != audio_pos) error = "Audio keyframe changed; reopen the command.";
-            else error = plugin_sdk_audio_apply(tl,command);
+            if (key == null || key != audio || key.position != audio_pos) sdkFailure = "Audio keyframe changed; reopen the command.";
+            else sdkFailure = plugin_sdk_audio_apply(tl,command);
         }
-        else error = plugin_sdk_apply(tl,command,start);
+        else sdkFailure = plugin_sdk_apply(tl,command,start);
     }
     ds_map_destroy(command);
-    if (error != "") toast_new(e_toast.WARNING,error);
+    if (sdkFailure != "") toast_new(e_toast.WARNING,sdkFailure);
     else if (target == "ui" || target == "ui-reset") toast_new(e_toast.INFO,"Application appearance updated.");
     else toast_new(e_toast.INFO,"Extension applied. Undo/Redo and native project saving are available.");
 }
@@ -770,9 +770,9 @@ function plugin_sdk_sync_ui()
     var command = json_load_from_string(json,null);
     if (ds_map_valid(command))
     {
-        var error = plugin_sdk_ui_activate(command);
+        var sdkFailure = plugin_sdk_ui_activate(command);
         ds_map_destroy(command);
-        if (error != "") plugin_sdk_ui_release();
+        if (sdkFailure != "") plugin_sdk_ui_release();
     }
     else plugin_sdk_ui_release();
 }

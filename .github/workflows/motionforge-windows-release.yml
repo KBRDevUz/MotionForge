@@ -42,6 +42,8 @@ jobs:
           node --version
           MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
           node tools/systems/test_plugin_sdk_plan.js
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
+          "$RUNNER_TEMP/particle-qt-keyword"
           for suite in kernel contract runtime native; do
             g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/systems/test_plugin_${suite}.cpp" -o "$RUNNER_TEMP/sdk-${suite}"
             if [ "$suite" = native ]; then
@@ -143,6 +145,8 @@ jobs:
             D:\mf-deps\Qt\5.15.19\install
             D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
             D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\LICENSE.md
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\qt_attribution.json
           key: motionforge-qt51519-static-x64-msvc${{ steps.version.outputs.msvc }}-${{ hashFiles('Setup.ps1', 'WinUtils.ps1', 'CppProject/External/Win64/libssl.lib', 'CppProject/External/Win64/libcrypto.lib') }}
 
       - name: Build official static Qt 5.15.19 when uncached
@@ -160,6 +164,8 @@ jobs:
             D:\mf-deps\Qt\5.15.19\install
             D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
             D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\LICENSE.md
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\qt_attribution.json
           key: ${{ steps.qt.outputs.cache-primary-key }}
 
       - name: Compile and install MotionForge Release

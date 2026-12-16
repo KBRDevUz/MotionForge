@@ -1,4 +1,7 @@
+// Simulate Qt keyword configuration before including the standalone header.
+#define emit
 #include "../../CppProject/Particles/ParticleSimulation.hpp"
+#undef emit
 #include <cassert>
 int main()
 {
@@ -16,8 +19,8 @@ int main()
     assert(profile(Mode::Falling,20,4).maximum[2]<0);
     assert(profile(Mode::Rising,20,4).minimum[2]>0);
     Pool pool(2);
-    pool.emit({{0,0,0},{1,0,0},1}); pool.emit({{0,0,0},{1,0,0},2});
-    pool.emit({{0,0,0},{2,0,0},1}); // ring replacement
+    pool.spawn({{0,0,0},{1,0,0},1}); pool.spawn({{0,0,0},{1,0,0},2});
+    pool.spawn({{0,0,0},{2,0,0},1}); // ring replacement
     for (int i=0;i<60;++i) pool.step({0,0,0});
     assert(pool.data().size()==2);
     assert(pool.data()[0].remaining<1e-9);

@@ -653,13 +653,13 @@ namespace CppProject
         if(App->headless)return false;
         try{
             auto request=parseNativeJson(readPackageFile(filename.QStr(),8192));exact(request,{"schema","id","operation","action"});
-            auto id=string(request,"id",64),op=string(request,"operation",24);
+            auto id=MotionForge::Plugins::string(request,"id",64),op=MotionForge::Plugins::string(request,"operation",24);
             require(request.value("schema").toDouble()==1&&Kernel::id(id.toStdString())&&QStringList{"enable","disable","uninstall","test"}.contains(op),"Invalid plugin management request");
             auto packages=installed();require(packages.contains(id),"Plugin is not installed");
             const auto plugin=packages.value(id);
             if(op=="test"){
                 require(!safeMode()&&resolve(candidates(packages,false)).active(id.toStdString())&&plugin.info.native(),"Test requires an enabled, compatible native plugin with resolved dependencies");
-                auto action=string(request,"action",48);std::optional<RuntimeAction> selected;
+                auto action=MotionForge::Plugins::string(request,"action",48);std::optional<RuntimeAction> selected;
                 for(auto& a:plugin.data.runtime)if(a.id==action)selected=a;
                 require(selected.has_value(),"Unknown plugin test action");
                 if(!confirm(App->mainWindow,"Test isolated plugin",id+" "+plugin.info.version+" / "+action+"\nRun with synthetic numeric data? No project edits will be applied."))return false;
@@ -938,7 +938,7 @@ namespace CppProject
             for(auto& provider:providers){
                 auto plugin=plugins.value(QString::fromStdString(provider.plugin));
                 for(const auto& a:plugin.data.runtime)if(a.id.toStdString()==provider.action){
-                    auto label=plugin.info.name+" / "+a.name+" ["+QString::fromStdString(provider.id)+"] · priority "+QString::number(provider.priority);
+                    auto label=plugin.info.name+" / "+a.name+" ["+QString::fromStdString(provider.provider)+"] · priority "+QString::number(provider.priority);
                     choices.append({label,plugin.info.id,plugin.info.version,a,true});options.append(label);
                 }
             }
