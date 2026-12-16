@@ -17,8 +17,8 @@
       "id": "particle.emitter",
       "target": "particle",
       "permission": "scene.modify",
-      "phase": "explicit Particle Studio selection; validated editable emitter",
-      "fallback": "built-in particle preset",
+      "phase": "explicit Particle extensions selection; validated editable emitter",
+      "fallback": "original native particle editor (no plugin required)",
       "status": "integrated-source-windows-qa-pending"
     }
   ],

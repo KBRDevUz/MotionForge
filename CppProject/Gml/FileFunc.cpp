@@ -6,7 +6,6 @@
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Resource/ProjectResourcePath.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
-#include "../Particles/ParticleSimulation.hpp"
 
 #include <QDir>
 #include <QDirIterator>
@@ -81,12 +80,6 @@ namespace CppProject
 		}
 	}
 
-    RealType motionforge_particle_sphere(RealType seed, RealType index, RealType axis)
-    {
-        const auto bounded=[](double v) {return std::isfinite(v) ? static_cast<std::uint64_t>(std::clamp(v,0.,9007199254740991.)) : std::uint64_t(0);};
-        const auto point=MotionForge::Particles::sphere(bounded(seed),bounded(index));
-        return point[std::isfinite(axis)?static_cast<unsigned>(std::clamp(axis,0.,2.)):0];
-    }
 
 	StringType motionforge_prisma_inspect(StringType filename)
 	{

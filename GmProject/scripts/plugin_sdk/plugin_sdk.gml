@@ -777,6 +777,17 @@ function plugin_sdk_sync_ui()
     else plugin_sdk_ui_release();
 }
 
+// The SDK's existing emitter bridge is directly accessible without a theme pack.
+function plugin_sdk_particle_extensions()
+{
+    if (!is_cpp() || window_state != "") return 0;
+    action_tl_play_break();
+    var epoch = sdk_project_epoch;
+    plugin_sdk_runtime_snapshot();
+    var file = motionforge_particle_preset();
+    if (file != "" && epoch == sdk_project_epoch && window_state == "") asset_load(file);
+}
+
 function plugin_sdk_ui_tools()
 {
     if (!is_cpp()) return 0;
@@ -800,12 +811,7 @@ function plugin_sdk_ui_tools()
             if (window_state == "") plugin_sdk_open(); else plugin_sdk_open("ui");
             break;
         case "particle":
-            if (window_state == "")
-            {
-                plugin_sdk_runtime_snapshot();
-                var file = motionforge_particle_preset();
-                if (file != "") asset_load(file);
-            }
+            plugin_sdk_particle_extensions();
             break;
         case "render": if (window_state == "") plugin_sdk_open("render"); break;
         case "environment":

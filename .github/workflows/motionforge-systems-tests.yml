@@ -67,7 +67,7 @@ jobs:
       - name: Build standalone Blockbench converter
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/blockbench_convert.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-convert
-      - name: Test particle sampling, bounded pool and native resource paths
+      - name: Test native particle emitter translation and resource paths
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o /tmp/motionforge-particle-test
           /tmp/motionforge-particle-test

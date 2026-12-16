@@ -1,0 +1,56 @@
+{
+  "schema": 6,
+  "api_version": 6,
+  "kind": "native-plugin",
+  "id": "motionforge.pyroclast-bridge",
+  "version": "1.0.0",
+  "name": "Pyroclast Bridge",
+  "author": "MotionForge community",
+  "description": "Pyroclast-derived wind sample for an editable native smoke emitter. No GPU backend replacement.",
+  "capabilities": [
+    "particle"
+  ],
+  "runtime": {
+    "engine": "native-dll-v1",
+    "entry": "binaries/plugin.dll",
+    "platform": "windows-x64",
+    "protocol": 1
+  },
+  "actions": [
+    {
+      "id": "smoke-emitter",
+      "name": "Wind-shaped smoke",
+      "description": "Sample Pyroclast wind at the playhead to create an editable native rising emitter.",
+      "target": "particle",
+      "particle_mode": "rising"
+    }
+  ],
+  "platform": {
+    "type": "system",
+    "compatibility": {
+      "application": {
+        "min": "0.1.0",
+        "max": "2.0.0"
+      },
+      "api_min": 6,
+      "api_max": 6,
+      "allow_prerelease": true
+    },
+    "dependencies": [],
+    "conflicts": [],
+    "load_after": [],
+    "permissions": [
+      "editor.read",
+      "scene.modify"
+    ],
+    "providers": [
+      {
+        "id": "smoke-emitter",
+        "service": "particle.emitter",
+        "action": "smoke-emitter",
+        "priority": 20
+      }
+    ],
+    "update_channel": "development"
+  }
+}

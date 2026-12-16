@@ -2,9 +2,7 @@
 
 function ptype_event_create()
 {
-	save_id = ""
-	if (!weather_creating_particle_type)
-		save_id = save_id_create()
+	save_id = save_id_create()
 	loaded = false
 	creator = null
 	

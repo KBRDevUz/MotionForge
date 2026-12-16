@@ -2,6 +2,8 @@
 
 #include <QApplication>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QPushButton>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QPalette>
@@ -33,23 +35,30 @@ namespace MotionForge::Ui
 		return
 			"QDialog, QWidget#motionforgeDialogContent { background: " + bg + "; color: " + text + "; }"
 			"QLabel, QCheckBox, QGroupBox { color: " + text + "; }"
-			"QLabel#dialogTitle { font-family: 'Rubik'; font-size: " + px(22) + "; font-weight: 500; }"
+			"QLabel#dialogTitle { font-size: " + px(24) + "; font-weight: 600; }"
+			"QLabel#sectionTitle { font-size: " + px(16) + "; font-weight: 600; }"
+			"QFrame#surfaceCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(10) + "; }"
 			"QLabel#dialogSubtitle { color: " + muted + "; }"
-			"QLabel#statusPanel { background: " + panel + "; border: 1px solid " + border + "; border-left: 3px solid " + accent + "; padding: " + px(12) + "; }"
+			"QLabel#statusPanel { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(12) + "; }"
 			"QScrollArea { border: none; background: " + bg + "; }"
 			"QGroupBox { background: " + panel + "; border: 1px solid " + border + "; margin-top: " + px(12) + "; padding: " + px(12) + "; }"
 			"QGroupBox::title { subcontrol-origin: margin; left: " + px(12) + "; padding: 0 " + px(4) + "; }"
-			"QPushButton { background: " + panel + "; color: " + text + "; border: 1px solid " + border + "; border-radius: 2px; padding: " + px(7) + " " + px(12) + "; }"
+			"QPushButton { background: " + panel + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(7) + "; padding: " + px(9) + " " + px(14) + "; }"
 			"QPushButton:hover { background: " + hover + "; border-color: " + accent + "; }"
 			"QPushButton:pressed { background: " + pressed + "; }"
 			"QPushButton:focus { border-color: " + accent + "; }"
 			"QPushButton#primaryButton:enabled { background: " + accent + "; color: " + accentText + "; border-color: " + accent + "; }"
 			"QPushButton:disabled { color: " + muted + "; background: " + bg + "; border-color: " + border + "; }"
-			"QLineEdit, QComboBox { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: 2px; padding: " + px(6) + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
+			"QLineEdit, QComboBox { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(7) + "; padding: " + px(9) + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
 			"QLineEdit:focus, QComboBox:focus { border-color: " + accent + "; }"
 			"QComboBox QAbstractItemView { background: " + panel + "; color: " + text + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
-			"QCheckBox { spacing: " + px(8) + "; }"
-			"QProgressBar { border: 1px solid " + border + "; background: " + input + "; color: " + text + "; border-radius: 2px; min-height: " + px(14) + "; text-align: center; }"
+			"QListWidget, QPlainTextEdit, QTextBrowser, QTableView, QTreeView { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(5) + "; }"
+            "QListWidget::item { padding: " + px(9) + "; border-radius: " + px(5) + "; }"
+            "QListWidget::item:hover { background: " + hover + "; }"
+            "QListWidget::item:selected { background: " + pressed + "; color: " + text + "; }"
+            "QHeaderView::section { background: " + panel + "; color: " + muted + "; border: 0; padding: " + px(8) + "; }"
+            "QCheckBox { spacing: " + px(8) + "; }"
+			"QProgressBar { border: 1px solid " + border + "; background: " + input + "; color: " + text + "; border-radius: " + px(7) + "; min-height: " + px(14) + "; text-align: center; }"
 			"QProgressBar::chunk { background: " + accent + "; border-radius: 1px; }"
 			"QScrollBar:vertical { background: " + bg + "; width: " + px(10) + "; margin: 0; }"
 			"QScrollBar::handle:vertical { background: " + border + "; min-height: " + px(24) + "; }"
@@ -87,6 +96,8 @@ namespace MotionForge::Ui
 		font.setPixelSize(std::max(10, int(std::round(13 * std::clamp(theme.scale, 0.75, 3.0)))));
 		dialog->setFont(font);
 		dialog->setStyleSheet(DialogStyleSheet(theme));
+		for (auto* box : dialog->findChildren<QDialogButtonBox*>())
+			if (auto* primary = box->button(QDialogButtonBox::Ok)) primary->setObjectName("primaryButton");
 
 		QScreen* screen = dialog->parentWidget() ? dialog->parentWidget()->screen() : QGuiApplication::primaryScreen();
 		if (!screen)

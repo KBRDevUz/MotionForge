@@ -398,8 +398,6 @@
     {"$GMIncludedFile":"","%Name":"Potion effect.miparticles","CopyToMask":-1,"filePath":"datafiles/Particles/Effects","name":"Potion effect.miparticles","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"Smoke.miparticles","CopyToMask":-1,"filePath":"datafiles/Particles/Effects","name":"Smoke.miparticles","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"Teleport.miparticles","CopyToMask":-1,"filePath":"datafiles/Particles/Effects","name":"Teleport.miparticles","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
-    {"$GMIncludedFile":"","%Name":"Rain.miparticles","CopyToMask":-1,"filePath":"datafiles/Particles/Weather","name":"Rain.miparticles","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
-    {"$GMIncludedFile":"","%Name":"Snow.miparticles","CopyToMask":-1,"filePath":"datafiles/Particles/Weather","name":"Snow.miparticles","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"Beach.schematic","CopyToMask":-1,"filePath":"datafiles/Schematics/Biomes","name":"Beach.schematic","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"Cave.schematic","CopyToMask":-1,"filePath":"datafiles/Schematics/Biomes","name":"Cave.schematic","resourceType":"GMIncludedFile","resourceVersion":"2.0",},
     {"$GMIncludedFile":"","%Name":"Dappled forest.schem","CopyToMask":-1,"filePath":"datafiles/Schematics/Biomes","name":"Dappled forest.schem","resourceType":"GMIncludedFile","resourceVersion":"2.0",},

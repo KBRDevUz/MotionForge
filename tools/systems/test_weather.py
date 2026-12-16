@@ -27,7 +27,7 @@ FUNCTIONS = (
     "weather_snow_cover",
     "weather_impact_age",
 )
-GEOMETRY_FUNCTIONS = ("weather_add_segment", "weather_add_hail", "weather_add_splash", "weather_add_settled_snow")
+
 
 
 def scalar_function(source: str, name: str, result_type: str = "double") -> str:
@@ -184,41 +184,7 @@ int main() {
         }
     }
     // The volume must have outward normals; zero-area and inverted hail faces break lighting
-    weather_add_hail(0, 0, 0, 1);
-    assert(triangles.size() == 8);
-    for (const auto& t : triangles) {
-        const Point normal = cross(sub(t.b,t.a),sub(t.c,t.a));
-        assert(dot(normal,t.a) > 0);
-        assert(dot(normal,normal) > 0);
-        for (const Point p : {t.a,t.b,t.c})
-            assert(abs(abs(p.x)+abs(p.y)+abs(p.z)-1) < 1e-12);
-    }
-    triangles.clear();
-    weather_add_splash(0, 0, 0.1, 0.5, 1);
-    assert(triangles.size() == 12);
-    for (const auto& t : triangles) {
-        assert(cross(sub(t.b,t.a),sub(t.c,t.a)).z > 0);
-        assert(t.a.z == 0.1 && t.b.z == 0.1 && t.c.z == 0.1);
-    }
-    triangles.clear();
-    weather_add_segment(0,0,0, 1,2,3, 0.1);
-    assert(triangles.size() == 4);
-    for (const auto& t : triangles) {
-        const Point n = cross(sub(t.b,t.a),sub(t.c,t.a));
-        assert(dot(n,n) > 0);
-    }
-    triangles.clear();
-    weather_add_settled_snow(0, 0, 2.5, 0, 1);
-    assert(triangles.size() == 2);
-    const double landingRadius = abs(triangles.front().a.x);
-    for (const auto& t : triangles) {
-        assert(cross(sub(t.b,t.a),sub(t.c,t.a)).z > 0);
-        assert(t.a.z == 2.5 && t.b.z == 2.5 && t.c.z == 2.5);
-    }
-    triangles.clear();
-    weather_add_settled_snow(0, 0, 2.5, 0.75, 1);
-    assert(abs(triangles.front().a.x) < landingRadius);
-    std::cout << "Weather checks passed: bounds, budget, gust integral, snow buildup, landing geometry and frame-order independence\n";
+    std::cout << "Weather checks passed: bounds, budget, gust integral, snow buildup, legacy scalar data and frame-order independence\n";
 }
 """
 
@@ -226,8 +192,10 @@ int main() {
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     helpers = "\n".join(scalar_function(source, name) for name in FUNCTIONS)
-    helpers += "\n".join(scalar_function(GEOMETRY.read_text(encoding="utf-8"), name, "void")
-                          for name in GEOMETRY_FUNCTIONS)
+    # No retired particle pass may allocate or draw geometry.
+    geometry = GEOMETRY.read_text(encoding="utf-8")
+    assert re.search(r'function render_weather\(\)\s*\{\s*return 0\s*\}', geometry)
+    assert "vbuffer_" not in geometry and "particle_create_native" not in source
     with tempfile.TemporaryDirectory(prefix="motionforge-weather-") as tmp:
         cpp = Path(tmp) / "weather.cpp"
         binary = Path(tmp) / "test-weather"

@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "sdk_version": "6.0.0",
+  "api_version": 6,
+  "abi": "mfplugin_run_v1",
+  "actions": [
+    {
+      "target": "camera",
+      "location": "Editor → select one unlocked Camera → Extension Studio",
+      "reads": "selected.camera.*",
+      "output": "frame offset values; declared channels",
+      "changes": "Native camera keyframes / lens properties",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "timeline",
+      "location": "Editor → select one compatible unlocked timeline → Extension Studio",
+      "reads": "selected.timeline.*",
+      "output": "frame offset values; declared channels",
+      "changes": "Native transform/bend keyframes",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "camera-effect",
+      "location": "Editor → select one camera-effect timeline → Extension Studio",
+      "reads": "selected.camera-effect.<effect>.*",
+      "output": "frame; matching effect + channels",
+      "changes": "Selected effect keyframes, not arbitrary new effects",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "material",
+      "location": "Editor → select one material-capable timeline → Extension Studio",
+      "reads": "selected.material.*",
+      "output": "frame; declared material channels",
+      "changes": "Tint, opacity and supported material value keyframes",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "light",
+      "location": "Editor → select one light-capable timeline → Extension Studio",
+      "reads": "selected.light.*",
+      "output": "frame; declared light channels",
+      "changes": "Supported color and strength keyframes",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "environment",
+      "location": "Editor → select Environment timeline → Extension Studio",
+      "reads": "selected.environment.*",
+      "output": "frame; declared environment channels",
+      "changes": "Sky, light, fog and supported wind values; retired weather not revived",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "physics",
+      "location": "Editor → select one eligible unlocked timeline → Extension Studio",
+      "reads": "selected.physics.*",
+      "output": "field name value",
+      "changes": "Existing physics profile; baking remains separate",
+      "host_reference": "plugin_sdk_apply"
+    },
+    {
+      "target": "audio",
+      "location": "Editor → select one unlocked audio timeline and one editable keyframe → Extension Studio",
+      "reads": "selected.audio.*",
+      "output": "field volume / pitch",
+      "changes": "Existing audio keyframe values",
+      "host_reference": "plugin_sdk_audio_apply"
+    },
+    {
+      "target": "render",
+      "location": "Editor → Render extension / Extension Studio",
+      "reads": "render.*",
+      "output": "field name value",
+      "changes": "Native project render settings; no custom GPU pipeline",
+      "host_reference": "plugin_sdk_render_apply"
+    },
+    {
+      "target": "particle",
+      "location": "Editor → select an existing particle spawner → Library properties → Extension Studio",
+      "reads": "project.frame, project.tempo; selection snapshot",
+      "output": "field color, rate, lifetime, speed, spread, size, opacity, radius",
+      "changes": "Creates an editable native .miparticles asset via the existing importer",
+      "host_reference": "plugin_sdk_particle_extensions"
+    },
+    {
+      "target": "ui",
+      "location": "Home → Extension Studio (installed settings contributions); Editor → Extension Studio (project-pinned native actions)",
+      "reads": "numeric snapshot for native profile",
+      "output": "field palette roles; manifest ui object",
+      "changes": "Theme colors, density and approved shortcuts only",
+      "host_reference": "plugin_sdk_ui_activate"
+    },
+    {
+      "target": "tool",
+      "location": "Editor → Extension Studio",
+      "reads": "project.frame, project.tempo, selection.count, supported snapshot fields",
+      "output": "report value",
+      "changes": "Displays a numeric report, no scene edits",
+      "host_reference": "motionforge_plugin_choose"
+    },
+    {
+      "target": "render-output",
+      "location": "Editor → export still image or PNG sequence → provider picker",
+      "reads": "render + bounded project context",
+      "output": "field RGB matrix / gamma",
+      "changes": "Transforms completed RGB frames; no raw GPU, viewport or encoded video",
+      "host_reference": "motionforge_plugin_render_begin"
+    }
+  ],
+  "limitations": [
+    "No raw renderer.gpu or viewport replacement",
+    "No native custom layouts/widgets, arbitrary process launch, importer registration or global event subscriptions",
+    "No automatic execution on install; package and project approval required"
+  ]
+}
