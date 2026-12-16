@@ -54,7 +54,7 @@ function app_startup()
     plugin_sdk_sync_ui()
 	if (is_cpp() && !benchmark_mode)
 		startup_open_pending = motionforge_startup_file()
-	recovery_startup_pending = is_cpp() && !benchmark_mode && (startup_open_pending = "" || string_lower(filename_ext(startup_open_pending)) = ".mfplugin" || string_lower(filename_ext(startup_open_pending)) = ".mfsettings")
+	recovery_startup_pending = is_cpp() && !benchmark_mode && (startup_open_pending = "" || string_lower(filename_ext(startup_open_pending)) = ".mfplugin" || string_lower(filename_ext(startup_open_pending)) = ".mfsettings" || string_lower(filename_ext(startup_open_pending)) = ".mfrequest")
 	motionforge_updates_startup()
 	
 	return true

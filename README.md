@@ -17,7 +17,7 @@ The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON re
 
 ## MotionForge 1.0 preparation
 
-See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. [Plugin SDK 5 draft](docs/sdk-native.md) separates signed native DLL .mfplugin archives (isolated plugin host; optional EXE compatibility) from .mfsettings static JSON packs. It includes an mfplugin CLI, explicit action execution via AppContainer, per-project pins, and SDK 1–4 compatibility. Native Windows execution and GPU integration still require real Windows QA; no unrestricted DLL loading.
+See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. [Plugin SDK 6 platform draft](docs/sdk-platform-v6.md) extends the [SDK 5 native format](docs/sdk-native.md) and separates signed native DLL .mfplugin archives (isolated plugin host; optional EXE compatibility) from .mfsettings static JSON packs. It includes dependency/conflict resolution, two real registered providers (completed RGB image output and editable particle emitters), version history, manual rollback, per-project pins, safe mode, diagnostics, an mfplugin CLI, explicit action execution via AppContainer, and SDK 1–5 compatibility. Native Windows execution and GPU integration still require real Windows QA; no unrestricted DLL loading.
 
 ## Development status
 

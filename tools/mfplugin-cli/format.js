@@ -1,5 +1,5 @@
 'use strict';
-const crypto=require('node:crypto');
+const crypto=require('node:crypto'),platform=require('./platform');
 const MAX=64*1024*1024, FILE=32*1024*1024;
 const need=(x,m)=>{if(!x)throw Error(m)};
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -24,8 +24,7 @@ function filesCheck(files,signature=true){
  for(const [s,b] of files){path(s);const l=s.toLowerCase();need(!names.has(l)&&!dirs.has(l),'Duplicate path');names.add(l);const parts=l.split('/');parts.pop();while(parts.length){const d=parts.join('/');need(!names.has(d),'File/directory conflict');dirs.add(d);parts.pop()}
  need(Buffer.isBuffer(b)&&b.length<=FILE,'File size limit');if(/\.(exe|dll)$/i.test(s))pe(b,/\.dll$/i.test(s));}
  for(const s of ['manifest.json','LICENSE','README.md',...(signature?['signature.mf']:[])])need(files.has(s),'Missing '+s);
- need(Number(files.has('binaries/plugin.exe'))+Number(files.has('binaries/plugin.dll'))===1,'Exactly one entry binary required');const m=manifest(json(files.get('manifest.json')));need(files.has(m.runtime.entry),'Manifest runtime entry is missing');
- need(files.get('manifest.json').length<=65536&&(!signature||files.get('signature.mf').length<=262144),'Manifest/signature limit');
+ need(Number(files.has('binaries/plugin.exe'))+Number(files.has('binaries/plugin.dll'))===1,'Exactly one entry binary required');need(files.get('manifest.json').length<=65536&&(!signature||files.get('signature.mf').length<=262144),'Manifest/signature limit');const m=manifest(json(files.get('manifest.json')));need(files.has(m.runtime.entry),'Manifest runtime entry is missing');
 }
 function zip(files){filesCheck(files);let offset=0;const local=[],central=[];
  for(const [s,b] of [...files].sort(([a],[c])=>a<c?-1:a>c?1:0)){const name=Buffer.from(s),c=crc(b),l=Buffer.alloc(30),h=Buffer.alloc(46);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt32LE(c,14);l.writeUInt32LE(b.length,18);l.writeUInt32LE(b.length,22);l.writeUInt16LE(name.length,26);
@@ -43,15 +42,15 @@ function unzip(b){need(b.length>=22&&b.length<=MAX,'Archive size limit');const e
  }need(p===e&&l===cd,'ZIP trailing data');filesCheck(files);return files;
 }
 const contract=require('./sdk/channels.json');
-const targets=['camera','timeline','camera-effect','material','light','environment','physics','render','audio','ui','particle','tool'];
+const targets=['camera','timeline','camera-effect','material','light','environment','physics','render','audio','ui','particle','tool','render-output'];
 function manifest(m){
  const exact=(o,keys)=>need(o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k)),'Unknown manifest field');
- exact(m,['schema','api_version','kind','id','version','name','author','description','capabilities','runtime','actions']);
- need(m&&m.schema===5&&m.api_version===5&&m.kind==='native-plugin'&&/^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$/.test(m.id)&&/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/.test(m.version),'Invalid native manifest identity');
+ exact(m,['schema','api_version','kind','id','version','name','author','description','capabilities','runtime','actions',...(m?.api_version===6?['platform']:[])]);
+ need(m&&[5,6].includes(m.api_version)&&m.schema===m.api_version&&m.kind==='native-plugin'&&platform.id(m.id)&&/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/.test(m.version),'Invalid native manifest identity');
  for(const [k,max] of [['name',96],['author',96],['description',1024]])need(typeof m[k]==='string'&&m[k].length>0&&m[k].length<=max&&!m[k].includes('\0'),'Invalid '+k);
  const r=m.runtime;exact(r,['engine','entry','platform','protocol']);need(r&&((r.engine==='native-worker-v1'&&r.entry==='binaries/plugin.exe')||(r.engine==='native-dll-v1'&&r.entry==='binaries/plugin.dll'))&&r.platform==='windows-x64'&&r.protocol===1,'Unsupported runtime');
  need(Array.isArray(m.actions)&&m.actions.length>0&&m.actions.length<=32&&Array.isArray(m.capabilities),'Invalid actions');
- const ids=new Set(),used=new Set();for(const a of m.actions){need(a&&/^[a-z][a-z0-9-]{1,47}$/.test(a.id)&&!ids.has(a.id)&&targets.includes(a.target)&&typeof a.name==='string'&&!a.name.includes('\0')&&a.name.length>0&&a.name.length<=80&&typeof a.description==='string'&&!a.description.includes('\0')&&a.description.length>0&&a.description.length<=512&&!('module' in a),'Invalid action');ids.add(a.id);used.add(a.target);const common=['id','name','description','target'];
+ const ids=new Set(),used=new Set();for(const a of m.actions){need(a&&/^[a-z][a-z0-9-]{1,47}$/.test(a.id)&&!ids.has(a.id)&&targets.includes(a.target)&&(m.api_version===6||a.target!=='render-output')&&typeof a.name==='string'&&!a.name.includes('\0')&&a.name.length>0&&a.name.length<=80&&typeof a.description==='string'&&!a.description.includes('\0')&&a.description.length>0&&a.description.length<=512&&!('module' in a),'Invalid action');ids.add(a.id);used.add(a.target);const common=['id','name','description','target'];
  if(['camera','timeline','camera-effect','material','light','environment'].includes(a.target)){
  exact(a,[...common,'effect','channels','transition']);need(a.target==='camera-effect'?typeof a.effect==='string'&&!a.effect.includes('\0')&&a.effect.length>0&&a.effect.length<=32:!('effect' in a),'Invalid effect');
  need(contract.transitions.includes(a.transition)&&Array.isArray(a.channels)&&a.channels.length>=1&&a.channels.length<=16&&new Set(a.channels).size===a.channels.length&&a.channels.every(k=>contract.channels.some(r=>r.name===k&&r.target===a.target&&(r.effect||'')===(a.effect||''))),'Unknown native clip channel/transition');
@@ -59,7 +58,7 @@ function manifest(m){
  else if(a.target==='particle'){exact(a,[...common,'particle_mode']);need(['plume','falling','rising','circle','random'].includes(a.particle_mode),'Invalid particle mode')}
  else exact(a,common);
  }
- need(m.capabilities.length===used.size&&new Set(m.capabilities).size===used.size&&m.capabilities.every(x=>used.has(x)),'Capabilities mismatch');return m;
+ need(m.capabilities.length===used.size&&new Set(m.capabilities).size===used.size&&m.capabilities.every(x=>used.has(x)),'Capabilities mismatch');if(m.api_version===6)platform.validate(m);return m;
 }
 function payload(files,m){return {schema:1,id:m.id,version:m.version,files:[...files].filter(([s])=>s!=='signature.mf').sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,b])=>({path,size:b.length,sha256:sha(b)}))}}
 function seal(files,key){filesCheck(files,false);const m=manifest(json(files.get('manifest.json'))),priv=crypto.createPrivateKey(key);need(priv.asymmetricKeyType==='ec'&&priv.asymmetricKeyDetails.namedCurve==='prime256v1','P-256 private key required');const jwk=crypto.createPublicKey(priv).export({format:'jwk'}),pub=Buffer.concat([Buffer.from(jwk.x,'base64url'),Buffer.from(jwk.y,'base64url')]);const raw=Buffer.from(JSON.stringify(payload(files,m))),sig=crypto.sign('sha256',raw,{key:priv,dsaEncoding:'ieee-p1363'});files.set('signature.mf',Buffer.from(JSON.stringify({schema:1,algorithm:'ECDSA-P256-SHA256',public_key:pub.toString('hex'),payload:raw.toString('base64'),signature:sig.toString('hex')})));return zip(files)}
