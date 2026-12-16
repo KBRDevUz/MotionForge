@@ -118,7 +118,7 @@ namespace MotionForge::Prisma
         using AnimationTarget=std::pair<bool,std::string>; // Material IDs and node IDs are separate source namespaces
         struct Builder
         {
-            QString projectDir,bundleRoot,output,prefix,sourceName;
+            QString projectDir,bundleRoot,output,prefix,sourceName,sourceDisplayName;
             AudioResolver audioResolver;
             QHash<QString,QString> soundResourceIds,audioChoices;
             QStringList embeddedAudio;
@@ -381,7 +381,8 @@ namespace MotionForge::Prisma
                     else if(projects.isEmpty() && objects.isEmpty() && clipFiles.size()==1) selected=clipFiles[0];
                     else geometryRequire(false,"Select one Prisma project, object or clip; the archive is ambiguous");
                 }
-                sourceName=QFileInfo(selected).completeBaseName();
+                // A Prisma archive's internal project filename may be an opaque ID
+                sourceName=sourceDisplayName.trimmed().isEmpty()?QFileInfo(selected).completeBaseName():sourceDisplayName;
                 projectDir=QFileInfo(selected).absolutePath();
                 const auto bytes=readBytes(selected);
                 preserve(selected);
@@ -975,9 +976,9 @@ namespace MotionForge::Prisma
                             outputIds.insert(id);
                         }
                     result=QDir(output).filePath(prefix+".miobject");
-                    writeJson(result,QJsonObject{{"format",36},{"created_with","MotionForge Prisma3D importer"},{"resources",resourceList},
+                    writeJson(result,QJsonObject{{"format",36},{"created_with","MotionForge Prisma3D importer"},{"project",QJsonObject{{"name",sourceName},{"tempo",fps}}},{"resources",resourceList},
                         {"templates",templates},{"timelines",timelineList},
-                        {"prisma_import",QJsonObject{{"schema",2},{"sourceFps",animation.fps},{"destinationFps",fps},{"sourceDuration",duration},
+                        {"prisma_import",QJsonObject{{"schema",2},{"sourceName",sourceName},{"sourceFps",animation.fps},{"destinationFps",fps},{"sourceDuration",duration},
                             {"report","motionforge-conversion-report.json"},{"metadata","motionforge-source-metadata.json"}}}});
                 }
                 QJsonArray trailing;
@@ -1006,8 +1007,8 @@ namespace MotionForge::Prisma
     {
         Builder builder;builder.output=output;builder.load(input,0);return builder.finish();
     }
-    QString prepareScene(const QString& input,const QString& output,double targetFps,const AudioResolver& resolver)
+    QString prepareScene(const QString& input,const QString& output,double targetFps,const AudioResolver& resolver,const QString& displayName)
     {
-        Builder builder;builder.output=output;builder.scene=true;builder.audioResolver=resolver;builder.load(input,targetFps);return builder.finish();
+        Builder builder;builder.output=output;builder.scene=true;builder.audioResolver=resolver;builder.sourceDisplayName=displayName;builder.load(input,targetFps);return builder.finish();
     }
 }

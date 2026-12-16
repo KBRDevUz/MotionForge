@@ -8,11 +8,13 @@ uniform int uOnlyRenderGlow;
 uniform float uGamma;
 
 varying vec3 vPosition;
+varying vec3 vNormalWorld;
 varying vec4 vColor;
 varying vec2 vTexCoord;
 varying vec4 vCustom;
 
 #pragma shady: inline(common_material.MATERIAL_LIB)
+#pragma shady: inline(common_material.WEATHER_SNOW_LIB)
 #pragma shady: inline(common_material.ALPHA_DISCARD_LIB)
 #pragma shady: inline(common_color.COLOR_ADJUST_LIB)
 #pragma shady: inline(common_effect.EFFECT_FOG_LIB)
@@ -47,5 +49,6 @@ void main()
 	
 	float roughness, metallic, emissive, F0, sss;
 	getMaterial(roughness, metallic, emissive, F0, sss);
+	weatherSnowMaterial(weatherSnowMask(vNormalWorld, vTexCoord), roughness, metallic, emissive, F0, sss);
 	gl_FragData[0] = uOnlyRenderGlow == 1 ? vec4(0.0) : vec4(fog, emissive, 0.0, baseColor.a);
 }

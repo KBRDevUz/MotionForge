@@ -75,6 +75,25 @@ foreach ($entry in $licenseRoots.GetEnumerator()) {
     $destination = Join-Path $package "LICENSES\$($entry.Key)"
     New-Item -ItemType Directory -Path $destination -Force | Out-Null
     $texts | Copy-Item -Destination $destination -Force
+    if ($entry.Key -eq 'Qt') {
+        $thirdParty = Join-Path $source 'src\3rdparty'
+        if (Test-Path -LiteralPath $thirdParty -PathType Container) {
+            $qtNotices = @(Get-ChildItem -LiteralPath $thirdParty -Recurse -File |
+                Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE|COPYRIGHT)([._-]|$)' -or $_.Name -eq 'qt_attribution.json' })
+            foreach ($notice in $qtNotices) {
+                $relative = [IO.Path]::GetRelativePath($source, $notice.FullName)
+                $out = Join-Path $destination $relative
+                New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+                Copy-Item -LiteralPath $notice.FullName -Destination $out -Force
+            }
+            Write-Host "Collected $($qtNotices.Count) available Qt third-party notice files; completeness remains unaudited."
+        }
+        # The build cache can contain Qt headers without the full source tree;
+        # the audit deliberately remains open until exact notice/source delivery is verified.
+        if (!(Test-Path -LiteralPath (Join-Path $source 'src\corelib') -PathType Container)) {
+            Write-Warning 'Full Qt source is unavailable in this build cache. See LICENSE_AUDIT.md for remaining notice/source obligations.'
+        }
+    }
 }
 $buildInfo = [ordered]@{
     version = $version

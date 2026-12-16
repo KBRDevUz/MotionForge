@@ -29,3 +29,5 @@ A synthetic Qt scene-conversion regression was added for nested/case-mismatched 
 - Resolve inherited-source and dependency redistribution rights in LICENSE_AUDIT.md; the exact-release-commit artifact gate must pass before publishing.
 
 Keep issue #14 open pending these checks. No build, merge, tag or release was initiated for this review.
+
+Follow-up source changes and remaining validation are documented in [Prisma/resource/mesh-snow QA](prisma-resource-snow-regression.md). The issue remains open.

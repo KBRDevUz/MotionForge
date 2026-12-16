@@ -21,6 +21,7 @@ varying vec3 vTangentWorld;
 varying vec4 vCustom;
 
 #pragma shady: inline(common_material.MATERIAL_LIB)
+#pragma shady: inline(common_material.WEATHER_SNOW_LIB)
 #pragma shady: inline(common_util.TBN_LIB)
 #pragma shady: inline(common_material.NORMAL_MAP_LIB)
 #pragma shady: inline(common_material.ALPHA_DISCARD_LIB)
@@ -52,6 +53,11 @@ void getGbuffers(
 		normalWorld = getMaterialNormal(tex, vPosition, tbnWorld);
 	}
 	
+	float snow = weatherSnowMask(vNormalWorld, tex);
+	baseColor.rgb = weatherSnowColor(baseColor.rgb, snow);
+	weatherSnowMaterial(snow, roughness, metallic, emissive, F0, sss);
+	if (snow > 0.0)
+		normalWorld = normalize(mix(normalWorld, normalize(vNormalWorld), snow));
 	vec3 normalView = normalize((uViewMatrix * vec4(normalWorld, 0.0)).xyz);
 
 	float F = getFresnel(normalWorld, mix(F0, 1.0, metallic), roughness, uCameraPosition, vPosition);

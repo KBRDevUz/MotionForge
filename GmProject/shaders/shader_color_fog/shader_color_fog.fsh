@@ -10,11 +10,13 @@ uniform vec3 uCameraPosition; // static
 uniform int uFogPass; // static
 
 varying vec3 vPosition;
+varying vec3 vNormalWorld;
 varying vec4 vColor;
 varying vec2 vTexCoord;
 varying vec4 vCustom;
 
 #pragma shady: inline(common_material.MATERIAL_LIB)
+#pragma shady: inline(common_material.WEATHER_SNOW_LIB)
 #pragma shady: inline(common_material.ALPHA_DISCARD_LIB)
 #pragma shady: inline(common_color.COLOR_ADJUST_LIB)
 #pragma shady: inline(common_color.TONEMAP_LIB)
@@ -30,6 +32,8 @@ void main()
 	if (uColorsExt > 0)
 		applyColorTransform(gl_FragData[0], true);
 
+	float snow = weatherSnowMask(vNormalWorld, tex);
+	gl_FragData[0].rgb = weatherSnowColor(gl_FragData[0].rgb, snow);
 	if (uTonemapper > 0)
 		gl_FragData[0].rgb = applyToneMapper(gl_FragData[0].rgb, uTonemapper, uExposure, uGamma);
 	
@@ -38,6 +42,7 @@ void main()
 	{
 		float roughness, metallic, emissive, F0, sss;
 		getMaterial(roughness, metallic, emissive, F0, sss);
+		weatherSnowMaterial(snow, roughness, metallic, emissive, F0, sss);
 		gl_FragData[2] = vec4(fog, emissive * uReplaceColor.r, 0.0, gl_FragData[0].a);
 	}
 	else

@@ -72,6 +72,8 @@ function render_world(mode)
 	
 	world_raycast_end()
 
+	// Prevent the last mesh's snow uniform from leaking into precipitation or overlays.
+	render_set_uniform(e_uniform.WEATHER_SNOW, 0)
 	// Real scene geometry: participate in camera color/depth/light passes, not picking or shadow maps.
 	render_weather()
 

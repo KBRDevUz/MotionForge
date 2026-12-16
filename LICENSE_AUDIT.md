@@ -233,3 +233,7 @@ The audit has added factual attribution while preserving existing notices. It ha
 ## Alpha.6 follow-up (2026-12-16)
 
 The Alpha.4 and Alpha.5 binary packaging gates are complete, but this does not establish inherited-source or bundled dependency redistribution rights. No new author authorization, exact dependency provenance, source-to-binary correspondence or static-link relinking materials have been supplied in this development review. The legal/distribution checklist therefore remains open; do not mark it complete based on the existence of a public release or a successful technical build. Preserve notices and obtain the applicable upstream grants and compliance materials before wider distribution or commercial use.
+
+### Follow-up: notice delivery and release gate
+
+The draft now includes `LICENSES/TinyBVH-MIT.txt`, copied verbatim from the vendored `tiny_bvh.h` header; package verification requires that file. The packaging script additionally collects available QtBase third-party license/attribution files under their source-relative paths and warns when the full source tree is missing from a cache restore. These are implementation changes, not proof of a complete final package; cached Qt sources may still be incomplete. No inherited author grant or corresponding-source/relinking evidence has been provided. All unresolved rights, provenance, source delivery and distribution gates above remain open. Do not mark licensing complete or imply release clearance.

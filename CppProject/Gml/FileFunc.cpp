@@ -4,6 +4,7 @@
 #include "Asset/Shader.hpp"
 #include "AppHandler.hpp"
 #include "../Prisma/PrismaArchive.hpp"
+#include "../Resource/ProjectResourcePath.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
 
 #include <QDir>
@@ -60,6 +61,21 @@ namespace CppProject
 		catch (const std::exception& error)
 		{
 			return QString("Blockbench import failed: ") + QString::fromUtf8(error.what());
+		}
+	}
+
+	// Return a safe, actual project-relative resource name rather than opening
+	// a stale absolute path or silently selecting an ambiguous filename.
+	StringType motionforge_project_resource_path(StringType root, StringType reference, StringType modelBase)
+	{
+		try
+		{
+			const auto result=MotionForge::Resources::resolveProjectFile(root.ToStdString(),reference.ToStdString(),modelBase.ToStdString());
+			return QString::fromUtf8(result.data(),static_cast<int>(result.size()));
+		}
+		catch(const std::exception&)
+		{
+			return "";
 		}
 	}
 

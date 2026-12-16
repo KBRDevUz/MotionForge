@@ -10,6 +10,7 @@ function shader_use()
 	shader_blend_color = c_white
 	shader_blend_alpha = 1
 	render_set_uniform_color(e_uniform.BLEND_COLOR, c_white, 1)
+	render_set_uniform(e_uniform.WEATHER_SNOW, 0)
 	
 	render_set_uniform(e_uniform.METALLIC, 0)
 	render_set_uniform(e_uniform.ROUGHNESS, 1)

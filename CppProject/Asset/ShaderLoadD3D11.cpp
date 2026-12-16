@@ -2,6 +2,11 @@
 #include "Shader.hpp"
 #include "Render/GraphicsApiHandler.hpp"
 #include "Render/Vertex.hpp"
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QStandardPaths>
 
 namespace CppProject
 {
@@ -426,19 +431,13 @@ namespace CppProject
         vsCode = staticBufferDecl + bufferDecl + samplersDecl + funcsDecl + vsCode;
         fsCode = staticBufferDecl + bufferDecl + samplersDecl + funcsDecl + fsCode;
 
+    #if !RELEASE_MODE
         auto cachePath = [&](const QString& suffix)
         {
-        #if !RELEASE_MODE
             return QString(ASSETS_DIR"/Shaders/Compiled/") + name + suffix;
-        #else
-            return QString(":/Shaders/Compiled/") + name + suffix;
-        #endif
         };
-
         QString vsCacheName = cachePath(".vsh.d3d");
         QString fsCacheName = cachePath(".fsh.d3d");
-
-    #if !RELEASE_MODE
         if (useCache && QFile::exists(vsCacheName) && QFile::exists(fsCacheName))
         {
             QDateTime cacheModified = std::min(QFileInfo(vsCacheName).lastModified(), QFileInfo(fsCacheName).lastModified());
@@ -447,42 +446,32 @@ namespace CppProject
                 useCache = false;
 
             for (const QString& sourceName : sourceDependencies)
-            {
                 if (QFileInfo(sourceName).lastModified() >= cacheModified)
-                {
                     useCache = false;
-                    break;
-                }
-            }
         }
     #endif
-
         auto loadStage = [&](const QString& code, const QString& target, const QString& suffix, Heap<char>& dst, BoolType required)
         {
+        #if RELEASE_MODE
+            // The bundled .d3d files are inherited binaries. Their uniform layout
+            // and instructions may differ from the current expanded shader.
+            (void)suffix;
+            (void)required;
+            return LoadReleaseStageD3D11(code, target, dst, useCache);
+        #else
             QString path = cachePath(suffix);
             if (!useCache || !QFile::exists(path))
-            {
-            #if !RELEASE_MODE
                 return CompileCodeD3D11(code, target, path, dst);
-            #else
-                if (required)
-                    WARNING("No cache found for shader: " + name);
-               
-                return false;
-            #endif
-            }
-
             QFile file(path);
             if (!file.open(QFile::ReadOnly))
             {
                 if (required)
                     WARNING("Could not open shader cache for " + name);
-                
                 return false;
             }
-
             dst = file.readAll();
             return true;
+        #endif
         };
 
         Heap<char> vsData, fsData;
@@ -594,7 +583,42 @@ namespace CppProject
         }
 	}
 
-#if !RELEASE_MODE
+	BoolType Shader::LoadReleaseStageD3D11(const QString& code, const QString& target, Heap<char>& dst, BoolType useCache)
+    {
+        // The key covers expanded/translated HLSL, shader profile and the flags
+        // (including opaque and geometry variants). Old releases never share it.
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        hash.addData("MotionForge-D3D11-HLSL-cache-v1-O3-column-major-strict\n");
+        hash.addData(target.toUtf8());
+        hash.addData("\n");
+        hash.addData(code.toUtf8());
+        const auto root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QString cacheName;
+        if (!root.isEmpty())
+        {
+            const auto dir = QDir(root).filePath("ShaderCacheD3D11");
+            if (QDir().mkpath(dir))
+                cacheName = QDir(dir).filePath(QString::fromLatin1(hash.result().toHex()) + ".d3d");
+        }
+        if (useCache && !cacheName.isEmpty())
+        {
+            QFileInfo info(cacheName);
+            QFile file(cacheName);
+            if (!info.isSymLink() && info.isFile() && info.size() >= 32 && info.size() <= 32 * 1024 * 1024 &&
+                file.open(QIODevice::ReadOnly))
+            {
+                const auto bytecode = file.readAll();
+                if (bytecode.size() == info.size() && bytecode.startsWith("DXBC"))
+                {
+                    dst = bytecode;
+                    return true;
+                }
+            }
+        }
+        // A read-only/unwritable cache directory must not prevent rendering.
+        return CompileCodeD3D11(code, target, cacheName, dst);
+    }
+
 	BoolType Shader::CompileCodeD3D11(const QString& code, const QString& target, const QString& cacheName, Heap<char>& dst)
 	{
         ID3DBlob* data = nullptr;
@@ -610,7 +634,7 @@ namespace CppProject
         std::string targetStd = target.toStdString();
 
         DEBUG("Compiling " + name + " (" + target + ")");
-        if (FAILED(D3DCompile(codeStd.c_str(), code.length(), nullptr, nullptr, nullptr, "main", targetStd.c_str(), flags, 0, &data, &errMsgs)))
+        if (FAILED(D3DCompile(codeStd.c_str(), codeStd.size(), nullptr, nullptr, nullptr, "main", targetStd.c_str(), flags, 0, &data, &errMsgs)))
         {
             QString errMsg = errMsgs ? QString::fromUtf8((const char*)errMsgs->GetBufferPointer(), errMsgs->GetBufferSize()) : "No compiler diagnostics";
             WARNING("Compiling " + name + " (" + target + ") shader failed\n\t" + errMsg);
@@ -628,18 +652,17 @@ namespace CppProject
         memcpy(dst.data, data->GetBufferPointer(), data->GetBufferSize());
         data->Release();
 
-        // Write to file
-        QFile file(cacheName);
-        AddPerms(file);
-        if (!file.open(QFile::WriteOnly))
+        // Cache creation is optional; do not fail a valid compiled shader
+        // because program files or the user's cache are read-only.
+        if (!cacheName.isEmpty())
         {
-            WARNING("Could not open file: " + file.errorString());
-            return false;
+            QSaveFile file(cacheName);
+            if (file.open(QIODevice::WriteOnly) &&
+                file.write(dst.Data(), dst.Size()) == dst.Size())
+                file.commit();
         }
-        file.write(dst.Data(), dst.Size());
 
         return true;
 	}
-#endif
 }
 #endif

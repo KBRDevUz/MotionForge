@@ -13,5 +13,5 @@ namespace MotionForge::Prisma
     // Convert an extracted bundle or a standalone native document to an editable
     // scene. targetFps is the current editor timeline tempo; zero uses source FPS
     // The returned .miobject is prepared, not inserted into the current scene
-    QString prepareScene(const QString& input,const QString& output,double targetFps=0,const AudioResolver& resolver={});
+    QString prepareScene(const QString& input,const QString& output,double targetFps=0,const AudioResolver& resolver={},const QString& displayName={});
 }

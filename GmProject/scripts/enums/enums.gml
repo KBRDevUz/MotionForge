@@ -1321,6 +1321,7 @@ function enums()
 		WIND_STRENGTH,
 		WIND_TERRAIN,
 		ZOOM_AMOUNT,
+		WEATHER_SNOW,
 		amount
 	} // Update shader_startup_uniforms() when adding uniforms
 

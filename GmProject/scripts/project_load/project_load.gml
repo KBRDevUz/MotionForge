@@ -137,6 +137,15 @@ function project_load(fn = "")
 			envmap = rootmap[?"background"]
 			
 		project_load_project(rootmap[?"project"])
+		// Prisma conversions carry the user-facing source name, not their UUID filename.
+		if (imported && ds_map_valid(rootmap[?"prisma_import"]))
+		{
+			var prismamap = rootmap[?"prisma_import"];
+			var sourcename = prismamap[?"sourceName"];
+			project_name = (is_string(sourcename) && sourcename != "") ? sourcename : name
+		}
+		else if (project_name = "")
+			project_name = name
 		if (imported)
 			project_tempo = importtempo
 		project_load_render(rootmap[?"render"])

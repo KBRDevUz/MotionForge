@@ -404,3 +404,48 @@ vec3 sampleGGXVNDF(vec2 Xi, vec3 viewDir, float roughness)
 
 #pragma shady: macro_end
 #endregion
+
+#region WEATHER_SNOW_LIB
+#pragma shady: macro_begin WEATHER_SNOW_LIB
+
+uniform float uWeatherSnow;
+
+// Progressive accumulation on upward-facing real mesh surfaces, driven by
+// the same seekable climate state as ground snow and frozen puddles.
+float weatherSnowCoverage(float upward, float grain, float amount)
+{
+    float slope = smoothstep(0.15, 0.82, upward);
+    float threshold = mix(0.03, 0.50, grain);
+    return slope * smoothstep(threshold, threshold + 0.42, clamp(amount, 0.0, 1.0));
+}
+
+float weatherSnowMask(vec3 normalWorld, vec2 uv)
+{
+    if (uWeatherSnow <= 0.0 || uIsWater > 0)
+        return 0.0;
+    float normalLength = dot(normalWorld, normalWorld);
+    if (normalLength < 0.000001)
+        return 0.0;
+    float upward = normalWorld.z / sqrt(normalLength);
+    // UV-space grains remain attached to animated mesh surfaces.
+    float grain = fract(sin(dot(floor(uv * 128.0), vec2(12.9898, 78.233))) * 43758.5453);
+    return weatherSnowCoverage(upward, grain, uWeatherSnow);
+}
+
+vec3 weatherSnowColor(vec3 color, float cover)
+{
+    return mix(color, vec3(0.94, 0.96, 0.99), cover);
+}
+
+void weatherSnowMaterial(float cover, inout float roughness, inout float metallic,
+                         inout float emissive, inout float F0, inout float sss)
+{
+    roughness = mix(roughness, 0.92, cover);
+    metallic *= 1.0 - cover;
+    emissive *= 1.0 - cover;
+    F0 = mix(F0, 0.04, cover);
+    sss *= 1.0 - cover;
+}
+
+#pragma shady: macro_end
+#endregion

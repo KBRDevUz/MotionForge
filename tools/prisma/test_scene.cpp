@@ -352,7 +352,9 @@ namespace
             ++choices;
             assert(candidates.size()==3 && candidates.contains("Media/Voice.wav") && candidates.contains("Media/Other.wav"));
             return reference=="missing.wav"?QString("Media/Other.wav"):QString();
-        }));
+        },"A readable project title"));
+        assert(scene.value("project").toObject().value("name").toString()=="A readable project title");
+        assert(scene.value("prisma_import").toObject().value("sourceName").toString()=="A readable project title");
         checkReferences(scene);
         const auto report=json(QDir(output).filePath("motionforge-conversion-report.json"));
         assert(choices==2 && report.value("audioTracks").toInt()==3);
@@ -437,6 +439,8 @@ int main(int argc,char** argv)
     const auto scene=json(scenePath),report=json(QDir(output).filePath("motionforge-conversion-report.json"));
     checkAnimationCounts(report);
     assert(scenePath.endsWith(".miobject") && scene.value("format").toInt()==36);
+    assert(scene.value("project").toObject().value("name").toString()=="test");
+    assert(scene.value("prisma_import").toObject().value("sourceName").toString()=="test");
     assert(report.value("destinationEndFrame").toInt()==60 && report.value("sourceFps").toInt()==30 && report.value("destinationFps").toInt()==60);
     assert(report.value("skinnedMeshNodes").toInt()==2 && report.value("runtimeSkinNodes").toInt()==1 && report.value("triangles").toInt()==8);
     int unresolved=0;

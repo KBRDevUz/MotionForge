@@ -324,7 +324,7 @@ namespace MotionForge::Prisma
             }
             if (convertScene)
             {
-                const auto model=prepareScene(QDir(output.path()).filePath("content"),output.path(),targetFps,resolver);
+                const auto model=prepareScene(QDir(output.path()).filePath("content"),output.path(),targetFps,resolver,sourceInfo.completeBaseName());
                 manifest(output.path(),scan,filename,model);
                 output.setAutoRemove(false);
                 return model;
@@ -362,7 +362,7 @@ namespace MotionForge::Prisma
             require(copy.write(bytes)==bytes.size() && copy.flush(),"Cannot preserve source snapshot");
             copy.close();
             // The converter resolves adjacent dependencies before copying the used assets
-            const auto converted=prepareScene(QFileInfo(filename).absoluteFilePath(),output.path(),targetFps,resolver);
+            const auto converted=prepareScene(QFileInfo(filename).absoluteFilePath(),output.path(),targetFps,resolver,sourceInfo.completeBaseName());
             manifest(output.path(),scan,filename,converted);
             output.setAutoRemove(false);
             return converted;

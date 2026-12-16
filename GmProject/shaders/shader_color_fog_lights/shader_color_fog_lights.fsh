@@ -20,6 +20,7 @@ varying vec3 vDiffuse;
 varying vec4 vCustom;
 
 #pragma shady: inline(common_material.MATERIAL_LIB)
+#pragma shady: inline(common_material.WEATHER_SNOW_LIB)
 #pragma shady: inline(common_material.ALPHA_DISCARD_LIB)
 #pragma shady: inline(common_material.FRESNEL_LIB)
 #pragma shady: inline(common_effect.EFFECT_GLINT_LIB)
@@ -46,6 +47,8 @@ void main()
 	// Get material data
 	float roughness, metallic, emissive, F0, sss;
 	getMaterial(roughness, metallic, emissive, F0, sss);
+	float snow = isSky ? 0.0 : weatherSnowMask(vNormal, tex);
+	weatherSnowMaterial(snow, roughness, metallic, emissive, F0, sss);
 	
 	float F = 0.0;
 	vec3 dif = vec3(1.0);
@@ -63,6 +66,7 @@ void main()
 	
 	if (uColorsExt > 0)
 		applyColorTransform(col, false);
+	col.rgb = weatherSnowColor(col.rgb, snow);
 	
 	if (!isSky)
 		col.rgb = pow(col.rgb, vec3(uGamma));

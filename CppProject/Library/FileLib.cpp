@@ -2,6 +2,8 @@
 #include "Compress.hpp"
 
 #include <QDesktopServices>
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QUrl>
 
@@ -151,23 +153,53 @@ namespace CppProject
 
 	RealType lib_file_copy(StringType src, StringType dst)
 	{
-		QFile srcFile(src);
-		if (!srcFile.exists())
+		QFileInfo sourceInfo(src.QStr()), destinationInfo(dst.QStr());
+		if (!sourceInfo.isFile())
 			return false;
 
-		QFile dstFile(dst);
-		if (dstFile.exists())
+		// Aliases (case, slash, dot segments or symlinks) can refer to the same
+		// physical file. In particular, never delete the source before copying.
+		const auto sourcePath = sourceInfo.canonicalFilePath();
+		const auto destinationPath = destinationInfo.canonicalFilePath();
+#ifdef Q_OS_WIN
+		if (!destinationPath.isEmpty() && sourcePath.compare(destinationPath, Qt::CaseInsensitive) == 0)
+#else
+		if (!destinationPath.isEmpty() && sourcePath == destinationPath)
+#endif
+			return true;
+
+		QFile source(src.QStr());
+		QSaveFile target(dst.QStr());
+		target.setDirectWriteFallback(false);
+		if (!source.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly))
 		{
-			AddPerms(dstFile);
-			if (!dstFile.remove(dst))
-				WARNING("Could not delete file " + dst.QStr() + ": " + srcFile.errorString());
+			WARNING("Could not copy file " + src.QStr() + " to " + dst.QStr());
+			return false;
 		}
 
-		AddPerms(srcFile);
-		BoolType ok = srcFile.copy(dst);
+		const auto expectedSize = source.size();
+		qint64 copied = 0;
+		while (!source.atEnd())
+		{
+			const auto bytes = source.read(1024 * 1024);
+			if (bytes.isEmpty() || target.write(bytes) != bytes.size())
+			{
+				target.cancelWriting();
+				WARNING("Could not copy file " + src.QStr() + " to " + dst.QStr());
+				return false;
+			}
+			copied += bytes.size();
+		}
+		if (source.error() != QFile::NoError || copied != expectedSize)
+		{
+			target.cancelWriting();
+			return false;
+		}
+
+		source.close();
+		const BoolType ok = target.commit();
 		if (!ok)
-			WARNING("Could not copy file " + src.QStr() + ": " + srcFile.errorString());
-		
+			WARNING("Could not commit copy to " + dst.QStr() + ": " + target.errorString());
 		return ok;
 	}
 

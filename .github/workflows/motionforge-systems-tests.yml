@@ -70,6 +70,9 @@ jobs:
       - name: Test production weather formulas and geometry
         run: |
           python3 tools/systems/test_weather.py
+          python3 tools/systems/test_snow_surface.py
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_resource_paths.cpp -o /tmp/motionforge-resource-paths
+          /tmp/motionforge-resource-paths
           node tools/systems/test_weather_modes.js
           node tools/systems/test_audio_timing.js
       - name: Verify updater channels, archive integrity and user-data recovery
