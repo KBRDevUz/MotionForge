@@ -179,3 +179,21 @@ function draw_control_surface(xx, yy, wid, hei, fill, edge, edgealpha = 1, filla
 	draw_button_surface(xx, yy, wid, hei, edge, edgealpha, radius)
 	draw_button_surface(xx + 1, yy + 1, wid - 2, hei - 2, fill, fillalpha, max(0, radius - 1))
 }
+
+// Action strips share the same 28px grid in all inspectors. Wrap instead of hiding buttons.
+function draw_action_grid_layout(wid, count)
+{
+    var columns = max(1, min(count, floor(max(0, wid - 8) / 28)));
+    var rows = max(1, ceil(count / columns));
+    return [columns, rows * 28 + 8];
+}
+
+function draw_action_grid_position(xx, yy, layout, slot)
+{
+    return [xx + 6 + (slot mod layout[0]) * 28, yy + 6 + floor(slot / layout[0]) * 28];
+}
+
+function draw_action_grid_surface(xx, yy, wid, layout)
+{
+    draw_control_surface(xx, yy, wid, layout[1], c_level_bottom, c_border, a_border, 1, 6)
+}

@@ -31,7 +31,7 @@ function draw_textfield(name, xx, yy, w, h, textbox, script, placeholder = "", l
 	else if (labelpos = "none")
 		capwidth = 0
 	else
-		capwidth = string_width(text_get(name)) + 8
+		capwidth = min(string_width(text_get(name)) + 8, max(0, w - 48))
 	
 	if (xx + w < content_x || xx > content_x + content_width || yy + totalheight < content_y || yy > content_y + content_height)
 	{
@@ -61,9 +61,9 @@ function draw_textfield(name, xx, yy, w, h, textbox, script, placeholder = "", l
 	if (labelpos = "benchtop")
 		draw_label(string_limit(text_get(name), w), xx, yy + 12, fa_left, fa_middle, c_text_secondary, a_text_secondary)
 	else if (labelpos = "top")
-		draw_label(string_limit(text_get(name), dw), xx, yy - 3, fa_left, fa_top, labelcolor, labelalpha)
+		draw_label(string_limit(text_get(name), w), xx, yy - 3, fa_left, fa_top, labelcolor, labelalpha)
 	else if (labelpos != "none")
-		draw_label(text_get(name), xx, yy + h/2, fa_left, fa_middle, labelcolor, labelalpha)
+		draw_label(string_limit(text_get(name), max(0, capwidth - 8)), xx, yy + h/2, fa_left, fa_middle, labelcolor, labelalpha)
 	
 	return update
 }

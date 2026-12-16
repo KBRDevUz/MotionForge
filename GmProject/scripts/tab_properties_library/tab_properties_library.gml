@@ -11,18 +11,24 @@ function tab_properties_library()
 	tab_next()
 	
 	// Tools
-	tab_control(24)
+	var grid = draw_action_grid_layout(dw, 4);
+	tab_control(grid[1])
+	draw_action_grid_surface(dx, dy, dw, grid)
+	var pos = draw_action_grid_position(dx, dy, grid, 0);
 	
-	if (draw_button_icon("library/new", dx, dy, 24, 24, false, icons.ASSET_ADD, null, false, "tooltip/template/new"))
+	if (draw_button_icon("library/new", pos[0], pos[1], 24, 24, false, icons.ASSET_ADD, null, false, "tooltip/template/new"))
 		bench_open = true
 	
-	if (draw_button_icon("library/animate", dx + 28, dy, 24, 24, false, icons.ASSET_INSTANCE, null, temp_edit = null, "tooltip/template/animate"))
+	pos = draw_action_grid_position(dx, dy, grid, 1)
+	if (draw_button_icon("library/animate", pos[0], pos[1], 24, 24, false, icons.ASSET_INSTANCE, null, temp_edit = null, "tooltip/template/animate"))
 		action_lib_animate()
 	
-	if (draw_button_icon("library/duplicate", dx + (28 * 2), dy, 24, 24, false, icons.DUPLICATE, null, temp_edit = null, "tooltip/template/duplicate"))
+	pos = draw_action_grid_position(dx, dy, grid, 2)
+	if (draw_button_icon("library/duplicate", pos[0], pos[1], 24, 24, false, icons.DUPLICATE, null, temp_edit = null, "tooltip/template/duplicate"))
 		action_lib_duplicate()
 	
-	if (draw_button_icon("library/remove", dx + (28 * 3), dy, 24, 24, false, icons.DELETE, null, temp_edit = null, "tooltip/template/remove"))
+	pos = draw_action_grid_position(dx, dy, grid, 3)
+	if (draw_button_icon("library/remove", pos[0], pos[1], 24, 24, false, icons.DELETE, null, temp_edit = null, "tooltip/template/remove"))
 		action_lib_remove()
 	
 	tab_next()

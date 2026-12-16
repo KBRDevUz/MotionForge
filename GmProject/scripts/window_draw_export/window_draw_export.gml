@@ -35,14 +35,14 @@ function window_draw_export()
 	perc = clamp(export_sample / max(1, totalsamples), 0, 1)
 	window_taskbar_progress_value_set(perc)
 	
-	content_width = floor(window_width * 0.5)
-	content_height = min(500, floor(window_height * 0.5))
+	content_width = max(1, min(960, window_width - 48, floor(window_width * .72)))
+	content_height = max(1, min(500, window_height - 164, floor(window_height * .55)))
 	content_x = floor(window_width / 2 - content_width / 2)
 	content_y = floor(window_height / 2 - content_height / 2)
 	
 	// Background
 	draw_clear(c_level_middle)
-	draw_pattern(0, 0, window_width, window_height)
+
 	
 	// Current surface
 	framew = content_width
@@ -50,6 +50,8 @@ function window_draw_export()
 	framex = floor(window_width/2 - framew/2)
 	framey = floor(window_height/2 - frameh/2)
 	
+	draw_control_surface(framex - 12, framey - 56, framew + 24, frameh + 128, c_level_top, c_border, a_border, 1, 10)
+
 	if (setting_export_preview && surface_exists(export_surface))
 	{
 		gpu_set_tex_filter(true)
@@ -121,7 +123,7 @@ function window_draw_export()
 	window_set_caption(loadtext + " - MotionForge")
 	
 	// Title
-	draw_label(window_state = "export_movie" ? text_get("export_movie/title") : text_get("export_image/title"), framex + framew / 2, framey - 35, fa_center, fa_bottom, c_accent, 1, font_heading_big)
+	draw_label(window_state = "export_movie" ? text_get("export_movie/title") : text_get("export_image/title"), framex + framew / 2, framey - 35, fa_center, fa_bottom, c_text_main, a_text_main, font_heading_big)
 	
 	// Stop and preview toggle stay available while the export is active
 	draw_label(text_get("export_movie/stop"), framex + framew / 2, framey - 16, fa_center, fa_bottom, c_text_tertiary, a_text_tertiary, font_caption)

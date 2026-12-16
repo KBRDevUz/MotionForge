@@ -26,7 +26,7 @@ function draw_list_header(list, xx, yy, wid, hei, filter = true, name = "", sele
 
 	var searchx, searchwid, ispicker;
 	ispicker = (list.object_index = obj_picker)
-	searchwid = max(1, wid - (ispicker ? 28 : 0))
+	searchwid = max(0, wid - (ispicker ? 28 : 0) - (filter ? 32 : 0))
 	if (filter || name != "")
 		searchwid = min(144, searchwid)
 	searchx = xx + wid - (ispicker ? 28 : 0) - searchwid
@@ -65,7 +65,7 @@ function draw_list_header(list, xx, yy, wid, hei, filter = true, name = "", sele
 
 		var namex, namewid;
 		namex = xx + (filter ? 32 : 0)
-		namewid = max(0, searchx - namex - 8 - (list.search_tbx.text != "" ? 28 : 0))
+		namewid = max(0, searchx - namex - 8)
 		if (value != null)
 			draw_label_value(namex, yy, namewid, 24, name, value)
 		else
@@ -75,7 +75,7 @@ function draw_list_header(list, xx, yy, wid, hei, filter = true, name = "", sele
 		}
 	}
 
-	list.search_changed = draw_searchbox("list/search" + string(list), searchx, yy, searchwid, list.search_tbx, !filter && name = "")
+	list.search_changed = draw_searchbox("list/search" + string(list), searchx, yy, searchwid, list.search_tbx, true)
 	if (list.search_changed)
 	{
 		list.search = (list.search_tbx.text != "")

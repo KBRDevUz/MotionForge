@@ -7,7 +7,7 @@ function draw_tooltip_label(name, icon, type, halign = fa_left, text = "")
 		text = text_get(name)
 	
 	draw_set_font(font_caption)
-	text = string_wrap(text, (dw - 32) + 4)
+	text = string_wrap(text, max(32, dw - 40))
 	textx = dx + 32
 	iconx = dx + 12
 
@@ -23,10 +23,8 @@ function draw_tooltip_label(name, icon, type, halign = fa_left, text = "")
 		iconx = groupx + 8
 	}
 	
-	// Undo previous component padding
-	dy -= 8
-	
-	tab_control(24 + string_count("\n", text) * 14)
+	tab_control(28 + string_count("\n", text) * 14)
+	draw_control_surface(dx, dy, dw, tab_control_h, c_level_bottom, c_border, a_border, 1, 6)
 	if (icon != null)
 		draw_image(spr_icons, icon, iconx, dy + (tab_control_h/2), 1, 1, color, 1)
 	draw_label(text, textx, dy + (tab_control_h/2), fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)

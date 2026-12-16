@@ -60,3 +60,14 @@ for(const w of [0,1,2,4,12,24,100,680])for(const h of [0,1,2,4,12,24,40,480])for
 const sharedCalls=["draw_inputbox","draw_button_menu","draw_switch","draw_meter","draw_meter_range","draw_button_icon","draw_togglebutton","draw_textfield_group","draw_dragger","draw_button_color","draw_button_swatch","draw_button_accent","draw_loading_bar","draw_subheader","draw_button_collapse","draw_keybind","list_item_draw","sortlist_draw","menu_draw","menu_settings_draw","context_menu_draw_level","scrollbar_draw","popup_draw","popup_new_project_draw","popup_save_as_draw","tab_timeline_list","tab_timeline_keyframes","tab_timeline_markers","draw_recent"];
 for(const name of sharedCalls)assert.match(read(name),/draw_(button|control)_surface\(/,name);
 console.log(layouts+" adaptive timeline layouts; all controls reachable and non-overlapping. "+surfaces+" rounded geometry cases. "+sharedCalls.length+" shared-surface integration checks passed.");
+for(const name of ["draw_action_grid_layout","draw_action_grid_position"])vm.runInContext(extract(name,shared),sandbox);
+let grids=0;
+for(let w=36;w<=640;w+=4)for(let n=1;n<=10;n++){
+ const g=sandbox.draw_action_grid_layout(w,n),seen=new Set();
+ for(let i=0;i<n;i++){const [x,y]=sandbox.draw_action_grid_position(0,0,g,i);assert(x>=0&&x+24<=w&&y>=0&&y+24<=g[1]);const key=x+":"+y;assert(!seen.has(key));seen.add(key);}
+ assert.equal(seen.size,n);grids++;
+}
+for(const name of ["tab_renderer","tab_properties_library","tab_properties_resources"]){assert.match(read(name),/draw_action_grid_surface\(/);assert.match(read(name),/tab_control\(grid\[1\]\)/);}
+for(const name of ["preview_draw","toast_draw","draw_tooltip_label","bench_draw","window_draw_export"])assert.match(read(name),/draw_control_surface\(/);
+assert.match(read("draw_textfield"),/max\(0, w - 48\)/);assert.match(read("draw_list_header"),/search_tbx, true\)/);
+console.log(grids+" wrapped inspector action layouts and 10 additional UI integrations passed.");

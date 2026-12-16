@@ -55,3 +55,11 @@ function draw_subheader(cat, xx, yy, w, h)
 			cat.show = !cat.show
 	}
 }
+
+// Non-collapsible section heading for render and property groups.
+function draw_section_heading(name, xx, yy, w, h)
+{
+    draw_button_surface(xx, yy + 1, w, h - 2, c_level_top, 1, 5)
+    draw_set_font(font_subheading)
+    draw_label(string_limit(text_get(name), max(0, w - 16)), xx + 8, yy + h / 2, fa_left, fa_middle, c_text_main, a_text_main)
+}

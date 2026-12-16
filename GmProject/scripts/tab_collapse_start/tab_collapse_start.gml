@@ -2,7 +2,7 @@ function tab_collapse_start()
 {
 	collapse_groups++
 	
-	draw_box(content_x, dy, content_width, content_height, false, c_level_bottom, .5 * collapse_groups)
+	draw_box(dx + 3, dy, 1, min(24, max(0, content_y + content_height - dy)), false, c_border, a_border * .75)
 	
 	dx += 16
 	dw -= 16

@@ -21,3 +21,7 @@ The existing actions, disabled checks, keyboard shortcuts, timeline position and
 Run `node tools/ui/test_reui_deep.js` from the source root. It executes the production layout and primitive helpers with mocked drawing functions, checks every action slot over a wide range of panel sizes, verifies bounded rounded geometry, and checks the shared component integration. The existing SDK planning tests stay applicable.
 
 Actual Windows DX11/OpenGL visual validation, click/keyboard interaction and high-DPI contrast review are outstanding. No editor build or release was triggered by this source refresh.
+
+## Inspector and asset browser
+
+Render preset, Library and Resources actions share a wrapped 28px grid. Preview cards, notification surfaces, inspector hint rows, section labels and the export progress card use the shared rounded surfaces. Search and text field widths reserve space for filters, view controls and editable values. Native renderer and SDK behavior are unchanged.
