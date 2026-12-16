@@ -73,6 +73,7 @@ New-Item -ItemType Directory -Path $testRoot | Out-Null
 # Inno's clone may still be finishing its log after the original uninstaller EXE disappears
 $logDirectory = [IO.Path]::GetDirectoryName($Report)
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+$occupiedLog = Join-Path $logDirectory "installer-$testId-occupied.log"
 $installLog = Join-Path $logDirectory "installer-$testId-install.log"
 $uninstallLog = Join-Path $logDirectory "installer-$testId-uninstall.log"
 $target = Join-Path $testRoot 'installed'
@@ -83,7 +84,7 @@ $occupiedHash = (Get-FileHash -LiteralPath (Join-Path $occupied 'keep.txt')).Has
 $validated = $false
 
 try {
-    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$occupied", '/TASKS=')
+    $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$occupied", '/TASKS=', "/LOG=$occupiedLog")
     if ($code -eq 0 -or (Get-FileHash -LiteralPath (Join-Path $occupied 'keep.txt')).Hash -ne $occupiedHash -or
         (Test-Path -LiteralPath (Join-Path $occupied 'MotionForge.exe'))) {
         throw 'Setup did not safely refuse the occupied destination'
@@ -134,8 +135,11 @@ try {
     Set-Content -LiteralPath $external -Value 'Recovery outside the installation' -Encoding utf8NoBOM
     $preserved[$external] = (Get-FileHash -LiteralPath $external).Hash
     # A modified bundled Data file must also survive, not only files created after installation
-    $bundled = Get-ChildItem -LiteralPath (Join-Path $Payload 'Data') -Recurse -File | Select-Object -First 1
-    if ($null -eq $bundled) { throw 'The payload has no Data file to test preservation' }
+    # Do not confuse application-owned language and library files with user Data.
+    $bundled = Get-ChildItem -LiteralPath (Join-Path $Payload 'Data') -Recurse -File |
+        Where-Object { $_.FullName.Substring($payloadPrefix.Length) -notmatch '^Data\\(?:Languages\\english\.milanguage|Libraries\\[^\\]+\.dll)$' } |
+        Select-Object -First 1
+    if ($null -eq $bundled) { throw 'The payload has no user-preserved Data file to test' }
     $modified = Join-Path $target ($bundled.FullName.Substring($payloadPrefix.Length))
     Add-Content -LiteralPath $modified -Value 'User modification retained by uninstall' -Encoding utf8NoBOM
     $preserved[$modified] = (Get-FileHash -LiteralPath $modified).Hash
@@ -143,8 +147,18 @@ try {
     # A repeated install must update runtime in place without overwriting modified data.
     $runtime = Join-Path $target 'MotionForge.exe'
     Add-Content -LiteralPath $runtime -Value 'Runtime must be replaced'
+    $ownedHashes = @{}
+    foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $Payload 'Data') -Recurse -File |
+        Where-Object { $_.FullName.Substring($payloadPrefix.Length) -match '^Data\\(?:Languages\\english\.milanguage|Libraries\\[^\\]+\.dll)$' })) {
+        $installed = Join-Path $target ($file.FullName.Substring($payloadPrefix.Length))
+        $ownedHashes[$installed] = (Get-FileHash -LiteralPath $file.FullName).Hash
+        Add-Content -LiteralPath $installed -Value 'Runtime-owned payload must be replaced'
+    }
     $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles', "/LOG=$installLog")
     if ($code -ne 0 -or (Get-FileHash -LiteralPath $runtime).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Payload 'MotionForge.exe')).Hash) { throw 'In-place upgrade did not replace runtime' }
+    foreach ($path in $ownedHashes.Keys) {
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $ownedHashes[$path]) { throw "Upgrade did not refresh runtime-owned Data: $path" }
+    }
     foreach ($path in $preserved.Keys) {
         if ((Get-FileHash -LiteralPath $path).Hash -ne $preserved[$path]) { throw "Upgrade overwrote user data: $path" }
     }
