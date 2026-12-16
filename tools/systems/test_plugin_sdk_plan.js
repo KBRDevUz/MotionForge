@@ -106,3 +106,14 @@ assert.equal(state.plugin_sdk_ui_activate({palette:[0,2,...Array(12).fill(0x4455
 assert.equal(state.setting_theme,lightTheme);assert.equal(state.plugin_sdk_ui_base_name(),"custom");
 state.plugin_sdk_ui_release();assert.equal(state.setting_theme,baseTheme);assert.equal(state.sdk_ui_palette.length,0);
 console.log("UI palette activation, invalid input, base switch and reset passed (mocked engine)");
+
+// SDK 4 snapshots must use the same public names as the native runtime.
+const runtimeContract=JSON.parse(fs.readFileSync(path.join(root,"docs/sdk/runtime.json"),"utf8"));
+for(const r of contract.channels){
+    const prefix="selected."+r.target+"."+(r.effect?r.effect+".":"");
+    assert.ok(runtimeContract.context.includes(prefix+r.name));
+    assert.ok(source.includes('plugin_sdk_runtime_channel(tl,"'+r.target+'","'+(r.effect||"")+'","'+r.name+'"'),"Missing exact runtime snapshot channel "+r.name);
+}
+for(const r of contract.render)assert.ok(source.includes('motionforge_plugin_context_set("render.'+r.name+'"'));
+for(const type of ["physics","audio"])for(const r of contract[type])assert.ok(source.includes('motionforge_plugin_context_set("selected.'+type+'.'+r.name+'"'));
+console.log(runtimeContract.context.length+" runtime public context keys and native snapshot links verified");

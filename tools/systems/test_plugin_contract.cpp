@@ -20,7 +20,7 @@ int main()
     assert(std::size(PhysicsRules)==11 && MaxCommands==32 && MaxFrames==128 && MaxChannels==16);
     std::set<std::string_view> physics;
     for(const auto& r:PhysicsRules){assert(physics.insert(r.name).second);assert(r.minimum<=r.maximum);}
-    assert(Capabilities.size()==11 && std::size(RenderRules)==23 && std::size(AudioRules)==2 && UiColors.size()==12);
+    assert(Capabilities.size()==13 && std::size(RenderRules)==23 && std::size(AudioRules)==2 && UiColors.size()==12);
     std::set<std::string_view> render;
     for(const auto& r:RenderRules){assert(render.insert(r.name).second);assert(r.minimum<=r.maximum);}
     std::cout<<render.size()<<" render fields, "<<std::size(AudioRules)<<" audio fields and "<<UiColors.size()<<" palette roles passed\n";

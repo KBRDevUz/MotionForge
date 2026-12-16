@@ -17,7 +17,7 @@ The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON re
 
 ## MotionForge 1.0 preparation
 
-See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. Plugin SDK 3 draft exposes eleven data-only capabilities, with SDK 1/2 compatibility; DLLs and arbitrary executable plugins are not supported.
+See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. Plugin SDK 4 draft exposes thirteen capabilities, bounded programmable .js/.mfs source modules, per-project pins and an image-output provider, with SDK 1–3 compatibility. Unrestricted native executable plugins are not supported.
 
 ## Development status
 
@@ -102,6 +102,6 @@ This README does not assign a new license to MotionForge or to inherited materia
 
 Original Mine-imator is credited to **David Andrei and its contributors**; the Simply Upscaled codebase is associated with **YogaindoCR and its contributors**. Their code, artwork and other contributions retain their own provenance and terms. MotionForge is not presented as an official release of Mine-imator, Blockbench, Prisma3D or Minecraft, or as endorsed by their authors.
 
-## Extension SDK 3 (1.0 development draft)
+## Extension SDK 4 (1.0 development draft)
 
-SDK 3 adds environment clips, project render profiles, sound-keyframe volume/pitch and application appearance/shortcut profiles to the previous seven capabilities. Release files are UTF-8 JSON named `motionforge-plugin.mfplugin`, generated using any language; SDK 1/2 remain compatible. The host does not execute arbitrary code. Read the [engine integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.
+SDK 4 runs bounded numeric MotionForge Script and a JavaScript syntax subset embedded in `motionforge-plugin.mfplugin`. A plugin can calculate dynamic native keyframes, profiles, particle emitters, UI palettes and numeric tools. Each project stores exact ID/version/SHA-256 pins, and a separately selected RGB transform provider can modify completed still images and PNG sequence output. SDK 1–3 remain compatible; unrestricted code, full 3D backend replacement, encoded-video processors and AI model workers are not implemented. See the [runtime integration guide](docs/plugin-runtime.md), [machine contract](docs/sdk/runtime.json) and [extension platform roadmap](docs/sdk-platform-roadmap.md). Read the [engine integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.

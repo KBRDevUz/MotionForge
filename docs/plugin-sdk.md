@@ -1,6 +1,6 @@
 # Extension SDK 3 — native integration (development draft)
 
-This is an extension **data contract**, not a public executable-code SDK. The MotionForge 1.0 branch is still a Draft PR. Windows C++/GML generation, interactive DX11/OpenGL render and project persistence QA are release gates, not claimed results.
+This document describes the original SDK 1–3 data contract, retained by SDK 4. For bounded programmable source and project-scoped activation see [SDK 4 runtime integration](plugin-runtime.md). The MotionForge 1.0 branch is still a Draft PR. Windows C++/GML generation, interactive DX11/OpenGL render and project persistence QA are release gates, not claimed results.
 
 ## Architecture
 

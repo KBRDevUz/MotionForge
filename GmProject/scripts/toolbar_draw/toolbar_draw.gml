@@ -64,6 +64,7 @@ function toolbar_draw()
         content_capwid = button_label_width("home/particles", null)
         if (draw_button_label("home/particles", dx, dy, content_capwid, null, e_button.TOOLBAR))
         {
+            plugin_sdk_runtime_snapshot();
             var presetfile = motionforge_particle_preset();
             if (presetfile != "")
                 asset_load(presetfile)
@@ -75,6 +76,12 @@ function toolbar_draw()
         content_capwid = button_label_width("home/extensions", null);
         if (draw_button_label("home/extensions", dx, dy, content_capwid, null, e_button.TOOLBAR))
             plugin_sdk_open();
+        dx += content_capwid + padding;
+    }
+    if (window_state == "" && is_cpp())
+    {
+        content_capwid = button_label_width("home/project_plugins",null);
+        if (draw_button_label("home/project_plugins",dx,dy,content_capwid,null,e_button.TOOLBAR)) plugin_sdk_manage_project();
         dx += content_capwid + padding;
     }
     if (window_state == "" && is_cpp() && motionforge_plugin_ui_has_tools())

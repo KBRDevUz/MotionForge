@@ -1,6 +1,12 @@
 function project_reset(preserve_workspace = "")
 {
 	log("Resetting project")
+    sdk_project_epoch++
+    if (is_cpp())
+    {
+        motionforge_plugin_project_reset()
+        if (!startup_error) plugin_sdk_sync_ui()
+    }
     var previous_prisma_workspace = project_folder;
 	
 	if (place_build || place_selection)

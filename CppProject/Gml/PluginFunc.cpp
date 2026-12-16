@@ -2,6 +2,13 @@
 #include "AppHandler.hpp"
 #include "AppWindow.hpp"
 #include "../Plugins/PluginCatalog.hpp"
+#include "../Plugins/PluginProjectProfile.hpp"
+#include "../Plugins/PluginRenderOutput.hpp"
+#include "Asset/Surface.hpp"
+#include <QDialogButtonBox>
+#include <QImageWriter>
+#include <QPlainTextEdit>
+#include <optional>
 
 #include <QCheckBox>
 #include <QDesktopServices>
@@ -31,6 +38,7 @@
 
 namespace CppProject
 {
+    namespace PluginRuntime = MotionForge::PluginRuntime;
     namespace
     {
         using namespace MotionForge::Plugins;
@@ -68,13 +76,23 @@ namespace CppProject
         {
             QMap<QString,Installed> result;
             const QDir dir(root());
+            int visited=0;
             for (const auto& name:dir.entryList({"plugin-*.json"},QDir::Files,QDir::Name))
             {
+                if(++visited>512||result.size()>=256)break;
                 try {auto p=readInstalled(dir.filePath(name));result.insert(p.info.id,p);}
                 catch (const std::exception&) { /* Invalid local data is not activated. */ }
             }
             return result;
         }
+        ProjectProfile projectPins;
+        uint64_t projectRevision=0;
+        PluginRuntime::Context runtimeContext;
+        struct ActiveOutput {RuntimeAction action;PluginRuntime::Context input;};
+        std::optional<ActiveOutput> activeOutput;
+        bool canUse(const Installed& plugin,bool project)
+        {return enabled(plugin.info.id)&&(!project||projectAllows(projectPins,plugin.info));}
+        bool localDeveloper(const Entry& e){return e.raw.value("local_developer").toBool();}
         QJsonObject activeUi;
         QByteArray encodeUi(const QJsonObject& o)
         {return QJsonDocument(o).toJson(QJsonDocument::Compact);}
@@ -144,9 +162,10 @@ namespace CppProject
             }
             throw std::runtime_error("Too many plugin download redirects");
         }
-        void install(const Entry& e)
+        void saveInstalled(const Entry& e,const QByteArray& bytes)
         {
-            const auto bytes=download(e.download(),MaxPackage);
+            const auto current=installed();
+            require(current.contains(e.id)||current.size()<256,"Installed plugin limit exceeded");
             package(bytes,e); // Verify checksum, identity, schema and every bounded preset first.
             const auto path=manifestPath(e.id);
             require(!QFileInfo(path).isSymLink(),"Unsafe plugin storage path");
@@ -154,11 +173,62 @@ namespace CppProject
             const auto data=QJsonDocument(QJsonObject{{"entry",e.raw},{"package",QString::fromLatin1(bytes.toBase64())}}).toJson(QJsonDocument::Compact);
             require(file.open(QIODevice::WriteOnly) && file.write(data)==data.size() && file.commit(),"Cannot install plugin atomically");
         }
+        void install(const Entry& e)
+        {saveInstalled(e,download(e.download(),MaxPackage));}
+        QByteArray chooseLocalPackage(QWidget* parent)
+        {
+            QFileDialog browser(parent,"MotionForge local plugin");
+            browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge plugin (*.mfplugin *.json)");
+            if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())return {};
+            const QFileInfo info(browser.selectedFiles().first());
+            require(info.isFile()&&!info.isSymLink(),"Choose an ordinary local plugin file");
+            QFile f(info.filePath());
+            require(f.open(QIODevice::ReadOnly)&&f.size()<=MaxPackage,"Cannot open bounded local SDK package");
+            return f.read(MaxPackage+1);
+        }
         bool confirm(QWidget* parent,const QString& title,const QString& body)
         {
             QMessageBox dialog(QMessageBox::Question,title,body,QMessageBox::Yes|QMessageBox::No,parent);
             dialog.setTextFormat(Qt::PlainText);dialog.setDefaultButton(QMessageBox::No);
             return dialog.exec()==QMessageBox::Yes;
+        }
+        bool installLocal(QWidget* parent)
+        {
+            auto bytes=chooseLocalPackage(parent);if(bytes.isEmpty())return false;
+            previewPackage(bytes);
+            const auto o=QJsonDocument::fromJson(bytes).object();
+            const auto id=o.value("id").toString(),version=o.value("version").toString();
+            const auto existing=installed();
+            require(!existing.contains(id)||localDeveloper(existing.value(id).info),"Remove the marketplace plugin before installing a local package with its ID");
+            QJsonObject raw{{"id",id},{"name",id},{"author","Local developer"},
+              {"version",version},{"description","Local development package (not marketplace verified)."},
+              {"website","https://github.com/KBRDevUz/MotionForgee"},{"icon",""},{"repository","local/developer"},
+              {"release_tag","v"+version},{"asset",o.value("api_version").toInt()>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"},
+              {"sha256",QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())},
+              {"api_version",o.value("api_version")},{"kind","editor-extensions"},{"capabilities",o.value("capabilities")},{"local_developer",true}};
+            const auto e=entry(raw);
+            if(!confirm(parent,"Install local developer plugin",
+                id+" "+version+"\nThis is a local package, not a marketplace release. It will not execute automatically. Enable it for a project after installation."))return false;
+            saveInstalled(e,bytes);return true;
+        }
+        bool runAllowed(QWidget* parent,const RuntimeAction& action,const QString& origin)
+        {
+            return confirm(parent,"Run sandboxed plugin code",origin+"\n"+action.name+"\n"+action.description+
+              "\n\nRun bounded numeric code with the current editor snapshot? No filesystem, network or external process access. Generated scene edits require a second confirmation.");
+        }
+        bool confirmGenerated(QWidget* parent,const Command& c,const QString& summary)
+        {
+            QDialog dialog(parent);dialog.setWindowTitle("Review generated native command");dialog.resize(680,520);
+            auto* layout=new QVBoxLayout(&dialog);
+            auto* intro=new QLabel(c.name+"\n"+c.description+"\n\n"+summary,&dialog);
+            intro->setTextFormat(Qt::PlainText);intro->setWordWrap(true);layout->addWidget(intro);
+            auto* output=new QPlainTextEdit(QString::fromUtf8(QJsonDocument(c.normalized).toJson(QJsonDocument::Indented)),&dialog);
+            output->setReadOnly(true);layout->addWidget(output,1);
+            auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
+            QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+            QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+            buttons->button(QDialogButtonBox::Ok)->setText("Apply validated output");
+            return App->ExecDialog(&dialog);
         }
         class Marketplace final : public QDialog
         {
@@ -222,7 +292,7 @@ namespace CppProject
             {
                 setWindowTitle("MotionForge Marketplace");resize(740,510);
                 auto* layout=new QVBoxLayout(this);
-                auto* intro=new QLabel("Community data-only extensions · Plugin SDK 1–3",this);layout->addWidget(intro);
+                auto* intro=new QLabel("Community extensions · Plugin SDK 1–4 (sandboxed runtime)",this);layout->addWidget(intro);
                 auto* body=new QHBoxLayout;list=new QListWidget(this);body->addWidget(list,1);
                 auto* card=new QVBoxLayout;icon=new QLabel(this);icon->setFixedSize(64,64);icon->setAlignment(Qt::AlignCenter);card->addWidget(icon);
                 detail=new QLabel(this);detail->setTextFormat(Qt::PlainText);detail->setWordWrap(true);card->addWidget(detail);card->addStretch();
@@ -235,6 +305,8 @@ namespace CppProject
                 layout->addLayout(buttons);
                 status=new QLabel("Refresh to retrieve the public GitHub Pages catalog. Installed extensions work offline.",this);
                 status->setWordWrap(true);status->setTextFormat(Qt::PlainText);layout->addWidget(status);
+                auto* localButton=new QPushButton("Install local developer package…",this);layout->addWidget(localButton);
+                connect(localButton,&QPushButton::clicked,this,[this]{run([this]{if(installLocal(this)){fill();status->setText("Local plugin installed. Enable it for a project.");}});});
                 auto* close=new QPushButton("Close",this);layout->addWidget(close);
                 connect(close,&QPushButton::clicked,this,[this]{if(!busy)reject();});
                 connect(list,&QListWidget::currentItemChanged,this,[this]{showDetails();});
@@ -248,7 +320,7 @@ namespace CppProject
                     {status->setText("Publisher repository changed; remove the old plugin before installing from a new publisher.");return;}
                     QStringList permissions;for(const auto& type:e.permissions)permissions.append(type);permissions.sort();
                     if(e.id.isEmpty() || !confirm(this,"Install verified plugin",
-                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nOnly validated, user-invoked data contributions will be available."))return;
+                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nRuntime code is user-invoked and runs in the bounded VM. Enable plugins separately for each project."))return;
                     run([this,e]{install(e);fill();status->setText("Installed. Open Extension Studio or Particle Studio in the editor.");});
                 });
                 connect(settingsButton,&QPushButton::clicked,this,[this]{
@@ -302,15 +374,31 @@ namespace CppProject
         {
             auto presets=builtinPresets();QStringList names;
             for(const auto& p:presets)names.append("MotionForge / "+p.name);
+            struct ScriptChoice {RuntimeAction action;QString origin;};
+            QVector<ScriptChoice> scripts;
+            const auto context=runtimeContext;
+            const auto revision=projectRevision;
             const auto extensions=installed();
             for(const auto& extension:extensions)
-                if(enabled(extension.info.id))
+                if(canUse(extension,true))
                     for(const auto& p:extension.data.presets){presets.append(p);names.append(extension.info.name+" ["+extension.info.id+"] / "+p.name);}
+            for(const auto& extension:extensions)
+                if(canUse(extension,true))
+                    for(const auto& a:extension.data.runtime)
+                        if(a.target=="particle"){scripts.append({a,extension.info.name});names.append(extension.info.name+" ["+extension.info.id+"] / "+a.name+" (code: "+a.id+")");}
             QInputDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Particle Studio");
             dialog.setLabelText("Add an editable particle emitter");dialog.setComboBoxItems(names);dialog.setComboBoxEditable(false);
             if(!App->ExecDialog(&dialog))return "";
-            const int index=names.indexOf(dialog.textValue());if(index<0)return "";
-            const auto bytes=nativePreset(presets[index]);
+            const int index=names.indexOf(dialog.textValue());if(index<0||revision!=projectRevision)return "";
+            Preset presetData;
+            if(index<presets.size())presetData=presets[index];
+            else {
+                const auto& item=scripts[index-presets.size()];
+                if(!runAllowed(App->mainWindow,item.action,item.origin)||revision!=projectRevision)return "";
+                presetData=runtimePreset(item.action,context);
+                if(!confirm(App->mainWindow,"Apply generated particle emitter","Add "+presetData.name+" to this project?")||revision!=projectRevision)return "";
+            }
+            const auto bytes=nativePreset(presetData);
             const auto cache=QDir(root()).filePath("PresetCache");
             require(QDir().mkpath(cache) && !QFileInfo(cache).isSymLink(),"Cannot create preset cache");
             const auto path=QDir(cache).filePath(QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())+".miparticles");
@@ -320,31 +408,38 @@ namespace CppProject
         }
         catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Particle Studio",QString::fromUtf8(e.what()));return "";}
     }
-    StringType motionforge_plugin_choose(StringType requestedContext)
+    StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)
     {
         if(App->headless)return "";
         try
         {
             const auto contexts=requestedContext.QStr().split('|');
-            struct Choice{QString label;Command command;QString plugin,version;};
+            const auto input=runtimeContext;
+            const auto revision=projectRevision;
+            struct Choice{QString label;Command command;RuntimeAction script;QString plugin,version;bool scripted=false;};
             QVector<Choice> choices;
+            auto add=[&](const Package& package,const QString& prefix,const QString& plugin,const QString& version,bool runtime){
+                for(const auto& c:package.commands)
+                    if(contexts.contains(c.context()))choices.append({prefix+c.name+" ("+c.id+")",c,{},plugin,version,false});
+                if(runtime)for(const auto& a:package.runtime)
+                    if(contexts.contains(a.context()))choices.append({prefix+a.name+" (code: "+a.id+")",{},a,plugin,version,true});
+            };
             const auto extensions=installed();
             for(const auto& extension:extensions)
-                if(enabled(extension.info.id))
-                    for(const auto& c:extension.data.commands)
-                        if(contexts.contains(c.context()))
-                            choices.append({extension.info.name+" ["+extension.info.id+"] / "+c.name+" ("+c.id+")",c,extension.info.id,extension.info.version});
+                if(canUse(extension,projectScope))
+                    add(extension.data,extension.info.name+" ["+extension.info.id+"] / ",extension.info.id,extension.info.version,projectScope);
             QStringList options;
             for(const auto& item:choices)options.append(item.label);
-            const QString preview="Preview local SDK 2/3 package…";
+            const QString preview="Preview local SDK 2–4 package…";
             const QString reset="Reset built-in appearance";
             if(contexts.contains("ui"))options.append(reset);
             options.append(preview);
             QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Extension Studio");
-            picker.setLabelText("Choose an extension for the current editor context");
+            picker.setLabelText(projectScope?"Choose a project-enabled extension or local preview":"Choose an application appearance extension");
             picker.setComboBoxItems(options);picker.setComboBoxEditable(false);picker.setOkButtonText("Continue");
             if(!App->ExecDialog(&picker))return "";
             auto chosen=picker.textValue();
+            if(projectScope&&revision!=projectRevision)return "";
             if(chosen==reset)
             {
                 saveUi("","","");activeUi=QJsonObject{};
@@ -352,18 +447,10 @@ namespace CppProject
             }
             if(chosen==preview)
             {
-                QFileDialog browser(App->mainWindow,"Preview local SDK 2/3 package");
-                browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge plugin (*.mfplugin *.json)");
-                if(!App->ExecDialog(&browser) || browser.selectedFiles().isEmpty())return "";
-                const QFileInfo info(browser.selectedFiles().first());
-                require(info.isFile() && !info.isSymLink(),"Choose an ordinary local plugin file");
-                QFile f(info.filePath());
-                require(f.open(QIODevice::ReadOnly) && f.size()<=MaxPackage,"Cannot open bounded local SDK package");
-                const auto local=previewPackage(f.read(MaxPackage+1));
-                choices.clear();options.clear();
-                for(const auto& c:local.commands)
-                    if(contexts.contains(c.context()))
-                    {choices.append({c.name+" ("+c.id+")",c,{}, {}});options.append(choices.last().label);}
+                auto bytes=chooseLocalPackage(App->mainWindow);if(bytes.isEmpty())return "";
+                const auto local=previewPackage(bytes);
+                choices.clear();options.clear();add(local,"Local preview / ","","",projectScope);
+                for(const auto& item:choices)options.append(item.label);
                 require(!choices.isEmpty(),"This package has no commands for this editor context");
                 QInputDialog select(App->mainWindow);select.setWindowTitle("Local developer preview — not installed");
                 select.setLabelText("Choose a validated local contribution");select.setComboBoxItems(options);
@@ -374,18 +461,29 @@ namespace CppProject
             for(const auto& item:choices)
                 if(item.label==chosen)
                 {
-                    const auto& c=item.command;
+                    Command c=item.command;
+                    if(item.scripted)
+                    {
+                        if(!runAllowed(App->mainWindow,item.script,item.plugin.isEmpty()?"Local preview":item.plugin)||revision!=projectRevision)return "";
+                        c=runtimeCommand(item.script,input);
+                        if(c.target=="tool")
+                        {
+                            QMessageBox message(QMessageBox::Information,"Plugin tool result",c.name+"\n"+QString::number(c.normalized.value("report").toDouble(),'g',12),QMessageBox::Ok,App->mainWindow);
+                            message.setTextFormat(Qt::PlainText);App->ExecDialog(&message);return "";
+                        }
+                    }
                     const auto rows=c.normalized.value("frames").toArray();
-                    const auto summary=c.target=="ui"?QString("Change application appearance. Installed themes persist; local preview lasts until resync/restart."):
+                    const auto summary=c.target=="ui"?QString("Change application appearance. Project and local previews last until project change or resync; global installed themes can persist."):
                         c.target=="render"?QString("Apply project render settings. Undo/Redo is available."):
                         c.target=="audio"?QString("Change volume/pitch of the selected native audio keyframe."):
                         c.target=="physics"?QString("Apply a physics profile; baking is separate.") :
                         QString("Insert %1 native keyframe(s) at the playhead. Existing keys in the range will block the edit.").arg(rows.size());
-                    if(!confirm(App->mainWindow,"Apply extension",
-                        c.name+"\n"+c.description+"\n\n"+summary+"\nApply this validated contribution?"))return "";
+                    const bool accepted=item.scripted?confirmGenerated(App->mainWindow,c,summary):
+                        confirm(App->mainWindow,"Apply extension",c.name+"\n"+c.description+"\n\n"+summary+"\nApply this validated contribution?");
+                    if(!accepted||(projectScope&&revision!=projectRevision))return "";
                     if(c.target=="ui")
                     {
-                        if(!item.plugin.isEmpty())saveUi(item.plugin,item.version,c.id);
+                        if(!projectScope&&!item.scripted&&!item.plugin.isEmpty())saveUi(item.plugin,item.version,c.id);
                         activeUi=c.normalized;
                     }
                     return QString::fromUtf8(QJsonDocument(c.normalized).toJson(QJsonDocument::Compact));
@@ -424,6 +522,120 @@ namespace CppProject
         picker.setLabelText("Choose a built-in action");picker.setComboBoxItems(names);picker.setComboBoxEditable(false);
         if(!App->ExecDialog(&picker))return "";
         return actions.value(names.indexOf(picker.textValue()));
+    }
+
+    void motionforge_plugin_context_clear(){runtimeContext.clear();}
+    void motionforge_plugin_context_set(StringType name,RealType value)
+    {
+        const auto key=name.QStr();
+        if(contextField(key)&&std::isfinite(value)&&std::abs(value)<=1e12&&runtimeContext.size()<PluginRuntime::MaxInputs)
+            runtimeContext[key.toStdString()]=value;
+    }
+    void motionforge_plugin_project_reset(){++projectRevision;projectPins.clear();runtimeContext.clear();activeOutput.reset();}
+    BoolType motionforge_plugin_project_load(StringType raw)
+    {
+        ++projectRevision;projectPins.clear();runtimeContext.clear();activeOutput.reset();
+        try{projectPins=projectProfile(raw.QStr().toUtf8());return true;}
+        catch(const std::exception&){return false;} // Never load executable code or install plugins from a project.
+    }
+    StringType motionforge_plugin_project_profile()
+    {return QString::fromUtf8(serializeProjectProfile(projectPins));}
+    BoolType motionforge_plugin_project_manage()
+    {
+        if(App->headless)return false;
+        try{
+            const auto revision=projectRevision;
+            QDialog dialog(App->mainWindow);dialog.setWindowTitle("MotionForge Project Plugins");dialog.resize(680,470);
+            auto* layout=new QVBoxLayout(&dialog);
+            auto* intro=new QLabel("Choose plugins for this project only. Exact package version and SHA-256 are saved with the project. Missing, disabled or updated packages will not run. Changes are saved with the project; installed plugins are shared.",&dialog);
+            intro->setWordWrap(true);layout->addWidget(intro);
+            auto* list=new QListWidget(&dialog);layout->addWidget(list,1);
+            const auto plugins=installed();
+            struct Candidate {QString id;ProjectPin pin;};
+            QVector<Candidate> candidates;
+            auto add=[&](const QString& label,const QString& id,const ProjectPin& pin,bool checked,bool enabledRow){
+                auto* item=new QListWidgetItem(label,list);
+                item->setData(Qt::UserRole,candidates.size());item->setFlags(item->flags()|Qt::ItemIsUserCheckable);
+                item->setCheckState(checked?Qt::Checked:Qt::Unchecked);
+                if(!enabledRow)item->setFlags(item->flags()&~Qt::ItemIsEnabled);
+                candidates.append({id,pin});
+            };
+            for(auto it=projectPins.constBegin();it!=projectPins.constEnd();++it)
+            {
+                if(!plugins.contains(it.key())||!projectAllows(projectPins,plugins.value(it.key()).info))
+                    add(it.key()+" "+it.value().version+" · saved pin unavailable (uncheck to remove)",it.key(),it.value(),true,true);
+            }
+            for(auto it=plugins.constBegin();it!=plugins.constEnd();++it)
+            {
+                const auto& e=it.value().info;
+                const bool current=projectAllows(projectPins,e),globallyEnabled=enabled(e.id);
+                const bool stale=projectPins.contains(e.id)&&!current;
+                add(e.name+" ["+e.id+"] "+e.version+(localDeveloper(e)?" · local developer":"")+
+                    (stale?" · select to replace saved pin":"")+(!globallyEnabled?" · globally disabled":""),
+                    e.id,{e.version,e.sha},current,globallyEnabled||current);
+            }
+            auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
+            QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+            QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+            if(!App->ExecDialog(&dialog)||revision!=projectRevision)return false;
+            ProjectProfile next;
+            for(int i=0;i<list->count();++i){auto* item=list->item(i);const int index=item->data(Qt::UserRole).toInt();
+                if(item->checkState()==Qt::Checked&&index>=0&&index<candidates.size())
+                    next.insert(candidates[index].id,candidates[index].pin);}
+            // Current-version rows follow unavailable pins; selecting the new row explicitly replaces the old pin.
+            require(next.size()<=128,"At most 128 plugins per project");
+            if(serializeProjectProfile(next)==serializeProjectProfile(projectPins))return false;
+            projectPins=std::move(next);++projectRevision;activeOutput.reset();return true;
+        }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Project Plugins",QString::fromUtf8(e.what()));return false;}
+    }
+    void motionforge_plugin_render_end(){activeOutput.reset();}
+    void motionforge_plugin_render_begin(BoolType eligible)
+    {
+        activeOutput.reset();
+        if(!eligible||App->headless)return;
+        try{
+            const auto revision=projectRevision;
+            const auto input=runtimeContext;
+            struct Choice {QString label,origin;RuntimeAction action;};
+            QVector<Choice> choices;QStringList options{"Built-in image output"};
+            const auto plugins=installed();
+            for(const auto& plugin:plugins)if(canUse(plugin,true))
+                for(const auto& a:plugin.data.runtime)if(a.target=="render-output"){
+                    auto label=plugin.info.name+" ["+plugin.info.id+"] / "+a.name+" ("+a.id+")";
+                    choices.append({label,plugin.info.id,a});options.append(label);}
+            if(choices.isEmpty())return;
+            QInputDialog picker(App->mainWindow);picker.setWindowTitle("MotionForge Render Output Provider");
+            picker.setLabelText("Choose the output stage for this image/PNG sequence. Native 3D rendering stays unchanged.");
+            picker.setComboBoxItems(options);picker.setComboBoxEditable(false);
+            if(!App->ExecDialog(&picker))return;
+            for(const auto& c:choices)if(c.label==picker.textValue()&&confirm(App->mainWindow,"Run render output provider",
+                c.origin+"\n"+c.action.name+"\n"+c.action.description+"\n\nRun this bounded program once per finished image? It can modify RGB but not alpha, depth or destination path."))
+            {if(revision==projectRevision)activeOutput=ActiveOutput{c.action,input};break;}
+        }catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Render Output Provider",QString::fromUtf8(e.what()));}
+    }
+    IntType motionforge_plugin_render_save(IntType surfaceId,StringType filename,RealType frame)
+    {
+        if(!activeOutput)return 0;
+        try{
+            auto* surface=FindSurface(surfaceId);
+            require(surface&&surface->frameBuffer&&surface->frameBuffer->format==surface_rgba8unorm,"Render provider needs a valid RGBA8 image");
+            require(surface->size.width()>0&&surface->size.height()>0&&qint64(surface->size.width())*surface->size.height()<=67108864,"Render provider image size limit");
+            auto input=activeOutput->input;input["project.frame"]=PluginRuntime::finite(frame);
+            input["project.width"]=surface->size.width();input["project.height"]=surface->size.height();
+            const auto transform=PluginRuntime::colorTransform(PluginRuntime::run(activeOutput->action.program,input));
+            auto image=surface->ToImage();
+            require(!image.isNull()&&image.format()==QImage::Format_RGBA8888,"Cannot read rendered image");
+            PluginRuntime::transformRgba(image.bits(),size_t(image.width()),size_t(image.height()),size_t(image.bytesPerLine()),transform);
+            QSaveFile file(filename.QStr());file.setDirectWriteFallback(false);
+            require(file.open(QIODevice::WriteOnly),"Cannot open image output");
+            QImageWriter writer(&file,QFileInfo(filename.QStr()).suffix().toLatin1());
+            require(writer.write(image)&&file.commit(),"Cannot save transformed rendered image");
+            return 1;
+        }catch(const std::exception& e){
+            activeOutput.reset();
+            QMessageBox::warning(App->mainWindow,"MotionForge Render Output Provider",QString::fromUtf8(e.what())+"\nExport stopped; no unfiltered replacement was written.");
+            return -1;
+        }
     }
 
 }

@@ -1,5 +1,5 @@
 {
-  "api_version": 3,
+  "api_version": 4,
   "limits": {
     "max_commands": 32,
     "max_presets": 32,
@@ -1077,7 +1077,9 @@
     "environment",
     "render",
     "audio",
-    "ui"
+    "ui",
+    "tool",
+    "render-output"
   ],
   "render": [
     {

@@ -1,0 +1,262 @@
+{
+  "api_version": 4,
+  "languages": {
+    "mfs-1": ".mfs",
+    "js-subset-1": ".js"
+  },
+  "release_asset": "motionforge-plugin.mfplugin",
+  "limits": {
+    "max_source_bytes": 32768,
+    "max_modules": 8,
+    "max_instructions": 4096,
+    "max_steps": 25000,
+    "max_stack": 128,
+    "max_locals": 64,
+    "max_frames": 128,
+    "max_fields": 32,
+    "max_numeric_abs": 1000000000000.0,
+    "max_inputs": 384,
+    "max_project_pins": 128
+  },
+  "context": [
+    "project.tempo",
+    "project.frame",
+    "project.width",
+    "project.height",
+    "selection.count",
+    "render.exposure",
+    "render.gamma",
+    "render.ssao_radius",
+    "render.ssao_power",
+    "render.glow_radius",
+    "render.glow_intensity",
+    "render.glint_speed",
+    "render.glint_strength",
+    "render.water_roughness",
+    "render.water_wave_strength",
+    "render.water_wave_speed",
+    "render.water_wave_scale",
+    "render.distance",
+    "render.ssao_color",
+    "render.ssao_always_visible",
+    "render.material_maps",
+    "render.texture_filtering",
+    "render.transparent_block_texture_filtering",
+    "render.opaque_leaves",
+    "render.liquid_animation",
+    "render.water_reflections",
+    "render.texture_filtering_level",
+    "render.water_wave_detail",
+    "selected.audio.volume",
+    "selected.audio.pitch",
+    "selected.physics.mode",
+    "selected.physics.shape",
+    "selected.physics.mass",
+    "selected.physics.bounce",
+    "selected.physics.friction",
+    "selected.physics.damping",
+    "selected.physics.velocity.x",
+    "selected.physics.velocity.y",
+    "selected.physics.velocity.z",
+    "selected.physics.gravity_scale",
+    "selected.physics.bake_frames",
+    "selected.timeline.position.x",
+    "selected.timeline.rotation.x",
+    "selected.timeline.position.y",
+    "selected.timeline.rotation.y",
+    "selected.timeline.position.z",
+    "selected.timeline.rotation.z",
+    "selected.camera.position.x",
+    "selected.camera.rotation.x",
+    "selected.camera.position.y",
+    "selected.camera.rotation.y",
+    "selected.camera.position.z",
+    "selected.camera.rotation.z",
+    "selected.timeline.scale.x",
+    "selected.timeline.bend.x",
+    "selected.timeline.scale.y",
+    "selected.timeline.bend.y",
+    "selected.timeline.scale.z",
+    "selected.timeline.bend.z",
+    "selected.camera.fov",
+    "selected.camera.lens.squeeze",
+    "selected.material.opacity",
+    "selected.material.tint",
+    "selected.material.mix.color",
+    "selected.material.mix.amount",
+    "selected.material.metallic",
+    "selected.material.roughness",
+    "selected.material.emissive",
+    "selected.material.subsurface.radius",
+    "selected.material.subsurface.color",
+    "selected.light.strength",
+    "selected.light.color",
+    "selected.camera-effect.fade.amount",
+    "selected.camera-effect.fade.color",
+    "selected.camera-effect.shake.mode",
+    "selected.camera-effect.shake.seed",
+    "selected.camera-effect.shake.strength.x",
+    "selected.camera-effect.shake.strength.y",
+    "selected.camera-effect.shake.strength.z",
+    "selected.camera-effect.shake.speed.x",
+    "selected.camera-effect.shake.speed.y",
+    "selected.camera-effect.shake.speed.z",
+    "selected.camera-effect.dof.depth",
+    "selected.camera-effect.dof.range",
+    "selected.camera-effect.dof.fade",
+    "selected.camera-effect.dof.blur",
+    "selected.camera-effect.dof.ratio",
+    "selected.camera-effect.bloom.intensity",
+    "selected.camera-effect.bloom.radius",
+    "selected.camera-effect.bloom.threshold",
+    "selected.camera-effect.bloom.transition",
+    "selected.camera-effect.bloom.ratio",
+    "selected.camera-effect.bloom.color",
+    "selected.camera-effect.grain.strength",
+    "selected.camera-effect.grain.saturation",
+    "selected.camera-effect.grain.size",
+    "selected.camera-effect.vignette.strength",
+    "selected.camera-effect.vignette.radius",
+    "selected.camera-effect.vignette.softness",
+    "selected.camera-effect.vignette.color",
+    "selected.camera-effect.light-management.exposure",
+    "selected.camera-effect.light-management.gamma",
+    "selected.camera-effect.color-correction.brightness",
+    "selected.camera-effect.color-correction.contrast",
+    "selected.camera-effect.color-correction.saturation",
+    "selected.camera-effect.color-correction.vibrance",
+    "selected.environment.sky.time",
+    "selected.environment.sky.rotation",
+    "selected.environment.sun.strength",
+    "selected.environment.sun.specular",
+    "selected.environment.cloud.speed",
+    "selected.environment.brightness",
+    "selected.environment.fog.distance",
+    "selected.environment.fog.size",
+    "selected.environment.fog.height",
+    "selected.environment.wind.speed",
+    "selected.environment.wind.strength",
+    "selected.environment.wind.direction",
+    "selected.environment.texture.animation_speed",
+    "selected.environment.sky.color",
+    "selected.environment.sun.color",
+    "selected.environment.ambient.color",
+    "selected.environment.cloud.color",
+    "selected.environment.fog.color",
+    "selected.environment.night.color",
+    "selected.environment.water.color",
+    "selected.environment.fog.enabled",
+    "selected.environment.fog.custom_color",
+    "selected.environment.cloud.enabled",
+    "selected.environment.wind.enabled"
+  ],
+  "runtime_only_capabilities": [
+    "tool",
+    "render-output"
+  ],
+  "render_output": {
+    "fields": {
+      "r.r": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 1
+      },
+      "r.g": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 0
+      },
+      "r.b": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 0
+      },
+      "g.r": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 0
+      },
+      "g.g": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 1
+      },
+      "g.b": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 0
+      },
+      "b.r": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 0
+      },
+      "b.g": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 0
+      },
+      "b.b": {
+        "minimum": -4,
+        "maximum": 4,
+        "default": 1
+      },
+      "r.bias": {
+        "minimum": -1,
+        "maximum": 1,
+        "default": 0
+      },
+      "g.bias": {
+        "minimum": -1,
+        "maximum": 1,
+        "default": 0
+      },
+      "b.bias": {
+        "minimum": -1,
+        "maximum": 1,
+        "default": 0
+      },
+      "gamma": {
+        "minimum": 0.2,
+        "maximum": 5,
+        "default": 1
+      }
+    },
+    "scope": "Explicitly selected per image or PNG sequence export, full edition only; native 3D backend and alpha unchanged.",
+    "max_pixels": 67108864
+  },
+  "project_profile": {
+    "schema": 1,
+    "field": "project.motionforge_plugins",
+    "format": "serialized JSON string",
+    "pin_fields": [
+      "id",
+      "version",
+      "sha256"
+    ],
+    "auto_install": false,
+    "auto_run": false
+  },
+  "runtime_entrypoints": {
+    "editor": [
+      "camera",
+      "timeline",
+      "camera-effect",
+      "material",
+      "light",
+      "physics",
+      "environment",
+      "render",
+      "audio",
+      "ui",
+      "tool"
+    ],
+    "particle_studio": [
+      "particle"
+    ],
+    "render_output": [
+      "render-output"
+    ]
+  },
+  "execution": "Numeric context only; no filesystem, process, network, raw engine or GPU access; user confirmation and native output validation required."
+}

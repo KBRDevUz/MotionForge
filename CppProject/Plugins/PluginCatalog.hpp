@@ -1,5 +1,5 @@
 #pragma once
-// MotionForge data-only Plugin SDK v1, v2 and v3. No dynamic libraries, scripts or external paths.
+// MotionForge data-only Plugin SDK v1–v4. Runtime code executes only in the bounded numeric VM.
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -8,6 +8,8 @@
 #include <QUrl>
 #include <QVector>
 #include <QSet>
+#include <QMap>
+#include "PluginRuntime.hpp"
 #include <QVersionNumber>
 #include <QCryptographicHash>
 #include <cmath>
@@ -20,7 +22,7 @@
 
 namespace MotionForge::Plugins
 {
-    constexpr int ApiVersion=3, MaxRegistry=512*1024, MaxPackage=256*1024;
+    constexpr int ApiVersion=4, MaxRegistry=512*1024, MaxPackage=256*1024;
     inline constexpr const char* CatalogUrl="https://kbrdevuz.github.io/MotionForgee/api/plugin.json";
     inline void require(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
     inline bool match(const QString& value,const char* pattern)
@@ -69,10 +71,10 @@ namespace MotionForge::Plugins
             !e.repository.contains("..") && !e.repository.endsWith('.'),"Invalid plugin repository");
         e.api=o.value("api_version").toInt();
         e.asset=string(o,"asset",64);
-        require(e.tag=="v"+e.version && e.asset==(e.api==3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"),"Invalid release asset");
+        require(e.tag=="v"+e.version && e.asset==(e.api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"),"Invalid release asset");
         require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").isDouble() &&
             o.value("api_version").toDouble()==e.api && ((e.api==1 && o.value("kind").toString()=="particle-presets") ||
-            ((e.api==2 || e.api==3) && o.value("kind").toString()=="editor-extensions")),"Unsupported plugin API or checksum");
+            ((e.api==2 || e.api==3 || e.api==4) && o.value("kind").toString()=="editor-extensions")),"Unsupported plugin API or checksum");
         e.permissions=e.api==1?QSet<QString>{"particle"}:capabilities(o.value("capabilities"));
         for(const auto& c:e.permissions)require(allowedCapability(c,e.api),"Capability requires a newer SDK");
         require(https(e.website) && (e.icon.isEmpty() || (e.icon.size()<=512 && https(e.icon) &&
@@ -91,6 +93,7 @@ namespace MotionForge::Plugins
         for(const auto& v:array)
         {
             require(v.isObject(),"Invalid catalog entry");const auto data=v.toObject();
+            require(!data.contains("local_developer"),"Local developer metadata is not accepted from registry");
             const auto id=string(data,"id",64);
             require(!ids.contains(id),"Duplicate plugin ID");ids.insert(id);
             const auto api=data.value("api_version");
@@ -161,7 +164,7 @@ namespace MotionForge::Plugins
     inline bool allowedCapability(const QString& name,int api)
     {
         for(size_t i=0;i<Capabilities.size();++i)
-            if(name==qstr(Capabilities[i]))return api>=3 || i<7;
+            if(name==qstr(Capabilities[i]))return api>=4 || (api>=3 && i<11) || i<7;
         return false;
     }
     template<size_t N>
@@ -234,7 +237,7 @@ namespace MotionForge::Plugins
         Command c;
         c.id=string(o,"id",48);c.name=string(o,"name",80);c.description=string(o,"description",512);
         c.target=string(o,"target",32);
-        require(allowedCapability(c.target,api) && c.target!="particle","Unsupported command capability");
+        require(allowedCapability(c.target,api) && c.target!="particle" && c.target!="tool" && c.target!="render-output","Unsupported command capability");
         require(match(c.id,R"(^[a-z][a-z0-9-]{1,47}$)"),"Invalid command ID");
         c.normalized=QJsonObject{{"id",c.id},{"name",c.name},{"target",c.target}};
         if(c.target=="render" || c.target=="audio")
@@ -296,10 +299,182 @@ namespace MotionForge::Plugins
         return c;
     }
 
+    // Runtime action metadata is validated at installation. All emitted data is
+    // independently passed through the exact same native command validator after execution.
+    struct RuntimeAction
+    {
+        QString id,name,description,target,effect,transition,module,particleMode;
+        QJsonArray channels;
+        QJsonObject ui;
+        PluginRuntime::Program program;
+        QString context()const {return effect.isEmpty()?target:target+":"+effect;}
+    };
+    inline bool clipTarget(const QString& target)
+    {return QStringList{"camera","timeline","camera-effect","material","light","environment"}.contains(target);}
+    inline bool contextField(const QString& name)
+    {
+        if(QStringList{"project.tempo","project.frame","project.width","project.height","selection.count"}.contains(name))return true;
+        for(const auto& r:RenderRules)if(name=="render."+qstr(r.name))return true;
+        for(const auto& r:AudioRules)if(name=="selected.audio."+qstr(r.name))return true;
+        for(const auto& r:PhysicsRules)if(name=="selected.physics."+qstr(r.name))return true;
+        for(const auto& r:ChannelRules)
+        {
+            auto prefix="selected."+qstr(r.target)+".";
+            if(!r.effect.empty())prefix+=qstr(r.effect)+".";
+            if(name==prefix+qstr(r.name))return true;
+        }
+        return false;
+    }
+    template<typename Rules> inline bool profileKey(const Rules& rules,const QString& field)
+    {
+        return std::any_of(std::begin(rules),std::end(rules),[&](auto r){return field==qstr(r.name);});
+    }
+    inline bool runtimeField(const RuntimeAction& action,const QString& field)
+    {
+        if(action.target=="render")return profileKey(RenderRules,field);
+        if(action.target=="render-output")return QStringList{"r.r","r.g","r.b","r.bias","g.r","g.g","g.b","g.bias","b.r","b.g","b.b","b.bias","gamma"}.contains(field);
+        if(action.target=="audio")return profileKey(AudioRules,field);
+        if(action.target=="physics")return profileKey(PhysicsRules,field);
+        if(action.target=="ui")return std::any_of(UiColors.begin(),UiColors.end(),[&](auto r){return field==qstr(r);});
+        if(action.target=="particle")return QStringList{"color","rate","lifetime","speed","spread","size","opacity","radius"}.contains(field);
+        return false;
+    }
+    inline RuntimeAction runtimeAction(const QJsonObject& o,const QMap<QString,PluginRuntime::Program>& modules)
+    {
+        RuntimeAction a;
+        a.id=string(o,"id",48);a.name=string(o,"name",80);a.description=string(o,"description",512);
+        a.target=string(o,"target",32);a.module=string(o,"module",64);
+        require(match(a.id,R"(^[a-z][a-z0-9-]{1,47}$)") && allowedCapability(a.target,4) && modules.contains(a.module),"Invalid runtime action identity, target or module");
+        if(clipTarget(a.target))
+        {
+            exact(o,{"id","name","description","target","module","effect","channels","transition"});
+            if(a.target=="camera-effect")a.effect=string(o,"effect",32);
+            else require(!o.contains("effect"),"Unexpected runtime effect selector");
+            a.transition=string(o,"transition",24);
+            require(std::any_of(Transitions.begin(),Transitions.end(),[&](auto t){return a.transition==qstr(t);}),"Unknown runtime clip transition");
+            require(o.value("channels").isArray(),"Missing runtime clip channels");a.channels=o.value("channels").toArray();
+            require(a.channels.size()>=1 && a.channels.size()<=MaxChannels,"Invalid runtime clip channel count");
+            QSet<QString> used;
+            for(const auto& c:a.channels)
+            {require(c.isString()&&!used.contains(c.toString()),"Invalid or duplicate runtime channel");used.insert(c.toString());rule(a.target,a.effect,c.toString());}
+        }
+        else if(a.target=="ui")
+        {
+            exact(o,{"id","name","description","target","module","ui"});
+            require(o.value("ui").isObject(),"Missing runtime UI metadata");a.ui=o.value("ui").toObject();
+            exact(a.ui,{"base","density","shortcuts"});
+            require(QStringList{"dark","light"}.contains(string(a.ui,"base",8))&&QStringList{"inherit","compact","comfortable"}.contains(string(a.ui,"density",16)),"Invalid runtime UI metadata");
+            // Validate shortcut structure and actions using a dummy readable palette.
+            QJsonObject colors;for(const auto& role:UiColors)colors.insert(qstr(role),"#101010");
+            colors.insert("accent","#FFFFFF");colors.insert("text","#FFFFFF");colors.insert("secondary","#DDDDDD");
+            auto test=a.ui;test.insert("colors",colors);uiProfile(test);
+        }
+        else if(a.target=="particle")
+        {
+            exact(o,{"id","name","description","target","module","particle_mode"});
+            a.particleMode=string(o,"particle_mode",16);mode(a.particleMode);
+        }
+        else exact(o,{"id","name","description","target","module"});
+        a.program=modules.value(a.module);
+        bool hasReport=false,hasOutput=false;
+        for(const auto& op:a.program)
+        {
+            using PluginRuntime::Op;
+            const auto field=QString::fromStdString(op.name);
+            if(op.op==Op::Read || op.op==Op::Present)require(contextField(field),"Unknown runtime input key");
+            if(op.op==Op::Set){require(runtimeField(a,field),"Runtime field not allowed for target");hasOutput=true;}
+            if(op.op==Op::Frame){require(clipTarget(a.target)&&op.index==static_cast<size_t>(a.channels.size()+1),"Runtime frame width does not match channels");hasOutput=true;}
+            if(op.op==Op::Report)hasReport=true;
+        }
+        require(a.target=="tool"?hasReport:hasOutput,"Runtime action has no output intrinsic");
+        return a;
+    }
+    inline QString runtimeColor(double v)
+    {
+        require(std::isfinite(v)&&v>=0&&v<=16777215&&std::floor(v)==v,"Runtime color must be an integer RGB value");
+        return QString("#%1").arg(static_cast<unsigned int>(v),6,16,QLatin1Char('0'));
+    }
+    inline QJsonObject runtimeFields(const RuntimeAction& a,const PluginRuntime::Output& out)
+    {
+        require(out.frames.empty()&&!out.fields.empty(),"Invalid runtime profile output");
+        QJsonObject settings;
+        for(const auto& pair:out.fields)
+        {
+            const auto k=QString::fromStdString(pair.first);require(runtimeField(a,k),"Invalid emitted runtime field");
+            bool color=a.target=="ui"||(a.target=="particle"&&k=="color");
+            if(a.target=="render")for(const auto& r:RenderRules)if(k==qstr(r.name))color=r.color;
+            settings.insert(k,color?QJsonValue(runtimeColor(pair.second)):QJsonValue(pair.second));
+        }
+        return settings;
+    }
+    inline Command runtimeCommand(const RuntimeAction& a,const PluginRuntime::Context& input)
+    {
+        const auto result=PluginRuntime::run(a.program,input);
+        if(a.target=="tool")
+        {
+            require(result.reported&&result.frames.empty()&&result.fields.empty(),"Tool must report one number without scene edits");
+            return {a.id,a.name,a.description,a.target,{},QJsonObject{{"target","tool"},{"report",result.report}}};
+        }
+        QJsonObject o{{"id",a.id},{"name",a.name},{"description",a.description},{"target",a.target}};
+        if(clipTarget(a.target))
+        {
+            require(result.fields.empty()&&!result.frames.empty(),"Runtime clip must emit keyframe rows only");
+            QJsonArray rows;
+            for(const auto& row:result.frames)
+            {
+                require(row.size()==static_cast<size_t>(a.channels.size()+1),"Runtime keyframe row width mismatch");
+                QJsonArray clean{row.at(0)};
+                for(int col=0;col<a.channels.size();++col)
+                {
+                    const auto& r=rule(a.target,a.effect,a.channels.at(col).toString());
+                    clean.append(r.color?QJsonValue(runtimeColor(row.at(size_t(col)+1))):QJsonValue(row.at(size_t(col)+1)));
+                }
+                rows.append(clean);
+            }
+            o.insert("channels",a.channels);o.insert("frames",rows);o.insert("transition",a.transition);
+            if(a.target=="camera-effect")o.insert("effect",a.effect);
+        }
+        else
+        {
+            auto settings=runtimeFields(a,result);
+            if(a.target=="ui"){auto profile=a.ui;profile.insert("colors",settings);settings=profile;}
+            o.insert("settings",settings);
+        }
+        return command(o,4);
+    }
+    inline Preset runtimePreset(const RuntimeAction& a,const PluginRuntime::Context& input)
+    {
+        require(a.target=="particle","Expected runtime particle action");
+        auto fields=runtimeFields(a,PluginRuntime::run(a.program,input));
+        fields.insert("name",a.name);fields.insert("mode",a.particleMode);
+        return preset(fields);
+    }
+    inline QVector<RuntimeAction> runtimeActions(const QJsonValue& value)
+    {
+        require(value.isObject(),"Missing runtime object");auto object=value.toObject();exact(object,{"modules","actions"});
+        require(object.value("modules").isArray()&&object.value("actions").isArray(),"Missing runtime modules/actions");
+        auto modules=object.value("modules").toArray(),actions=object.value("actions").toArray();
+        require(modules.size()>=1&&modules.size()<=8&&actions.size()>=1&&actions.size()<=MaxCommands,"Runtime module/action count exceeded");
+        QMap<QString,PluginRuntime::Program> compiled;
+        for(const auto& value:modules)
+        {
+            require(value.isObject(),"Invalid runtime module");auto module=value.toObject();exact(module,{"name","language","source"});
+            auto name=string(module,"name",64),language=string(module,"language",32),source=string(module,"source",PluginRuntime::MaxSource);
+            require(match(name,R"(^[a-z][a-z0-9_-]{0,47}\.(js|mfs)$)")&&!compiled.contains(name),"Invalid or duplicate runtime module name");
+            require((language=="mfs-1"&&name.endsWith(".mfs"))||(language=="js-subset-1"&&name.endsWith(".js")),"Runtime source language does not match module");
+            compiled.insert(name,PluginRuntime::compile(language.toStdString(),source.toStdString()));
+        }
+        QVector<RuntimeAction> out;QSet<QString> usedModules;
+        for(const auto& value:actions){require(value.isObject(),"Invalid runtime action");auto a=runtimeAction(value.toObject(),compiled);usedModules.insert(a.module);out.append(std::move(a));}
+        require(usedModules.size()==compiled.size(),"Unused runtime module");
+        return out;
+    }
+
     struct Package
     {
         QVector<Preset> presets;
         QVector<Command> commands;
+        QVector<RuntimeAction> runtime;
     };
     inline Package package(const QByteArray& bytes,const Entry& e)
     {
@@ -311,13 +486,15 @@ namespace MotionForge::Plugins
             o.value("api_version").toDouble()==e.api &&
             o.value("kind").toString()==(e.api==1?"particle-presets":"editor-extensions"),"Plugin manifest does not match catalog");
         if(e.api==1)require(o.value("presets").isArray(),"Missing particle presets");
+        else if(e.api==4)exact(o,{"schema","id","version","api_version","kind","capabilities","presets","commands","runtime"});
         else exact(o,{"schema","id","version","api_version","kind","capabilities","presets","commands"});
         require(!o.contains("presets") || o.value("presets").isArray(),"Invalid presets array");
         require(e.api==1 || !o.contains("commands") || o.value("commands").isArray(),"Invalid commands array");
         const auto a=o.value("presets").toArray();
         const auto commands=e.api>=2?o.value("commands").toArray():QJsonArray{};
-        require(a.size()+commands.size()>0 && a.size()+commands.size()<=MaxCommands,"Package contribution count exceeded");
         Package out;QSet<QString> names,ids,used;
+        if(e.api==4&&o.contains("runtime"))out.runtime=runtimeActions(o.value("runtime"));
+        require(a.size()+commands.size()+out.runtime.size()>0 && a.size()+commands.size()+out.runtime.size()<=MaxCommands,"Package contribution count exceeded");
         for(const auto& v:a)
         {
             require(v.isObject(),"Invalid preset");
@@ -331,6 +508,7 @@ namespace MotionForge::Plugins
             require(v.isObject(),"Invalid editor command");const auto c=command(v.toObject(),e.api);
             require(!ids.contains(c.id),"Duplicate command ID");ids.insert(c.id);out.commands.append(c);used.insert(c.target);
         }
+        for(const auto& r:out.runtime){require(!ids.contains(r.id),"Duplicate runtime command ID");ids.insert(r.id);used.insert(r.target);}
         require(used==e.permissions && (e.api==1 || capabilities(o.value("capabilities"))==used),
             "Declared capabilities must exactly match validated contributions");
         return out;
@@ -341,7 +519,7 @@ namespace MotionForge::Plugins
         require(!bytes.isEmpty() && bytes.size()<=MaxPackage,"Local package exceeds size limit");
         const auto d=QJsonDocument::fromJson(bytes);require(d.isObject(),"Invalid local package JSON");const auto o=d.object();
         const auto api=o.value("api_version").toInt();
-        require((api==2 || api==3) && o.value("api_version").toDouble()==api,"Developer preview requires SDK 2 or 3");
+        require((api==2 || api==3 || api==4) && o.value("api_version").toDouble()==api,"Developer preview requires SDK 2–4");
         Entry e;e.api=api;e.id=string(o,"id",64);e.version=string(o,"version",32);
         require(match(e.id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)") &&
             match(e.version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid local package identity");

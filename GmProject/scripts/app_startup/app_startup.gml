@@ -6,6 +6,7 @@ function app_startup()
     prisma_asset_sessions = []
     sdk_ui_palette = []
     sdk_ui_base_theme = null
+    sdk_project_epoch = 0
 	
 	if (!lib_startup())
 		return false

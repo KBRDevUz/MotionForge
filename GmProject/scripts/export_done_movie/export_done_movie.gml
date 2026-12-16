@@ -1,6 +1,7 @@
-function export_done_movie()
+function export_done_movie(success = true)
 {
-	render_free()
+	if (is_cpp()) motionforge_plugin_render_end()
+    render_free()
 	
 	if (exportmovie_format != "png")
 	{
@@ -45,7 +46,8 @@ function export_done_movie()
 		benchmark_mode = false
 	}
 	
-	// Alert user
+	if (!success) return 0
+    // Alert user
 	toast_new(e_toast.POSITIVE, text_get("alert/export_movie"))
 	toast_add_action("alert/export_movie_view", open_url, fn)
 	toast_last.dismiss_time = 10

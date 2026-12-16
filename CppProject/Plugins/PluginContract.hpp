@@ -141,5 +141,5 @@ namespace MotionForge::Plugins
     inline constexpr std::array<std::string_view,12> UiColors={"accent","surface.top","surface.middle","surface.bottom","input","toolbar","text","secondary","tertiary","button.text","border","overlay"};
     inline constexpr std::array<std::string_view,7> UiActions={"home","settings","extensions","particle","render","environment","resume"};
     inline constexpr std::array<std::string_view,5> Transitions={"linear","instant","easeinoutquad","easeinoutcubic","easeinoutsine"};
-    inline constexpr std::array<std::string_view,11> Capabilities={"camera","timeline","camera-effect","material","light","physics","particle","environment","render","audio","ui"};
+    inline constexpr std::array<std::string_view,13> Capabilities={"camera","timeline","camera-effect","material","light","physics","particle","environment","render","audio","ui","tool","render-output"};
 }

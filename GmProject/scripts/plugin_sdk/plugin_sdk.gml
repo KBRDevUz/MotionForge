@@ -458,7 +458,7 @@ function plugin_sdk_open(category = "")
     var original_state = app.window_state;
     var editor = original_state == "";
     var track = editor ? plugin_sdk_context(original) : "";
-    var context = editor ? "render|ui|" + track : "ui";
+    var context = editor ? "render|ui|tool|" + track : "ui";
     if (category != "")
     {
         if (category == "camera-effect") category += ":" + plugin_sdk_effect(original);
@@ -471,12 +471,16 @@ function plugin_sdk_open(category = "")
     var audio_pos = audio != null ? audio.position : -1;
     var start = max(0,round(app.timeline_marker));
     var name = app.project_name;
-    var json = motionforge_plugin_choose(context);
+    var epoch = sdk_project_epoch;
+    plugin_sdk_runtime_snapshot();
+    var json = motionforge_plugin_choose(context,editor);
     if (json == "") return 0;
     var command = json_load_from_string(json,null);
     if (!ds_map_valid(command)) return 0;
     var target = command[?"target"], error = "";
-    if (target == "ui-reset") plugin_sdk_ui_release();
+    if (editor && (sdk_project_epoch != epoch || app.window_state != original_state))
+        error = "Project context changed; reopen the command.";
+    else if (target == "ui-reset") plugin_sdk_ui_release();
     else if (target == "ui") error = plugin_sdk_ui_activate(command);
     else if (!editor || app.window_state != original_state || app.project_name != name)
         error = "Project context changed; reopen the command.";
@@ -798,6 +802,7 @@ function plugin_sdk_ui_tools()
         case "particle":
             if (window_state == "")
             {
+                plugin_sdk_runtime_snapshot();
                 var file = motionforge_particle_preset();
                 if (file != "") asset_load(file);
             }
@@ -806,5 +811,181 @@ function plugin_sdk_ui_tools()
         case "environment":
             if (window_state == "") { tab_show(properties,true); properties.environment.show = true; }
             break;
+    }
+}
+
+/// SDK 4: host-owned project selection and an immutable, numeric context snapshot.
+/// Plugins receive only public names and numeric values, never raw engine object IDs.
+function plugin_sdk_manage_project()
+{
+    if (!is_cpp()) return 0;
+    if (window_state == "") action_tl_play_break();
+    var epoch = sdk_project_epoch;
+    if (motionforge_plugin_project_manage() && epoch == sdk_project_epoch)
+    {
+        project_changed = true;
+        plugin_sdk_sync_ui();
+        toast_new(e_toast.INFO,"Project plugin selection updated. Save the project to keep it.");
+    }
+}
+
+function plugin_sdk_runtime_rgb(value)
+{
+    return color_get_red(value)*65536+color_get_green(value)*256+color_get_blue(value);
+}
+
+function plugin_sdk_runtime_channel(tl,target,effect,channel,color)
+{
+    var field = plugin_sdk_channel(tl,target,effect,channel);
+    if (field == null) return 0;
+    var val = tl.value[field[0]];
+    if (!is_real(val)) return 0;
+    var prefix = "selected."+target+".";
+    if (effect != "") prefix += effect+".";
+    motionforge_plugin_context_set(prefix+channel,color ? plugin_sdk_runtime_rgb(val) : val);
+}
+
+function plugin_sdk_runtime_snapshot()
+{
+    if (!is_cpp()) return 0;
+    motionforge_plugin_context_clear();
+    motionforge_plugin_context_set("project.tempo",project_tempo);
+    motionforge_plugin_context_set("project.frame",timeline_marker);
+    motionforge_plugin_context_set("project.width",project_video_width);
+    motionforge_plugin_context_set("project.height",project_video_height);
+    motionforge_plugin_context_set("selection.count",tl_edit_amount);
+    motionforge_plugin_context_set("render.exposure",project_render_exposure);
+    motionforge_plugin_context_set("render.gamma",project_render_gamma);
+    motionforge_plugin_context_set("render.ssao_radius",project_render_ssao_radius);
+    motionforge_plugin_context_set("render.ssao_power",project_render_ssao_power);
+    motionforge_plugin_context_set("render.glow_radius",project_render_glow_radius);
+    motionforge_plugin_context_set("render.glow_intensity",project_render_glow_intensity);
+    motionforge_plugin_context_set("render.glint_speed",project_render_glint_speed);
+    motionforge_plugin_context_set("render.glint_strength",project_render_glint_strength);
+    motionforge_plugin_context_set("render.water_roughness",project_render_water_roughness);
+    motionforge_plugin_context_set("render.water_wave_strength",project_render_water_wave_strength);
+    motionforge_plugin_context_set("render.water_wave_speed",project_render_water_wave_speed);
+    motionforge_plugin_context_set("render.water_wave_scale",project_render_water_wave_scale);
+    motionforge_plugin_context_set("render.distance",project_render_distance);
+    motionforge_plugin_context_set("render.ssao_color",plugin_sdk_runtime_rgb(project_render_ssao_color));
+    motionforge_plugin_context_set("render.ssao_always_visible",project_render_ssao_always_visible);
+    motionforge_plugin_context_set("render.material_maps",project_render_material_maps);
+    motionforge_plugin_context_set("render.texture_filtering",project_render_texture_filtering);
+    motionforge_plugin_context_set("render.transparent_block_texture_filtering",project_render_transparent_block_texture_filtering);
+    motionforge_plugin_context_set("render.opaque_leaves",project_render_opaque_leaves);
+    motionforge_plugin_context_set("render.liquid_animation",project_render_liquid_animation);
+    motionforge_plugin_context_set("render.water_reflections",project_render_water_reflections);
+    motionforge_plugin_context_set("render.texture_filtering_level",project_render_texture_filtering_level);
+    motionforge_plugin_context_set("render.water_wave_detail",project_render_water_wave_detail);
+    var tl = tl_edit;
+    if (plugin_sdk_context(tl) == "") return 0;
+    plugin_sdk_runtime_channel(tl,"timeline","","position.x",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","rotation.x",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","position.y",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","rotation.y",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","position.z",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","rotation.z",false);
+    plugin_sdk_runtime_channel(tl,"camera","","position.x",false);
+    plugin_sdk_runtime_channel(tl,"camera","","rotation.x",false);
+    plugin_sdk_runtime_channel(tl,"camera","","position.y",false);
+    plugin_sdk_runtime_channel(tl,"camera","","rotation.y",false);
+    plugin_sdk_runtime_channel(tl,"camera","","position.z",false);
+    plugin_sdk_runtime_channel(tl,"camera","","rotation.z",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","scale.x",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","bend.x",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","scale.y",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","bend.y",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","scale.z",false);
+    plugin_sdk_runtime_channel(tl,"timeline","","bend.z",false);
+    plugin_sdk_runtime_channel(tl,"camera","","fov",false);
+    plugin_sdk_runtime_channel(tl,"camera","","lens.squeeze",false);
+    plugin_sdk_runtime_channel(tl,"material","","opacity",false);
+    plugin_sdk_runtime_channel(tl,"material","","tint",true);
+    plugin_sdk_runtime_channel(tl,"material","","mix.color",true);
+    plugin_sdk_runtime_channel(tl,"material","","mix.amount",false);
+    plugin_sdk_runtime_channel(tl,"material","","metallic",false);
+    plugin_sdk_runtime_channel(tl,"material","","roughness",false);
+    plugin_sdk_runtime_channel(tl,"material","","emissive",false);
+    plugin_sdk_runtime_channel(tl,"material","","subsurface.radius",false);
+    plugin_sdk_runtime_channel(tl,"material","","subsurface.color",true);
+    plugin_sdk_runtime_channel(tl,"light","","strength",false);
+    plugin_sdk_runtime_channel(tl,"light","","color",true);
+    plugin_sdk_runtime_channel(tl,"camera-effect","fade","amount",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","fade","color",true);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","mode",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","seed",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","strength.x",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","strength.y",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","strength.z",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","speed.x",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","speed.y",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","shake","speed.z",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","dof","depth",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","dof","range",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","dof","fade",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","dof","blur",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","dof","ratio",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","bloom","intensity",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","bloom","radius",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","bloom","threshold",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","bloom","transition",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","bloom","ratio",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","bloom","color",true);
+    plugin_sdk_runtime_channel(tl,"camera-effect","grain","strength",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","grain","saturation",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","grain","size",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","vignette","strength",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","vignette","radius",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","vignette","softness",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","vignette","color",true);
+    plugin_sdk_runtime_channel(tl,"camera-effect","light-management","exposure",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","light-management","gamma",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","color-correction","brightness",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","color-correction","contrast",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","color-correction","saturation",false);
+    plugin_sdk_runtime_channel(tl,"camera-effect","color-correction","vibrance",false);
+    plugin_sdk_runtime_channel(tl,"environment","","sky.time",false);
+    plugin_sdk_runtime_channel(tl,"environment","","sky.rotation",false);
+    plugin_sdk_runtime_channel(tl,"environment","","sun.strength",false);
+    plugin_sdk_runtime_channel(tl,"environment","","sun.specular",false);
+    plugin_sdk_runtime_channel(tl,"environment","","cloud.speed",false);
+    plugin_sdk_runtime_channel(tl,"environment","","brightness",false);
+    plugin_sdk_runtime_channel(tl,"environment","","fog.distance",false);
+    plugin_sdk_runtime_channel(tl,"environment","","fog.size",false);
+    plugin_sdk_runtime_channel(tl,"environment","","fog.height",false);
+    plugin_sdk_runtime_channel(tl,"environment","","wind.speed",false);
+    plugin_sdk_runtime_channel(tl,"environment","","wind.strength",false);
+    plugin_sdk_runtime_channel(tl,"environment","","wind.direction",false);
+    plugin_sdk_runtime_channel(tl,"environment","","texture.animation_speed",false);
+    plugin_sdk_runtime_channel(tl,"environment","","sky.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","sun.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","ambient.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","cloud.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","fog.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","night.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","water.color",true);
+    plugin_sdk_runtime_channel(tl,"environment","","fog.enabled",false);
+    plugin_sdk_runtime_channel(tl,"environment","","fog.custom_color",false);
+    plugin_sdk_runtime_channel(tl,"environment","","cloud.enabled",false);
+    plugin_sdk_runtime_channel(tl,"environment","","wind.enabled",false);
+    if (physics_timeline_eligible(tl))
+    {
+        motionforge_plugin_context_set("selected.physics.mode",tl.physics_settings[0]);
+        motionforge_plugin_context_set("selected.physics.shape",tl.physics_settings[1]);
+        motionforge_plugin_context_set("selected.physics.mass",tl.physics_settings[2]);
+        motionforge_plugin_context_set("selected.physics.bounce",tl.physics_settings[3]);
+        motionforge_plugin_context_set("selected.physics.friction",tl.physics_settings[4]);
+        motionforge_plugin_context_set("selected.physics.damping",tl.physics_settings[5]);
+        motionforge_plugin_context_set("selected.physics.velocity.x",tl.physics_settings[6]);
+        motionforge_plugin_context_set("selected.physics.velocity.y",tl.physics_settings[7]);
+        motionforge_plugin_context_set("selected.physics.velocity.z",tl.physics_settings[8]);
+        motionforge_plugin_context_set("selected.physics.gravity_scale",tl.physics_settings[9]);
+        motionforge_plugin_context_set("selected.physics.bake_frames",tl.physics_settings[10]);
+    }
+    var key = plugin_sdk_audio_key(tl);
+    if (key != null)
+    {
+        motionforge_plugin_context_set("selected.audio.volume",key.value[e_value.SOUND_VOLUME]);
+        motionforge_plugin_context_set("selected.audio.pitch",key.value[e_value.SOUND_PITCH]);
     }
 }

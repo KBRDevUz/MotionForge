@@ -75,6 +75,11 @@ function window_draw_startup()
         if (motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools",navx+3*(navwid+8),dy,navwid,null)) plugin_sdk_ui_tools();
     }
     dy += 40
+    if (is_cpp() && (project_name != "" || project_changed))
+    {
+        if (draw_button_label("home/project_plugins",navx,dy,max(navwid,144),null)) plugin_sdk_manage_project();
+        dy += 40
+    }
     var available = motionforge_update_available();
     if (available != "")
         draw_label(text_get("home/update_available", available), window_width-24, dy+16, fa_right, fa_middle, c_accent, 1, font_value)

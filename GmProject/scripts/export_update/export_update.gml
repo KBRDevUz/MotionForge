@@ -18,8 +18,8 @@ function export_update()
 				export_done_movie()
 			else if (window_state = "export_image")
 			{
-				surface_save_lib(export_surface, export_filename, !render_background)
-				export_done_image()
+				var saved = surface_save_lib(export_surface, export_filename, !render_background, true);
+                export_done_image(saved)
 			}
 			
 			return false
@@ -100,7 +100,11 @@ function export_update()
 				numstr = string(exportmovie_frame + 1)
 				numstr = string_repeat("0", (totallen - string_length(numstr))) + numstr
 				
-				surface_save_lib(export_surface, filename_new_ext(export_filename, "") + "_" + numstr + ".png", !render_background)
+				if (!surface_save_lib(export_surface, filename_new_ext(export_filename, "") + "_" + numstr + ".png", !render_background, true))
+                {
+                    export_done_movie(false)
+                    return false
+                }
 			}
 			else
 			{
@@ -168,7 +172,12 @@ function export_update()
 		else if (window_state = "export_image")
 		{
 			var exportstart = get_timer();
-			surface_save_lib(export_surface, export_filename, !render_background)
+			var saved = surface_save_lib(export_surface, export_filename, !render_background, true);
+            if (!saved)
+            {
+                export_done_image(false)
+                return false
+            }
 			if (benchmark_mode)
 				benchmark_export_total_time += get_timer() - exportstart
 			

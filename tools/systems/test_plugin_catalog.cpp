@@ -1,4 +1,6 @@
 #include "../../CppProject/Plugins/PluginCatalog.hpp"
+#include "../../CppProject/Plugins/PluginProjectProfile.hpp"
+#include "../../CppProject/Plugins/PluginRenderOutput.hpp"
 #include <cassert>
 int main()
 {
@@ -82,5 +84,30 @@ int main()
     blocked=false;try{command(audio,2);}catch(const std::exception&){blocked=true;}assert(blocked);
     auto invalidAudio=audio;invalidAudio.insert("settings",QJsonObject{{"pitch",3}});
     blocked=false;try{command(invalidAudio,3);}catch(const std::exception&){blocked=true;}assert(blocked);
+
+    const QJsonObject mod{{"name","camera.js"},{"language","js-subset-1"},{"source","let i=0; while(i<3){frame(i*24,i*8,55-i*5);i=i+1;}"}};
+    const QJsonObject act{{"id","compute-camera"},{"name","Compute camera"},{"description","Generated clip"},
+        {"target","camera"},{"module","camera.js"},{"channels",QJsonArray{"position.y","fov"}},{"transition","linear"}};
+    QJsonObject m4{{"schema",4},{"api_version",4},{"kind","editor-extensions"},{"id","example.sparks"},{"version","1.0.2"},
+        {"capabilities",QJsonArray{"camera"}},{"runtime",QJsonObject{{"modules",QJsonArray{mod}},{"actions",QJsonArray{act}}}}};
+    auto decoded=previewPackage(QJsonDocument(m4).toJson());
+    assert(decoded.runtime.size()==1&&decoded.commands.isEmpty());
+    const auto generated=runtimeCommand(decoded.runtime.front(),{});
+    assert(generated.normalized.value("frames").toArray().size()==3);
+    assert(generated.normalized.value("frames").toArray().at(2).toArray().at(2).toInt()==45);
+    auto wrong=m4;auto badModule=mod;badModule.insert("source","frame(0,0,read('secret.file'));");
+    wrong.insert("runtime",QJsonObject{{"modules",QJsonArray{badModule}},{"actions",QJsonArray{act}}});
+    blocked=false;try{previewPackage(QJsonDocument(wrong).toJson());}catch(const std::exception&){blocked=true;}assert(blocked);
+    wrong=m4;badModule=mod;badModule.insert("source","frame(0,0,400);");
+    wrong.insert("runtime",QJsonObject{{"modules",QJsonArray{badModule}},{"actions",QJsonArray{act}}});
+    auto wrongOutput=previewPackage(QJsonDocument(wrong).toJson());blocked=false;
+    try{runtimeCommand(wrongOutput.runtime.front(),{});}catch(const std::exception&){blocked=true;}assert(blocked);
+    ProjectProfile profile;profile.insert(verified.id,{verified.version,verified.sha});
+    auto reopened=projectProfile(serializeProjectProfile(profile));
+    assert(projectAllows(reopened,verified));
+    auto updated=verified;updated.version="2.0.0";assert(!projectAllows(reopened,updated));
+    updated=verified;updated.sha=QString(64,'a');assert(!projectAllows(reopened,updated));
+    assert(!projectAllows(projectProfile(""),verified));
+    blocked=false;try{projectProfile("{\"schema\":1,\"plugins\":[{\"id\":\"../bad\",\"version\":\"1.0.0\",\"sha256\":\"bad\"}]}");}catch(const std::exception&){blocked=true;}assert(blocked);
 }
 
