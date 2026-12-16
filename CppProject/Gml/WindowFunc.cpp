@@ -25,7 +25,9 @@ namespace CppProject
 			if (error == kCGErrorSuccess)
 				AppWin->mousePos = AppWin->mapFromGlobal(position);
 		#else
-			QCursor::setPos(AppWin->screen(), position);
+			// Coordinates returned by QCursor::pos are desktop-global. Do not remap
+			// them through the window's current screen on mixed-DPI monitors.
+			QCursor::setPos(position);
 		#endif
 		}
 		else if (!AppWin->mouseLocked)
@@ -83,7 +85,7 @@ namespace CppProject
 		if (App->headless)
 			return;
 
-		SetMousePosition({ (int)(x * App->scale), (int)(y * App->scale) });
+		SetMousePosition({ qRound(x * App->scale), qRound(y * App->scale) });
 	}
 
 	IntType display_reset(IntType, IntType)
@@ -132,7 +134,7 @@ namespace CppProject
 
 	BoolType window_has_focus()
 	{
-		return AppWin->isActiveWindow();
+		return !App->headless && AppWin && AppWin->isActiveWindow();
 	}
 
 	void window_mouse_set(IntType x, IntType y)

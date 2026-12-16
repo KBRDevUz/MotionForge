@@ -5,7 +5,7 @@ function project_recovery_checkpoint(reason)
 {
 	if (!is_cpp() || benchmark_mode)
 		return true
-	if (!project_changed && ds_list_size(project_timeline_list) = 0)
+	if (!project_changed)
 		return true
 	if (project_recovery_snapshot(reason))
 		return true

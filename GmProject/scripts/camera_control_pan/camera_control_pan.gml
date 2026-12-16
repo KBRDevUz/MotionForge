@@ -3,12 +3,15 @@
 function camera_control_pan(cam)
 {
 	var mx, my, move, mat, vert;
-	// Clamp mouse-wrap discontinuities to avoid jumping/skewing during pan.
-	mx = -clamp(mouse_x - mouse_previous_x, -96, 96) / 8 * (.075 * (cam_work_zoom/50))
-	my = clamp(mouse_y - mouse_previous_y, -96, 96) / 8 * (.075 * (cam_work_zoom/50))
+	if (!window_has_focus())
+		return 0
+	mx = mouse_x - mouse_previous_x
+	my = mouse_y - mouse_previous_y
+	if (abs(mx) > 96 || abs(my) > 96)
+		return 0
+	mx = -mx / 8 * (.075 * (cam_work_zoom/50))
+	my = my / 8 * (.075 * (cam_work_zoom/50))
 	move = 4 * setting_move_speed
-	
-	app_mouse_wrap(content_x, content_y, content_width, content_height)
 	
 	if (!cam)
 	{
@@ -18,7 +21,9 @@ function camera_control_pan(cam)
 		cam_work_from[X] += vert[X]
 		cam_work_from[Y] += vert[Y]
 		cam_work_from[Z] += vert[Z]
-		camera_work_set_angle()
+		cam_work_focus = vec3_add(cam_work_focus, vert)
+		cam_work_focus_last = point3D_copy(cam_work_focus)
+		cam_work_focus_tl = null
 	}
 	else
 	{

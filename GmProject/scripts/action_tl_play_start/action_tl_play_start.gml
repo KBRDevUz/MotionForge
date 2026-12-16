@@ -18,7 +18,7 @@ function action_tl_play_start()
 					if (value[e_value.SOUND_OBJ] = null || !value[e_value.SOUND_OBJ].ready)
 						continue
 					
-					if (position + tl_keyframe_length(id) < app.timeline_marker)
+					if (position + tl_keyframe_length(id) <= app.timeline_marker)
 						continue
 					
 					if (position > app.timeline_marker)
@@ -27,7 +27,7 @@ function action_tl_play_start()
 					sound_play_index = audio_play_sound(value[e_value.SOUND_OBJ].sound_index, 0, (value[e_value.SOUND_END] > 0 ? true : false))
 					
 					audio_sound_pitch(sound_play_index, value[e_value.SOUND_PITCH])
-					audio_sound_set_track_position(sound_play_index, ((value[e_value.SOUND_START] + (app.timeline_marker - position) / app.project_tempo) mod ((value[e_value.SOUND_OBJ].sound_samples / value[e_value.SOUND_PITCH]) / sample_rate) * value[e_value.SOUND_PITCH]))
+					audio_sound_set_track_position(sound_play_index, tl_audio_start_position(value[e_value.SOUND_START], (app.timeline_marker - position) / app.project_tempo, value[e_value.SOUND_PITCH], value[e_value.SOUND_OBJ].sound_samples / sample_rate))
 					audio_sound_gain(sound_play_index, value[e_value.SOUND_VOLUME], 0)
 				}
 			}

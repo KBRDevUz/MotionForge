@@ -52,8 +52,10 @@ namespace CppProject
 		}
 		else
 	#else
-		QString cacheName = ":/Shaders/Compiled/" + name + ".gsh.d3d";
+		if (!LoadReleaseStageD3D11(code, "gs_4_0", data, useCache))
+			return fallback("Geometry compilation failed");
 	#endif
+	#if !RELEASE_MODE
 		{
 			QFile file(cacheName);
 			if (!file.open(QFile::ReadOnly))
@@ -61,6 +63,7 @@ namespace CppProject
 			
 			data = file.readAll();
 		}
+	#endif
 
 		HRESULT result = D3DDevice->CreateGeometryShader(data.Data(), data.Size(), nullptr, &d3dPointShader);
 		if (FAILED(result))

@@ -3,6 +3,7 @@
 
 function action_res_image_load(fn, type)
 {
+	var imported_res = null;
 	if (history_undo)
 	{
 		with (history_data)
@@ -34,6 +35,7 @@ function action_res_image_load(fn, type)
 		}
 		
 		res = new_res(fn, type)
+		imported_res = res
 		with (res)
 		{
 			loaded = true
@@ -57,4 +59,5 @@ function action_res_image_load(fn, type)
 	}
 	
 	project_reset_loaded()
+	return imported_res
 }

@@ -3,6 +3,24 @@
 function res_load(reload = false)
 {
 	var fn, res;
+	// Resolve moved and case-mismatched resources before any decoder or alert.
+	// Cache/world directories and unpacked resource packs retain their own loader.
+	if (is_cpp() && filename != "" && type != e_res_type.FROM_WORLD && type != e_res_type.PACK_UNZIPPED)
+	{
+		var resolved = motionforge_project_resource_path(load_folder, filename, "");
+		var normalized = string_replace_all(filename, "\\", "/");
+		if (resolved = "" && (string_pos("/../", "/" + normalized + "/") > 0 || string_pos(":", normalized) > 0 || string_copy(normalized, 1, 1) = "/" || file_exists_lib(load_folder + "/" + filename)))
+		{
+			log("Unresolved external resource reference (relink manually)", filename)
+			error("error/relink_resource")
+			return 0
+		}
+		if (resolved != "" && resolved != filename)
+		{
+			log("Relinked resource", filename + " -> " + resolved)
+			filename = resolved
+		}
+	}
 	fn = load_folder + "/" + filename
 	res = id
 	
@@ -135,7 +153,7 @@ function res_load(reload = false)
 				loadcache = false
 				
 			// Legacy .nbt without metadata
-			else if (hassource && filename_ext(fn) = ".nbt" && !scenery_structure)
+			else if (hassource && string_lower(filename_ext(fn)) = ".nbt" && !scenery_structure)
 				loadcache = false
 
 			// Rebuild missing metadata from the source
@@ -192,7 +210,7 @@ function res_load(reload = false)
 			
 			texture = null
 			
-			if (filename_ext(fn) = ".dat")
+			if (string_lower(filename_ext(fn)) = ".dat")
 			{
 				var map = new_minecraft_map(fn);
 				
@@ -278,7 +296,7 @@ function res_load(reload = false)
 			res_clear_model_textures()
 
 			// Load model from .mimodel or block .json
-			if (filename_ext(fn) = ".mimodel")
+			if (string_lower(filename_ext(fn)) = ".mimodel")
 			{
 				model_format = e_model_format.MIMODEL
 				model_file = model_file_load(fn, id) // model_file will be null if unsuccessful

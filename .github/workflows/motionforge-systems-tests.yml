@@ -70,7 +70,11 @@ jobs:
       - name: Test production weather formulas and geometry
         run: |
           python3 tools/systems/test_weather.py
+          python3 tools/systems/test_snow_surface.py
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_resource_paths.cpp -o /tmp/motionforge-resource-paths
+          /tmp/motionforge-resource-paths
           node tools/systems/test_weather_modes.js
+          node tools/systems/test_audio_timing.js
       - name: Verify updater channels, archive integrity and user-data recovery
         run: |
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/updater/test_updater.cpp CppProject/Update/UpdateCore.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/motionforge-updater-test
@@ -78,7 +82,9 @@ jobs:
       - name: Check editor workflow source integration
         run: python3 tools/systems/test_motionforge_ui_workflows.py
       - name: Test cinematic camera math and timeline contracts
-        run: node tools/camera/test_cinematic.js
+        run: |
+          node tools/camera/test_cinematic.js
+          node tools/camera/test_work_camera.js
       - name: Test interface scale policy and saved preferences
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/ui/test_interface_scale.cpp -o /tmp/motionforge-ui-scale-test

@@ -51,16 +51,18 @@ class InstallerContract(unittest.TestCase):
     def setUp(self):
         self.sections = sections()
 
-    def test_per_user_separate_version_and_no_recursive_uninstall_deletion(self):
+    def test_per_user_in_place_and_no_recursive_uninstall_deletion(self):
         setup = dict(line.split("=", 1) for line in self.sections["Setup"])
         self.assertEqual(setup["PrivilegesRequired"], "lowest")
-        self.assertEqual(setup["DefaultDirName"], r"{localappdata}\Programs\MotionForge\{#AppVersion}")
-        self.assertEqual(setup["UsePreviousAppDir"], "no")
-        self.assertEqual(setup["AppId"], "{#InstallId}")
+        self.assertEqual(setup["DefaultDirName"], r"{localappdata}\Programs\MotionForge")
+        self.assertEqual(setup["UsePreviousAppDir"], "yes")
+        self.assertEqual(setup["AppId"], "{code:GetInstallId}")
         self.assertNotIn("UninstallDelete", self.sections)
         code = "\n".join(self.sections["Code"])
         self.assertIn("PrepareToInstall", code)
-        self.assertIn("not TargetIsEmpty(WizardDirValue)", code)
+        self.assertIn("not ValidDestination(WizardDirValue)", code)
+        self.assertIn("IsMotionForgeInstall", code)
+        self.assertEqual(setup["AppVerName"], "MotionForge")
         self.assertNotRegex(code, r"(?i)DelTree|DeleteFile|RemoveDir")
 
     def test_mutable_folders_have_preservation_flags(self):
@@ -69,6 +71,7 @@ class InstallerContract(unittest.TestCase):
         for folder in PRESERVED:
             entry = next(item for item in files if item["DestDir"] == "{app}\\" + folder)
             self.assertIn("uninsneveruninstall", entry["Flags"].split())
+            self.assertIn("onlyifdoesntexist", entry["Flags"].split())
             self.assertIn("\\" + folder, general["Excludes"].split(","))
             self.assertIn("\\" + folder + "\\*", general["Excludes"].split(","))
 
@@ -103,7 +106,7 @@ class InstallerContract(unittest.TestCase):
         self.assertIn("SuppressibleMsgBox", code)
         smoke = (ROOT / "tools/release/verify-installer.ps1").read_text(encoding="utf-8")
         setup_calls = re.findall(r"Invoke-Program \$Installer @\((.*?)\)", smoke)
-        self.assertEqual(len(setup_calls), 2)
+        self.assertEqual(len(setup_calls), 3)
         for call in setup_calls:
             self.assertIn("'/SP-'", call)
             self.assertIn("'/SUPPRESSMSGBOXES'", call)

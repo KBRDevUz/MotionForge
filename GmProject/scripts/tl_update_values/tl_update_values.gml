@@ -73,17 +73,18 @@ function tl_update_values()
 	keyframe_value_cache_start = app.timeline_playing_start_time
 	
 	// Play sounds
-	if (type = e_tl_type.AUDIO_TRACK && !hide && app.timeline_marker > app.timeline_marker_previous && app.timeline_playing && app.window_busy != "timeline/marker")
+	if (type = e_tl_type.AUDIO_TRACK && !hide && app.timeline_marker > app.timeline_marker_previous && app.timeline_playing && app.window_busy != "timeline/marker" && app.window_state != "export_movie")
 	{
 		// Play new sound
 		if (keyframe_current)
 		{
-			if (value[e_value.SOUND_OBJ] && value[e_value.SOUND_OBJ].ready && keyframe_prev != keyframe_current && keyframe_current.sound_play_index = null)
+			if (value[e_value.SOUND_OBJ] && value[e_value.SOUND_OBJ].ready && keyframe_current.sound_play_index = null &&
+				app.timeline_marker < keyframe_current.position + tl_keyframe_length(keyframe_current))
 			{
 				keyframe_current.sound_play_index = audio_play_sound(value[e_value.SOUND_OBJ].sound_index, 0, (value[e_value.SOUND_END] > 0 ? true : false))
 				
 				audio_sound_pitch(keyframe_current.sound_play_index, value[e_value.SOUND_PITCH])
-				audio_sound_set_track_position(keyframe_current.sound_play_index, (value[e_value.SOUND_START] mod (value[e_value.SOUND_OBJ].sound_samples / sample_rate)) * value[e_value.SOUND_PITCH])
+				audio_sound_set_track_position(keyframe_current.sound_play_index, tl_audio_start_position(value[e_value.SOUND_START], (app.timeline_marker - keyframe_current.position) / app.project_tempo, value[e_value.SOUND_PITCH], value[e_value.SOUND_OBJ].sound_samples / sample_rate))
 				audio_sound_gain(keyframe_current.sound_play_index, value[e_value.SOUND_VOLUME], 0)
 			}
 			
@@ -92,7 +93,7 @@ function tl_update_values()
 			{
 				with (keyframe_list[|k])
 				{
-					if (sound_play_index && app.timeline_marker > position + tl_keyframe_length(id))
+					if (sound_play_index && app.timeline_marker >= position + tl_keyframe_length(id))
 					{
 						audio_stop_sound(sound_play_index)
 						sound_play_index = null

@@ -92,6 +92,11 @@ function render_world_tl()
 	// Fast pass
 	if (render_fast_pass)
 		return render_world_tl_fast()
+
+	// Climate-driven coating uses each mesh's world-space surface normal.
+	// Labels and particle effects must never receive an object snow material.
+	render_set_uniform(e_uniform.WEATHER_SNOW,
+		(type != e_tl_type.TEXT && type != e_tl_type.PARTICLE_SPAWNER) ? weather_ground_snow() : 0)
 	
 	if (render_mode = e_render_mode.G_BUFFERS || (render_mode = e_render_mode.COLOR && render_color_combined))
 		render_set_uniform(e_uniform.SSAO, ssao ? shader_blend_alpha : 0)

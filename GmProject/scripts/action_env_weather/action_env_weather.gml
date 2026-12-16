@@ -214,3 +214,22 @@ function action_env_weather_snow_start(value, add = false)
 	view_changed()
 }
 
+
+function action_env_weather_temperature(value, add = false)
+{
+	if (!history_undo && !history_redo)
+	{
+		if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+		{
+			tl_value_set_start(action_env_weather_temperature, true)
+			tl_value_set(e_value.ENV_WEATHER_TEMPERATURE, value, add)
+			tl_value_set_done()
+			return 0
+		}
+		history_set_var(action_env_weather_temperature, env_weather_temperature, weather_number(env_weather_temperature * add + value, 20, -50, 50), true)
+	}
+	env_weather_temperature = weather_number(env_weather_temperature * add + value, 20, -50, 50)
+	env_weather_climate = weather_climate()
+	render_samples = -1
+	view_changed()
+}

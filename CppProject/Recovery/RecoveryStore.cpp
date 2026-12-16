@@ -330,7 +330,7 @@ namespace MotionForge::Recovery
             }
             for (const auto& entry : entries)
             {
-                if (uncleanOnly && cleanSession(root, entry.session)) continue;
+                if (uncleanOnly && (entry.session == sessionId || cleanSession(root, entry.session))) break;
                 result.append(entry);
                 if (uncleanOnly) break;
             }

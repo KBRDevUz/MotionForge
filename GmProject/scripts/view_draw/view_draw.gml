@@ -330,16 +330,13 @@ function view_draw(view)
 	if (draw_button_icon("view/particles", dx, dy, dw, dh, view.particles, icons.FIREWORKS, null, false, view.particles ? "view/particles_disable" : "view/particles_enable"))
 		view.particles = !view.particles
 	
-	// Effects
-	if (view = view_second)
+	// Effects are available in either viewport, including imported cameras.
+	dx -= dw + padding
+	
+	if (draw_button_icon("view/effects", dx, dy, dw, dh, view.effects, icons.WAND, null, false, view.effects ? "view/effects_disable" : "view/effects_enable"))
 	{
-		dx -= dw + padding
-		
-		if (draw_button_icon("view/effects", dx, dy, dw, dh, view.effects, icons.WAND, null, false, view.effects ? "view/effects_disable" : "view/effects_enable"))
-		{
-			view.effects = !view.effects
-			render_samples = -1
-		}
+		view.effects = !view.effects
+		render_samples = -1
 	}
 	
 	// Divide

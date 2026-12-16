@@ -3,7 +3,10 @@
 function ptype_event_destroy()
 {
 	// Remove from creator
-	ds_list_delete_value(creator.pc_type_list, id)
+	if (creator = app)
+		ds_list_delete_value(render_weather_type_list, id)
+	else
+		ds_list_delete_value(creator.pc_type_list, id)
 	
 	for (var m = 0; m < sprite_vbuffer_amount; m++)
 		vbuffer_destroy(sprite_vbuffer[m])
@@ -13,5 +16,6 @@ function ptype_event_destroy()
 		if (type = other.id)
 			instance_destroy()
 	
-	ptype_edit = sortlist_remove(app.ptype_list, id)
+	if (creator != app)
+		ptype_edit = sortlist_remove(app.ptype_list, id)
 }

@@ -48,6 +48,12 @@ int main(){
   assert(Rig::norm(bent.positions.back()-Rig::Vec3{1,1,0})<.005);
   auto blended=Rig::inverseRig(limb,{0,1,2},{1,1,0},.5);
   assert(Rig::forward(blended).positions.back().y>0);
+  for(std::size_t i=0;i<2;++i){
+   auto expected=Rig::slerp(limb[i].rotation,pose[i].rotation,.5);
+   auto actual=blended[i].rotation;
+   double similarity=std::abs(expected.w*actual.w+expected.x*actual.x+expected.y*actual.y+expected.z*actual.z);
+   assert(near(similarity,1));
+  }
   rejects([&]{Rig::inverseRig(limb,{0,2},{1,1,0});});
   rejects([&]{Rig::inversePositions({{0,0,0},{0,0,0}},{2,0,0});});
  }
@@ -58,6 +64,13 @@ int main(){
   Rig::paint(weights,2,.8);
   double sum=0;for(auto w:weights)sum+=w.weight;
   assert(near(sum,1));
+  std::vector<Rig::Influence> full{{0,.4},{1,.3},{2,.2},{3,.1}};
+  Rig::paint(full,4,1);
+  assert(full.size()==1&&full[0].bone==4&&near(full[0].weight,1));
+  std::vector<Rig::Influence> tiny{{0,.8},{1,.2},{2,1e-12}};
+  Rig::erase(tiny,1,.1);
+  sum=0;for(auto w:tiny)sum+=w.weight;
+  assert(tiny.size()==2&&near(sum,1,1e-14));
   assert(near(Rig::brush({5,0,0},{0,0,0},10,1),.5));
   Rig::Matrix id{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
   Rig::Matrix shifted=id;shifted[12]=10;

@@ -138,6 +138,13 @@ function model_file_load_shape(map, res)
 		// Description (optional)
 		description = value_get_string(map[?"description"], "")
 		
+		// Prisma mesh UVs in all existing converted files were serialized against
+		// a padded square. Restore normalized UVs and load their textures unpadded
+		// so arbitrary image replacements and normal maps use the full image.
+		var prisma_uv = (type = "motionforge_mesh" && string_pos("Prisma mesh ", description) = 1);
+		var prisma_u_scale = 1;
+		var prisma_v_scale = 1;
+		
 		// Use model blend color
 		use_model_color = value_get_real(map[?"use_model_color"], false)
 		
@@ -158,18 +165,18 @@ function model_file_load_shape(map, res)
 			
 			if (res != null)
 			{
-				model_file_load_texture(texture_name, res)
+				model_file_load_texture(texture_name, res, !prisma_uv)
 				
 				texture_material_name = value_get_string(map[?"texture_material"], "")
 				texture_normal_name = value_get_string(map[?"texture_normal"], "")
 				
 				if (texture_material_name != "")
-					model_file_load_texture_material(texture_material_name, res)
+					model_file_load_texture_material(texture_material_name, res, !prisma_uv)
 				else
 					texture_material_inherit = other.texture_material_inherit
 				
 				if (texture_normal_name != "")
-					model_file_load_texture_normal(texture_normal_name, res)
+					model_file_load_texture_normal(texture_normal_name, res, !prisma_uv)
 				else
 					texture_normal_inherit = other.texture_normal_inherit
 			}
@@ -181,7 +188,13 @@ function model_file_load_shape(map, res)
 			
 			texture_size = value_get_point2D(map[?"texture_size"])
 			var size = max(texture_size[X], texture_size[Y]);
-			texture_size = vec2(size, size) // Make square
+			if (prisma_uv && texture_size[X] > 0 && texture_size[Y] > 0)
+			{
+				prisma_u_scale = size / texture_size[X]
+				prisma_v_scale = size / texture_size[Y]
+			}
+			else
+				texture_size = vec2(size, size) // Legacy model texture convention
 			
 			texture_scroll_speed = value_get_real(map[?"texture_scroll_speed"], 0)
 			texture_scroll_direction = value_get_real(map[?"texture_scroll_direction"], 0)
@@ -385,7 +398,7 @@ function model_file_load_shape(map, res)
 							ny /= normallength
 							nz /= normallength
 						}
-						vertex_add_real(vert[|0]*scale[X], vert[|1]*scale[Y], vert[|2]*scale[Z], nx, ny, nz, vert[|3], vert[|4])
+						vertex_add_real(vert[|0]*scale[X], vert[|1]*scale[Y], vert[|2]*scale[Z], nx, ny, nz, vert[|3]*prisma_u_scale, vert[|4]*prisma_v_scale)
 					}
 					continue
 				}
@@ -397,7 +410,7 @@ function model_file_load_shape(map, res)
 					a[|0]*scale[X], a[|1]*scale[Y], a[|2]*scale[Z],
 					b[|0]*scale[X], b[|1]*scale[Y], b[|2]*scale[Z],
 					c[|0]*scale[X], c[|1]*scale[Y], c[|2]*scale[Z],
-					a[|3], a[|4], b[|3], b[|4], c[|3], c[|4])
+					a[|3]*prisma_u_scale, a[|4]*prisma_v_scale, b[|3]*prisma_u_scale, b[|4]*prisma_v_scale, c[|3]*prisma_u_scale, c[|4]*prisma_v_scale)
 			}
 			vbuffer_default = vbuffer_done()
 		}

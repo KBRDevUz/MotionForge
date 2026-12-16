@@ -296,7 +296,8 @@ function app_startup_lists()
 		"CAM_LENS_SQUEEZE",
 		"CAM_FX_SHAKE_SEED",
 		"ENV_WEATHER_SNOW_RATE",
-		"ENV_WEATHER_SNOW_START"
+		"ENV_WEATHER_SNOW_START",
+		"ENV_WEATHER_TEMPERATURE"
 	)
 	
 	// Camera values

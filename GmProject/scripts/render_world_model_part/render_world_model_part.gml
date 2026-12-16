@@ -172,6 +172,12 @@ function render_world_model_part(part, res, texnamemap, shapevbuffermap, colorna
 				format = model_part_shape_material_res[s]
 				texmaterial = model_part_shape_tex_material[s]
 				texnormal = model_part_shape_tex_normal[s]
+				if (!app.project_render_material_maps)
+				{
+					format = e_material.FORMAT_NONE
+					texmaterial = null
+					texnormal = null
+				}
 				
 				if (!materialset || format != formatlast)
 				{
@@ -182,62 +188,33 @@ function render_world_model_part(part, res, texnamemap, shapevbuffermap, colorna
 				if (!materialset || texmaterial != materiallast)
 				{
 					if (texmaterial = null)
-					{
 						render_set_texture(null, 0, e_texture_channel.MATERIAL)
-						
-						if (value_inherit[e_value.EMISSIVE] != shader_uniform_emissive)
-						{
-							shader_uniform_emissive = value_inherit[e_value.EMISSIVE]
-							render_set_uniform(e_uniform.EMISSIVE, shader_uniform_emissive)
-						}
-						
-						if (value_inherit[e_value.METALLIC] != shader_uniform_metallic)
-						{
-							shader_uniform_metallic = value_inherit[e_value.METALLIC]
-							render_set_uniform(e_uniform.METALLIC, shader_uniform_metallic)
-						}
-						
-						if (value_inherit[e_value.ROUGHNESS] != shader_uniform_roughness)
-						{
-							shader_uniform_roughness = value_inherit[e_value.ROUGHNESS]
-							render_set_uniform(e_uniform.ROUGHNESS, shader_uniform_roughness)
-						}
-						
-						if (value_inherit[e_value.NORMAL_STRENGTH] != shader_uniform_normal_strength)
-						{
-							shader_uniform_normal_strength = value_inherit[e_value.NORMAL_STRENGTH]
-							render_set_uniform(e_uniform.NORMAL_STRENGTH, shader_uniform_normal_strength)
-						}
-					}
 					else
-					{
 						render_set_texture(render_res_material, texmaterial, e_texture_channel.MATERIAL)
-						
-						if (shader_uniform_metallic != 1)
-						{
-							shader_uniform_metallic = 0
-							render_set_uniform(e_uniform.METALLIC, shader_uniform_metallic)
-						}
-						
-						if (shader_uniform_roughness != 0)
-						{
-							shader_uniform_roughness = 0
-							render_set_uniform(e_uniform.ROUGHNESS, shader_uniform_roughness)
-						}
-						
-						if (shader_uniform_emissive != 1)
-						{
-							shader_uniform_emissive = 0
-							render_set_uniform(e_uniform.EMISSIVE, shader_uniform_emissive)
-						}
-						
-						if (shader_uniform_normal_strength != 1)
-						{
-							shader_uniform_normal_strength = 0
-							render_set_uniform(e_uniform.NORMAL_STRENGTH, shader_uniform_normal_strength)
-						}
-					}
 					
+					// Keep scalar emissive and normal strength independent of the PBR map.
+					// The shader itself chooses roughness/metallic from the map when present.
+					if (value_inherit[e_value.EMISSIVE] != shader_uniform_emissive)
+					{
+						shader_uniform_emissive = value_inherit[e_value.EMISSIVE]
+						render_set_uniform(e_uniform.EMISSIVE, shader_uniform_emissive)
+					}
+					if (value_inherit[e_value.METALLIC] != shader_uniform_metallic)
+					{
+						shader_uniform_metallic = value_inherit[e_value.METALLIC]
+						render_set_uniform(e_uniform.METALLIC, shader_uniform_metallic)
+					}
+					if (value_inherit[e_value.ROUGHNESS] != shader_uniform_roughness)
+					{
+						shader_uniform_roughness = value_inherit[e_value.ROUGHNESS]
+						render_set_uniform(e_uniform.ROUGHNESS, shader_uniform_roughness)
+					}
+					if (value_inherit[e_value.NORMAL_STRENGTH] != shader_uniform_normal_strength)
+					{
+						shader_uniform_normal_strength = value_inherit[e_value.NORMAL_STRENGTH]
+						render_set_uniform(e_uniform.NORMAL_STRENGTH, shader_uniform_normal_strength)
+					}
+
 					materiallast = texmaterial
 				}
 				

@@ -18,6 +18,7 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QProgressBar>
+#include <QProcess>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -231,7 +232,7 @@ namespace MotionForge::Updates
                 accessLayout->addLayout(credentialButtons);
                 layout->addWidget(access);
 
-                layout->addWidget(paragraph("An update is installed in a new version folder. Projects, skins, packs and settings are copied, with a recovery snapshot of portable user data. The previous installation remains available for rollback. Close other MotionForge windows and save your work before installing.", this));
+                layout->addWidget(paragraph("Installed copies update in place through verified Windows Setup. Portable copies use a separate verified folder. Save your work and close other MotionForge windows before installation.", this));
                 if (!projectSaved)
                     layout->addWidget(paragraph("Save the current project, close this window and reopen Updates to enable installation. You can still check for releases now.", this));
                 if (!windowsX64())
@@ -256,7 +257,7 @@ namespace MotionForge::Updates
                 actions->addWidget(releaseButton);
                 actions->addStretch();
                 outer->addLayout(actions);
-                installButton = new QPushButton("Download and install a separate copy", this);
+                installButton = new QPushButton("Download and install update", this);
                 installButton->setObjectName("primaryButton");
                 installButton->setEnabled(false);
                 outer->addWidget(installButton);
@@ -411,6 +412,12 @@ namespace MotionForge::Updates
             void install()
             {
                 if (busy || !available || !projectSaved || !windowsX64() || !readAccess()) return;
+                if (QFileInfo::exists(QDir(currentDirectory).filePath("Uninstall.exe")) &&
+                    QFileInfo::exists(QDir(currentDirectory).filePath("unins000.dat")))
+                {
+                    installSetup();
+                    return;
+                }
                 const QString parent = QFileDialog::getExistingDirectory(this, "Choose the parent folder for the new version",
                     QFileInfo(currentDirectory).dir().absolutePath(), QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
                 if (parent.isEmpty()) return;
@@ -438,6 +445,40 @@ namespace MotionForge::Updates
                         {
                             if (!downloadError.isEmpty()) { failed(downloadError); return; }
                             installDownloaded();
+                        });
+                });
+            }
+
+            void installSetup()
+            {
+                selectedRelease = *available;
+                setBusy(true);
+                progress->setRange(0, 0);
+                showStatus("Downloading verified Windows Setup manifest...");
+                client.manifest(selectedRelease, accessToken, [this](std::optional<Manifest> manifest, const QString& error)
+                {
+                    if (!error.isEmpty() || !manifest) { failed(error); return; }
+                    temporary = std::make_unique<QTemporaryDir>(QDir::temp().filePath("motionforge-setup-XXXXXX"));
+                    if (!temporary->isValid()) { failed("Cannot create a temporary download folder."); return; }
+                    const QString setupPath = QDir(temporary->path()).filePath(selectedRelease.setup.name);
+                    progress->setRange(0, 100);
+                    showStatus("Downloading and verifying Windows Setup...");
+                    client.downloadSetup(selectedRelease, accessToken, setupPath,
+                        [this](qint64 received, qint64 total) { progress->setValue(total > 0 ? int(received * 100 / total) : 0); },
+                        [this, setupPath](const QString& downloadError)
+                        {
+                            if (!downloadError.isEmpty()) { failed(downloadError); return; }
+                            if (QMessageBox::question(this, "MotionForge update",
+                                "The verified Setup is ready. Save and close MotionForge before continuing in Setup. Your existing installation folder will be reused. Open Setup now?",
+                                QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+                            { temporary.reset(); setBusy(false); showStatus("Installation cancelled."); return; }
+                            if (!QProcess::startDetached(setupPath, QStringList{"/DIR=" + QDir::toNativeSeparators(currentDirectory), "/NORESTART"}, temporary->path()))
+                            { failed("Could not start Windows Setup."); return; }
+                            // Setup owns its own process. Keep the verified file available until it exits.
+                            temporary->setAutoRemove(false);
+                            temporary.reset();
+                            setBusy(false);
+                            showStatus("Verified Setup opened. Close MotionForge before proceeding. Setup will update your existing directory.");
                         });
                 });
             }

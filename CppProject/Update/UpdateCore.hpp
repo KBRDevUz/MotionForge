@@ -38,6 +38,7 @@ namespace MotionForge::Updates
         bool beta = false;
         Asset package;
         Asset manifest;
+        Asset setup;
     };
 
     struct Manifest
@@ -78,6 +79,7 @@ namespace MotionForge::Updates
     Manifest parseManifest(const QByteArray& json, const Release& release);
     QUrl releasesUrl(int page = 1);
     QUrl assetUrl(qint64 id);
+    QUrl publicAssetUrl(const Release& release, const Asset& asset);
     QUrl releasePage(const Release& release);
     bool canAuthorize(const QUrl& url);
     bool allowedDownloadUrl(const QUrl& url);

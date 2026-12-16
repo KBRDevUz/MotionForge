@@ -225,7 +225,8 @@ function list_init(name)
 			
 			if (texobj != null)
 			{
-				if (texobj.model_texture_material_map = null && texobj.model_texture = null)
+				if (texobj.model_texture_material_map = null && texobj.model_texture = null &&
+					!(texobj.type = e_res_type.TEXTURE && texobj.texture != null))
 					menu_add_item(null, text_get("list/default", text_get("list/none")))
 				else
 				{
@@ -283,7 +284,8 @@ function list_init(name)
 			
 			if (texobj != null)
 			{
-				if (texobj.model_texture_normal_map = null && texobj.model_texture = null)
+				if (texobj.model_texture_normal_map = null && texobj.model_texture = null &&
+					!(texobj.type = e_res_type.TEXTURE && texobj.texture != null))
 					menu_add_item(null, text_get("list/default", text_get("list/none")))
 				
 				else
@@ -931,7 +933,7 @@ function list_init(name)
 			if (texobj != null)
 			{
 				var modelfile = temp.model_file;
-				if (tl_edit.type = e_temp_type.MODEL_PART)
+				if (tl_edit.type = e_tl_type.MODEL_PART)
 					modelfile = tl_edit.model_part
 				
 				var tex;
@@ -943,6 +945,9 @@ function list_init(name)
 			else
 				menu_add_item(null, text_get("list/default", text_get("list/none")), null)
 			
+			if (temp.model_file != null && string_pos("Prisma3D / ", temp.model_file.name) = 1)
+				menu_add_item(e_option.BROWSE, text_get("list/browse"), null, icons.FOLDER, action_tl_frame_model_tex_browse)
+
 			// Add existing resources
 			for (var i = 0; i < ds_list_size(res_list.display_list); i++)
 			{
@@ -1001,7 +1006,7 @@ function list_init(name)
 				else
 				{
 					var modelfile = temp.model_file;
-					if (tl_edit.type = e_temp_type.MODEL_PART)
+					if (tl_edit.type = e_tl_type.MODEL_PART)
 						modelfile = tl_edit.model_part
 				
 					var tex;
@@ -1014,6 +1019,9 @@ function list_init(name)
 			else
 				menu_add_item(null, text_get("list/default", text_get("list/none")), null)
 			
+			if (temp.model_file != null && string_pos("Prisma3D / ", temp.model_file.name) = 1)
+				menu_add_item(e_option.BROWSE, text_get("list/browse"), null, icons.FOLDER, action_tl_frame_model_tex_material_browse)
+
 			// Add existing resources
 			for (var i = 0; i < ds_list_size(res_list.display_list); i++)
 			{
@@ -1072,7 +1080,7 @@ function list_init(name)
 				else
 				{
 					var modelfile = temp.model_file;
-					if (tl_edit.type = e_temp_type.MODEL_PART)
+					if (tl_edit.type = e_tl_type.MODEL_PART)
 						modelfile = tl_edit.model_part
 				
 					var tex;
@@ -1085,6 +1093,9 @@ function list_init(name)
 			else
 				menu_add_item(null, text_get("list/default", text_get("list/none")), null)
 			
+			if (temp.model_file != null && string_pos("Prisma3D / ", temp.model_file.name) = 1)
+				menu_add_item(e_option.BROWSE, text_get("list/browse"), null, icons.FOLDER, action_tl_frame_model_tex_normal_browse)
+
 			// Add existing resources
 			for (var i = 0; i < ds_list_size(res_list.display_list); i++)
 			{

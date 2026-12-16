@@ -131,8 +131,7 @@ function render_world_sky()
 		gpu_set_blendmode(bm_normal)
 	}
 	
-	// Daylight rainbow in light rain, opposite the sun. This is a scene
-	// phenomenon, not a permanent sky object; it is absent in heavy cloud/storm.
+	// Daylight rainbow in light rain or residual moisture, opposite the sun.
 	if (render_mode = e_render_mode.COLOR && !env_background_image_show)
 		weather_render_rainbow(dis)
 
@@ -146,31 +145,32 @@ function render_world_sky()
 }
 
 
-/// @desc Lightweight atmospheric rainbow facing away from the current sun.
+/// @desc Primary rainbow on the approximately 40–42 degree anti-solar cone.
+function weather_rainbow_vertex(distance, axis, right, up, theta, phi)
+{
+	var radial = sin(theta);
+	var axial = cos(theta);
+	var side = radial * cos(phi);
+	var rise = radial * sin(phi);
+	return [cam_from[X] + distance * (axis[X] * axial + right[X] * side + up[X] * rise),
+		cam_from[Y] + distance * (axis[Y] * axial + right[Y] * side + up[Y] * rise),
+		cam_from[Z] + distance * (axis[Z] * axial + right[Z] * side + up[Z] * rise)]
+}
+
 function weather_render_rainbow(dis)
 {
-	if (!render_weather_enabled || !weather_rain_mode(env_weather) ||
-		env_weather = "storm" || env_weather = "downpour" ||
-		env_weather_intensity <= 0 || env_weather_intensity > 0.65)
+	if (!render_weather_enabled || !render_background)
 		return 0
 
-	// The sun direction points down during daytime in this renderer.
-	var sunxy, sunheight;
-	sunxy = point_distance(0, 0, env_sun_direction[X], env_sun_direction[Y])
-	sunheight = -env_sun_direction[Z]
-	if (sunxy < 0.15 || sunheight < 0.08 || sunheight > 0.85)
+	var sunxy = point_distance(0, 0, env_sun_direction[X], env_sun_direction[Y]);
+	var sunheight = env_sun_direction[Z];
+	var alpha = weather_rainbow_strength(env_weather, env_weather_intensity, weather_ground_wetness(), weather_ground_ice(), sunheight);
+	if (sunxy < 0.001 || alpha <= 0.001)
 		return 0
 
-	var radius, forwardx, forwardy, rightx, righty, centerx, centery, basez, alpha;
-	radius = dis * 0.19
-	forwardx = -env_sun_direction[X] / sunxy
-	forwardy = -env_sun_direction[Y] / sunxy
-	rightx = -forwardy
-	righty = forwardx
-	centerx = cam_from[X] + forwardx * dis * 0.60
-	centery = cam_from[Y] + forwardy * dis * 0.60
-	basez = cam_from[Z] - radius * 0.18
-	alpha = (1 - weather_cloud_amount(env_weather, env_weather_intensity)) * 0.38 * env_weather_intensity
+	var axis = [-env_sun_direction[X], -env_sun_direction[Y], -sunheight];
+	var right = [-axis[Y] / sunxy, axis[X] / sunxy, 0];
+	var up = [axis[X] * sunheight / sunxy, axis[Y] * sunheight / sunxy, sunxy];
 	var spectrum = [
 		make_color_rgb(255, 65, 65),
 		make_color_rgb(255, 153, 58),
@@ -183,36 +183,30 @@ function weather_render_rainbow(dis)
 	render_set_texture(null, 0)
 	for (var band = 0; band < array_length(spectrum); band++)
 	{
-		var outer, inner;
-		outer = radius * (1 + (7 - band) * 0.012)
-		inner = outer - radius * 0.012
+		var outer = degtorad(42 - band * 2 / 7);
+		var inner = degtorad(42 - (band + 1) * 2 / 7);
+		// Clip the inner cone strictly against the horizon. The ring above
+		// it is a continuous arc, never a ground-level floating plane.
+		var cutoff = arcsin(clamp(sunheight * cos(inner) / (sunxy * sin(inner)), 0, 1));
+		var span = pi - 2 * cutoff;
+		if (span <= 0.001)
+			continue
 		vbuffer_start()
 		for (var segment = 0; segment < 32; segment++)
 		{
-			var a0, a1, u0, u1, z0, z1, x0, y0, x1, y1, ix0, iy0, ix1, iy1, iz0, iz1;
-			a0 = segment * pi / 32
-			a1 = (segment + 1) * pi / 32
-			u0 = cos(a0)
-			u1 = cos(a1)
-			x0 = centerx + rightx * outer * u0
-			y0 = centery + righty * outer * u0
-			x1 = centerx + rightx * outer * u1
-			y1 = centery + righty * outer * u1
-			ix0 = centerx + rightx * inner * u0
-			iy0 = centery + righty * inner * u0
-			ix1 = centerx + rightx * inner * u1
-			iy1 = centery + righty * inner * u1
-			z0 = basez + outer * sin(a0)
-			z1 = basez + outer * sin(a1)
-			iz0 = basez + inner * sin(a0)
-			iz1 = basez + inner * sin(a1)
-			vbuffer_add_triangle_real(x0,y0,z0, ix0,iy0,iz0, x1,y1,z1, 0,0, 0,1, 1,0)
-			vbuffer_add_triangle_real(ix0,iy0,iz0, ix1,iy1,iz1, x1,y1,z1, 0,1, 1,1, 1,0)
+			var a0 = cutoff + segment * span / 32;
+			var a1 = cutoff + (segment + 1) * span / 32;
+			var p0 = weather_rainbow_vertex(dis * 0.95, axis, right, up, outer, a0);
+			var p1 = weather_rainbow_vertex(dis * 0.95, axis, right, up, outer, a1);
+			var q0 = weather_rainbow_vertex(dis * 0.95, axis, right, up, inner, a0);
+			var q1 = weather_rainbow_vertex(dis * 0.95, axis, right, up, inner, a1);
+			vbuffer_add_triangle_real(p0[X],p0[Y],p0[Z], q0[X],q0[Y],q0[Z], p1[X],p1[Y],p1[Z], 0,0, 0,1, 1,0)
+			vbuffer_add_triangle_real(q0[X],q0[Y],q0[Z], q1[X],q1[Y],q1[Z], p1[X],p1[Y],p1[Z], 0,1, 1,1, 1,0)
 		}
-		var rainbow_buffer = vbuffer_done()
+		var rainbowbuffer = vbuffer_done()
 		render_set_uniform_color(e_uniform.BLEND_COLOR, spectrum[band], alpha)
-		vbuffer_render(rainbow_buffer)
-		vbuffer_destroy(rainbow_buffer)
+		vbuffer_render(rainbowbuffer)
+		vbuffer_destroy(rainbowbuffer)
 	}
 	render_set_uniform_color(e_uniform.BLEND_COLOR, c_white, 1)
 }

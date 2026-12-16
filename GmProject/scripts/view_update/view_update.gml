@@ -226,6 +226,22 @@ function view_update(view, cam)
 	
 	if (window_focus = string(view))
 	{
+		if (string_pos("view/", window_busy) = 1 && !window_has_focus())
+		{
+			window_busy = (place_build || place_tl != null) ? place_busy : ""
+			window_focus = ""
+			cam_work_moving = false
+			return 0
+		}
+		if ((window_busy = "view/move_camera" && !mouse_right) ||
+			((window_busy = "view/rotate_camera" || window_busy = "view/pan_camera") && !mouse_left))
+		{
+			window_busy = (place_build || place_tl != null) ? place_busy : ""
+			window_focus = ""
+			cam_work_moving = false
+			view_changed(view)
+			return 0
+		}
 		if (!cam && (window_busy = "view/rotate_camera" || window_busy = "view/move_camera") && keybinds[e_keybind.CAM_RESET].pressed)
 			setting_move_speed_scroll = 1
 
@@ -239,7 +255,7 @@ function view_update(view, cam)
 			else
 				shortcut_bar_state = "viewport" + (cam = null ? "" : "/camera")
 			
-			if (view_click_right && (!cam || editcamobj) && mouse_move > 5)
+			if (view_click_right && mouse_right && (!cam || editcamobj) && mouse_move > 5)
 			{
 				view_click_x = display_mouse_get_x()
 				view_click_y = display_mouse_get_y()
@@ -249,7 +265,7 @@ function view_update(view, cam)
 				if (cam)
 					action_tl_select_single(cam)
 			}
-			else if ((!cam || editcamobj) && mouse_move > 5)
+			else if (!view_click_right && mouse_left && (!cam || editcamobj) && mouse_move > 5)
 			{
 				if (keyboard_check(vk_shift))
 				{
@@ -317,7 +333,7 @@ function view_update(view, cam)
 			else
 				camera_control_move(cam, view_click_x, view_click_y, setting_camera_lock_mouse)
 			
-			if (!setting_camera_lock_mouse)
+			// Re-read actual cursor position even if the warp failed.
 			{
 				view_click_x = display_mouse_get_x()
 				view_click_y = display_mouse_get_y()
@@ -357,7 +373,7 @@ function view_update(view, cam)
 			
 			camera_control_move(cam, view_click_x, view_click_y, setting_camera_lock_mouse)
 			
-			if (!setting_camera_lock_mouse)
+			// Re-read actual cursor position even if the warp failed.
 			{
 				view_click_x = display_mouse_get_x()
 				view_click_y = display_mouse_get_y()

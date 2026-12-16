@@ -286,6 +286,9 @@ function app_update_animate()
 		env_biome_prev = env_biome
 	}
 	
+	// Recompute climate from timeline history; scrubbing or changing a key cannot leave stale snow/water.
+	env_weather_climate = weather_climate()
+
 	// Update sun lighting
 	env_sky_update_sun()
 	

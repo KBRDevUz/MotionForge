@@ -123,6 +123,7 @@ function tl_update_values_batch(transitions = false)
 			tl_update_values_ease(vid, true)
 		tl_update_values_ease(e_value.ENV_WEATHER_SNOW_RATE, true)
 		tl_update_values_ease(e_value.ENV_WEATHER_SNOW_START, true)
+		tl_update_values_ease(e_value.ENV_WEATHER_TEMPERATURE, true)
 	}
 
 	// Texture

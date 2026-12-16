@@ -2,11 +2,13 @@
 
 The Windows x64 packaging workflow supports a portable ZIP and a separate `MotionForge-<version>-windows-x64-Setup.exe`. The installer packages the same verified application payload. It does not replace the ZIP used by the existing updater. The installer fixture has passed on Windows; the full editor build and packaging with the complete application payload remain pending for this development update.
 
-## Installing a version
+## Install or update
 
-Setup installs for the current Windows account and does not request administrator access. Its default destination is `%LOCALAPPDATA%\Programs\MotionForge\<version>`. Choose a new or empty folder. Setup refuses an occupied destination and keeps existing installations separate. An already registered installation of the same version must be uninstalled before reinstalling that version; a portable copy remains another option.
+Setup installs for the current Windows account, no administrator access required. New installations default to `%LOCALAPPDATA%\Programs\MotionForge` without a version subdirectory. Product, Start menu and desktop shortcut names are MotionForge; the version is metadata and release-artifact naming only.
 
-A Start menu entry identifies the installed version. A desktop shortcut and all file associations are optional and unchecked initially. The installer does not automatically migrate projects or settings from an older installation. Keep the older folder and open existing projects from their current locations; the separate application updater has its own documented migration process.
+Setup detects the registered installation and upgrades its runtime files in place. A single legacy versioned installation is reused under its original uninstall identity to avoid conflicting uninstall logs. Multiple legacy installations require the user to choose which to keep by removing redundant registrations through their existing uninstallers (which retain user data). An unrelated nonempty directory is rejected. Portable folders are not silently treated as registered installations.
+
+Projects, settings, custom packs, skins, particles, schematics and recovery files remain in place. Existing files within mutable portable data folders are not overwritten; runtime-owned shipped English UI language and native DLLs are refreshed. Close the editor before Setup continues. Windows 10+ x64, nominal 4 GB RAM and sufficient disk space are checked; see the README for GPU/driver and recommended hardware targets. GPU testing occurs in the native renderer, not through the installer.
 
 ## Optional Open with entries
 
@@ -18,7 +20,7 @@ A Start menu entry identifies the installed version. A desktop shortcut and all 
 
 These options add MotionForge to **Open with** and register its capabilities for the current user. They do not change an existing default application or the Windows `UserChoice` setting. In particular, `.proj` is shared by other tools and remains under the user's control. Generic `.zip` and `.json` files are not registered. Choose a default through Windows if desired.
 
-Each installed version has its own registration identifier. Uninstalling one version removes its own entries, without deleting another application's entries or another MotionForge version's handler.
+New installations use a stable MotionForge registration. A legacy upgrade retains the old installer identity while adding the stable Open with entry. Existing unrelated application defaults are not changed.
 
 The shell command is `"<installation>\MotionForge.exe" --open "%1"`. The application reads Qt's parsed Unicode argument list, accepts one supported existing file, and waits for editor initialization before routing it through the normal project-open or asset-import workflow. Project formats open as projects; model/object/clip formats use the asset importer. An explicit shell file launch skips the automatic recovery chooser; manual recovery remains available in Settings. File association support does not expand the importers' format or feature compatibility.
 
@@ -32,7 +34,7 @@ Restart waits for tracked workers and pending cache writes to finish, then start
 
 Run `Uninstall.exe` in the installed folder, use its Start menu entry, or use Windows **Installed apps**. `Uninstall.exe` is a small launcher for the generated `unins000.exe` in the same installation. Keep both files until uninstalling.
 
-Uninstall removes that version's runtime files, documentation, shortcuts and selected association entries. It retains the complete `Projects`, `Data`, `Skins`, `Packs`, `Particles` and `Schematics` folders, including changed bundled files and files created after installation. The per-user recovery store is outside the installation and is not removed. This deliberately leaves some bundled assets in place alongside user data. Remove retained folders manually only after checking and moving the projects and assets you need.
+Uninstall removes the installed runtime files, documentation, shortcuts and selected association entries. It retains the complete `Projects`, `Data`, `Skins`, `Packs`, `Particles` and `Schematics` folders, including changed bundled files and files created after installation. The per-user recovery store is outside the installation and is not removed. This deliberately leaves some bundled assets in place alongside user data. Remove retained folders manually only after checking and moving the projects and assets you need.
 
 The portable ZIP has no installed uninstaller. Its files can be managed as a portable application; preserve user data before removing a portable folder.
 

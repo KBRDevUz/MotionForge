@@ -3,6 +3,7 @@
 function render_world_tl_reset()
 {
 	matrix_world_reset()
+	render_set_uniform(e_uniform.WEATHER_SNOW, 0)
 	render_set_culling(true)
 	
 	shader_texture_filter_linear = false

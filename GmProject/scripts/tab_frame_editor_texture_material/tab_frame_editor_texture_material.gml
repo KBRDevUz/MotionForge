@@ -4,6 +4,8 @@ function tab_frame_editor_texture_material()
 	content_name = ""
 	tex = null
 	sliders = false
+	var prisma_material = (tl_edit.temp != null && tl_edit.temp.model_file != null &&
+		string_pos("Prisma3D / ", tl_edit.temp.model_file.name) = 1);
 	
 	// Get material texture
 	if (tl_edit.value_type[e_value_type.MATERIAL_TEXTURE] && (tl_edit.temp != null || tl_edit.type = e_tl_type.STRUCTURE))
@@ -32,8 +34,11 @@ function tab_frame_editor_texture_material()
 					(texobj.type = e_res_type.PACK && !texobj.pack_has_materials))
 					sliders = true
 
+				if (prisma_material && !project_render_material_maps)
+					sliders = true
+
 				// Prisma3D imports carry editable native scalar materials.
-				// A resource-pack preview must not hide roughness or metallic controls.
+				// A source mesh without an enabled PBR map keeps its scalar controls.
 				if (tl_edit.type = e_tl_type.MODEL_PART && tl_edit.model_part != null &&
 					tl_edit.model_part.shape_list != null)
 				{
@@ -41,7 +46,8 @@ function tab_frame_editor_texture_material()
 					{
 						if (tl_edit.model_part.shape_list[|si].type = "motionforge_mesh")
 						{
-							sliders = true
+							prisma_material = true
+							sliders = (tex = null || !project_render_material_maps)
 							break
 						}
 					}
@@ -147,7 +153,7 @@ function tab_frame_editor_texture_material()
 		if (tl_edit.value[e_value.TEXTURE_MATERIAL_OBJ] = null || tl_edit.value[e_value.TEXTURE_MATERIAL_OBJ] = project_pack_res)
 			content_text = text_get("list/default", content_text)
 			
-		if (project_render_material_maps)
+		if (project_render_material_maps || prisma_material)
 		{
 			tab_control_menu(ui_large_height)
 			draw_button_menu(content_name, e_menu.LIST, dx, dy, dw, ui_large_height, tl_edit.value[e_value.TEXTURE_MATERIAL_OBJ], content_text, action_tl_frame_texture_material_obj, false, tex)

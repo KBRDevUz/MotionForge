@@ -70,6 +70,57 @@ function project_load_update()
 		if (type = e_tl_type.MODEL_PART && part_of != null && model_part != null)
 			show_tool_position = model_part.show_position
 		
+		// Migrate the old Prisma scene generator once. Its keyframes pinned each
+		// material to its own bundled texture and disabled ancestor appearance.
+		// Keep actual user replacements and subsequent user inheritance choices.
+		if (type = e_tl_type.MODEL_PART && !prisma_material_inherit_v2 &&
+			model_part != null && temp != null && temp.model_file != null &&
+			string_pos("Prisma3D / ", temp.model_file.name) = 1 &&
+			string_pos("PrismaNode_", model_part_name) = 1)
+		{
+			inherit_color = true
+			inherit_alpha = true
+			inherit_texture = true
+			inherit_surface = true
+			prisma_material_inherit_v2 = true
+
+			if (model_part.shape_list != null && ds_list_size(model_part.shape_list) = 1)
+			{
+				var source_shape = model_part.shape_list[|0];
+				if (source_shape.type = "motionforge_mesh")
+				{
+					for (var channel = 0; channel < 2; channel++)
+					{
+						var vid = (channel = 0 ? e_value.TEXTURE_OBJ : e_value.TEXTURE_NORMAL_OBJ);
+						var source_name = (channel = 0 ? source_shape.texture_name : source_shape.texture_normal_name);
+						if (source_name = "")
+							continue
+
+						var oldres = value_default[vid];
+						if (instance_exists(oldres) && oldres.object_index = obj_resource && oldres.type = e_res_type.TEXTURE &&
+							filename_name(oldres.filename) = source_name)
+							value_default[vid] = null
+
+						oldres = value[vid]
+						if (instance_exists(oldres) && oldres.object_index = obj_resource && oldres.type = e_res_type.TEXTURE &&
+							filename_name(oldres.filename) = source_name)
+							value[vid] = null
+
+						for (var k = 0; k < ds_list_size(keyframe_list); k++)
+						{
+							var frame = keyframe_list[|k];
+							oldres = frame.value[vid]
+							if (instance_exists(oldres) && oldres.object_index = obj_resource && oldres.type = e_res_type.TEXTURE &&
+								filename_name(oldres.filename) = source_name)
+								frame.value[vid] = null
+						}
+					}
+					keyframe_value_cache_valid = false
+				}
+			}
+			update_matrix = true
+		}
+
 		// Restore custom depth where legacy timelines used it for transparency
 		if (load_format < e_project.FORMAT_210)
 		{

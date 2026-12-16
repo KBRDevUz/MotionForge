@@ -11,9 +11,7 @@
 #if OS_WINDOWS
 #include <windows.h>
 #include <d3d11.h>
-#if !RELEASE_MODE
 #include <d3dcompiler.h>
-#endif
 #undef max
 #undef min
 

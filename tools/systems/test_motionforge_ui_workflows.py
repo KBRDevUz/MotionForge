@@ -38,7 +38,9 @@ assert 'setting_export_preview' in preview
 assert 'weather_has_precipitation(env_weather)' in weather
 assert 'weather_mode_contains(env_weather, "rain")' in weather_ui
 assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
-assert 'if (mouse_right_pressed)' in camera and 'if (mouse_right_pressed)' in rotate
+for control in (camera, rotate):
+    assert 'if (!window_has_focus())' in control
+    assert 'if (mouse_right_pressed || mouse_left_pressed || abs(mx) > 96 || abs(my) > 96)' in control
 assert 'var cap = "MotionForge"' in title
 assert 'version' not in title.lower()
 material = read("GmProject/scripts/tab_frame_editor_material/tab_frame_editor_material.gml")
@@ -51,4 +53,55 @@ assert 'e_temp_type.MODEL_PART' not in materialmaps and 'e_temp_type.MODEL_PART'
 assert 'setting_advanced_mode && !prisma_material' in material
 assert fullscreen.index('releaseAndReset(d3dRTV);') < fullscreen.index('d3dSwapchain->ResizeBuffers(')
 assert fullscreen.index('d3dSwapchain->ResizeBuffers(') < fullscreen.index('surface->Resize(InterfaceSize());')
-print("PASS: Prisma auto-import, editable materials, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")
+# Native appearance must propagate from a transform-only Prisma node to its mesh children.
+converter = read("CppProject/Prisma/PrismaModel.cpp")
+inheritance = read("GmProject/scripts/tl_update_matrix/tl_update_matrix.gml")
+load_update = read("GmProject/scripts/project_load_update/project_load_update.gml")
+assert '"prisma_material_inherit_v2",true' in converter
+assert 'values.insert("TEXTURE_OBJ",diffuseId)' not in converter
+assert 'values.insert("TEXTURE_NORMAL_OBJ",normalId)' not in converter
+assert 'inherit_texture = true' in load_update and 'prisma_material_inherit_v2 = true' in load_update
+assert 'lastmattex != value_inherit[e_value.TEXTURE_MATERIAL_OBJ]' in inheritance
+assert 'lastnormtex != value_inherit[e_value.TEXTURE_NORMAL_OBJ]' in inheritance
+assert 'inhmattex' in inheritance and 'inhnormtex' in inheritance
+assert 'tl_camera_effects_reset()' in inheritance
+texture_menu = read("GmProject/scripts/list_init/list_init.gml")
+assert 'tl_edit.type = e_temp_type.MODEL_PART' not in texture_menu
+assert 'action_tl_frame_model_tex_browse' in texture_menu
+for suffix in ("", "_material", "_normal"):
+    helper = f"temp_get_model_tex{suffix}_preview"
+    assert "return texobj.texture" in read(f"GmProject/scripts/{helper}/{helper}.gml")
+shape_loader = read("GmProject/scripts/model_file_load_shape/model_file_load_shape.gml")
+assert 'vert[|3]*prisma_u_scale, vert[|4]*prisma_v_scale' in shape_loader
+assert 'model_file_load_texture(texture_name, res, !prisma_uv)' in shape_loader
+renderer = read("GmProject/scripts/render_world_model_part/render_world_model_part.gml")
+assert 'if (!app.project_render_material_maps)' in renderer
+assert 'shader_uniform_normal_strength = 0' not in renderer
+assert 'tl_update_values()' in read("GmProject/scripts/tl_value_set_done/tl_value_set_done.gml")
+assert 'render_effects = view.effects' in read("GmProject/scripts/view_update_surface/view_update_surface.gml")
+assert 'owner = app.view_main || owner = app.view_second' in read("GmProject/scripts/render_start/render_start.gml")
+assert 'other.view_main.camera = view_camera_active' in read("GmProject/scripts/project_load/project_load.gml")
+print("PASS: Prisma auto-import, appearance inheritance, texture browsing, render/effects, shader submenu, Settings, preview, weather, camera, fullscreen and caption wiring")
+
+# Issue #14: both startup paths use the same source routing, and audio
+# is associated by native resource ID without silently guessing a match.
+startup = read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
+popup = read("GmProject/scripts/popup_startup_draw/popup_startup_draw.gml")
+for kind in ("mineimator", "prisma", "blockbench"):
+    assert f'startup_open_source("{kind}")' in startup and f'startup_open_source("{kind}")' in popup
+assert 'result = action_toolbar_open(fn)' in startup and 'result = asset_load(fn)' in startup
+assert 'sourcePathAllowed' in converter and 'motionforge-conversion-report.json' in converter and 'soundResourceIds.contains(canonical)' in converter
+assert converter.index('buildTimelines(root,modelTemplate,triangles>0);') < converter.index('Register tagged audio first')
+assert 'Associate Prisma3D audio' in convert and 'Leave unassigned' in convert
+assert 'unassignedAudioTracks' in converter
+print("PASS: Issue #14 source routing, audio association and deduplicated resources")
+
+# A failed authenticated binary asset request retries the actual public URL,
+# not API JSON metadata; the transfer's existing URL/size/checksum guards remain.
+updater = read("CppProject/Update/UpdateNetwork.cpp")
+assert 'publicFallbackUrl : requestUrl' in updater
+for asset_name in ("manifest", "package", "setup"):
+    assert f'this, publicAssetUrl(release, release.{asset_name})' in updater
+assert 'canAuthorize(url) && !accessToken.isEmpty()' in updater
+assert 'received != expected' in updater
+print("PASS: updater public asset fallback wiring")

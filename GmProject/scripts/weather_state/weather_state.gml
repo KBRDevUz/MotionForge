@@ -101,6 +101,8 @@ function weather_project_reset()
 	env_weather_wetness = 0
 	env_weather_snow_rate = 0
 	env_weather_snow_start = 0
+	env_weather_temperature = 20
+	env_weather_climate = [0, 0, 0, 20]
 }
 
 function weather_apply_environment(envobj)
@@ -116,19 +118,123 @@ function weather_apply_environment(envobj)
 	env_weather_wetness = weather_number(envobj.value[e_value.ENV_WEATHER_WETNESS], 0, 0, 1)
 	env_weather_snow_rate = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW_RATE], 0, 0, 1)
 	env_weather_snow_start = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW_START], 0, 0, 3600)
+	env_weather_temperature = weather_number(envobj.value[e_value.ENV_WEATHER_TEMPERATURE], 20, -50, 50)
 }
 
 function weather_render_startup()
 {
-	globalvar render_weather_bolt_vbuffer;
+	globalvar render_weather_bolt_vbuffer, render_weather_puddle_vbuffer, render_weather_particle_list, render_weather_type_list;
+	globalvar render_weather_rain_type, render_weather_snow_type, weather_creating_particle_type;
 	render_weather_bolt_vbuffer = null
+	render_weather_puddle_vbuffer = null
+	render_weather_particle_list = ds_list_create()
+	render_weather_type_list = ds_list_create()
+	render_weather_rain_type = null
+	render_weather_snow_type = null
+	weather_creating_particle_type = false
+}
+
+function weather_render_clear_frame()
+{
+	while (ds_list_valid(render_weather_particle_list) && ds_list_size(render_weather_particle_list) > 0)
+		with (render_weather_particle_list[|0])
+			instance_destroy()
+
+	if (render_weather_bolt_vbuffer != null)
+		vbuffer_destroy(render_weather_bolt_vbuffer)
+	render_weather_bolt_vbuffer = null
+	if (render_weather_puddle_vbuffer != null)
+		vbuffer_destroy(render_weather_puddle_vbuffer)
+	render_weather_puddle_vbuffer = null
 }
 
 function weather_render_free()
 {
-	if (render_weather_bolt_vbuffer != null)
-		vbuffer_destroy(render_weather_bolt_vbuffer)
-	render_weather_bolt_vbuffer = null
+	weather_render_clear_frame()
+	while (ds_list_valid(render_weather_type_list) && ds_list_size(render_weather_type_list) > 0)
+		with (render_weather_type_list[|0])
+			instance_destroy()
+	render_weather_rain_type = null
+	render_weather_snow_type = null
+}
+
+// Load appearance directly from the shipped native .miparticles preset.
+// Do not invoke particles_load/project_load_start: those are interactive project loaders.
+function weather_particle_type(preset)
+{
+	var fn = particles_directory + "Weather/" + preset + ".miparticles";
+	if (!file_exists_lib(fn))
+		return null
+	var root = json_load(fn);
+	if (!ds_map_valid(root))
+		return null
+	var particles = root[?"particles"];
+	var result = null;
+	if (ds_map_valid(particles))
+	{
+		var types = particles[?"types"];
+		if (ds_list_valid(types) && ds_list_size(types) > 0)
+		{
+			var src = types[|0];
+			if (ds_map_valid(src) && src[?"temp_type"] = "template")
+			{
+				var name = value_get_string(src[?"sprite_template"], "");
+				var template = particle_template_map[?name];
+				var res = res_eval(project_pack_res);
+				if (instance_exists(template) && template.frames > 0 &&
+					ds_map_valid(res.particle_texture_atlas_map) && !is_undefined(res.particle_texture_atlas_map[?name]))
+				{
+					weather_creating_particle_type = true
+					result = new_obj(obj_particle_type)
+					weather_creating_particle_type = false
+					result.creator = app
+					result.temp = particle_template
+					result.sprite_template = name
+					result.sprite_template_tex = project_pack_res
+					result.sprite_template_random_frame = value_get_real(src[?"sprite_template_random_frame"], false)
+					result.scale = value_get_real(src[?"scale"], 1)
+					result.scale_israndom = value_get_real(src[?"scale_israndom"], false)
+					result.scale_random_min = value_get_real(src[?"scale_random_min"], result.scale)
+					result.scale_random_max = value_get_real(src[?"scale_random_max"], result.scale)
+					result.alpha = value_get_real(src[?"alpha"], 1)
+					result.alpha_israndom = value_get_real(src[?"alpha_israndom"], false)
+					result.alpha_random_min = value_get_real(src[?"alpha_random_min"], result.alpha)
+					result.alpha_random_max = value_get_real(src[?"alpha_random_max"], result.alpha)
+					result.color = value_get_color(src[?"color"], c_white)
+					ds_list_add(render_weather_type_list, result)
+					with (result)
+						ptype_update_sprite_vbuffers()
+				}
+			}
+		}
+	}
+	ds_map_destroy(root)
+	return result
+}
+
+// Native particle instances sampled at exact timeline time; no simulation replay
+// or global random-number state is needed when scrubbing or exporting.
+function weather_particle_emit(ptype, xx, yy, zz, seed, weight, impact, rain)
+{
+	var pt = particle_create_native(app, ptype, floor(weather_seconds() * 60));
+	pt.pos = vec3(xx, yy, zz)
+	pt.rot = vec3(0)
+	pt.color = ptype.color
+	pt.scale = max(0.01, (ptype.scale_israndom ? lerp(ptype.scale_random_min, ptype.scale_random_max, weather_hash(seed + 487)) : ptype.scale) * weight)
+	pt.alpha = clamp(ptype.alpha_israndom ? lerp(ptype.alpha_random_min, ptype.alpha_random_max, weather_hash(seed + 541)) : ptype.alpha, 0, 1)
+	pt.sprite_angle = rain && impact < 0 ? 0 : weather_hash(seed + 593) * 360
+	pt.frame = ptype.sprite_template_random_frame ? floor(weather_hash(seed + 613) * ptype.sprite_vbuffer_amount) : 0
+	if (impact >= 0)
+	{
+		pt.alpha *= rain ? 1 - impact : 1 - impact * 0.10
+		pt.scale *= rain ? 1 + impact : 1
+		if (rain)
+			pt.frame = min(ptype.sprite_vbuffer_amount - 1, floor(impact * ptype.sprite_vbuffer_amount))
+	}
+	// Falling rain is stretched vertically; grounded particles are laid on the ground plane
+	pt.weather_ground_particle = impact >= 0
+	pt.weather_sprite_scale = rain && impact < 0 ? vec3(pt.scale * 0.17, pt.scale, pt.scale * 1.7) : vec3(pt.scale)
+	ds_list_add(render_weather_particle_list, pt)
 }
 
 // Integer products stay below 2^53, without consuming the application's random stream
@@ -183,6 +289,22 @@ function weather_cloud_amount(mode, intensity)
 	return amount * weather_number(intensity, 1, 0, 1)
 }
 
+// A primary rainbow needs liquid droplets and direct sun below 42 degrees.
+// Residual wetness permits a short post-rain window; wetness is a proxy,
+// not a full atmospheric humidity simulation.
+function weather_rainbow_strength(mode, intensity, wetness, ice, sunheight)
+{
+	if (sunheight <= 0 || sunheight >= sin(degtorad(42)))
+		return 0
+	if (weather_mode_contains(mode, "storm") || weather_mode_contains(mode, "downpour"))
+		return 0
+	var droplets = max(0, wetness - ice - 0.04) * 0.65;
+	if (weather_rain_mode(mode))
+		droplets = max(droplets, intensity * 0.7)
+	var sunlight = max(0, 1 - weather_cloud_amount(mode, intensity) / 0.8);
+	return clamp(droplets * sunlight * 0.5, 0, 0.45)
+}
+
 function weather_cloud_scale()
 {
 	if (!render_weather_enabled || !render_background)
@@ -201,8 +323,105 @@ function weather_ground_snow()
 {
 	if (!render_weather_enabled || !render_background)
 		return 0
-	return weather_snow_cover(app.env_weather_snow, app.env_weather_snow_rate,
-		app.env_weather_snow_start, weather_seconds())
+	return app.env_weather_climate[0]
+}
+
+// Celsius base temperature is authored. Snow/blizzard cool the air according to
+// their intensity; warm keyframes can prevent freezing even during snowfall.
+function weather_effective_temperature(mode, intensity, temperature)
+{
+	var cooling = 0;
+	if (weather_mode_contains(mode, "snow") || weather_mode_contains(mode, "blizzard"))
+		cooling = 25 * intensity
+	else if (weather_rain_mode(mode))
+		cooling = 5 * intensity
+	return clamp(temperature - cooling, -60, 60)
+}
+
+// Integrate deterministic ground-plane climate between timeline samples.
+// State: snow cover, pooled water, ice fraction, effective temperature.
+function weather_climate_step(state, mode, intensity, temperature, rate, start, fromsec, tosec)
+{
+	var duration, cold, snowing, rain, melt, deposit, water, snow, ice;
+	duration = max(0, tosec - fromsec) / 60
+	cold = weather_effective_temperature(mode, intensity, temperature)
+	snowing = weather_mode_contains(mode, "snow") || weather_mode_contains(mode, "blizzard")
+	rain = weather_rain_mode(mode)
+	snow = state[0]
+	water = state[1]
+	ice = state[2]
+	deposit = 0
+	if (cold <= 0 && snowing)
+		deposit = max(0.18 * intensity, rate) * max(0, tosec - max(fromsec, start)) / 60
+	else if (cold <= 0 && rate > 0)
+		deposit = rate * max(0, tosec - max(fromsec, start)) / 60
+	snow = clamp(snow + deposit, 0, 1)
+	// At subzero temperatures settled snow persists. Warmer air melts it slowly.
+	melt = min(snow, max(0, cold) * 0.016 * duration)
+	snow -= melt
+	water = clamp(water + melt * 0.6, 0, 1)
+	if (rain)
+		water = clamp(water + intensity * (weather_mode_contains(mode, "downpour") || weather_mode_contains(mode, "storm") ? 0.45 : 0.22) * duration, 0, 1)
+	else if (cold > 0)
+		water = max(0, water - (0.035 + cold * 0.006) * duration)
+	if (cold <= 0)
+		ice = min(water, ice + (-cold + 1) * 0.05 * duration)
+	else
+		ice = max(0, ice - cold * 0.045 * duration)
+	return [snow, water, min(water, ice), cold]
+}
+
+function weather_climate()
+{
+	var seconds, state, keys, current, next, fromsec, tosec, temp;
+	seconds = weather_seconds()
+	if (timeline_environment = null || !timeline_environment.animated || !ds_list_size(timeline_environment.keyframe_list))
+		return weather_climate_step([env_weather_snow, env_weather_wetness, 0, env_weather_temperature],
+			env_weather, env_weather_intensity, env_weather_temperature, env_weather_snow_rate, env_weather_snow_start, 0, seconds)
+	keys = timeline_environment.keyframe_list
+	current = keys[|0]
+	state = [current.value[e_value.ENV_WEATHER_SNOW], current.value[e_value.ENV_WEATHER_WETNESS], 0, env_weather_temperature]
+	fromsec = 0
+	for (var i = 0; i < ds_list_size(keys); i++)
+	{
+		current = keys[|i]
+		next = keys[|min(i + 1, ds_list_size(keys) - 1)]
+		tosec = (current = next) ? seconds : min(seconds, next.position / max(1, project_tempo))
+		temp = weather_number(current.value[e_value.ENV_WEATHER_TEMPERATURE], 20, -50, 50)
+		if (next != current)
+			temp = lerp(temp, weather_number(next.value[e_value.ENV_WEATHER_TEMPERATURE], 20, -50, 50),
+				clamp((tosec - fromsec) / max(0.001, (next.position - current.position) / max(1, project_tempo)), 0, 1) * 0.5)
+		state = weather_climate_step(state, weather_mode(current.value[e_value.ENV_WEATHER_MODE]),
+			weather_number(current.value[e_value.ENV_WEATHER_INTENSITY], 1, 0, 1), temp,
+			weather_number(current.value[e_value.ENV_WEATHER_SNOW_RATE], 0, 0, 1),
+			weather_number(current.value[e_value.ENV_WEATHER_SNOW_START], 0, 0, 3600), fromsec, tosec)
+		if (tosec >= seconds)
+			break
+		// Explicit snow/wetness edits override that channel at the next key.
+		if (current.value[e_value.ENV_WEATHER_SNOW] != next.value[e_value.ENV_WEATHER_SNOW])
+			state[@0] = next.value[e_value.ENV_WEATHER_SNOW]
+		if (current.value[e_value.ENV_WEATHER_WETNESS] != next.value[e_value.ENV_WEATHER_WETNESS])
+			state[@1] = next.value[e_value.ENV_WEATHER_WETNESS]
+		fromsec = tosec
+	}
+	state[@3] = weather_effective_temperature(env_weather, env_weather_intensity, env_weather_temperature)
+	return state
+}
+
+function weather_ground_wetness()
+{
+	return (render_weather_enabled && render_background) ? app.env_weather_climate[1] : 0
+}
+
+function weather_ground_ice()
+{
+	return (render_weather_enabled && render_background) ? app.env_weather_climate[2] : 0
+}
+
+// Native water levels: 7 is the shallowest, 0 is the fullest.
+function weather_water_level(water)
+{
+	return 7 - floor(clamp(water, 0, 1) * 7)
 }
 
 function weather_impact_age(seconds, seed, falltime, linger)
@@ -293,7 +512,7 @@ function weather_update_lighting()
 		env_ambient_color_final = merge_color(env_ambient_color_final, make_color_rgb(45, 52, 65), clouds * 0.55)
 		env_sky_color_final = merge_color(env_sky_color_final, make_color_rgb(31, 37, 49), clouds * 0.85)
 		if (env_sky_clouds_show)
-			env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(67, 77, 92), clouds * 0.68)
+			env_sky_clouds_final = merge_color(env_sky_clouds_final, weather_mode_contains(env_weather, "storm") ? c_black : make_color_rgb(67, 77, 92), clouds)
 		// Existing fog follows the prevailing sky and storm color without
 		// overwriting the user's saved fog color or enabling fog against their choice.
 		if (env_fog_show && !env_fog_color_custom)
@@ -309,7 +528,7 @@ function weather_update_lighting()
 	{
 		var fogtint, wind, haze;
 		wind = (env_wind && setting_wind_enable) ? env_wind_directional_strength : 0
-		haze = weather_fog_haze(env_weather, env_weather_intensity, env_weather_wetness,
+		haze = weather_fog_haze(env_weather, env_weather_intensity, env_weather_climate[1],
 			wind, weather_seconds(), env_weather_seed)
 		fogtint = merge_color(make_color_rgb(194, 203, 209), make_color_rgb(91, 103, 125), env_night_alpha)
 		env_fog_color_final = merge_color(env_fog_color_final, fogtint, clamp(haze * 0.65, 0, 0.6))
@@ -350,4 +569,6 @@ function weather_interface_startup()
 	tbx_weather_snow_rate.suffix = "% / min"
 	tbx_weather_snow_start = new_textbox_decimals()
 	tbx_weather_snow_start.suffix = " s"
+	tbx_weather_temperature = new_textbox_decimals()
+	tbx_weather_temperature.suffix = " °C"
 }

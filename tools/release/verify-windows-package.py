@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--archive", type=Path)
     args = parser.parse_args()
     folder = args.folder
-    required = ["MotionForge.exe", "vcomp140.dll", "Data/Languages/english.milanguage", "THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt", "README.md", "VERSION", "build-info.json", "installation-manifest.json"]
+    required = ["MotionForge.exe", "vcomp140.dll", "Data/Languages/english.milanguage", "THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt", "LICENSES/TinyBVH-MIT.txt", "README.md", "VERSION", "build-info.json", "installation-manifest.json"]
     for name in required:
         path = folder / name
         require(path.is_file() and path.stat().st_size > 0, f"Missing package file: {name}")

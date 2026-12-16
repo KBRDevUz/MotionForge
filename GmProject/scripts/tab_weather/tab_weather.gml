@@ -73,6 +73,10 @@ function tab_weather()
 		tab_next()
 	}
 
+	tab_control_dragger()
+	draw_dragger("environment/weather_temperature", dx, dy, dragger_width, env_weather_temperature, 0.1, -50, 50, 20, 0.1, tab.environment.tbx_weather_temperature, action_env_weather_temperature, null, true, false, "environment/weather_temperature_tip")
+	tab_next()
+
 	// Cover remains editable in clear weather, allowing thawing and drying keyframes
 	if (env_ground_show)
 	{

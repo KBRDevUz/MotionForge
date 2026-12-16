@@ -89,8 +89,8 @@ function scenario(options = {}) {
     buffer_current: 41, buffer_grow: 1, setting_backup_amount: 5,
     setting_project_folder: '/projects/', popup_save_as: {folder: 'NewScene',
       tbx_name: {text: 'NewScene'}, tbx_author: {text: 'NewAuthor'}, tbx_description: {text: 'NewDescription'}},
-    project_format: 210, load_format: 210,
-    e_project: {FORMAT_110_PRE_1: 110, FORMAT_100_DEMO_2: 100}, e_toast: {POSITIVE: 1},
+    project_format: 36, load_format: 36,
+    e_project: {FORMAT_110_PRE_1: 24, FORMAT_100_DEMO_2: 6}, e_toast: {POSITIVE: 1},
     e_window: {MAIN: 0}, e_temp_type: {PARTICLE_SPAWNER: 1},
     mc_res: -1, obj_template: [], obj_timeline: [], obj_resource: [],
     lib_preview: {update: false}, res_preview: {update: false},
@@ -109,6 +109,7 @@ function scenario(options = {}) {
     string_lower: value => value.toLowerCase(), string_contains: (text, value) => text.includes(value),
     string_pos: (needle, haystack) => haystack.indexOf(needle) + 1,
     is_real: value => typeof value === 'number' && Number.isFinite(value),
+    is_string: value => typeof value === 'string',
     ds_map_valid: value => value != null && typeof value === 'object' && !Array.isArray(value),
     ds_map_destroy: map => record('map-destroy', map), ds_list_size: list => list.length,
     ds_list_add: (list, value) => list.push(value),
@@ -152,15 +153,15 @@ function scenario(options = {}) {
     version_get: () => 'test',
     json_load: file => {
       record('parse', file);
-      return options.invalidProject ? null : {format: 210, project: {name: 'LoadedScene', tempo: 12}, render: {}, environment: {}, markers: []};
+      return options.invalidProject ? null : options.projectData ?? {format: 36, project: {name: 'LoadedScene', tempo: 12}, render: {}, environment: {}, markers: []};
     },
-    project_load_legacy_start: file => { record('parse-legacy', file); c.load_format = 105; c.buffer_current = 77; return !options.invalidProject; },
+    project_load_legacy_start: file => { record('parse-legacy', file); c.load_format = 11; c.buffer_current = 77; return !options.invalidProject; },
     project_reset: () => {
       record('reset'); c.project_file = ''; c.project_folder = ''; c.project_name = '';
       c.project_changed = false; c.project_tempo = 24; c.scene = []; c.project_timeline_list = [];
     },
     project_reset_loaded: () => record('reset-loaded'),
-    project_load_project: project => { c.project_name = project.name; c.project_tempo = project.tempo; },
+    project_load_project: project => { if (project) { c.project_name = project.name ?? ''; c.project_tempo = project.tempo; } },
     project_load_objects: () => { record('load-objects'); c.scene.push('new-scene'); c.project_timeline_list.push('new-timeline'); },
     project_load_legacy_project: () => { c.project_name = 'LegacyScene'; },
     project_load_legacy_objects: () => { record('load-objects'); c.scene.push('legacy-scene'); },
@@ -272,7 +273,7 @@ test('failed snapshot also restores serialization state and working folders', ()
   assert.deepEqual([...s.buffers], [41]);
 });
 test('empty clean scene and benchmark skip recovery writes', () => {
-  for (const options of [{dirty: false, emptyScene: true}, {benchmark: true}]) {
+  for (const options of [{dirty: false, emptyScene: true}, {dirty: false, emptyScene: false}, {benchmark: true}]) {
     const s = scenario(options);
     assert.equal(s.c.project_recovery_checkpoint('before-open'), true); assert.equal(s.snapshots.length, 0);
   }
@@ -437,6 +438,18 @@ test('failed shell open is consumed without repeatedly interrupting the user', (
   assert.equal(s.count('reset'), 0); s.c.app_event_step(); assert.equal(s.count('choose-recovery'), 0);
 });
 
+test('Prisma display name survives opaque converter path and native save/reopen', () => {
+  const meta = {format: 36, project: {name: 'opaque', tempo: 30}, prisma_import: {sourceName: 'Readable scene'}, render: {}, environment: {}, markers: []};
+  const s = scenario({projectData: meta});
+  assert.equal(s.c.project_load('/input/scene.prisma'), true);
+  assert.equal(s.c.project_name, 'Readable scene');
+  const renamed = scenario({projectData: {...meta, prisma_import: {}}});
+  assert.equal(renamed.c.project_load('/input/scene.prisma'), true);
+  assert.equal(renamed.c.project_name, 'scene');
+  const reopened = scenario({projectData: {...meta, project: {name: 'Readable scene', tempo: 30}, prisma_import: undefined}});
+  assert.equal(reopened.c.project_load('/input/native.miproject'), true);
+  assert.equal(reopened.c.project_name, 'Readable scene');
+});
 let failures = 0;
 for (const {name, run} of cases) {
   try { run(); console.log('PASS: ' + name); }

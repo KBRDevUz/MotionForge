@@ -16,6 +16,7 @@ function project_load_environment(map)
 	env_weather_wetness = weather_number(value_get_real(map[?"motionforge_weather_wetness"], 0), 0, 0, 1)
 	env_weather_snow_rate = weather_number(value_get_real(map[?"motionforge_weather_snow_rate"], 0), 0, 0, 1)
 	env_weather_snow_start = weather_number(value_get_real(map[?"motionforge_weather_snow_start"], 0), 0, 0, 3600)
+	env_weather_temperature = weather_number(value_get_real(map[?"motionforge_weather_temperature"], 20), 20, -50, 50)
 	
 	env_background_image_show = value_get_real(map[?"image_show"], env_background_image_show)
 	env_background_image = value_get_save_id(map[?"image"], env_background_image)

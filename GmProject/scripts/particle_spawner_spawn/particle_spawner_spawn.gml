@@ -6,13 +6,7 @@ function particle_spawner_spawn(type)
 		return
 
 	var pt, temp;
-	pt = new_obj(obj_particle)
-	pt.creator = id
-	pt.type = type
-	pt.spawntime = spawn_currentstep
-	pt.frame = 0
-	pt.time = 0
-	pt.freezetime = 0
+	pt = particle_create_native(id, type, spawn_currentstep)
 	
 	if (is_timeline)
 		temp = self.temp
@@ -195,4 +189,17 @@ function particle_spawner_spawn(type)
 	
 	
 	ds_list_add(particle_list, pt)
+}
+
+// Shared native particle initialization for timeline and environment emitters
+function particle_create_native(owner, ptype, step)
+{
+	var pt = new_obj(obj_particle);
+	pt.creator = owner
+	pt.type = ptype
+	pt.spawntime = step
+	pt.frame = 0
+	pt.time = 0
+	pt.freezetime = 0
+	return pt
 }

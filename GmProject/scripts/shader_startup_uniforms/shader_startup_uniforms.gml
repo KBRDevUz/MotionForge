@@ -201,6 +201,7 @@ function shader_startup_uniforms()
 		"uWindSpeed",
 		"uWindStrength",
 		"uWindTerrain",
-		"uZoomAmount"
+		"uZoomAmount",
+		"uWeatherSnow"
 	]
 }

@@ -2,7 +2,7 @@ function render_update_camera()
 {
 	var shake = null;
 	if (render_camera_effects != null && render_camera_effect_enabled[e_cam_fx.SHAKE] &&
-		(render_camera != null || (render_view_current = view_second && render_effects)))
+		(render_camera != null || ((render_view_current = view_main || render_view_current = view_second) && render_effects)))
 	{
 		shake = camera_cinematic_shake(render_camera_effects, app.timeline_marker, app.project_tempo)
 	}

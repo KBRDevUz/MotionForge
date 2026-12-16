@@ -75,6 +75,22 @@ function window_draw_startup()
 		}
 	}
 	
+	// Source-specific project and asset workflows are also available when
+	// there are no recent projects, not just in the optional startup popup.
+	dy += 44
+	var importx = (window_width - dw) / 2;
+	var importwidth = floor((dw - 16) / 3);
+	var stacked = importwidth < 172;
+	if (stacked)
+		importwidth = dw
+	if (draw_button_label("startup/import_mineimator", importx, dy, importwidth, icons.FILE, e_button.NORMAL))
+		startup_open_source("mineimator")
+	if (draw_button_label("startup/import_prisma", importx + (stacked ? 0 : importwidth + 8), dy + (stacked ? 36 : 0), importwidth, icons.FILE, e_button.NORMAL))
+		startup_open_source("prisma")
+	if (draw_button_label("startup/import_blockbench", importx + (stacked ? 0 : 2 * (importwidth + 8)), dy + (stacked ? 72 : 0), importwidth, icons.FILE, e_button.NORMAL))
+		startup_open_source("blockbench")
+	dy += stacked ? 120 : 48
+
 	// Show recent projects
 	if (recent_list_amount > 0)
 	{
@@ -114,13 +130,16 @@ function window_draw_startup()
 		
 		var listheight;
 		if (recent_display_mode = "list")
-			listheight = 28 + min(window_height - dy, (min(ds_list_size(recent_list), 8) * 44))
+			listheight = min(max(0, window_height - dy), 28 + min(ds_list_size(recent_list), 8) * 44)
 		else
-			listheight = min(window_height - dy, ceil(recent_list_amount / 4) * 256)
+			listheight = min(max(0, window_height - dy), ceil(recent_list_amount / 4) * 256)
 		
-		tab_control(listheight)
-		draw_recent(dx, dy, dw, listheight)
-		tab_next()
+		if (listheight > 0)
+		{
+			tab_control(listheight)
+			draw_recent(dx, dy, dw, listheight)
+			tab_next()
+		}
 	}
 	else
 	{
@@ -133,4 +152,40 @@ function window_draw_startup()
 		if ((midy + (sprite_get_height(spr_jonathan_splash) / 2)) <= window_height)
 			draw_image(spr_jonathan_splash, 0, midx, midy)
 	}
+}
+
+
+// Project files replace the current scene using its unsaved-work guard;
+// model/clip/object files are inserted immediately via native asset import.
+function startup_open_source(kind)
+{
+	var filter, folder, fn, extension, result;
+	folder = setting_project_folder
+	switch (kind)
+	{
+		case "mineimator":
+			filter = "Mine-imator|*.miproject;*.miobject;*.mimodel;*.miparticles;*.mproj;*.object"
+			break
+		case "prisma":
+			filter = "Prisma3D|*.prisma;*.proj;*.pobject;*.pclip"
+			if (directory_exists_lib(folder + "/prisma3d"))
+				folder += "/prisma3d"
+			break
+		case "blockbench":
+			filter = "Blockbench|*.bbmodel"
+			break
+		default:
+			return false
+	}
+	fn = file_dialog_open(filter, "", folder, text_get("startup/import_" + kind))
+	if (fn = "")
+		return false
+	extension = string_lower(filename_ext(fn))
+	if (extension = ".miproject" || extension = ".mproj" || extension = ".prisma" || extension = ".proj")
+		result = action_toolbar_open(fn)
+	else
+		result = asset_load(fn)
+	if (result)
+		window_state = ""
+	return result
 }
