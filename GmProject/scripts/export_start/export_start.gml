@@ -7,6 +7,7 @@ function export_start(state)
             return 0
     }
     window_state = state
+	export_preview_visible = setting_export_preview
 	
 	export_surface = null
 	export_sample = 0

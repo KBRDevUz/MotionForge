@@ -9,6 +9,8 @@
 
 #include <QMimeData>
 #include <QScreen>
+#include <QPalette>
+#include <QColor>
 #include <QStyle>
 #include <QTimer>
 
@@ -72,6 +74,16 @@ namespace CppProject
 			new KeyChecker(glWidget);
 		}
 
+		// Qt can expose the backing widget while the native swapchain is paused.
+		// Default to a dark canvas even when a frozen modal backdrop cannot be captured.
+		QPalette canvasPalette = palette();
+		canvasPalette.setColor(QPalette::Window, QColor("#17191e"));
+		setPalette(canvasPalette);
+		if (IS_D3D11)
+        {
+            setAutoFillBackground(true);
+            if (centralWidget()) { centralWidget()->setPalette(canvasPalette); centralWidget()->setAutoFillBackground(true); }
+        }
 		QWidget::setMouseTracking(true);
 		QWidget::setAcceptDrops(true);
 		if (!QWidget::acceptDrops())

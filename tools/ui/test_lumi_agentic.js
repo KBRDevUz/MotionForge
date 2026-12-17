@@ -1,0 +1,11 @@
+"use strict";
+const fs=require("fs"),path=require("path"),assert=require("assert");
+const root=path.resolve(__dirname,"../.."),read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const native=read("CppProject/UI/AIAssistant.hpp"),gml=read("GmProject/scripts/plugin_sdk/plugin_sdk.gml"),plugins=read("CppProject/Gml/PluginFunc.cpp"),workflow=read(".github/workflows/motionforge-windows-build.yml");
+assert(native.includes("Lumi Agentic")&&native.includes("filteredScene()")&&native.includes("proposalAllowed"));
+assert(native.includes("sentTracks")&&native.includes("Select a saved provider model")&&native.includes("All selected models / tracks"));
+assert(gml.includes("ai_scene_effect(tl)")&&gml.includes("Editor / Timeline")&&gml.includes("project_video_width"));
+assert(gml.includes("sdk_project_epoch")&&gml.includes("plugin_sdk_has_keys"));
+assert(!plugins.includes("Preview local SDK")&&!plugins.includes("Local developer preview"));
+assert(!/^  publish:/m.test(workflow)&&workflow.includes("feature/studio-ai-home-portal"));
+console.log("Lumi Agentic context, scoped tool review and build-only contract passed.");

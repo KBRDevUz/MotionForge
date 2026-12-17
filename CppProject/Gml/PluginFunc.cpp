@@ -41,6 +41,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
+#include <memory>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPushButton>
@@ -323,7 +324,7 @@ namespace CppProject
         }
         bool networkHost(const QUrl& u)
         {
-            return https(u.toString()) && QStringList{"kbrdevuz.github.io","github.com",
+            return https(u.toString()) && QStringList{"kbrdevuz.github.io","s270.surkhandc2.uz","github.com",
                 "objects.githubusercontent.com","release-assets.githubusercontent.com",
                 "github-releases.githubusercontent.com","raw.githubusercontent.com"}.contains(u.host());
         }
@@ -471,13 +472,13 @@ namespace CppProject
             const auto suffix=QFileInfo(path).suffix().toLower();const bool native=data.startsWith("PK\003\004");
             if(native)require(suffix=="mfplugin","Native archives must use .mfplugin");
             else {const auto api=QJsonDocument::fromJson(data).object().value("api_version").toInt();
-                require(api==5?suffix=="mfsettings":suffix=="json"||(suffix=="mfplugin"&&(api==3||api==4)),"Settings use .mfsettings; legacy SDK files use .json or .mfplugin");}
+                require(api==6&&suffix=="mfsettings","Settings require SDK 6 and .mfsettings");}
             return data;
         }
         QByteArray chooseLocalPackage(QWidget* parent)
         {
             QFileDialog browser(parent,"MotionForge local plugin");
-            browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge packages (*.mfplugin *.mfsettings *.json)");
+            browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge packages (*.mfplugin *.mfsettings)");
             if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())return {};
             return localFile(browser.selectedFiles().first());
         }
@@ -499,10 +500,10 @@ namespace CppProject
             QJsonObject raw{{"id",id},{"name",native?o.value("name").toString():id},{"author",native?o.value("author").toString():QString("Local developer")},
               {"version",version},{"description",native?o.value("description").toString():QString("Local development package (not marketplace verified).")},
               {"website","https://github.com/KBRDevUz/MotionForgee"},{"icon",""},{"repository","local/developer"},
-              {"release_tag","v"+version},{"asset",api==5&&!native?"motionforge-plugin.mfsettings":api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"},
+              {"release_tag","v"+version},{"asset",native?"motionforge-plugin.mfplugin":"motionforge-plugin.mfsettings"},
               {"sha256",digest(bytes)},{"api_version",api},{"kind",native?"native-plugin":"editor-extensions"},{"capabilities",o.value("capabilities")},{"local_developer",true}};
             if(native)raw.insert("publisher_key_sha256",verified.fingerprint);
-            if(api==6)raw.insert("update_channel",QString::fromStdString(verified.data.platform.channel));
+            raw.insert("update_channel",native?QString::fromStdString(verified.data.platform.channel):QString("stable"));
             const auto e=entry(raw);
             if(!confirm(parent,"Install local developer package",
                 id+" "+version+(native?"\nPublisher key SHA-256: "+verified.fingerprint+"\n"+metadataText(verified.data):"")+ "\nLocal package, not a marketplace identity verification. It will not execute automatically. Enable it for a project after installation."))return false;
@@ -612,7 +613,7 @@ namespace CppProject
                 if(selected)
                 {
                     QStringList types;for(const auto& type:e.permissions)types.append(type);types.sort();
-                    notes+="\nSDK "+QString::number(e.api)+" · "+(e.native()?"Native .mfplugin":e.api==5?"Settings .mfsettings":"Legacy extension")+" · "+types.join(", ");
+                    notes+="\nSDK "+QString::number(e.api)+" · "+(e.native()?"Native .mfplugin":"Settings .mfsettings")+" · "+types.join(", ");
                     if(e.native())notes+="\nPublisher key SHA-256: "+e.publisherKey;
                 }
                 if(has){notes+="\n\nInstalled: "+local.value(e.id).info.version+(enabled(e.id)?" (enabled)":" (disabled)")+"\n"+metadataText(local.value(e.id).data);
@@ -684,7 +685,7 @@ namespace CppProject
                     {status->setText("Publisher repository changed; remove the old plugin before installing from a new publisher.");return;}
                     QStringList permissions;for(const auto& type:e.permissions)permissions.append(type);permissions.sort();
                     if(e.id.isEmpty() || !confirm(this,"Install verified plugin",
-                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nNative packages run only on explicit action requests in AppContainer; legacy VM code is bounded. Enable plugins separately for each project."))return;
+                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nNative packages run only on explicit action requests in AppContainer; settings packs are declarative. Enable plugins separately for each project."))return;
                     run([this,e]{if(install(e,this)){fill();status->setText("Installed. Enable project pins to invoke actions.");}});
                 });
                 connect(settingsButton,&QPushButton::clicked,this,[this]{
@@ -778,6 +779,82 @@ namespace CppProject
             return App->ExecDialog(&dialog)==QDialog::Accepted?selected():-1;
         }
 
+    }
+    // Home's marketplace is integrated in the GML workspace. Network search is asynchronous;
+    // native package validation remains the existing SDK installation path.
+    namespace
+    {
+        QVector<Entry> homeRemote;
+        QVector<Entry> homeRows;
+        QMap<QString,Installed> homeInstalled;
+        QString homeStatus="Refresh the marketplace to retrieve packages.";
+        bool homeLoading=false;
+        void homeCatalogRebuild()
+        {
+            homeInstalled=installed();
+            QMap<QString,Entry> merged;
+            for(const auto& p:homeInstalled)merged.insert(p.info.id,p.info);
+            for(const auto& p:homeRemote)merged.insert(p.id,p);
+            homeRows.clear();for(const auto& p:merged)homeRows.append(p);
+        }
+    }
+    void motionforge_marketplace_refresh()
+    {
+        if(App->headless||homeLoading)return;
+        try {homeCatalogRebuild();} catch(const std::exception&){homeStatus="Could not load local packages.";}
+        homeLoading=true;homeStatus="Loading community catalog…";
+        auto* manager=new QNetworkAccessManager(App->mainWindow);
+        QNetworkRequest req{QUrl(CatalogUrl)};
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+        req.setRawHeader("User-Agent","MotionForge-PluginSDK/6");
+        auto* reply=manager->get(req);
+        auto data=std::make_shared<QByteArray>();
+        auto large=std::make_shared<bool>(false);
+        QObject::connect(reply,&QNetworkReply::readyRead,reply,[reply,data,large]{
+            const auto chunk=reply->readAll();
+            if(chunk.size()>MaxRegistry-data->size()){*large=true;reply->abort();}
+            else data->append(chunk);
+        });
+        QTimer::singleShot(15000,reply,[reply]{if(!reply->isFinished())reply->abort();});
+        QObject::connect(reply,&QNetworkReply::finished,manager,[manager,reply,data,large]{
+            try{
+                const auto tail=reply->readAll();
+                require(!*large&&tail.size()<=MaxRegistry-data->size(),"Catalog too large");
+                data->append(tail);
+                require(reply->error()==QNetworkReply::NoError&&reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==200,"Marketplace server unavailable");
+                homeRemote=registry(*data);homeCatalogRebuild();
+                homeStatus=QString::number(homeRows.size())+" packages · catalog updated";
+            }catch(const std::exception&){homeStatus="Marketplace unavailable. Installed plugins remain accessible.";}
+            homeLoading=false;reply->deleteLater();manager->deleteLater();
+        });
+    }
+    IntType motionforge_marketplace_count(){return homeRows.size();}
+    StringType motionforge_marketplace_field(IntType index,StringType field)
+    {
+        if(index<0||index>=homeRows.size())return "";
+        const auto& p=homeRows.at(int(index));const auto f=field.QStr();
+        if(f=="id")return p.id;if(f=="name")return p.name;if(f=="author")return p.author;
+        if(f=="version")return p.version;if(f=="description")return p.description;if(f=="kind")return p.kind;
+        if(f=="installed")return homeInstalled.contains(p.id)?"yes":"no";
+        if(f=="enabled")return homeInstalled.contains(p.id)&&enabled(p.id)?"yes":"no";
+        if(f=="update")return homeInstalled.contains(p.id)&&homeInstalled.value(p.id).info.version!=p.version?"yes":"no";
+        return "";
+    }
+    StringType motionforge_marketplace_status(){return homeStatus;}
+    void motionforge_marketplace_action(StringType operation,StringType identity)
+    {
+        if(App->headless||homeLoading)return;
+        const auto op=operation.QStr(),id=identity.QStr();
+        try{
+            if(op=="local"){if(installLocal(App->mainWindow))++projectRevision;}
+            else if(op=="enable"&&homeInstalled.contains(id)){enable(id,!enabled(id));++projectRevision;}
+            else if(op=="uninstall"&&homeInstalled.contains(id)){
+                if(confirm(App->mainWindow,"Uninstall plugin","Remove "+id+" and its retained versions?")){uninstall(homeInstalled.value(id).info);++projectRevision;}
+            }else if(op=="install"){
+                for(const auto& p:homeRemote)if(p.id==id){if(install(p,App->mainWindow))++projectRevision;break;}
+            }
+            homeCatalogRebuild();homeStatus="Package list updated.";
+        }catch(const std::exception& e){homeStatus=QString::fromUtf8(e.what());}
     }
     void motionforge_marketplace_open()
     {
@@ -913,17 +990,16 @@ namespace CppProject
             QStringList options,descriptions;
             auto describe=[&](const Choice& item){return (item.scripted?item.script.description:item.command.description)+
                  "\n\nTarget: "+(item.scripted?item.script.target:item.command.target)+"\n"+
-                 (item.native?"Native signed worker":item.scripted?"Bounded legacy code":"Declarative settings contribution");};
+                 (item.native?"Native signed worker":item.scripted?"Internal bounded action":"Declarative settings contribution");};
             for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
             const int resetIndex=contexts.contains("ui")?options.size():-1;
             if(resetIndex>=0){options.append("Reset built-in appearance");descriptions.append("Restore the built-in MotionForge appearance and clear the active theme plugin.");}
-            const int previewIndex=options.size();
-            options.append("Preview local SDK 2–5 settings / legacy package…");descriptions.append("Open and validate a local settings contribution without installing it.");
+            if(options.isEmpty()) { QMessageBox::information(App->mainWindow,"Plugin actions","No installed compatible plugin actions. Install or enable a plugin from Home > Marketplace."); return ""; }
             int selected=-1;
             if(!requestedKey.isEmpty()){
                 for(int i=0;i<choices.size();++i)if(choices[i].key==requestedKey){selected=i;break;}
                 require(selected>=0,"This workspace button is not available for the current selection, project or plugin version. Open Extensions to see compatible tools.");
-            }else selected=chooseExtension(App->mainWindow,"MotionForge Extension Studio",
+            }else selected=chooseExtension(App->mainWindow,"MotionForge Plugin actions",
                 projectScope?"Project-enabled extensions · Choose an action to inspect":"Appearance · Choose an application extension",options,descriptions);
             if(selected<0)return "";
             if(projectScope&&revision!=projectRevision)return "";
@@ -931,17 +1007,6 @@ namespace CppProject
             {
                 saveUi("","","");activeUi=QJsonObject{};
                 return QStringLiteral("{\"target\":\"ui-reset\"}");
-            }
-            if(selected==previewIndex)
-            {
-                require(!safeMode(),"Safe mode disables local plugin previews");
-                auto bytes=chooseLocalPackage(App->mainWindow);if(bytes.isEmpty())return "";
-                const auto local=previewPackage(bytes);
-                choices.clear();options.clear();descriptions.clear();add(local,"Local preview / ","","",projectScope);
-                for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
-                require(!choices.isEmpty(),"This package has no commands for this editor context");
-                selected=chooseExtension(App->mainWindow,"Local developer preview","Choose a validated local contribution. The package is not installed.",options,descriptions);
-                if(selected<0)return "";
             }
             if(selected>=0 && selected<choices.size())
                 {
@@ -951,7 +1016,7 @@ namespace CppProject
                     {
                         auto values=input;
                         if(!item.modal.isEmpty()&&(!workspaceModal(App->mainWindow,item.modal,item.plugin,values)||revision!=projectRevision))return "";
-                        if(!runAllowed(App->mainWindow,item.script,item.plugin.isEmpty()?"Local preview":item.plugin,item.native)||revision!=projectRevision)return "";
+                        if(!runAllowed(App->mainWindow,item.script,item.plugin,item.native)||revision!=projectRevision)return "";
                         c=item.native?commandFromOutput(item.script,nativeOutput(item.plugin,item.version,item.script,values,item.sha)):runtimeCommand(item.script,values);
                         if(c.target=="tool")
                         {
@@ -960,7 +1025,7 @@ namespace CppProject
                         }
                     }
                     const auto rows=c.normalized.value("frames").toArray();
-                    const auto summary=c.target=="ui"?QString("Change application appearance. Project and local previews last until project change or resync; global installed themes can persist."):
+                    const auto summary=c.target=="ui"?QString("Change application appearance. Project themes last until project change or resync; global installed themes can persist."):
                         c.target=="render"?QString("Apply project render settings. Undo/Redo is available."):
                         c.target=="audio"?QString("Change volume/pitch of the selected native audio keyframe."):
                         c.target=="physics"?QString("Apply a physics profile; baking is separate.") :
@@ -977,7 +1042,7 @@ namespace CppProject
                 }
             return "";
         }
-        catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Extension Studio",QString::fromUtf8(e.what()));return "";}
+        catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Plugin actions",QString::fromUtf8(e.what()));return "";}
     }
 
     StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)

@@ -65,9 +65,16 @@ function toolbar_draw()
 		dx += content_capwid + padding
 	}
 
-	// Optional tools stay accessible from Home / Extension Studio in compact mode.
+	// Optional tools stay accessible from Home / Plugin actions in compact mode.
 	if (editor && is_cpp())
 	{
+        var aiwid = 136;
+        if (rightedge - dx >= aiwid + 8)
+        {
+            if (draw_button_label("editor/ai_chat", dx, dy, aiwid, icons.WAND, e_button.TOOLBAR, null, e_anchor.LEFT, false, 4, "Lumi Agentic"))
+                action_motionforge_ai_chat()
+            dx += aiwid + padding
+        }
 		var extensionwid = button_label_width("home/extensions", icons.WAND, 8, font_value);
 		if (rightedge - dx > extensionwid + 8)
 		{
@@ -103,7 +110,7 @@ function toolbar_draw()
 	}
 
 	// Workspace contributions are cached by the host and appear as real toolbar buttons.
-	// More buttons remain available in Extension Studio, even when the window is narrow.
+	// More buttons remain available in Plugin actions, even when the window is narrow.
 	
 	if (window_state == "" && is_cpp())
 	{

@@ -19,9 +19,9 @@
 
 ## Kernel and compatibility
 
-`PluginKernel.hpp` contains pure resolution logic independent of UI, filesystem, or worker execution. `PluginPlatform.hpp` validates native SDK 6 metadata and maps existing contracts to permission and provider registration. `PluginCatalog.hpp` accepts SDK 6 native registry entries in addition to SDK 1–5.
+`PluginKernel.hpp` contains pure resolution logic independent of UI, filesystem, or worker execution. `PluginPlatform.hpp` validates native SDK 6 metadata and maps existing contracts to permission and provider registration. `PluginCatalog.hpp` accepts only SDK 6 native archives and declarative settings entries.
 
-The native ABI stays `mfplugin_run_v1` and the protocol stays MFW1. SDK 5 native archives remain valid under their original manifest; SDK 5 settings remain static JSON. SDK 1–4 legacy commands retain their existing behavior. SDK 6 is native-only. No project opens third-party executable code automatically.
+The native ABI stays `mfplugin_run_v1` and the protocol stays MFW1. The host and CLI accept SDK 6 only. `.mfsettings` is a declarative JSON package with schema/API 6; `.mfplugin` is a signed SDK 6 native archive. Older packages must be rebuilt and re-signed by their publisher.
 
 - Extension: validated actions, no provider registration.
 - System: at least one implemented provider; priority -100 through 100; deterministic ranking by priority, plugin ID and provider ID.

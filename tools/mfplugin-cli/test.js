@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),os=require('node:os'),p=require('node:path'),cp=require('node:child_process'),fmt=require('./format');
-const temp=fs.mkdtempSync(p.join(os.tmpdir(),'mf-sdk5-test-')),cli=p.join(__dirname,'cli.js');
+const temp=fs.mkdtempSync(p.join(os.tmpdir(),'mf-sdk6-test-')),cli=p.join(__dirname,'cli.js');
 const command=(args,cwd=temp)=>{const r=cp.spawnSync(process.execPath,[cli,...args],{cwd,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout};
 try{
  command(['create','AdvancedEditor','--language','cpp','--id','test.advanced']);const root=p.join(temp,'AdvancedEditor');
@@ -27,7 +27,7 @@ try{
  const legacy=new Map(f);legacy.delete('binaries/plugin.dll');legacy.set('binaries/plugin.exe',exe);legacy.set('manifest.json',Buffer.from(JSON.stringify(wrongEntry)));const sealed=fmt.seal(legacy,fs.readFileSync(p.join(root,'.mfkeys/publisher.pem')));assert.equal(fmt.verify(sealed).manifest.runtime.entry,'binaries/plugin.exe');
  const invalidM=structuredClone(m);invalidM.actions[0].target='render-output';fail(()=>fmt.manifest(invalidM));invalidM.actions[0].target='camera';fail(()=>fmt.manifest(invalidM));
  const badPlatform=structuredClone(m);badPlatform.platform.permissions.push('network.access');fail(()=>fmt.manifest(badPlatform));badPlatform.platform.permissions.pop();badPlatform.platform.dependencies.push({id:m.id,range:{min:'1.0.0',max:'2.0.0'},optional:false});fail(()=>fmt.manifest(badPlatform));badPlatform.platform.dependencies=[];badPlatform.platform.type='total-conversion';fail(()=>fmt.manifest(badPlatform));badPlatform.platform.type='system';fail(()=>fmt.manifest(badPlatform));
- const legacy5=structuredClone(m);legacy5.schema=legacy5.api_version=5;delete legacy5.platform;assert.equal(fmt.manifest(legacy5).api_version,5);
+ const legacy5=structuredClone(m);legacy5.schema=legacy5.api_version=5;delete legacy5.platform;fail(()=>fmt.manifest(legacy5));
  // Optional signed workspace resource: strict layout validation and signature enforcement.
  command(['create','WorkspaceEditor','--language','cpp','--template','workspace']);const workspace=p.join(temp,'WorkspaceEditor');
  const wm=JSON.parse(fs.readFileSync(p.join(workspace,'manifest.json'))),layoutFile='ui/layouts/workspace.json';
@@ -47,7 +47,9 @@ try{
  const wf=fmt.unzip(fs.readFileSync(p.join(workspace,'motionforge-plugin.mfplugin')));
  assert(wf.has(layoutFile));const validChange=structuredClone(layout);validChange.buttons[0].label='Different label';
  wf.set(layoutFile,Buffer.from(JSON.stringify(validChange)));fail(()=>fmt.verify(fmt.zip(wf)));
- const staticFile=p.join(root,'a.mfsettings');fs.copyFileSync(p.join(__dirname,'../../docs/sdk/examples/basic-settings.mfsettings'),staticFile);assert.equal(JSON.parse(command(['validate',staticFile])).manifest.api_version,5);
+ const staticFile=p.join(root,'a.mfsettings');fs.copyFileSync(p.join(__dirname,'../../docs/sdk/examples/basic-settings.mfsettings'),staticFile);assert.equal(JSON.parse(command(['validate',staticFile])).manifest.api_version,6);
+ const rejected=JSON.parse(fs.readFileSync(staticFile));for(let old=1;old<6;old++){rejected.api_version=rejected.schema=old;fail(()=>require('./sdk/sdk-validator').validate(JSON.stringify(rejected),require('./sdk/channels.json')));}
+
  if(process.platform==='linux'){
   fs.mkdirSync(p.join(root,'build'),{recursive:true});let build=cp.spawnSync('g++',['-std=c++17','-O2','-shared','-fPIC','-Isdk','src/plugin.cpp','-o','build/plugin-dev.so'],{cwd:root,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
   const host=p.join(root,'build/test-host');const cc=cp.spawnSync('g++',['-std=c++17','-O2','-DMOTIONFORGE_PLUGIN_DEV_TEST',p.join(__dirname,'../plugin-host/PluginHost.cpp'),'-ldl','-o',host],{encoding:'utf8'});assert.equal(cc.status,0,cc.stderr);

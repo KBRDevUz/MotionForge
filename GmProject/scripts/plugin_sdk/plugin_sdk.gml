@@ -1,4 +1,4 @@
-/// SDK 3 public names are resolved to explicit native channels; never accept enum IDs from a plugin.
+/// SDK 6 public names are resolved to explicit native channels; never accept enum IDs from a plugin.
 function plugin_sdk_channel(tl, category, effect, channel)
 {
     if (tl == null || !instance_exists(tl))
@@ -192,7 +192,7 @@ function plugin_sdk_effect(tl)
     return "";
 }
 
-/// SDK 3 — one explicitly selected, unlocked track only.
+/// SDK 6 — one explicitly selected, unlocked track only.
 function plugin_sdk_context(tl)
 {
     if (tl == null || !instance_exists(tl) || !tl.selected || tl.lock || app.tl_edit_amount != 1)
@@ -809,7 +809,10 @@ function plugin_sdk_ui_tools()
             if (project_name != "" || project_changed) window_state = "";
             break;
         case "extensions":
-            if (window_state == "") plugin_sdk_open(); else plugin_sdk_open("ui");
+            if (window_state == "") action_tl_play_break();
+            window_state = "home_extensions";
+            home_marketplace_page = 0;
+            motionforge_marketplace_refresh();
             break;
         case "particle":
             plugin_sdk_particle_extensions();
@@ -821,7 +824,7 @@ function plugin_sdk_ui_tools()
     }
 }
 
-/// SDK 4: host-owned project selection and an immutable, numeric context snapshot.
+/// SDK 6: host-owned project selection and an immutable, numeric context snapshot.
 /// Plugins receive only public names and numeric values, never raw engine object IDs.
 function plugin_sdk_manage_project()
 {
@@ -995,4 +998,257 @@ function plugin_sdk_runtime_snapshot()
         motionforge_plugin_context_set("selected.audio.volume",key.value[e_value.SOUND_VOLUME]);
         motionforge_plugin_context_set("selected.audio.pitch",key.value[e_value.SOUND_PITCH]);
     }
+}
+
+// Studio AI uses the existing native history and channel registry. Provider
+// output is untrusted: only numeric properties of the captured selection can
+// become keyframes, and only after the user reviews a complete response.
+function ai_scene_properties()
+{
+    return [
+        "timeline/position.x","timeline/position.y","timeline/position.z",
+        "timeline/rotation.x","timeline/rotation.y","timeline/rotation.z",
+        "timeline/scale.x","timeline/scale.y","timeline/scale.z",
+        "timeline/bend.x","timeline/bend.y","timeline/bend.z",
+        "camera/position.x","camera/position.y","camera/position.z",
+        "camera/rotation.x","camera/rotation.y","camera/rotation.z",
+        "camera/fov","camera/lens.squeeze","camera/tracking.distance","camera/tracking.height","camera/tracking.azimuth","camera/tracking.elevation",
+        "material/opacity","material/mix.amount","material/metallic","material/roughness","material/emissive",
+        "light/strength","environment/sky.time","environment/sky.rotation","environment/sun.strength","environment/sun.specular",
+        "environment/cloud.speed","environment/brightness","environment/fog.distance","environment/fog.size","environment/fog.height",
+        "environment/wind.speed","environment/wind.strength","environment/wind.direction","environment/texture.animation_speed",
+        "camera-effect/amount","camera-effect/depth","camera-effect/range","camera-effect/fade","camera-effect/blur","camera-effect/ratio",
+        "camera-effect/intensity","camera-effect/radius","camera-effect/threshold","camera-effect/transition",
+        "camera-effect/strength","camera-effect/saturation","camera-effect/size","camera-effect/softness",
+        "camera-effect/strength.x","camera-effect/strength.y","camera-effect/strength.z",
+        "camera-effect/speed.x","camera-effect/speed.y","camera-effect/speed.z",
+        "camera-effect/exposure","camera-effect/gamma","camera-effect/brightness","camera-effect/contrast","camera-effect/vibrance",
+        "camera-effect/power","camera-effect/blur.amount","camera-effect/red.offset","camera-effect/green.offset","camera-effect/blue.offset",
+        "camera-effect/zoom","camera-effect/distortion","camera-effect/noise","camera-effect/scanlines","camera-effect/chroma.shift"
+    ];
+}
+
+// Lumi has native numeric channels independent of the existing SDK ABI.
+function ai_scene_effect(tl)
+{
+    if (tl.type != e_tl_type.CAMERA_EFFECT) return "";
+    switch (tl.camera_effect_type)
+    {
+        case e_cam_fx.LENS_DIRT: return "lens-dirt";
+        case e_cam_fx.CA: return "chromatic-aberration";
+        case e_cam_fx.DISTORT: return "lens-distortion";
+        case e_cam_fx.VHS: return "vhs";
+    }
+    return plugin_sdk_effect(tl);
+}
+
+function ai_scene_kind(tl)
+{
+    if (tl.type == e_tl_type.CAMERA) return "camera";
+    if (tl.type == e_tl_type.CAMERA_EFFECT) return "camera-effect";
+    if (tl.type == e_tl_type.ENVIRONMENT) return "environment";
+    if (tl.value_type[e_value_type.LIGHT]) return "light";
+    return "model/track";
+}
+
+function ai_scene_channel(tl, prop)
+{
+    if (!array_contains(ai_scene_properties(), prop) || tl == null || !instance_exists(tl) || tl.lock || !tl.selected)
+        return null;
+    var sep = string_pos("/", prop);
+    var category = string_copy(prop,1,sep-1);
+    var channel = string_copy(prop,sep+1,string_length(prop)-sep);
+    if (category == "camera" && tl.type == e_tl_type.CAMERA && tl.value[e_value.CAM_TRACK_ENABLED])
+    {
+        switch(channel)
+        {
+            case "tracking.distance": return [e_value.CAM_TRACK_DISTANCE,0];
+            case "tracking.height": return [e_value.CAM_TRACK_HEIGHT,0];
+            case "tracking.azimuth": return [e_value.CAM_TRACK_AZIMUTH,0];
+            case "tracking.elevation": return [e_value.CAM_TRACK_ELEVATION,0];
+        }
+    }
+    if (category == "camera-effect" && tl.type == e_tl_type.CAMERA_EFFECT)
+    {
+        switch (ai_scene_effect(tl))
+        {
+            case "lens-dirt":
+                switch(channel)
+                {
+                    case "radius": return [e_value.CAM_FX_LENS_DIRT_RADIUS,0];
+                    case "intensity": return [e_value.CAM_FX_LENS_DIRT_INTENSITY,0];
+                    case "power": return [e_value.CAM_FX_LENS_DIRT_POWER,0];
+                }
+                break;
+            case "chromatic-aberration":
+                switch(channel)
+                {
+                    case "blur.amount": return [e_value.CAM_FX_CA_BLUR_AMOUNT,0];
+                    case "red.offset": return [e_value.CAM_FX_CA_RED_OFFSET,0];
+                    case "green.offset": return [e_value.CAM_FX_CA_GREEN_OFFSET,0];
+                    case "blue.offset": return [e_value.CAM_FX_CA_BLUE_OFFSET,0];
+                }
+                break;
+            case "lens-distortion":
+                switch(channel)
+                {
+                    case "zoom": return [e_value.CAM_FX_DISTORT_ZOOM_AMOUNT,0];
+                    case "amount": return [e_value.CAM_FX_DISTORT_AMOUNT,0];
+                }
+                break;
+            case "vhs":
+                switch(channel)
+                {
+                    case "distortion": return [e_value.CAM_FX_VHS_DISTORTION,0];
+                    case "noise": return [e_value.CAM_FX_VHS_NOISE,0];
+                    case "scanlines": return [e_value.CAM_FX_VHS_SCANLINES,0];
+                    case "chroma.shift": return [e_value.CAM_FX_VHS_CHROMA_SHIFT,0];
+                }
+                break;
+        }
+    }
+    var field = plugin_sdk_channel(tl,category,plugin_sdk_effect(tl),channel);
+    if (field == null) return null;
+    if (field[1] == 1 && (tl.value[e_value.POS_TARGET] != null || tl.value[e_value.ROT_TARGET] != null ||
+        tl.value[e_value.PATH_OBJ] != null || (tl.type == e_tl_type.CAMERA && (tl.value[e_value.CAM_ROTATE] || tl.value[e_value.CAM_TRACK_ENABLED]))))
+        return null;
+    return field;
+}
+
+function ai_scene_bounded(prop,val)
+{
+    if (abs(val)>100000) return false;
+    switch (prop)
+    {
+        case "timeline/scale.x": case "timeline/scale.y": case "timeline/scale.z":
+            return val>=.0001 && val<=100;
+        case "camera/fov": return val>=1 && val<=179;
+        case "camera/lens.squeeze": return val>=.25 && val<=4;
+        case "material/opacity": case "material/mix.amount": case "material/metallic": case "material/roughness":
+            return val>=0 && val<=1;
+        case "material/emissive": case "light/strength": case "environment/sun.strength": case "environment/sun.specular":
+            return val>=0 && val<=100;
+        case "camera-effect/size": return val>=1 && val<=10;
+        case "camera-effect/radius": case "camera-effect/blur":
+            return val>=0 && val<=10;
+        case "camera-effect/gamma": return val>=.1 && val<=5;
+        case "camera-effect/intensity": case "camera-effect/exposure":
+            return val>=0 && val<=10;
+        case "camera-effect/power": return val>=1 && val<=5;
+        case "camera-effect/blur.amount": return val>=0 && val<=1;
+        case "camera-effect/red.offset": case "camera-effect/green.offset": case "camera-effect/blue.offset":
+            return abs(val)<=1;
+        case "camera-effect/zoom": return val>=.1 && val<=10;
+        case "camera-effect/distortion": case "camera-effect/noise": case "camera-effect/scanlines":
+            return abs(val)<=1;
+        case "camera-effect/chroma.shift": return abs(val)<=3;
+    }
+    return true;
+}
+
+function ai_scene_apply(command, selected)
+{
+    var edits = command[?"edits"];
+    if (!ds_list_valid(edits) || ds_list_size(edits) < 1 || ds_list_size(edits) > 64)
+        return "Invalid AI edit batch.";
+    var plans = [], used = [], current = "", tl = null;
+    var positions = [], rows = [], before = [], last = -1;
+    for (var i = 0; i < ds_list_size(edits); i++)
+    {
+        var edit = edits[|i];
+        if (!ds_map_valid(edit)) return "Invalid AI edit.";
+        var target = edit[?"target"], frame = edit[?"frame"], prop = edit[?"property"], val = edit[?"value"];
+        if (!is_string(target) || !array_contains(selected,target) || !is_string(prop) || !is_real(frame) ||
+            frame != round(frame) || frame < 0 || frame > 1000000 || !is_real(val) || !ai_scene_bounded(prop,val))
+            return "Edit is outside the selected scene or numeric bounds.";
+        if (target != current)
+        {
+            if (tl != null)
+            {
+                if (plugin_sdk_has_keys(tl,positions[0],last)) return "AI edits overlap existing keyframes. Choose an empty frame interval.";
+                array_add(plans,[tl,positions,rows,before],false);
+            }
+            tl = save_id_find(target);
+            if (tl == null || !instance_exists(tl) || !tl.selected || tl.lock) return "Scene selection changed.";
+            current = target;
+            positions = []; rows = []; before = []; last = -1;
+            for (var c = 0; c < e_value.amount; c++)
+                before[c] = tl_value_get_save_id(c,tl.value[c]);
+        }
+        var field = ai_scene_channel(tl,prop);
+        if (field == null) return "AI proposed a property unavailable on the selected track.";
+        var key = target + "/" + string(frame) + "/" + string(field[0]);
+        if (array_contains(used,key) || frame < last) return "Duplicate or unsorted AI edit.";
+        array_add(used,key);
+        if (frame != last)
+        {
+            var values = array_copy_1d(array_length(rows)>0 ? rows[array_length(rows)-1] : before);
+            values[e_value.TRANSITION] = "linear";
+            array_add(positions,frame);
+            array_add(rows,values,false);
+            last = frame;
+        }
+        var row = array_copy_1d(rows[array_length(rows)-1]);
+        row[field[0]] = tl_value_clamp(field[0],val);
+        rows[array_length(rows)-1] = row;
+    }
+    if (tl != null)
+    {
+        if (plugin_sdk_has_keys(tl,positions[0],last)) return "AI edits overlap existing keyframes. Choose an empty frame interval.";
+        array_add(plans,[tl,positions,rows,before],false);
+    }
+    // No changes occur until every target, channel and interval has passed.
+    for (var i = 0; i < array_length(plans); i++)
+    {
+        var plan = plans[i];
+        action_plugin_sdk_clip(plan[0],plan[1],plan[2],plan[3]);
+    }
+    return "";
+}
+
+function action_motionforge_ai_chat()
+{
+    if (!is_cpp() || window_state != "") return 0;
+    action_tl_play_break();
+    var epoch = sdk_project_epoch, marker = timeline_marker;
+    var selected = [], snapshot = "[", props = ai_scene_properties();
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+    {
+        var tl = project_timeline_list[|i];
+        if (!tl.selected || tl.lock) continue;
+        if (array_length(selected) >= 64) {toast_new(e_toast.WARNING,"Select at most 64 editable tracks for Lumi Agentic."); return 0;}
+        var identity = save_id_get(tl), properties = "";
+        if (!is_string(identity) || identity == "") continue;
+        for (var c = 0; c < array_length(props); c++)
+        {
+            var field = ai_scene_channel(tl,props[c]);
+            if (field == null || !is_real(tl.value[field[0]])) continue;
+            if (properties != "") properties += ",";
+            properties += "\"" + props[c] + "\":" + string(tl.value[field[0]]);
+        }
+        if (properties == "") continue;
+        if (array_length(selected)>0) snapshot += ",";
+        array_add(selected,identity);
+        snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
+            "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
+    }
+    snapshot += "]";
+    var renderer = "quick";
+    if (view_main.renderer == e_renderer.STANDARD) renderer = "standard";
+    if (view_main.renderer == e_renderer.REALISTIC) renderer = "realistic";
+    var context = "{\"application\":\"MotionForge\",\"version\":\"" + json_string_encode(version_get()) +
+        "\",\"workspace\":\"Editor / Timeline\",\"project\":\"" + json_string_encode(string_copy(project_name,1,128)) +
+        "\",\"frame\":" + string(marker) + ",\"tempo\":" + string(project_tempo) +
+        ",\"width\":" + string(project_video_width) + ",\"height\":" + string(project_video_height) +
+        ",\"renderer\":\"" + renderer + "\"}";
+    var response = motionforge_ai_chat("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
+    if (response == "") return 0;
+    if (epoch != sdk_project_epoch || marker != timeline_marker || window_state != "")
+    {toast_new(e_toast.WARNING,"Project or playhead changed. AI edits discarded."); return 0;}
+    var command = json_load_from_string(response,null);
+    if (!ds_map_valid(command)) {toast_new(e_toast.WARNING,"AI returned an invalid batch."); return 0;}
+    var result = ai_scene_apply(command,selected);
+    ds_map_destroy(command);
+    if (result != "") toast_new(e_toast.WARNING,result);
+    else toast_new(e_toast.INFO,"Lumi Agentic keyframes added. Undo each affected track in history.");
 }

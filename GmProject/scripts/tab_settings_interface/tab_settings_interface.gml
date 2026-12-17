@@ -180,7 +180,10 @@ function tab_settings_interface()
 	// Keep export preview preference across sessions
 	tab_control_checkbox()
 	if (draw_checkbox("settings/export_preview", dx, dy, setting_export_preview, null))
-		setting_export_preview = !setting_export_preview
+    {
+        setting_export_preview = !setting_export_preview
+        settings_save()
+    }
 	tab_next()
 
 	// Lock mouse

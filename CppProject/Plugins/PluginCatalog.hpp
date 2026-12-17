@@ -1,5 +1,5 @@
 #pragma once
-// MotionForge data-only Plugin SDK v1–v5. Runtime code executes only in the bounded numeric VM.
+// MotionForge SDK 6 settings packs. Static contributions only; native runtime is verified separately.
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -25,7 +25,7 @@ namespace MotionForge::Plugins
 {
     constexpr int ApiVersion=6, MaxRegistry=512*1024, MaxPackage=256*1024;
     static_assert(ApiVersion==PluginKernel::Api,"Plugin API version mismatch");
-    inline constexpr const char* CatalogUrl="https://kbrdevuz.github.io/MotionForgee/api/plugin.json";
+    inline constexpr const char* CatalogUrl="https://s270.surkhandc2.uz/api/plugin.json";
     inline void require(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
     inline bool match(const QString& value,const char* pattern)
     {
@@ -53,13 +53,13 @@ namespace MotionForge::Plugins
     inline bool allowedCapability(const QString& name,int api);
     struct Entry
     {
-        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey,channel="stable";
+        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey,hostedDownload,channel="stable";
         QStringList keywords;
         bool native()const{return kind=="native-plugin";}
         QJsonObject raw;
         int api=0; QSet<QString> permissions;
         QUrl download() const
-        {return QUrl("https://github.com/"+repository+"/releases/download/"+tag+"/"+asset);}
+        {return QUrl(hostedDownload.isEmpty()?"https://github.com/"+repository+"/releases/download/"+tag+"/"+asset:hostedDownload);}
     };
     inline Entry entry(const QJsonObject& o)
     {
@@ -79,12 +79,16 @@ namespace MotionForge::Plugins
         if(e.native()){e.publisherKey=string(o,"publisher_key_sha256",64);require(match(e.publisherKey,R"(^[a-f0-9]{64}$)"),"Missing native publisher fingerprint");}
         else require(!o.contains("publisher_key_sha256"),"Unexpected publisher fingerprint");
         if(o.contains("keywords")){require(o.value("keywords").isArray()&&o.value("keywords").toArray().size()<=16,"Invalid plugin keywords");for(const auto& word:o.value("keywords").toArray()){require(word.isString()&&!word.toString().isEmpty()&&word.toString().size()<=48,"Invalid plugin keyword");e.keywords.append(word.toString());}}
-        require(e.tag=="v"+e.version && e.asset==(e.api==5&&!e.native()?"motionforge-plugin.mfsettings":e.api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"),"Invalid release asset");
+        require(e.tag=="v"+e.version && e.asset==(e.native()?"motionforge-plugin.mfplugin":"motionforge-plugin.mfsettings"),"Invalid release asset");
         require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").isDouble() &&
-            o.value("api_version").toDouble()==e.api && ((e.api==1 && o.value("kind").toString()=="particle-presets") ||
-            ((e.api>=2 && e.api<=5) && e.kind=="editor-extensions") || ((e.api==5||e.api==6) && e.native())),"Unsupported plugin API or checksum");
-        e.permissions=e.api==1?QSet<QString>{"particle"}:capabilities(o.value("capabilities"));
-        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||e.api>=6||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
+            o.value("api_version").toDouble()==ApiVersion && (e.native() || e.kind=="editor-extensions"),"Only SDK 6 packages are supported");
+        if(o.contains("download_url"))
+        {
+            e.hostedDownload=string(o,"download_url",512);
+            require(e.hostedDownload=="https://s270.surkhandc2.uz/api/plugins/download/"+e.id+"/"+e.version,"Invalid hosted package URL");
+        }
+        e.permissions=capabilities(o.value("capabilities"));
+        for(const auto& c:e.permissions)require(allowedCapability(c,ApiVersion)&&(e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         require(https(e.website) && (e.icon.isEmpty() || (e.icon.size()<=512 && https(e.icon) &&
             QUrl(e.icon).host()=="raw.githubusercontent.com")),"Invalid plugin website or icon");
         e.raw=o;return e;
@@ -106,7 +110,7 @@ namespace MotionForge::Plugins
             require(!ids.contains(id),"Duplicate plugin ID");ids.insert(id);
             const auto api=data.value("api_version");
             require(api.isDouble() && api.toDouble()==api.toInt() && api.toInt()>0,"Invalid plugin API version");
-            if(api.toInt()>ApiVersion)continue; // Unsupported future entries never activate.
+            if(api.toInt()!=ApiVersion)continue; // SDK 6 is the only accepted package generation.
             out.append(entry(data));
         }
         return out;
@@ -499,25 +503,22 @@ namespace MotionForge::Plugins
         require(!e.native()&&!bytes.isEmpty() && bytes.size()<=MaxPackage,"Plugin package size exceeded");
         require(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex()==e.sha.toLatin1(),"Plugin checksum mismatch");
         QJsonParseError error;const auto doc=QJsonDocument::fromJson(bytes,&error);const auto o=doc.object();
-        require(error.error==QJsonParseError::NoError && doc.isObject() && o.value("schema").toDouble()==e.api &&
+        require(error.error==QJsonParseError::NoError && doc.isObject() && e.api==ApiVersion && o.value("schema").toDouble()==ApiVersion &&
             o.value("id").toString()==e.id && o.value("version").toString()==e.version &&
             o.value("api_version").toDouble()==e.api &&
-            o.value("kind").toString()==(e.api==1?"particle-presets":"editor-extensions"),"Plugin manifest does not match catalog");
-        if(e.api==1)require(o.value("presets").isArray(),"Missing particle presets");
-        else if(e.api==4)exact(o,{"schema","id","version","api_version","kind","capabilities","presets","commands","runtime"});
-        else exact(o,{"schema","id","version","api_version","kind","capabilities","presets","commands"});
+            o.value("kind").toString()=="editor-extensions","Plugin manifest does not match catalog");
+        exact(o,{"schema","id","version","api_version","kind","capabilities","presets","commands"});
         require(!o.contains("presets") || o.value("presets").isArray(),"Invalid presets array");
-        require(e.api==1 || !o.contains("commands") || o.value("commands").isArray(),"Invalid commands array");
+        require(!o.contains("commands") || o.value("commands").isArray(),"Invalid commands array");
         const auto a=o.value("presets").toArray();
-        const auto commands=e.api>=2?o.value("commands").toArray():QJsonArray{};
+        const auto commands=o.value("commands").toArray();
         Package out;QSet<QString> names,ids,used;
-        if(e.api==4&&o.contains("runtime"))out.runtime=runtimeActions(o.value("runtime"));
         require(a.size()+commands.size()+out.runtime.size()>0 && a.size()+commands.size()+out.runtime.size()<=MaxCommands,"Package contribution count exceeded");
         for(const auto& v:a)
         {
             require(v.isObject(),"Invalid preset");
             const auto obj=v.toObject();
-            if(e.api>=2)exact(obj,{"name","mode","color","rate","lifetime","speed","spread","size","opacity","radius"});
+            exact(obj,{"name","mode","color","rate","lifetime","speed","spread","size","opacity","radius"});
             const auto p=preset(obj);
             require(!names.contains(p.name),"Duplicate preset name");names.insert(p.name);out.presets.append(p);used.insert("particle");
         }
@@ -527,7 +528,7 @@ namespace MotionForge::Plugins
             require(!ids.contains(c.id),"Duplicate command ID");ids.insert(c.id);out.commands.append(c);used.insert(c.target);
         }
         for(const auto& r:out.runtime){require(!ids.contains(r.id),"Duplicate runtime command ID");ids.insert(r.id);used.insert(r.target);}
-        require(used==e.permissions && (e.api==1 || capabilities(o.value("capabilities"))==used),
+        require(used==e.permissions && capabilities(o.value("capabilities"))==used,
             "Declared capabilities must exactly match validated contributions");
         return out;
     }
@@ -537,12 +538,12 @@ namespace MotionForge::Plugins
         require(!bytes.isEmpty() && bytes.size()<=MaxPackage,"Local package exceeds size limit");
         const auto d=QJsonDocument::fromJson(bytes);require(d.isObject(),"Invalid local package JSON");const auto o=d.object();
         const auto api=o.value("api_version").toInt();
-        require((api>=2 && api<=5) && o.value("api_version").toDouble()==api,"Developer preview requires SDK 2–5");
+        require(api==ApiVersion && o.value("api_version").toDouble()==api,"Settings require SDK 6");
         Entry e;e.api=api;e.id=string(o,"id",64);e.version=string(o,"version",32);
         require(match(e.id,R"(^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$)") &&
             match(e.version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid local package identity");
         e.permissions=capabilities(o.value("capabilities"));
-        for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||e.api>=6||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
+        for(const auto& c:e.permissions)require(allowedCapability(c,ApiVersion)&&(e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         e.sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
         return package(bytes,e);
     }
@@ -573,7 +574,7 @@ namespace MotionForge::Plugins
             {"destroy_at_amount",true},{"destroy_at_amount_val",std::clamp(std::ceil(p.rate*p.lifetime),1.,3000.)},
             {"destroy_at_time",true},{"destroy_at_time_seconds",p.lifetime},{"destroy_at_bounding_box",1},
             {"types",QJsonArray{type}}};
-        return QJsonDocument(QJsonObject{{"format",36},{"created_with","MotionForge Particle SDK 1"},
+        return QJsonDocument(QJsonObject{{"format",36},{"created_with","MotionForge SDK 6 particle preset"},
             {"particles",particles},{"templates",QJsonArray{}},{"timelines",QJsonArray{}},{"resources",QJsonArray{}}}).toJson();
     }
 }

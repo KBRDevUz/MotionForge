@@ -14,7 +14,7 @@ inline QString digest(const QByteArray& b){return QString::fromLatin1(QCryptogra
 inline NativePackage nativePackage(const QByteArray& bytes,const Entry* expected=nullptr){
  const auto files=PluginArchive::parse(std::string_view(bytes.constData(),size_t(bytes.size())));
  auto m=parseNativeJson(array(files.at("manifest.json")));const int api=m.value("api_version").toInt();exact(m,{"schema","api_version","kind","id","version","name","author","description","capabilities","runtime","actions","platform"});
- require((api==5||api==6)&&m.value("schema").toDouble()==api&&m.value("api_version").toDouble()==api&&(api==6||!m.contains("platform"))&&m.value("kind").toString()=="native-plugin","Invalid native manifest version");
+ require(api==6&&m.value("schema").toDouble()==api&&m.value("api_version").toDouble()==api&&m.value("kind").toString()=="native-plugin","Invalid native manifest version");
  auto id=string(m,"id",64),version=string(m,"version",32);
  require(PluginKernel::id(id.toStdString())&&match(version,R"(^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$)"),"Invalid native package identity");
  string(m,"name",96);string(m,"author",96);string(m,"description",1024);
@@ -23,9 +23,9 @@ inline NativePackage nativePackage(const QByteArray& bytes,const Entry* expected
  require(((engine=="native-worker-v1"&&entry=="binaries/plugin.exe")||(engine=="native-dll-v1"&&entry=="binaries/plugin.dll"))&&r.value("platform").toString()=="windows-x64"&&r.value("protocol").toDouble()==1&&files.count(entry.toStdString()),"Unsupported or missing native runtime");
  const auto caps=capabilities(m.value("capabilities"));QSet<QString> ids,used;Package p;
  auto actions=m.value("actions").toArray();require(m.value("actions").isArray()&&!actions.isEmpty()&&actions.size()<=MaxCommands,"Invalid native action count");
- for(auto v:actions){require(v.isObject(),"Invalid native action");auto a=actionMetadata(v.toObject(),true,api>=6);require(!ids.contains(a.id),"Duplicate native action");ids.insert(a.id);used.insert(a.target);p.runtime.append(a);}
+ for(auto v:actions){require(v.isObject(),"Invalid native action");auto a=actionMetadata(v.toObject(),true,true);require(!ids.contains(a.id),"Duplicate native action");ids.insert(a.id);used.insert(a.target);p.runtime.append(a);}
  require(used==caps,"Native capabilities mismatch");
- if(api==6)p.platform=platform(m.value("platform"),id,p);
+ p.platform=platform(m.value("platform"),id,p);
  auto s=parseNativeJson(array(files.at("signature.mf")));exact(s,{"schema","algorithm","public_key","payload","signature"});
  auto key=string(s,"public_key",128),sig=string(s,"signature",128);
  require(s.value("schema").toDouble()==1&&s.value("algorithm").toString()=="ECDSA-P256-SHA256"&&match(key,"^[a-f0-9]{128}$")&&match(sig,"^[a-f0-9]{128}$"),"Invalid signature envelope");
@@ -40,7 +40,7 @@ inline NativePackage nativePackage(const QByteArray& bytes,const Entry* expected
   p.workspace=workspaceLayout(parseNativeJson(array(layout)),p.runtime);
  }
  auto fingerprint=digest(pub);
- if(expected)require(expected->native()&&expected->api==api&&(api!=6||expected->channel==QString::fromStdString(p.platform.channel))&&expected->id==id&&expected->version==version&&expected->publisherKey==fingerprint&&expected->sha==digest(bytes)&&expected->permissions==caps&&expected->name==m.value("name").toString()&&expected->author==m.value("author").toString()&&expected->description==m.value("description").toString(),"Package does not match registry or pinned publisher");
+ if(expected)require(expected->native()&&expected->api==api&&expected->channel==QString::fromStdString(p.platform.channel)&&expected->id==id&&expected->version==version&&expected->publisherKey==fingerprint&&expected->sha==digest(bytes)&&expected->permissions==caps&&expected->name==m.value("name").toString()&&expected->author==m.value("author").toString()&&expected->description==m.value("description").toString(),"Package does not match registry or pinned publisher");
  return {m,fingerprint,std::move(p)};
 }
 }

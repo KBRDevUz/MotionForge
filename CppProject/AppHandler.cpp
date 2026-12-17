@@ -22,6 +22,8 @@
 #include <QStandardPaths>
 #include <QSplashScreen>
 #include <QPixmap>
+#include <QLabel>
+#include <memory>
 #include <QEventLoop>
 
 #include <cstring>
@@ -836,7 +838,7 @@ namespace CppProject
 		if (headless)
 		{
 			WARNING("Modal dialog requested while headless");
-			delete dialog;
+			// Dialog ownership remains with the caller, including stack dialogs.
 			return QDialog::Rejected;
 		}
 
@@ -868,7 +870,24 @@ namespace CppProject
 			dialog->setParent(mainWindow, dialog->windowFlags());
 		MotionForge::Ui::ApplyDialogTheme(dialog, theme);
 
+		// During the nested Qt event loop the native scene renderer is suspended.
+		// Keep a frozen, in-memory view of the editor instead of Qt's white backing store.
+		std::unique_ptr<QLabel> backdrop;
+		if (mainWindow && mainWindow->isVisible() && !QApplication::activeModalWidget())
+		{
+			auto* screen = mainWindow->screen();
+			const QPixmap picture = screen ? screen->grabWindow(mainWindow->winId()) : QPixmap();
+			backdrop = std::make_unique<QLabel>(mainWindow);
+			backdrop->setGeometry(mainWindow->rect());
+			backdrop->setAttribute(Qt::WA_TransparentForMouseEvents);
+			backdrop->setFocusPolicy(Qt::NoFocus);
+			backdrop->setStyleSheet("background:" + theme.background.name() + ";");
+			if (!picture.isNull()) { backdrop->setPixmap(picture); backdrop->setScaledContents(true); }
+			backdrop->show();
+			backdrop->raise();
+		}
 		int res = dialog->exec();
+		backdrop.reset();
 
 		GFX->StartOffScreenRender();
 

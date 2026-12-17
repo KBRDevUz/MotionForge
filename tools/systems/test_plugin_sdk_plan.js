@@ -107,7 +107,7 @@ assert.equal(state.setting_theme,lightTheme);assert.equal(state.plugin_sdk_ui_ba
 state.plugin_sdk_ui_release();assert.equal(state.setting_theme,baseTheme);assert.equal(state.sdk_ui_palette.length,0);
 console.log("UI palette activation, invalid input, base switch and reset passed (mocked engine)");
 
-// SDK 4 snapshots must use the same public names as the native runtime.
+// SDK 6 snapshots must use the same public names as the native runtime.
 const runtimeContract=JSON.parse(fs.readFileSync(path.join(root,"docs/sdk/runtime.json"),"utf8"));
 for(const r of contract.channels){
     const prefix="selected."+r.target+"."+(r.effect?r.effect+".":"");

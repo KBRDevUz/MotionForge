@@ -8,6 +8,7 @@
 #include "../Blockbench/BlockbenchModel.hpp"
 #include "../MeshImport/MeshImport.hpp"
 #include "../UI/EditingDialogs.hpp"
+#include "../UI/AIAssistant.hpp"
 #include "../UI/MaterialStudio.hpp"
 #include <QMessageBox>
 
@@ -33,6 +34,20 @@
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
+
+    void motionforge_ai_settings()
+    {
+        if (App->headless) return;
+        MotionForge::AI::SettingsDialog dialog;
+        App->ExecDialog(&dialog);
+    }
+
+    StringType motionforge_ai_chat(StringType scene)
+    {
+        if (App->headless) return "";
+        MotionForge::AI::ChatDialog dialog(scene.QStr());
+        return App->ExecDialog(&dialog) == QDialog::Accepted ? dialog.resultText() : QString();
+    }
 
 	StringType motionforge_curve_editor(RealType x1, RealType y1, RealType x2, RealType y2)
 	{

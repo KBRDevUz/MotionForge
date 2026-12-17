@@ -1,8 +1,8 @@
 {
-  "api_version": 4,
+  "api_version": 6,
   "languages": {
-    "mfs-1": ".mfs",
-    "js-subset-1": ".js"
+    "cpp-dll": "binaries/plugin.dll",
+    "cpp-exe": "binaries/plugin.exe"
   },
   "release_asset": "motionforge-plugin.mfplugin",
   "limits": {
@@ -258,5 +258,5 @@
       "render-output"
     ]
   },
-  "execution": "Numeric context only; no filesystem, process, network, raw engine or GPU access; user confirmation and native output validation required."
+  "execution": "Signed Windows x64 workers, explicit host action and reviewed output. Internal bounded runtime constants are not public executable package formats."
 }

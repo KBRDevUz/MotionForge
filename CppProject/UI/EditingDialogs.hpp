@@ -155,10 +155,11 @@ namespace MotionForge::EditingUI
     public:
         ConfirmDialog(const QString& title,const QString& message,const QString& save,const QString& discard,const QString& cancel,QWidget* parent=nullptr):QDialog(parent)
         {
-            setWindowTitle(title);styleDialog(*this);setMinimumWidth(410);
+            setWindowTitle(title);styleDialog(*this);setMinimumWidth(410);setMaximumWidth(600);
             auto* layout=new QVBoxLayout(this);layout->setContentsMargins(18,18,18,16);layout->setSpacing(14);
             auto* header=new QHBoxLayout;auto* icon=new QLabel(this);icon->setPixmap(style()->standardIcon(QStyle::SP_MessageBoxWarning).pixmap(30,30));header->addWidget(icon);
             header->addWidget(label("Unsaved changes",this,"title"),1);layout->addLayout(header);
+            layout->setSizeConstraint(QLayout::SetFixedSize);
             layout->addWidget(label(message,this));
             auto* buttons=new QHBoxLayout;buttons->addStretch();
             auto* cancelButton=new QPushButton(cancel,this);auto* discardButton=new QPushButton(discard,this);auto* saveButton=new QPushButton(save,this);

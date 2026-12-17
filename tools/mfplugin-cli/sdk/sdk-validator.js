@@ -1,4 +1,4 @@
-/* MotionForge SDK 1/2/3/4/5 settings semantic validator. Runs locally in the browser or Node.js. */
+/* MotionForge SDK 6 settings semantic validator. Runs locally in the browser or Node.js. */
 (function (root, factory) {
   const api = factory(typeof module === "object" && module.exports ? require("./sdk-runtime-validator.js") : root.MotionForgeRuntime);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -21,10 +21,10 @@
     check(typeof raw === "string" && new TextEncoder().encode(raw).length <= 262144, "Package exceeds 256 KiB");
     const p = JSON.parse(raw);
     check(obj(p) && typeof p.id === "string" && full(id,p.id) && typeof p.version === "string" && full(version,p.version), "Invalid package ID or version");
-    check((p.api_version===1 && p.schema===1 && p.kind==="particle-presets") || ([2,3,4,5].includes(p.api_version) && p.schema===p.api_version && p.kind==="editor-extensions"),"Unsupported API/schema/kind");
-    const v2 = p.api_version>=2;
-    const allowed=caps.slice(0,p.api_version===4?13:p.api_version>=3?11:7);
-    if (v2) exact(p,["schema","id","version","api_version","kind","capabilities","presets","commands",...(p.api_version===4?["runtime"]:[])]);
+    check(p.api_version===6 && p.schema===6 && p.kind==="editor-extensions","Unsupported API/schema/kind");
+    const v2 = true;
+    const allowed=caps.slice(0,11);
+    if (v2) exact(p,["schema","id","version","api_version","kind","capabilities","presets","commands"]);
     const presets = p.presets === undefined && v2 ? [] : p.presets;
     const commands = v2 && p.commands!==undefined ? p.commands : [];
     check(list(presets,v2?0:1,32) && list(commands,0,32) && presets.length+commands.length<=32,"Invalid contribution count");
@@ -92,7 +92,7 @@
         rules.forEach((r,i)=>check(r.mode==="color" ? typeof row[i+1]==="string" && full(rgb,row[i+1]) : num(row[i+1],r.minimum,r.maximum,r.integral),"Invalid value for "+r.name));
       }
     }
-    const runtimeCount=p.api_version===4&&Object.hasOwn(p,"runtime")?runtimeValidator.validateRuntime(p.runtime,contract,ids,used):0;
+    const runtimeCount=0;
     check(presets.length+commands.length+runtimeCount>=1&&presets.length+commands.length+runtimeCount<=32,"Invalid total contribution count");
     if(v2) {
       check(list(p.capabilities,1,allowed.length) && p.capabilities.every(x=>allowed.includes(x)) && new Set(p.capabilities).size===p.capabilities.length && setEqual(used,new Set(p.capabilities)),"Capabilities must exactly match contributions");

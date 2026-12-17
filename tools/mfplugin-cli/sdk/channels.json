@@ -1,5 +1,5 @@
 {
-  "api_version": 4,
+  "api_version": 6,
   "limits": {
     "max_commands": 32,
     "max_presets": 32,
