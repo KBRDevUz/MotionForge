@@ -324,7 +324,7 @@ namespace CppProject
         }
         bool networkHost(const QUrl& u)
         {
-            return https(u.toString()) && QStringList{"kbrdevuz.github.io","s270.surkhandc2.uz","github.com",
+            return https(u.toString()) && QStringList{"s270.surkhandc2.uz","github.com",
                 "objects.githubusercontent.com","release-assets.githubusercontent.com",
                 "github-releases.githubusercontent.com","raw.githubusercontent.com"}.contains(u.host());
         }
@@ -359,7 +359,7 @@ namespace CppProject
                 require(!oversized && !timedOut,"Plugin request exceeded size or time limit");
                 if (status>=300 && status<400 && !redirect.isEmpty())
                 { require(!registryOnly,"Registry redirect rejected");url=url.resolved(redirect);continue; }
-                require(status==200 && error==QNetworkReply::NoError,"Plugin request failed (check GitHub, Pages and network access)");
+                require(status==200 && error==QNetworkReply::NoError,"Plugin request failed (check MotionForge portal, GitHub and network access)");
                 return bytes;
             }
             throw std::runtime_error("Too many plugin download redirects");
@@ -499,7 +499,7 @@ namespace CppProject
             require(!existing.contains(id)||localDeveloper(existing.value(id).info),"Remove the marketplace plugin before installing a local package with its ID");
             QJsonObject raw{{"id",id},{"name",native?o.value("name").toString():id},{"author",native?o.value("author").toString():QString("Local developer")},
               {"version",version},{"description",native?o.value("description").toString():QString("Local development package (not marketplace verified).")},
-              {"website","https://github.com/KBRDevUz/MotionForgee"},{"icon",""},{"repository","local/developer"},
+              {"website","https://s270.surkhandc2.uz/marketplace"},{"icon",""},{"repository","local/developer"},
               {"release_tag","v"+version},{"asset",native?"motionforge-plugin.mfplugin":"motionforge-plugin.mfsettings"},
               {"sha256",digest(bytes)},{"api_version",api},{"kind",native?"native-plugin":"editor-extensions"},{"capabilities",o.value("capabilities")},{"local_developer",true}};
             if(native)raw.insert("publisher_key_sha256",verified.fingerprint);
@@ -645,7 +645,7 @@ namespace CppProject
                 auto* intro=new QLabel("Discover, install and manage plugins and settings packs.",this);intro->setObjectName("dialogSubtitle");layout->addWidget(intro);
                 auto* searchRow=new QHBoxLayout;
                 search=new QLineEdit(this);search->setPlaceholderText("Search by name, author, keyword…");search->setMaxLength(256);search->setClearButtonEnabled(true);
-                searchRow->addWidget(search,1);refresh=new QPushButton(style()->standardIcon(QStyle::SP_BrowserReload),"Search GitHub",this);refresh->setObjectName("primaryButton");searchRow->addWidget(refresh);layout->addLayout(searchRow);
+                searchRow->addWidget(search,1);refresh=new QPushButton(style()->standardIcon(QStyle::SP_BrowserReload),"Refresh marketplace",this);refresh->setObjectName("primaryButton");searchRow->addWidget(refresh);layout->addLayout(searchRow);
                 auto* filters=new QHBoxLayout;filter=new QComboBox(this);filter->addItems({"All","Installed","Available","Updates","Disabled","Incompatible / blocked","Development"});
                 filter->setAccessibleName("Filter plugins");
                 channel=new QComboBox(this);channel->addItems({"All channels","stable","beta","alpha","development"});channel->setAccessibleName("Release channel");
@@ -667,7 +667,7 @@ namespace CppProject
                 auto* actions=new QGridLayout;actions->setSpacing(8);actions->addWidget(installButton,0,0);actions->addWidget(settingsButton,0,1);
                 actions->addWidget(versionsButton,1,0);actions->addWidget(removeButton,1,1);actions->addWidget(siteButton,2,0);actions->addWidget(iconButton,2,1);card->addLayout(actions);
                 body->addWidget(detailsCard);body->setStretchFactor(0,2);body->setStretchFactor(1,3);
-                status=new QLabel("Search to retrieve the public GitHub Pages catalog. Installed packages work offline.",this);
+                status=new QLabel("Refresh the SDK 6 marketplace catalog. Installed packages work offline.",this);
                 status->setObjectName("statusPanel");status->setWordWrap(true);status->setTextFormat(Qt::PlainText);layout->addWidget(status);
                 auto* recovery=new QHBoxLayout;safeButton=new QPushButton("Enter safe mode",this);diagButton=new QPushButton(style()->standardIcon(QStyle::SP_MessageBoxInformation),"Diagnostics",this);recovery->addWidget(safeButton);recovery->addWidget(diagButton);layout->addLayout(recovery);
                 auto* footer=new QHBoxLayout;auto* localButton=new QPushButton(style()->standardIcon(QStyle::SP_DialogOpenButton),"Install local package…",this);footer->addWidget(localButton);footer->addStretch();auto* close=new QPushButton("Close",this);footer->addWidget(close);layout->addLayout(footer);
@@ -774,7 +774,7 @@ namespace CppProject
             QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{if(selected()>=0)dialog.accept();});
             QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
             QObject::connect(list,&QListWidget::itemDoubleClicked,&dialog,[&]{if(selected()>=0)dialog.accept();});
-            QObject::connect(docs,&QPushButton::clicked,&dialog,[]{QDesktopServices::openUrl(QUrl("https://kbrdevuz.github.io/MotionForgee/api/"));});
+            QObject::connect(docs,&QPushButton::clicked,&dialog,[]{QDesktopServices::openUrl(QUrl("https://s270.surkhandc2.uz/docs/"));});
             populate();search->setFocus();
             return App->ExecDialog(&dialog)==QDialog::Accepted?selected():-1;
         }
