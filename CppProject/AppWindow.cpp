@@ -30,6 +30,8 @@ namespace CppProject
 				void mousePressEvent(QMouseEvent* event) override { event->ignore(); }
 				void mouseReleaseEvent(QMouseEvent* event) override { event->ignore(); }
 				void mouseMoveEvent(QMouseEvent* event) override { event->ignore(); }
+				// DXGI owns this HWND's pixels, including while a Qt dialog is open.
+				void paintEvent(QPaintEvent*) override {}
 			};
 
 			d3dWidget = new D3DWidget;
@@ -38,6 +40,8 @@ namespace CppProject
 
 			editorKeys = new KeyChecker(d3dWidget);
 			d3dWidget->setAttribute(Qt::WA_NativeWindow);
+			d3dWidget->setAttribute(Qt::WA_OpaquePaintEvent);
+			d3dWidget->setAttribute(Qt::WA_NoSystemBackground);
 
 			// Create swapchain
 			DXGI_SWAP_CHAIN_DESC swapchainDesc = {};
@@ -84,7 +88,9 @@ namespace CppProject
 		if (IS_D3D11)
         {
             setAutoFillBackground(true);
-            if (centralWidget()) { centralWidget()->setPalette(canvasPalette); centralWidget()->setAutoFillBackground(true); }
+            // Only the surrounding Qt chrome paints a background. The native
+            // D3D canvas must not erase its last presented frame.
+            if (centralWidget()) centralWidget()->setAutoFillBackground(false);
         }
 		QWidget::setMouseTracking(true);
 		QWidget::setAcceptDrops(true);

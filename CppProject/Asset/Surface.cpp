@@ -25,6 +25,7 @@ namespace CppProject
 	QImage Surface::ToImage()
 	{
 		QImage img(size.width(), size.height(), QImage::Format_RGBA8888);
+		if (img.isNull() || !frameBuffer) return {};
 		frameBuffer->CopyColorData(img.bits());
 		return img;
 	}

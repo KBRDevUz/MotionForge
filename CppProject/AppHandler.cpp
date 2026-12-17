@@ -845,6 +845,10 @@ namespace CppProject
 			return QDialog::Rejected;
 		}
 
+		const BoolType wasBlocked = blocked;
+		const bool timerWasActive = stepTimer.isActive();
+		if (timerWasActive)
+			stepTimer.stop();
 		GFX->SubmitBatch();
 
 		// Clear keys
@@ -873,26 +877,59 @@ namespace CppProject
 			dialog->setParent(mainWindow, dialog->windowFlags());
 		MotionForge::Ui::ApplyDialogTheme(dialog, theme);
 
-		// During the nested Qt event loop the native scene renderer is suspended.
-		// Keep a frozen, in-memory view of the editor instead of Qt's white backing store.
+		// A native flip-model swapchain is not reliably captured by grabWindow.
+		// Read the actual editor render surface instead, and never repaint the
+		// D3D child with a screenshot of the desktop backing store.
 		std::unique_ptr<QLabel> backdrop;
-		if (mainWindow && mainWindow->isVisible() && !QApplication::activeModalWidget())
+		if (!wasBlocked && mainWindow && mainWindow->isVisible() &&
+			mainWindow->centralWidget() && !QApplication::activeModalWidget())
 		{
-			auto* screen = mainWindow->screen();
-			const QPixmap picture = screen ? screen->grabWindow(mainWindow->winId()) : QPixmap();
-			backdrop = std::make_unique<QLabel>(mainWindow);
-			backdrop->setGeometry(mainWindow->rect());
-			backdrop->setAttribute(Qt::WA_TransparentForMouseEvents);
-			backdrop->setFocusPolicy(Qt::NoFocus);
-			backdrop->setStyleSheet("background:" + theme.background.name() + ";");
-			if (!picture.isNull()) { backdrop->setPixmap(picture); backdrop->setScaledContents(true); }
-			backdrop->show();
-			backdrop->raise();
+			Surface* frame = mainWindow->GetSurface();
+			if (IS_OPENGL && mainWindow->glWidget)
+			{
+				auto* gl = mainWindow->glWidget;
+				Surface* previous = gl->swapchain[1 - gl->swapchainIndex];
+				if (previous && !previous->size.isEmpty()) frame = previous;
+			}
+			QImage image;
+			if (frame && !frame->size.isEmpty() &&
+				qint64(frame->size.width()) * frame->size.height() <= 4096LL * 4096 &&
+				GFX->StartOffScreenRender())
+				image = frame->ToImage().convertToFormat(QImage::Format_RGB32);
+			if (!image.isNull() || IS_OPENGL)
+			{
+				QWidget* canvas = mainWindow->centralWidget();
+				backdrop = std::make_unique<QLabel>(canvas);
+				if (IS_D3D11)
+					backdrop->setAttribute(Qt::WA_NativeWindow);
+				backdrop->setGeometry(canvas->rect());
+				backdrop->setAttribute(Qt::WA_TransparentForMouseEvents);
+				backdrop->setFocusPolicy(Qt::NoFocus);
+				backdrop->setStyleSheet("background:" + theme.background.name() + ";");
+				if (!image.isNull())
+				{
+					backdrop->setPixmap(QPixmap::fromImage(image));
+					backdrop->setScaledContents(true);
+				}
+				backdrop->show();
+				backdrop->raise();
+			}
 		}
 		int res = dialog->exec();
 		backdrop.reset();
 
+		// Reacquire the offscreen context before returning to interrupted GML.
+		// Restore the prior pause state even when a dialog was invoked from a
+		// native dock between frames; the next present must not skip a buffer.
 		GFX->StartOffScreenRender();
+		blocked = wasBlocked;
+		if (!blocked && !fatalExit)
+		{
+			if (mainWindow && mainWindow->glWidget)
+				mainWindow->glWidget->update();
+			if (timerWasActive)
+				stepTimer.start(0, Qt::PreciseTimer, this);
+		}
 
 		return res;
 	}

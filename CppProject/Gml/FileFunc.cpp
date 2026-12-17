@@ -236,14 +236,14 @@ namespace CppProject
                     if(!materialStudioStage->isValid())
                     {
                         materialStudioStage.reset();
-                        QMessageBox::warning(nullptr,"Material Studio","Could not stage material textures.");return "";
+                        QMessageBox warning(QMessageBox::Warning,"Material Studio","Could not stage material textures.",QMessageBox::Ok);App->ExecDialog(&warning);return "";
                     }
                     path=materialStudioStage->path()+"/mfmat_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
                     QSaveFile file(path);
                     if(!file.open(QIODevice::WriteOnly)||file.write(map.png)!=map.png.size()||!file.commit())
                     {
                         materialStudioStage.reset();
-                        QMessageBox::warning(nullptr,"Material Studio","Could not stage material textures.");return "";
+                        QMessageBox warning(QMessageBox::Warning,"Material Studio","Could not stage material textures.",QMessageBox::Ok);App->ExecDialog(&warning);return "";
                     }
                 }
             }
@@ -607,7 +607,12 @@ namespace CppProject
 
 	StringType motionforge_prisma_extract(StringType filename)
 	{
-		const QString parent = QFileDialog::getExistingDirectory(nullptr, "Extract Prisma3D files");
+		QFileDialog dialog;
+		dialog.setWindowTitle("Extract Prisma3D files");
+		dialog.setFileMode(QFileDialog::Directory);
+		dialog.setOption(QFileDialog::ShowDirsOnly, true);
+		if (App->ExecDialog(&dialog) != QDialog::Accepted || dialog.selectedFiles().isEmpty()) return "";
+		const QString parent = dialog.selectedFiles().first();
 		if (parent.isEmpty()) return "";
 		return MotionForge::Prisma::extractFile(filename.QStr(), parent);
 	}

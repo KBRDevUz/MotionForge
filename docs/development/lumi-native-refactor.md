@@ -16,3 +16,8 @@ This is a build-only change based on Alpha 12. Do not tag or publish from this b
 - Select two editable tracks. Request a proposal; change project, selection, playhead, or values before Apply and verify the old batch cannot apply. Confirm a valid proposal, then verify undo.
 - Test history, new chat, response copying, malformed protocol, invalid numeric edits, and no external images or HTML loading.
 - Provider artwork and comprehensive editor-wide settings redesign remain follow-up work. Credential-backed provider and runtime Windows checks must pass before release.
+
+## Modal and swapchain follow-up
+- Native dialogs suspend the frame timer and restore its previous state; OpenGL paint callbacks do not mutate editor render state during nested Qt loops. The modal backdrop is read from the editor's own render surface rather than the OS screenshot of a flip-model swapchain. DirectX's native child is no longer erased by the Qt backing-store paint.
+- Staging texture creation/map failures and row-size mismatches are guarded; OpenGL readback preserves the separate draw framebuffer binding. Prisma extraction uses the same managed dialog path.
+- Windows regression: repeatedly open/close native file dialog, project creation, model import, material dialog and AI provider settings (including Cancel/ESC). Verify that the scene stays visible behind each dialog and immediately after returning, and that the next rendered frame and mouse input are correct. Exercise both DX11 and OpenGL, with resize and fullscreen transitions. The source contract is not a GPU runtime result.

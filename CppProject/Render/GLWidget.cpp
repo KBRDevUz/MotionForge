@@ -35,7 +35,7 @@ namespace CppProject
 
 	void GLWidget::paintGL()
 	{
-		if (!widgetRender)
+		if (!widgetRender || App->blocked)
 			return;
 
 		GFX->ResetTextureBindings();
@@ -50,11 +50,8 @@ namespace CppProject
 		Matrix projection = GFX->surface->ortho;
 		GFX->surface->ortho = Matrix::Ortho(0, width(), height(), 0, -100, 100);
  
-		if (!App->blocked)
-		{
-			GFX->shader = PR->GetShader();
-			GFX->shader->BeginUse();
-		}
+		GFX->shader = PR->GetShader();
+		GFX->shader->BeginUse();
 
 		GFX->SetCulling(false);
 		GFX->glDisable(GL_BLEND);
@@ -72,7 +69,6 @@ namespace CppProject
 		GFX->SetCulling(true);
 		GFX->glEnable(GL_BLEND);
 
-		if (!App->blocked)
-			GFX->shader->EndUse();
+		GFX->shader->EndUse();
 	}
 }

@@ -24,3 +24,13 @@ for(const [file, needles] of Object.entries({
   window_draw_startup:["settings/mobile/","settings.category[i].show"]
 })) { const content=read("GmProject/scripts/"+file+"/"+file+".gml");for(const needle of needles)assert(content.includes(needle),file+": "+needle); }
 console.log("Lumi dock, provider routing, guarded context, UI protocol, settings and viewport invalidation source contracts passed.");
+const modal=read("CppProject/AppHandler.cpp"),gl=read("CppProject/Render/GLWidget.cpp"),fb=read("CppProject/Render/FrameBuffer.cpp"),surf=read("CppProject/Asset/Surface.cpp");
+const dialog=modal.slice(modal.indexOf("int AppHandler::ExecDialog"),modal.indexOf("void AppHandler::SetKeyDown"));
+assert(!dialog.includes("->grabWindow(")&&dialog.includes("frame->ToImage()"));
+assert(dialog.includes("stepTimer.stop()")&&dialog.includes("blocked = wasBlocked")&&dialog.includes("stepTimer.start(0"));
+assert(gl.indexOf("if (!widgetRender || App->blocked)")<gl.indexOf("GFX->ResetTextureBindings()",gl.indexOf("void GLWidget::paintGL")));
+assert(window.includes("WA_NoSystemBackground")&&window.includes("WA_OpaquePaintEvent")&&window.includes("setAutoFillBackground(false)"));
+assert(fb.includes("FAILED(mapped) || !texRes.pData")&&fb.includes("copyHeight")&&fb.includes("GL_READ_FRAMEBUFFER_BINDING"));
+assert(surf.includes("img.isNull() || !frameBuffer"));
+assert(!host.includes("QFileDialog::getExistingDirectory("));
+console.log("Modal pause, framebuffer readback, swapchain presentation and native file-dialog source contracts passed.");
