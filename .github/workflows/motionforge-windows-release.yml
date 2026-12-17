@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.12 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.14 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.12
+      - release/motionforge-v0.1.0-alpha.14
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.12' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.14' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -46,6 +46,7 @@ jobs:
           node tools/ui/test_editing_studio.js
           node tools/ui/test_workbench_studio.js
           node tools/ui/test_camera_tracking.js
+          node tools/ui/test_lumi_agentic.js
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
           "$RUNNER_TEMP/particle-qt-keyword"
           for suite in kernel contract runtime native; do
@@ -66,9 +67,21 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qtbase5-dev
+          sudo apt-get install -y --no-install-recommends qtbase5-dev libzip-dev
           g++ -std=c++17 -O2 -fPIC tools/mesh/test_mesh_import.cpp -o "$RUNNER_TEMP/mesh-import" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
           "$RUNNER_TEMP/mesh-import"
+      - name: Verify Prisma2026, native scene conversion and Vexel template archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in document geometry animation; do
+            g++ -std=c++17 -O2 "tools/prisma/test_${suite}.cpp" -o "$RUNNER_TEMP/prisma-${suite}"
+            "$RUNNER_TEMP/prisma-${suite}"
+          done
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_scene.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-scene" $(pkg-config --libs --cflags Qt5Gui Qt5Core)
+          "$RUNNER_TEMP/prisma-scene"
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-archive" $(pkg-config --libs --cflags Qt5Gui Qt5Core libzip)
+          "$RUNNER_TEMP/prisma-archive"
       - name: Verify live portal catalog contract (SDK 6 only)
         shell: bash
         run: |
@@ -79,13 +92,23 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -fPIC tools/ui/test_material_studio.cpp -o "$RUNNER_TEMP/material-studio" $(pkg-config --cflags --libs Qt5Widgets Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
+      - name: Retain native Lumi test screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-Lumi-preview-${{ github.sha }}
+          path: ${{ runner.temp }}/lumi-preview*.png
+          if-no-files-found: warn
+          retention-days: 7
 
   build:
     needs: sdk-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.12' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.14' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
