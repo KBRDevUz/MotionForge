@@ -2,7 +2,7 @@ name: MotionForge Lumi Agentic Windows build (no release)
 # Owner-requested build of the preview branch, no tag or GitHub Release.
 on:
   push:
-    branches: [feature/studio-ai-home-portal]
+    branches: [feature/studio-ai-home-portal, feature/lumi-editor-providers]
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/feature/studio-ai-home-portal' &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-editor-providers') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -69,10 +69,10 @@ jobs:
 
   build:
     needs: sdk-preflight
-    # Restrict expensive build and publishing to the owner-approved release branch.
+    # Compile previews only on the named feature branches
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/feature/studio-ai-home-portal' &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-editor-providers') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     name: Build and verify Windows x64
     runs-on: windows-2022

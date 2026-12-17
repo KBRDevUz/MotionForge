@@ -558,7 +558,7 @@ namespace CppProject
 		if (mainWindow->minimumSize() != minimum)
 			mainWindow->setMinimumSize(minimum);
 
-		RealType next = InterfaceScale::Applied(requestedScale, interface_scale_default_get(), mainWindow->width(), mainWindow->height());
+		RealType next = InterfaceScale::Applied(requestedScale, interface_scale_default_get(), mainWindow->centralWidget()->width(), mainWindow->height());
 		if (next == scale)
 			return;
 
@@ -833,6 +833,24 @@ namespace CppProject
 		return QDateTime::currentDateTime().toMSecsSinceEpoch() - startTime;
 	}
 
+	MotionForge::Ui::DialogTheme AppHandler::EditorTheme() const
+	{
+		MotionForge::Ui::DialogTheme theme;
+		theme.scale = scale;
+		if (global::_app && !global::_app->startup_error)
+		{
+			theme.background = GFX->IntToQColor(global::c_level_middle);
+			theme.panel = GFX->IntToQColor(global::c_level_top);
+			theme.input = GFX->IntToQColor(global::c_input_background);
+			theme.text = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_text_main), global::a_text_main);
+			theme.secondary = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_text_secondary), global::a_text_secondary);
+			theme.border = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_border), global::a_border);
+			theme.accent = GFX->IntToQColor(global::c_accent);
+			theme.accentText = GFX->IntToQColor(global::c_button_text);
+		}
+		return theme;
+	}
+
 	int AppHandler::ExecDialog(QDialog* dialog)
 	{
 		if (headless)
@@ -853,19 +871,7 @@ namespace CppProject
 
 		blocked = true;
 
-		MotionForge::Ui::DialogTheme theme;
-		theme.scale = scale;
-		if (global::_app && !global::_app->startup_error)
-		{
-			theme.background = GFX->IntToQColor(global::c_level_middle);
-			theme.panel = GFX->IntToQColor(global::c_level_top);
-			theme.input = GFX->IntToQColor(global::c_input_background);
-			theme.text = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_text_main), global::a_text_main);
-			theme.secondary = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_text_secondary), global::a_text_secondary);
-			theme.border = MotionForge::Ui::Blend(theme.background, GFX->IntToQColor(global::c_border), global::a_border);
-			theme.accent = GFX->IntToQColor(global::c_accent);
-			theme.accentText = GFX->IntToQColor(global::c_button_text);
-		}
+		const auto theme = EditorTheme();
 		if (mainWindow && !dialog->parentWidget())
 			dialog->setParent(mainWindow, dialog->windowFlags());
 		MotionForge::Ui::ApplyDialogTheme(dialog, theme);

@@ -35,7 +35,7 @@ namespace CppProject
 			d3dWidget->setMouseTracking(true);
 			QMainWindow::setCentralWidget(d3dWidget);
 
-			new KeyChecker(d3dWidget);
+			editorKeys = new KeyChecker(d3dWidget);
 
 			// Create swapchain
 			DXGI_SWAP_CHAIN_DESC swapchainDesc = {};
@@ -49,7 +49,9 @@ namespace CppProject
 			swapchainDesc.BufferCount = 2;
 			swapchainDesc.SampleDesc.Count = 1;
 			swapchainDesc.SampleDesc.Quality = 0;
-			swapchainDesc.OutputWindow = (HWND)winId();
+			swapchainDesc.OutputWindow = (HWND)d3dWidget->winId();
+			d3dWidget->setAttribute(Qt::WA_NativeWindow);
+			d3dWidget->installEventFilter(this);
 			swapchainDesc.Windowed = true;
 			swapchainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
 			swapchainDesc.Flags = 0;
@@ -71,7 +73,7 @@ namespace CppProject
 			glWidget = new GLWidget;
 			QMainWindow::setCentralWidget(glWidget);
 
-			new KeyChecker(glWidget);
+			editorKeys = new KeyChecker(glWidget);
 		}
 
 		// Qt can expose the backing widget while the native swapchain is paused.
@@ -185,20 +187,20 @@ namespace CppProject
 
 	QSize AppWindow::InterfaceSize() const
 	{
-		return QSize(InterfaceScale::LogicalExtent(width(), App->scale), InterfaceScale::LogicalExtent(height(), App->scale));
+		return QSize(InterfaceScale::LogicalExtent(centralWidget()->width(), App->scale), InterfaceScale::LogicalExtent(height(), App->scale));
 	}
 
 	QPointF AppWindow::ToInterface(const QPointF& point) const
 	{
 		QSize logical = InterfaceSize();
-		return QPointF(InterfaceScale::ToLogical(point.x(), width(), logical.width()),
+		return QPointF(InterfaceScale::ToLogical(point.x(), centralWidget()->width(), logical.width()),
 			InterfaceScale::ToLogical(point.y(), height(), logical.height()));
 	}
 
 	QPointF AppWindow::FromInterface(const QPointF& point) const
 	{
 		QSize logical = InterfaceSize();
-		return QPointF(InterfaceScale::ToPhysical(point.x(), width(), logical.width()),
+		return QPointF(InterfaceScale::ToPhysical(point.x(), centralWidget()->width(), logical.width()),
 			InterfaceScale::ToPhysical(point.y(), height(), logical.height()));
 	}
 
@@ -223,7 +225,7 @@ namespace CppProject
 		{
 			GFX->ResetTextureBindings();
 			D3DContext->OMSetRenderTargets(1, &d3dRTV, nullptr);
-			D3D11_VIEWPORT viewport = { 0, 0, (float)width(), (float)height(), 0.0, 1.0 };
+			D3D11_VIEWPORT viewport = { 0, 0, (float)centralWidget()->width(), (float)height(), 0.0, 1.0 };
 			D3DContext->RSSetViewports(1, &viewport);
 
 			// Disable blending
@@ -235,11 +237,11 @@ namespace CppProject
 			// Draw rendered surface
 			GFX->surface = surface;
 			Matrix projection = surface->ortho;
-			surface->ortho = Matrix::Ortho(0, width(), height(), 0, -100, 100);
+			surface->ortho = Matrix::Ortho(0, centralWidget()->width(), height(), 0, -100, 100);
 			GFX->SetCulling(false);
 			BoolType texFilter = GFX->texFilter;
-			gpu_set_texfilter(width() % surface->size.width() != 0 || height() % surface->size.height() != 0);
-			draw_surface_ext(surface->id, 0, 0, RealType(width()) / surface->size.width(), RealType(height()) / surface->size.height(), 0.0, -1, 1.0);
+			gpu_set_texfilter(centralWidget()->width() % surface->size.width() != 0 || height() % surface->size.height() != 0);
+			draw_surface_ext(surface->id, 0, 0, RealType(centralWidget()->width()) / surface->size.width(), RealType(height()) / surface->size.height(), 0.0, -1, 1.0);
 			GFX->SubmitBatch();
 			surface->ortho = projection;
 			gpu_set_texfilter(texFilter);
@@ -276,10 +278,17 @@ namespace CppProject
 		return QMainWindow::event(event);
 	}
 
-	void AppWindow::resizeEvent(QResizeEvent* event)
+	bool AppWindow::eventFilter(QObject* watched, QEvent* event)
+	{
+		if (watched == centralWidget() && event->type() == QEvent::Resize)
+			ResizeCanvas();
+		return QMainWindow::eventFilter(watched, event);
+	}
+
+	void AppWindow::ResizeCanvas()
 	{
 	#if OS_WINDOWS
-		if (IS_D3D11 && surface && d3dSwapchain && width() > 0 && height() > 0)
+		if (IS_D3D11 && surface && d3dSwapchain && centralWidget()->width() > 0 && height() > 0)
 		{
 			// Fullscreen switches can sharply increase render-target commitment.
 			// Release the old swap-chain view first and recreate the app surface
@@ -287,7 +296,7 @@ namespace CppProject
 			D3DContext->OMSetRenderTargets(0, nullptr, nullptr);
 			releaseAndReset(d3dRTV);
 			const HRESULT resizeResult = d3dSwapchain->ResizeBuffers(
-				2, width(), height(), DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+				2, centralWidget()->width(), height(), DXGI_FORMAT_B8G8R8A8_UNORM, 0);
 
 			// DXGI retains the previous back buffer when ResizeBuffers fails.
 			// Recover the view before reverting an unsuccessful fullscreen switch.
@@ -454,6 +463,7 @@ namespace CppProject
 
 	void AppWindow::mousePressEvent(QMouseEvent* event)
 	{
+		if (editorKeys && !editorKeys->hasFocus()) editorKeys->setFocus();
 		switch (event->button())
 		{
 			case Qt::LeftButton:	mouseDown[mb_left] = true; break;

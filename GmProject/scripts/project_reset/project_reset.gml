@@ -4,6 +4,7 @@ function project_reset(preserve_workspace = "")
     sdk_project_epoch++
     if (is_cpp())
     {
+        motionforge_ai_chat("reset")
         motionforge_plugin_project_reset()
         if (!startup_error) plugin_sdk_sync_ui()
     }

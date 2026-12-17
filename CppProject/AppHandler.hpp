@@ -20,6 +20,7 @@
 #define IS_D3D11 (App->gfxApi == GfxApi::D3D11)
 #define IS_OPENGL (App->gfxApi == GfxApi::OpenGL)
 
+namespace MotionForge::Ui { struct DialogTheme; }
 namespace CppProject
 {
 	struct AppEndRequest {};
@@ -62,6 +63,7 @@ namespace CppProject
 		IntType GetMsec() const;
 
 		// Executes a modal QDialog, returning the result.
+		MotionForge::Ui::DialogTheme EditorTheme() const;
 		int ExecDialog(QDialog* dialog);
 
 		// Sets whether a GML key is down.
