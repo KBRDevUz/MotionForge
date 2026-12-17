@@ -26,6 +26,7 @@ function app_event_step()
 		keyboard_string = ""
 		
 		app_update_micro_animations()
+        if (is_cpp() && window_state != "") motionforge_ai_panel_active(false)
 		
 		if (window_state = "load_assets")
 			return 0
@@ -94,6 +95,10 @@ function app_event_step()
 		app_update_audio_scrub()
 		app_update_lists()
 		app_update_minecraft_resources()
+
+        // The dock is refreshed only in the editable main window, after scene updates.
+        if (is_cpp() && motionforge_ai_panel_active(window_state = ""))
+            ai_panel_tick()
 		
 		current_step += 60 / game_get_speed(gamespeed_fps)
 	}

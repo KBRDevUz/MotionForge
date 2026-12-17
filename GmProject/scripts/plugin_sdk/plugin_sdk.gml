@@ -1209,14 +1209,18 @@ function ai_scene_apply(command, selected)
 function action_motionforge_ai_chat()
 {
     if (!is_cpp() || window_state != "") return 0;
-    action_tl_play_break();
+    motionforge_ai_chat("");
+}
+
+function ai_panel_tick()
+{
     var epoch = sdk_project_epoch, marker = timeline_marker;
     var selected = [], snapshot = "[", props = ai_scene_properties();
     for (var i = 0; i < ds_list_size(project_timeline_list); i++)
     {
         var tl = project_timeline_list[|i];
         if (!tl.selected || tl.lock) continue;
-        if (array_length(selected) >= 64) {toast_new(e_toast.WARNING,"Select at most 64 editable tracks for Lumi Agentic."); return 0;}
+        if (array_length(selected) >= 64) break;
         var identity = save_id_get(tl), properties = "";
         if (!is_string(identity) || identity == "") continue;
         for (var c = 0; c < array_length(props); c++)
@@ -1236,14 +1240,15 @@ function action_motionforge_ai_chat()
     var renderer = "quick";
     if (view_main.renderer == e_renderer.STANDARD) renderer = "standard";
     if (view_main.renderer == e_renderer.REALISTIC) renderer = "realistic";
-    var context = "{\"application\":\"MotionForge\",\"version\":\"" + json_string_encode(version_get()) +
+    var editable = (window_busy = "" && popup_current = null && !timeline_playing);
+    var context = "{\"editable\":" + (editable ? "true" : "false") + ",\"application\":\"MotionForge\",\"version\":\"" + json_string_encode(version_get()) +
         "\",\"workspace\":\"Editor / Timeline\",\"project\":\"" + json_string_encode(string_copy(project_name,1,128)) +
-        "\",\"frame\":" + string(marker) + ",\"tempo\":" + string(project_tempo) +
+        "\",\"epoch\":" + string(epoch) + ",\"frame\":" + string(marker) + ",\"tempo\":" + string(project_tempo) +
         ",\"width\":" + string(project_video_width) + ",\"height\":" + string(project_video_height) +
         ",\"renderer\":\"" + renderer + "\"}";
-    var response = motionforge_ai_chat("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
+    var response = motionforge_ai_panel_poll("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
     if (response == "") return 0;
-    if (epoch != sdk_project_epoch || marker != timeline_marker || window_state != "")
+    if (!editable || epoch != sdk_project_epoch || marker != timeline_marker || window_state != "")
     {toast_new(e_toast.WARNING,"Project or playhead changed. AI edits discarded."); return 0;}
     var command = json_load_from_string(response,null);
     if (!ds_map_valid(command)) {toast_new(e_toast.WARNING,"AI returned an invalid batch."); return 0;}

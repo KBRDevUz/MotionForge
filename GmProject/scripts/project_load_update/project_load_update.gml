@@ -230,6 +230,11 @@ function project_load_update()
 	tl_update_matrix()
 	
 	project_update_counts()
+	// Resource and model binding can change visibility without changing the playhead.
+	render_samples = -1
+	render_list_default_update = true
+	render_world_changed()
+	view_changed()
     if (missing_count > 0)
     {
         message_set_caption("MotionForge - Missing project assets")

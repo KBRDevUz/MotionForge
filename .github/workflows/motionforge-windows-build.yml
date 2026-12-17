@@ -2,7 +2,7 @@ name: MotionForge Lumi Agentic Windows build (no release)
 # Owner-requested build of the preview branch, no tag or GitHub Release.
 on:
   push:
-    branches: [feature/studio-ai-home-portal]
+    branches: [feature/studio-ai-home-portal, feature/lumi-agentic-native-refactor]
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/feature/studio-ai-home-portal' &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -66,13 +66,15 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -fPIC tools/ui/test_material_studio.cpp -o "$RUNNER_TEMP/material-studio" $(pkg-config --cflags --libs Qt5Widgets Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/lumi-native"
 
   build:
     needs: sdk-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/feature/studio-ai-home-portal' &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     name: Build and verify Windows x64
     runs-on: windows-2022

@@ -2,9 +2,11 @@
 
 function popup_new_project_create()
 {
-	if (window_state = "startup")
-		window_state = ""
-
 	popup_switch_to = null
-	project_create()
+	if (project_create())
+	{
+		window_state = ""
+		render_world_changed()
+		view_changed()
+	}
 }

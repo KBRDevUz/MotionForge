@@ -10,9 +10,9 @@ function window_draw_startup()
         draw_clear_alpha(c_level_middle, 1)
         var side = window_width >= 820 ? 218 : 0;
         content_x = side + 20
-        content_y = 76
+        content_y = side > 0 ? 76 : 132
         content_width = max(1, window_width - content_x - 20)
-        content_height = max(1, window_height - 92)
+        content_height = max(1, window_height - content_y - 16)
         content_tab = settings
         content_direction = e_scroll.VERTICAL
         panel_compact = false
@@ -24,15 +24,29 @@ function window_draw_startup()
         {
             draw_box(0, 64, side, window_height - 64, false, c_level_top, 1)
             content_mouseon = app_mouse_box(0, 64, side, window_height - 64)
-            var names = ["Program", "Interface", "Controls"];
+            var names = [text_get("settings/program"), text_get("settings/interface"), text_get("settings/controls")];
+            var settingsicons = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.KEYBOARD_SMALL];
             for (var i = 0; i < min(3, settings.category_amount); i++)
-                if (draw_button_label("settings/nav/" + string(i), 12, 82 + i * 42, side - 24, null, e_button.NORMAL, null, e_anchor.LEFT, false, 8, names[i]))
+                if (draw_button_label("settings/nav/" + string(i), 12, 82 + i * 42, side - 24, settingsicons[i], settings.category[i].show ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, names[i]))
                 {
                     for (var k = 0; k < settings.category_amount; k++) settings.category[k].show = k == i;
                     settings.scroll.value = 0;
                 }
             if (is_cpp() && draw_button_label("settings/ai/open", 12, 222, side - 24, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Lumi Agentic"))
                 motionforge_ai_settings()
+        }
+        else
+        {
+            content_mouseon = app_mouse_box(0, 64, window_width, 60)
+            var tabw = floor((window_width - 40) / 4);
+            var smallnames = [text_get("settings/program"), text_get("settings/interface"), text_get("settings/controls")];
+            for (var i = 0; i < min(3, settings.category_amount); i++)
+                if (draw_button_label("settings/mobile/" + string(i), 12 + i * (tabw + 4), 78, tabw, null, settings.category[i].show ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 5, smallnames[i]))
+                {
+                    for (var k = 0; k < settings.category_amount; k++) settings.category[k].show = k == i;
+                    settings.scroll.value = 0;
+                }
+            if (is_cpp() && draw_button_label("settings/ai/mobile", 12 + 3 * (tabw + 4), 78, tabw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 5, "Lumi AI")) motionforge_ai_settings();
         }
         content_x = 0
         content_y = 0

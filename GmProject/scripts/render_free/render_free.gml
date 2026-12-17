@@ -25,8 +25,18 @@ function render_free()
 	
 	render_pass_surfs = array_create(e_render_pass.amount, null)
 	
+	// Final viewport and selection surfaces have their own ownership.
+	// A new project must not present an old project's cached output.
+	render_target = null
+	render_view_current = null
+	render_samples = -1
+	render_samples_done = false
 	with (obj_view)
 	{
+		if (surface_exists(surface)) surface_free(surface)
+		if (surface_exists(surface_select)) surface_free(surface_select)
+		surface = null
+		surface_select = null
 		surface_free(surface_gizmos)
 		surface_free(surface_gizmos_temp)
 		surface_gizmos = null

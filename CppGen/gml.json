@@ -400,6 +400,8 @@
         "motionforge_marketplace_action": { "return": "void", "args": [ "string", "string" ] },
         "motionforge_ai_settings": { "return": "void", "args": [] },
         "motionforge_ai_chat": { "return": "string", "args": [ "string" ] },
+        "motionforge_ai_panel_active": { "return": "bool", "args": [ "bool" ] },
+        "motionforge_ai_panel_poll": { "return": "string", "args": [ "string" ] },
         "motionforge_plugin_manage_file": { "return": "bool", "args": [ "string" ] },
         "motionforge_plugin_install_file": { "return": "bool", "args": [ "string" ] },
         "motionforge_plugin_workspace_label": { "return": "string", "args": [ "int" ] },

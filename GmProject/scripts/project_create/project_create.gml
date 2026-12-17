@@ -3,6 +3,7 @@
 function project_create()
 {
 	var dirname = setting_project_folder + popup_new_project.folder;
+	var newpack = setting_project_pack;
 	
 	directory_create_lib(setting_project_folder)
 	directory_create_lib(dirname)
@@ -27,9 +28,9 @@ function project_create()
 	popup_close()
 	
 	// Add the selected resource pack to the new project
-	if (popup_current = popup_new_project && setting_project_pack != "")
+	if (newpack != "")
 	{
-		var packfn = packs_directory_get() + setting_project_pack;
+		var packfn = packs_directory_get() + newpack;
 		if (file_exists_lib(packfn))
 		{
 			var packres = new_res(packfn, e_res_type.PACK);
@@ -45,4 +46,5 @@ function project_create()
 	toast_new(e_toast.POSITIVE, text_get("alert/project_created"))
 	toast_add_action("alert/project_created_view", open_url, project_folder)
 	toast_last.dismiss_time = 10
+	return true
 }

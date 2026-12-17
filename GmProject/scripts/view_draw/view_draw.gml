@@ -544,6 +544,12 @@ function view_draw(view)
 				hei = project_video_height
 			}
 			
+			// Corrupt or legacy camera-size fields must not collapse the viewport.
+			if (wid < 1 || hei < 1)
+			{
+				wid = max(1, project_video_width)
+				hei = max(1, project_video_height)
+			}
 			if (wid / hei < content_width / content_height)
 			{
 				scale = content_height / hei
@@ -618,7 +624,14 @@ function view_draw(view)
 		if (view.transparent_background)
 			gpu_set_blendmode_ext(bm_one, bm_inv_src_alpha)
 		
-		draw_surface_size(view.surface, content_x, content_y, content_width, content_height)
+		if (surface_exists(view.surface))
+			draw_surface_size(view.surface, content_x, content_y, content_width, content_height)
+		else
+		{
+			// Retrying a failed allocation/render is preferable to a permanent black cache.
+			view_changed(view)
+			draw_label("Viewport unavailable — retrying", content_x + content_width / 2, content_y + content_height / 2, fa_center, fa_middle, c_text_secondary, 1, font_label)
+		}
 		
 		if (view.transparent_background)
 			gpu_set_blendmode(bm_normal)

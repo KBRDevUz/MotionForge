@@ -7,6 +7,7 @@
 #include "GraphicsApiHandler.hpp"
 
 #include <QFloat16>
+#include <algorithm>
 
 namespace CppProject
 {
@@ -416,15 +417,16 @@ namespace CppProject
 			return;
 		}
 
-		if (!size.width() || !size.height())
+		if (!dst || size.isEmpty())
 			return;
 
 	#if OS_WINDOWS
 		if (IS_D3D11)
 		{
 			// Create copy of texture for reading
-			ID3D11Texture2D* stagingTex;
+			ID3D11Texture2D* stagingTex = nullptr;
 			ID3D11Texture2D* tex = color ? d3dColorTex : d3dDepthStencilTex;
+			if (!tex) return;
 
 			D3D11_TEXTURE2D_DESC texDesc = {};
 			tex->GetDesc(&texDesc);
@@ -432,27 +434,31 @@ namespace CppProject
 			texDesc.Usage = D3D11_USAGE_STAGING;
 			texDesc.BindFlags = 0;
 			texDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-			D3DCheckError(D3DDevice->CreateTexture2D(&texDesc, nullptr, &stagingTex));
-			
-			if (!stagingTex)
+			const HRESULT created = D3DDevice->CreateTexture2D(&texDesc, nullptr, &stagingTex);
+			if (FAILED(created) || !stagingTex)
+			{
+				if (stagingTex) stagingTex->Release();
 				return;
-
+			}
 			D3DContext->CopyResource(stagingTex, tex);
-
 			D3D11_MAPPED_SUBRESOURCE texRes = {};
-			IntType rowSize = texDesc.Width * GetPixelSize(color);
-			D3DContext->Map(stagingTex, 0, D3D11_MAP_READ, 0, &texRes);
+			const HRESULT mapped = D3DContext->Map(stagingTex, 0, D3D11_MAP_READ, 0, &texRes);
+			if (FAILED(mapped) || !texRes.pData)
+			{
+				if (SUCCEEDED(mapped)) D3DContext->Unmap(stagingTex, 0);
+				stagingTex->Release();
+				return;
+			}
 
-			// Size differs, clear destination
-			if (size.width() != texDesc.Width || size.height() != texDesc.Height)
+			const size_t rowSize = size_t(size.width()) * GetPixelSize(color);
+			const size_t sourceRow = size_t(texDesc.Width) * GetPixelSize(color);
+			const size_t copyRow = std::min(rowSize, std::min(sourceRow, size_t(texRes.RowPitch)));
+			const size_t copyHeight = std::min(size_t(size.height()), size_t(texDesc.Height));
+			if (copyRow != rowSize || copyHeight != size_t(size.height()))
 				memset(dst, 0, rowSize * size.height());
+			for (size_t y = 0; y < copyHeight; ++y)
+				memcpy(dst + y * rowSize, (uchar*)texRes.pData + y * texRes.RowPitch, copyRow);
 
-			// Copy rows
-			for (IntType y = 0; y < texDesc.Height; y++)
-				memcpy(dst + y * rowSize,
-					(uchar*)texRes.pData + y * texRes.RowPitch,
-					rowSize);
-			
 			D3DContext->Unmap(stagingTex, 0);
 			stagingTex->Release();
 		}
@@ -460,14 +466,14 @@ namespace CppProject
 		if (IS_OPENGL)
 		{
 			IntType rowSize = size.width() * GetPixelSize(color);
-			uchar* dataFlipped = new uchar[rowSize * size.height()];
+			uchar* dataFlipped = new uchar[rowSize * size.height()]();
 
-			GLint prevFboId;
+			GLint prevReadFboId;
 			GLint prevPackAlignment;
-			GFX->glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prevFboId);
+			GFX->glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prevReadFboId);
 			GFX->glGetIntegerv(GL_PACK_ALIGNMENT, &prevPackAlignment);
 			GFX->glPixelStorei(GL_PACK_ALIGNMENT, 1);
-			GFX->glBindFramebuffer(GL_FRAMEBUFFER, glFboId);
+			GFX->glBindFramebuffer(GL_READ_FRAMEBUFFER, glFboId);
 			
 			if (color)
 				GFX->glReadPixels(0, 0, size.width(), size.height(), glFormat, glType, dataFlipped);
@@ -480,7 +486,7 @@ namespace CppProject
 				GFX->glBindRenderbuffer(GL_RENDERBUFFER, 0);
 			}
 			
-			GFX->glBindFramebuffer(GL_FRAMEBUFFER, prevFboId);
+			GFX->glBindFramebuffer(GL_READ_FRAMEBUFFER, prevReadFboId);
 			GFX->glPixelStorei(GL_PACK_ALIGNMENT, prevPackAlignment);
 
 			GL_CHECK_ERROR();
@@ -498,9 +504,9 @@ namespace CppProject
 	void FrameBuffer::CopyColorData(uchar* dst)
 	{
 		IntType pixelCount = size.width() * size.height();
-		memset(dst, 0, pixelCount * 4);
-		if (!pixelCount)
+		if (!dst || pixelCount <= 0)
 			return;
+		memset(dst, 0, pixelCount * 4);
 
 		if (format == surface_rgba8unorm)
 		{
