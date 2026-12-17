@@ -1,5 +1,6 @@
 #include "../../CppProject/Prisma/PrismaArchive.hpp"
 #include "../../CppProject/Prisma/PrismaModel.hpp"
+#include "../../CppProject/Import/VexelCompatibility.hpp"
 #include <QJsonArray>
 #include <QFileInfo>
 #include <QCoreApplication>
@@ -225,5 +226,22 @@ int main(int argc,char** argv)
         foundTypedTransform=true;
     }
     assert(foundTypedTransform);
+    // Synthetic format-46 fixture; user-provided animation assets are not distributed.
+    const QByteArray vexel=R"({"format":46,"created_in":"Mine-imator Vexel Build v1.3.2","project":{"video_width":720,"video_height":1280,"tempo":24},"render":{},"background":{},"resources":[],"templates":[{"id":"template","type":"model"}],"timelines":[{"id":"track","type":"model","temp":"template","parent":"root","default_values":{},"keyframes":{"0":{},"24":{"POS_X":2}}}]})";
+    const auto vexelRoot=QJsonDocument::fromJson(vexel).object();
+    assert(MotionForge::Import::validateVexel(vexelRoot).isEmpty());
+    auto invalidVexel=vexelRoot;invalidVexel.insert("created_in","Unknown fork");
+    assert(!MotionForge::Import::validateVexel(invalidVexel).isEmpty());
+    auto tracks=vexelRoot.value("timelines").toArray();auto track=tracks[0].toObject();track.insert("parent","track");tracks[0]=track;
+    invalidVexel=vexelRoot;invalidVexel.insert("timelines",tracks);assert(!MotionForge::Import::validateVexel(invalidVexel).isEmpty());
+    const auto templateZip=QDir(tmp.path()).filePath("animation-template.zip");
+    archive(templateZip,{{"nested/animation.miproject",vexel},{"nested/texture.png","fixture"}});
+    assert(MotionForge::Prisma::inspectFile(templateZip).isEmpty());
+    const auto templateProject=MotionForge::Prisma::extractMineArchive(templateZip,tmp.path());
+    assert(QFileInfo(templateProject).isFile()&&QFileInfo(QDir(QFileInfo(templateProject).absolutePath()).filePath("texture.png")).isFile());
+    assert(QFileInfo(QDir(QFileInfo(templateProject).absolutePath()).filePath(".motionforge-import-session")).isFile());
+    archive(templateZip,{{"a.miproject",vexel},{"b.miproject",vexel}});
+    assert(MotionForge::Prisma::extractMineArchive(templateZip,tmp.path()).startsWith("Template archive import blocked"));
     std::cout<<"Prisma archive safety, rollback and conversion tests passed\n";
 }
+

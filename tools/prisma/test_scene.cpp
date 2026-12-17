@@ -451,6 +451,11 @@ int main(int argc,char** argv)
     const auto sourcePath=directory.filePath("test.proj");write(sourcePath,source);
     const auto output=directory.filePath("converted");const auto scenePath=prepareScene(sourcePath,output,60);
     const auto scene=json(scenePath),report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+    const auto decemberPath=directory.filePath("december.proj");
+    auto december=document(A{A{1280,720,30,-2147483648.,-2147483648.},nodes,materials,A{mesh()}});december[0]=char(0x26);
+    write(decemberPath,december);const auto decemberOutput=directory.filePath("december-output");
+    const auto decemberScene=json(prepareScene(decemberPath,decemberOutput,60));
+    checkReferences(decemberScene);assert(close(frame(findTimeline(decemberScene,"rig"),"60").value("POS_X").toDouble(),48));
     checkAnimationCounts(report);
     assert(scenePath.endsWith(".miobject") && scene.value("format").toInt()==36);
     assert(scene.value("project").toObject().value("name").toString()=="test");

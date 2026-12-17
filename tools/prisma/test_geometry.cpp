@@ -132,6 +132,9 @@ int main(int argc,char** argv)
         const auto converted=readGeometry(bytes,Kind::Object);
         assert(converted.modern && converted.meshes.size()==1 && converted.meshes.at("0").triangleCount==1);
     }
+    auto december=fixture.bytes();december[0]=0x26;
+    assert(readGeometry(december,Kind::Project).meshes.at("0").triangleCount==1);
+    december[0]=0x27;rejects([&]{readGeometry(december,Kind::Project);});
     auto d=fixture.read();
     const auto& triangle=d.meshes.at("0").triangles.at(0);
     assert(triangle.size()==3 && triangle[1].x==1 && triangle[1].u==1 && triangle[2].y==1 && triangle[2].v==1);
@@ -238,3 +241,4 @@ int main(int argc,char** argv)
     rejects([&]{readGeometry(legacy,Kind::Project);});
     std::cout<<"Prisma geometry tests passed (concave polygons, skin/UV seams, normals, metadata and malformed input)\n";
 }
+

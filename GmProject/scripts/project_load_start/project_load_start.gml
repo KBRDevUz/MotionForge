@@ -23,6 +23,32 @@ function project_load_start(fn)
 	
 	load_format = map[?"format"]
 	
+	// Identified Vexel 1.3.2 uses the pre-2.1 continuation dialect, not native format 46.
+	// Validate its actual tables and hierarchy before allowing any scene reset.
+	if (load_format = 46 && is_cpp() && map[?"created_in"] = "Mine-imator Vexel Build v1.3.2")
+	{
+		var issue = motionforge_vexel_validate(fn);
+		if (issue != "")
+		{
+			message_set_caption("MotionForge - Vexel compatibility")
+			show_message(issue)
+			ds_map_destroy(map)
+			return null
+		}
+		load_format = e_project.FORMAT_CTB_106
+		var tracks = map[?"timelines"];
+		for (var i = 0; i < ds_list_size(tracks); i++)
+		{
+			var trackmap = tracks[|i];
+			var keys = trackmap[?"keyframes"];
+			if (!ds_map_exists(trackmap, "animated"))
+				trackmap[?"animated"] = ds_map_size(keys) > 0
+			if (!ds_map_exists(trackmap, "has_temp"))
+				trackmap[?"has_temp"] = trackmap[?"temp"] != "null"
+		}
+		log("Vexel project compatibility adapter", load_format)
+	}
+
 	// Check format too new
 	if (load_format > project_format)
 	{

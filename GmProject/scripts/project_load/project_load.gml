@@ -85,6 +85,9 @@ function project_load(fn = "")
 		if (rootmap = null)
 			return false
 		
+		// Foreign projects always open as unsaved native copies.
+		if (rootmap[?"format"] = 46 && load_format = e_project.FORMAT_CTB_106)
+			imported = true
 		legacy = false
 	}
 	
@@ -220,6 +223,9 @@ function project_load(fn = "")
 		file_rename_lib(fn, fn + ".old")
 	}
 	
+	if (!legacy && rootmap[?"format"] = 46 && load_format = e_project.FORMAT_CTB_106)
+		toast_new(e_toast.WARNING, "Vexel project imported as a native copy. Vexel-only render and smoke effects may differ; the original is unchanged.")
+
 	project_changed = (imported || recovering)
 	recent_add_wait = !(imported || recovering)
 	

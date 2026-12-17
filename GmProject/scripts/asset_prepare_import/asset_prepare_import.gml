@@ -60,6 +60,21 @@ function asset_prepare_import(fn)
 			}
 		}
 	}
+	// Ordinary template ZIPs are inspected recursively after the Prisma probe.
+	if (ext = ".zip" && is_cpp())
+	{
+		var templatepath = motionforge_mine_archive(fn);
+		if (templatepath != "")
+		{
+			if (!file_exists_lib(templatepath))
+			{
+				message_set_caption("MotionForge - Template import")
+				show_message(templatepath)
+				return ""
+			}
+			fn = templatepath
+		}
+	}
 	return fn
 }
 
