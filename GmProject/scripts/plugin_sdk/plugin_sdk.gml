@@ -1022,8 +1022,33 @@ function ai_scene_properties()
         "camera-effect/strength","camera-effect/saturation","camera-effect/size","camera-effect/softness",
         "camera-effect/strength.x","camera-effect/strength.y","camera-effect/strength.z",
         "camera-effect/speed.x","camera-effect/speed.y","camera-effect/speed.z",
-        "camera-effect/exposure","camera-effect/gamma","camera-effect/brightness","camera-effect/contrast","camera-effect/vibrance"
+        "camera-effect/exposure","camera-effect/gamma","camera-effect/brightness","camera-effect/contrast","camera-effect/vibrance",
+        "camera-effect/power","camera-effect/blur.amount","camera-effect/red.offset","camera-effect/green.offset","camera-effect/blue.offset",
+        "camera-effect/zoom","camera-effect/distortion","camera-effect/noise","camera-effect/scanlines","camera-effect/chroma.shift"
     ];
+}
+
+// Lumi has native numeric channels independent of the existing SDK ABI.
+function ai_scene_effect(tl)
+{
+    if (tl.type != e_tl_type.CAMERA_EFFECT) return "";
+    switch (tl.camera_effect_type)
+    {
+        case e_cam_fx.LENS_DIRT: return "lens-dirt";
+        case e_cam_fx.CA: return "chromatic-aberration";
+        case e_cam_fx.DISTORT: return "lens-distortion";
+        case e_cam_fx.VHS: return "vhs";
+    }
+    return plugin_sdk_effect(tl);
+}
+
+function ai_scene_kind(tl)
+{
+    if (tl.type == e_tl_type.CAMERA) return "camera";
+    if (tl.type == e_tl_type.CAMERA_EFFECT) return "camera-effect";
+    if (tl.type == e_tl_type.ENVIRONMENT) return "environment";
+    if (tl.value_type[e_value_type.LIGHT]) return "light";
+    return "model/track";
 }
 
 function ai_scene_channel(tl, prop)
@@ -1041,6 +1066,45 @@ function ai_scene_channel(tl, prop)
             case "tracking.height": return [e_value.CAM_TRACK_HEIGHT,0];
             case "tracking.azimuth": return [e_value.CAM_TRACK_AZIMUTH,0];
             case "tracking.elevation": return [e_value.CAM_TRACK_ELEVATION,0];
+        }
+    }
+    if (category == "camera-effect" && tl.type == e_tl_type.CAMERA_EFFECT)
+    {
+        switch (ai_scene_effect(tl))
+        {
+            case "lens-dirt":
+                switch(channel)
+                {
+                    case "radius": return [e_value.CAM_FX_LENS_DIRT_RADIUS,0];
+                    case "intensity": return [e_value.CAM_FX_LENS_DIRT_INTENSITY,0];
+                    case "power": return [e_value.CAM_FX_LENS_DIRT_POWER,0];
+                }
+                break;
+            case "chromatic-aberration":
+                switch(channel)
+                {
+                    case "blur.amount": return [e_value.CAM_FX_CA_BLUR_AMOUNT,0];
+                    case "red.offset": return [e_value.CAM_FX_CA_RED_OFFSET,0];
+                    case "green.offset": return [e_value.CAM_FX_CA_GREEN_OFFSET,0];
+                    case "blue.offset": return [e_value.CAM_FX_CA_BLUE_OFFSET,0];
+                }
+                break;
+            case "lens-distortion":
+                switch(channel)
+                {
+                    case "zoom": return [e_value.CAM_FX_DISTORT_ZOOM_AMOUNT,0];
+                    case "amount": return [e_value.CAM_FX_DISTORT_AMOUNT,0];
+                }
+                break;
+            case "vhs":
+                switch(channel)
+                {
+                    case "distortion": return [e_value.CAM_FX_VHS_DISTORTION,0];
+                    case "noise": return [e_value.CAM_FX_VHS_NOISE,0];
+                    case "scanlines": return [e_value.CAM_FX_VHS_SCANLINES,0];
+                    case "chroma.shift": return [e_value.CAM_FX_VHS_CHROMA_SHIFT,0];
+                }
+                break;
         }
     }
     var field = plugin_sdk_channel(tl,category,plugin_sdk_effect(tl),channel);
@@ -1070,6 +1134,14 @@ function ai_scene_bounded(prop,val)
         case "camera-effect/gamma": return val>=.1 && val<=5;
         case "camera-effect/intensity": case "camera-effect/exposure":
             return val>=0 && val<=10;
+        case "camera-effect/power": return val>=1 && val<=5;
+        case "camera-effect/blur.amount": return val>=0 && val<=1;
+        case "camera-effect/red.offset": case "camera-effect/green.offset": case "camera-effect/blue.offset":
+            return abs(val)<=1;
+        case "camera-effect/zoom": return val>=.1 && val<=10;
+        case "camera-effect/distortion": case "camera-effect/noise": case "camera-effect/scanlines":
+            return abs(val)<=1;
+        case "camera-effect/chroma.shift": return abs(val)<=3;
     }
     return true;
 }
@@ -1144,7 +1216,7 @@ function action_motionforge_ai_chat()
     {
         var tl = project_timeline_list[|i];
         if (!tl.selected || tl.lock) continue;
-        if (array_length(selected) >= 64) {toast_new(e_toast.WARNING,"Select at most 64 editable tracks for AI."); return 0;}
+        if (array_length(selected) >= 64) {toast_new(e_toast.WARNING,"Select at most 64 editable tracks for Lumi Agentic."); return 0;}
         var identity = save_id_get(tl), properties = "";
         if (!is_string(identity) || identity == "") continue;
         for (var c = 0; c < array_length(props); c++)
@@ -1158,10 +1230,18 @@ function action_motionforge_ai_chat()
         if (array_length(selected)>0) snapshot += ",";
         array_add(selected,identity);
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
-            "\",\"frame\":" + string(marker) + ",\"effect\":\"" + plugin_sdk_effect(tl) + "\",\"properties\":{" + properties + "}}";
+            "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
-    var response = motionforge_ai_chat(snapshot);
+    var renderer = "quick";
+    if (view_main.renderer == e_renderer.STANDARD) renderer = "standard";
+    if (view_main.renderer == e_renderer.REALISTIC) renderer = "realistic";
+    var context = "{\"application\":\"MotionForge\",\"version\":\"" + json_string_encode(version_get()) +
+        "\",\"workspace\":\"Editor / Timeline\",\"project\":\"" + json_string_encode(string_copy(project_name,1,128)) +
+        "\",\"frame\":" + string(marker) + ",\"tempo\":" + string(project_tempo) +
+        ",\"width\":" + string(project_video_width) + ",\"height\":" + string(project_video_height) +
+        ",\"renderer\":\"" + renderer + "\"}";
+    var response = motionforge_ai_chat("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
     if (response == "") return 0;
     if (epoch != sdk_project_epoch || marker != timeline_marker || window_state != "")
     {toast_new(e_toast.WARNING,"Project or playhead changed. AI edits discarded."); return 0;}
@@ -1170,5 +1250,5 @@ function action_motionforge_ai_chat()
     var result = ai_scene_apply(command,selected);
     ds_map_destroy(command);
     if (result != "") toast_new(e_toast.WARNING,result);
-    else toast_new(e_toast.INFO,"AI keyframes added. Undo each affected track in history.");
+    else toast_new(e_toast.INFO,"Lumi Agentic keyframes added. Undo each affected track in history.");
 }

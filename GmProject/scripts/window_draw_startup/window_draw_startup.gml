@@ -31,7 +31,7 @@ function window_draw_startup()
                     for (var k = 0; k < settings.category_amount; k++) settings.category[k].show = k == i;
                     settings.scroll.value = 0;
                 }
-            if (is_cpp() && draw_button_label("settings/ai/open", 12, 222, side - 24, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "AI settings"))
+            if (is_cpp() && draw_button_label("settings/ai/open", 12, 222, side - 24, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Lumi Agentic"))
                 motionforge_ai_settings()
         }
         content_x = 0

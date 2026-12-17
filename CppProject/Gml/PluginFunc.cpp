@@ -994,13 +994,12 @@ namespace CppProject
             for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
             const int resetIndex=contexts.contains("ui")?options.size():-1;
             if(resetIndex>=0){options.append("Reset built-in appearance");descriptions.append("Restore the built-in MotionForge appearance and clear the active theme plugin.");}
-            const int previewIndex=options.size();
-            options.append("Preview local SDK 2–5 settings / legacy package…");descriptions.append("Open and validate a local settings contribution without installing it.");
+            if(options.isEmpty()) { QMessageBox::information(App->mainWindow,"Plugin actions","No installed compatible plugin actions. Install or enable a plugin from Home > Marketplace."); return ""; }
             int selected=-1;
             if(!requestedKey.isEmpty()){
                 for(int i=0;i<choices.size();++i)if(choices[i].key==requestedKey){selected=i;break;}
                 require(selected>=0,"This workspace button is not available for the current selection, project or plugin version. Open Extensions to see compatible tools.");
-            }else selected=chooseExtension(App->mainWindow,"MotionForge Extension Studio",
+            }else selected=chooseExtension(App->mainWindow,"MotionForge Plugin actions",
                 projectScope?"Project-enabled extensions · Choose an action to inspect":"Appearance · Choose an application extension",options,descriptions);
             if(selected<0)return "";
             if(projectScope&&revision!=projectRevision)return "";
@@ -1008,17 +1007,6 @@ namespace CppProject
             {
                 saveUi("","","");activeUi=QJsonObject{};
                 return QStringLiteral("{\"target\":\"ui-reset\"}");
-            }
-            if(selected==previewIndex)
-            {
-                require(!safeMode(),"Safe mode disables local plugin previews");
-                auto bytes=chooseLocalPackage(App->mainWindow);if(bytes.isEmpty())return "";
-                const auto local=previewPackage(bytes);
-                choices.clear();options.clear();descriptions.clear();add(local,"Local preview / ","","",projectScope);
-                for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
-                require(!choices.isEmpty(),"This package has no commands for this editor context");
-                selected=chooseExtension(App->mainWindow,"Local developer preview","Choose a validated local contribution. The package is not installed.",options,descriptions);
-                if(selected<0)return "";
             }
             if(selected>=0 && selected<choices.size())
                 {
@@ -1028,7 +1016,7 @@ namespace CppProject
                     {
                         auto values=input;
                         if(!item.modal.isEmpty()&&(!workspaceModal(App->mainWindow,item.modal,item.plugin,values)||revision!=projectRevision))return "";
-                        if(!runAllowed(App->mainWindow,item.script,item.plugin.isEmpty()?"Local preview":item.plugin,item.native)||revision!=projectRevision)return "";
+                        if(!runAllowed(App->mainWindow,item.script,item.plugin,item.native)||revision!=projectRevision)return "";
                         c=item.native?commandFromOutput(item.script,nativeOutput(item.plugin,item.version,item.script,values,item.sha)):runtimeCommand(item.script,values);
                         if(c.target=="tool")
                         {
@@ -1037,7 +1025,7 @@ namespace CppProject
                         }
                     }
                     const auto rows=c.normalized.value("frames").toArray();
-                    const auto summary=c.target=="ui"?QString("Change application appearance. Project and local previews last until project change or resync; global installed themes can persist."):
+                    const auto summary=c.target=="ui"?QString("Change application appearance. Project themes last until project change or resync; global installed themes can persist."):
                         c.target=="render"?QString("Apply project render settings. Undo/Redo is available."):
                         c.target=="audio"?QString("Change volume/pitch of the selected native audio keyframe."):
                         c.target=="physics"?QString("Apply a physics profile; baking is separate.") :
@@ -1054,7 +1042,7 @@ namespace CppProject
                 }
             return "";
         }
-        catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Extension Studio",QString::fromUtf8(e.what()));return "";}
+        catch(const std::exception& e){QMessageBox::warning(App->mainWindow,"Plugin actions",QString::fromUtf8(e.what()));return "";}
     }
 
     StringType motionforge_plugin_choose(StringType requestedContext,BoolType projectScope)

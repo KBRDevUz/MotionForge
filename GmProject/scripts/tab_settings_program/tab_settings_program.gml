@@ -1,7 +1,7 @@
 function tab_settings_program()
 {
     tab_control_button_label()
-    if (is_cpp() && draw_button_label("settings/ai/open_program", dx, dy, dw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "AI provider settings"))
+    if (is_cpp() && draw_button_label("settings/ai/open_program", dx, dy, dw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Lumi Agentic settings"))
         motionforge_ai_settings()
     tab_next()
 

@@ -1,0 +1,219 @@
+name: MotionForge Lumi Agentic Windows build (no release)
+# Owner-requested build of the preview branch, no tag or GitHub Release.
+on:
+  push:
+    branches: [feature/studio-ai-home-portal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motionforge-lumi-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sdk-preflight:
+    name: SDK 6 source and contract gate
+    if: >-
+      github.repository == 'KBRDevUz/MotionForge' &&
+      github.ref == 'refs/heads/feature/studio-ai-home-portal' &&
+      startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify SDK CLI, native package format and editor contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
+          node tools/systems/test_plugin_sdk_plan.js
+          node tools/ui/test_reui_deep.js
+          node tools/ui/test_editing_studio.js
+          node tools/ui/test_workbench_studio.js
+          node tools/ui/test_camera_tracking.js
+          node tools/ui/test_lumi_agentic.js
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
+          "$RUNNER_TEMP/particle-qt-keyword"
+          for suite in kernel contract runtime native; do
+            g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/systems/test_plugin_${suite}.cpp" -o "$RUNNER_TEMP/sdk-${suite}"
+            if [ "$suite" = native ]; then
+              "$RUNNER_TEMP/sdk-${suite}" "$RUNNER_TEMP/sdk-fixture.mfplugin"
+            else
+              "$RUNNER_TEMP/sdk-${suite}"
+            fi
+          done
+
+      - name: Verify bounded OBJ and GLB parser
+        shell: bash
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/mesh/test_mesh_core.cpp -o "$RUNNER_TEMP/mesh-core"
+          "$RUNNER_TEMP/mesh-core"
+      - name: Compile and verify native mesh conversion fixtures with Qt 5
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qtbase5-dev
+          g++ -std=c++17 -O2 -fPIC tools/mesh/test_mesh_import.cpp -o "$RUNNER_TEMP/mesh-import" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
+          "$RUNNER_TEMP/mesh-import"
+      - name: Verify native Material Studio package round trip
+        shell: bash
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_material_studio.cpp -o "$RUNNER_TEMP/material-studio" $(pkg-config --cflags --libs Qt5Widgets Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
+
+  build:
+    needs: sdk-preflight
+    # Restrict expensive build and publishing to the owner-approved release branch.
+    if: >-
+      github.repository == 'KBRDevUz/MotionForge' &&
+      github.ref == 'refs/heads/feature/studio-ai-home-portal' &&
+      startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
+    name: Build and verify Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      DEV_DIR: D:\mf-deps
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact: ${{ steps.version.outputs.artifact }}
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify release identity and build tools
+        id: version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($script in @('Setup.ps1', 'WinUtils.ps1', 'tools/release/package-windows.ps1', 'tools/release/build-installer.ps1', 'tools/release/verify-installer.ps1', 'tools/release/publish-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $pwd $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "PowerShell syntax errors in ${script}: $errors" }
+          }
+          $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$') {
+            throw 'VERSION is not an allowed release version'
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'branch' -and $env:GITHUB_REF_NAME.StartsWith('release/motionforge-') -and $env:GITHUB_REF_NAME -ne "release/motionforge-v$version") {
+            throw 'The release branch must match VERSION exactly'
+          }
+          [Environment]::SetEnvironmentVariable('DEV_DIR', $env:DEV_DIR, 'User')
+          . .\WinUtils.ps1
+          Import-VisualStudioEnvironment -TargetArchitecture x64
+          $msvc = (Get-Item (Get-Command cl.exe).Source).VersionInfo.FileVersion -replace '[^0-9.]', ''
+          Require-Command -Name perl.exe
+          Require-Command -Name python.exe
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact=MotionForge-$version-windows-x64-$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_OUTPUT
+          "msvc=$msvc" >> $env:GITHUB_OUTPUT
+          Write-Host "Building MotionForge $version at $env:GITHUB_SHA with MSVC $msvc"
+
+      # Compile and exercise Setup before the expensive Qt/native build.
+      - name: Verify installer contract and execute isolated Windows fixture
+        shell: pwsh
+        run: |
+          python tools/release/test_installer_contract.py
+          if ($LASTEXITCODE -ne 0) { throw 'Installer contract test failed' }
+          .\tools\release\build-installer.ps1 -FixtureOnly
+
+      - name: Build the current GML translator
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . .\WinUtils.ps1
+          $cmake = Get-VisualStudioCMake
+          & $cmake -S CppGen -B build-cppgen -G (Get-VisualStudioGenerator) -A x64
+          if ($LASTEXITCODE -ne 0) { throw 'CppGen configuration failed' }
+          & $cmake --build build-cppgen --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw 'CppGen build failed' }
+
+      - name: Extract bundled dependency sources and headers
+        shell: pwsh
+        run: .\Setup.ps1 Sources x64
+
+      # Cache the static Qt installation, license texts and the source headers CMake consumes.
+      # Build objects and Git history are deliberately excluded; no partial restore keys.
+      - name: Restore matching static Qt
+        id: qt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:\mf-deps\Qt\5.15.19\install
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\LICENSE.md
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\qt_attribution.json
+          key: motionforge-qt51519-static-x64-msvc${{ steps.version.outputs.msvc }}-${{ hashFiles('Setup.ps1', 'WinUtils.ps1', 'CppProject/External/Win64/libssl.lib', 'CppProject/External/Win64/libcrypto.lib') }}
+
+      - name: Build official static Qt 5.15.19 when uncached
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: .\Setup.ps1 Qt x64
+
+      # Save this expensive dependency before compiling MotionForge, so a source
+      # compilation failure does not force a second Qt build on the next run.
+      - name: Save completed static Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:\mf-deps\Qt\5.15.19\install
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\LICENSE.md
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\qt_attribution.json
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      - name: Compile and install MotionForge Release
+        shell: pwsh
+        run: .\Setup.ps1 Release x64
+
+      - name: Retain translated source for import diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-translation-${{ github.sha }}
+          path: |
+            CppProject/Generated/**
+            GmProject/scripts/**
+            GmProject/objects/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Verify executable, icon and portable package
+        shell: pwsh
+        run: .\tools\release\package-windows.ps1
+
+      - name: Build and verify Windows Setup and uninstall
+        shell: pwsh
+        run: .\tools\release\build-installer.ps1
+
+      - name: Retain installer failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-installer-diagnostics-${{ github.sha }}
+          path: |
+            build-installer/**/*.log
+            build-installer/*verification.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload verified portable ZIP, Setup and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.version.outputs.artifact }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

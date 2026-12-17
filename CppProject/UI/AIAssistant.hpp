@@ -20,6 +20,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QPointer>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -80,17 +81,17 @@ inline QString modelFor(const QString& provider) {
     return preferences().value("models/"+provider,providers().value(provider)).toString();
 }
 inline QLabel* heading(const QString& text, QWidget* parent) {
-    auto* label = new QLabel(text,parent); label->setObjectName("dialogTitle"); return label;
+    auto* label = new QLabel(text,parent); label->setTextFormat(Qt::PlainText); label->setObjectName("dialogTitle"); return label;
 }
 inline QLabel* note(const QString& text, QWidget* parent) {
-    auto* label = new QLabel(text,parent); label->setObjectName("dialogSubtitle"); label->setWordWrap(true); return label;
+    auto* label = new QLabel(text,parent); label->setTextFormat(Qt::PlainText); label->setObjectName("dialogSubtitle"); label->setWordWrap(true); return label;
 }
 class SettingsDialog : public QDialog {
 public:
     SettingsDialog() {
-        setWindowTitle("MotionForge — AI settings"); resize(850,550);
+        setWindowTitle("MotionForge — Lumi Agentic settings"); resize(850,550);
         auto* layout = new QVBoxLayout(this); layout->setContentsMargins(24,24,24,24); layout->setSpacing(14);
-        layout->addWidget(heading("AI providers",this));
+        layout->addWidget(heading("Lumi Agentic · Providers",this));
         layout->addWidget(note("Bring your own provider API key. Requests and selected scene properties are sent through https://s270.surkhandc2.uz. Windows keys are stored in Credential Manager; other platforms keep keys only for the session.",this));
         auto* form = new QFormLayout; layout->addLayout(form);
         auto* preferred = new QComboBox(this);
@@ -126,9 +127,50 @@ class ChatDialog : public QDialog {
     QNetworkAccessManager network;
     QPointer<QNetworkReply> reply;
     QTimer timer;
-    QJsonArray scene, history, proposals;
-    QComboBox* provider;
-    QLineEdit* model;
+    QJsonArray scene, history, proposals, sentTracks;
+    QJsonObject context;
+    QComboBox *provider,*model,*target,*effect;
+    QLabel* contextLabel;
+    QString targetLabel(const QJsonObject& track) const {
+        return track.value("name").toString()+" · "+track.value("kind").toString();
+    }
+    QJsonArray filteredScene() const {
+        QJsonArray result;
+        for(const auto& item:scene) {
+            const auto t=item.toObject();
+            if(!target->currentData().toString().isEmpty()&&t.value("id").toString()!=target->currentData().toString())continue;
+            if(!effect->currentData().toString().isEmpty()&&t.value("effect").toString()!=effect->currentData().toString())continue;
+            result.append(t);
+        }
+        return result;
+    }
+    void scopeChanged() {
+        proposals=QJsonArray(); history=QJsonArray(); apply->setEnabled(false);
+        contextLabel->setText(QString("%1 · %2 · Frame %3 · %4 fps · %5 eligible track(s)")
+            .arg(context.value("project").toString().isEmpty()?QString("Untitled project"):context.value("project").toString())
+            .arg(context.value("workspace").toString("Editor"))
+            .arg(context.value("frame").toDouble(),0,'g',8)
+            .arg(context.value("tempo").toDouble(),0,'g',8).arg(filteredScene().size()));
+    }
+    void populateModels(const QString& p) {
+        model->clear(); const auto saved=modelFor(p); model->addItem(saved);
+        const auto fallback=providers().value(p); if(saved!=fallback)model->addItem(fallback);
+        model->setCurrentText(saved);
+    }
+    bool proposalAllowed(const QJsonObject& edit) const {
+        if(!edit.value("value").isDouble()||!edit.value("frame").isDouble()||
+           !std::isfinite(edit.value("value").toDouble())||!std::isfinite(edit.value("frame").toDouble()))return false;
+        for(const auto& item:sentTracks) {
+            const auto t=item.toObject();
+            if(t.value("id").toString()==edit.value("target").toString()&&
+               t.value("properties").toObject().contains(edit.value("property").toString()))return true;
+        }
+        return false;
+    }
+    QString trackName(const QString& id)const{
+        for(const auto& v:sentTracks){const auto t=v.toObject();if(t.value("id").toString()==id)return t.value("name").toString();}
+        return id;
+    }
     QPlainTextEdit *transcript,*prompt;
     QLabel* status;
     QPushButton *send,*stop,*apply;
@@ -152,7 +194,7 @@ class ChatDialog : public QDialog {
             if(!line.startsWith("data:")) continue;
             const auto json=QJsonDocument::fromJson(line.mid(5)).object();
             if(event=="delta") {const auto text=json.value("text").toString(); answer+=text; append(text);}
-            else if(event=="error") fail("AI request failed. Check provider key, quota, model and gateway.");
+            else if(event=="error") fail(json.value("message").toString("Lumi Agentic request failed. Check provider key, quota, model and gateway.").left(240));
             else if(event=="edits") { if(!failed) proposals=json.value("edits").toArray(); }
             else if(event=="done") done=json.value("complete").toBool(false);
         }
@@ -165,33 +207,40 @@ class ChatDialog : public QDialog {
         } else {
             if(!answer.isEmpty()) history.append(QJsonObject{{"role","assistant"},{"content",answer.left(8000)}});
             if(proposals.size()>0 && proposals.size()<=64) {
+                for(const auto& item:proposals)if(!proposalAllowed(item.toObject())){fail("Response tried an out-of-scope target or property.");break;}
+            }
+            if(!failed&&proposals.size()>0&&proposals.size()<=64) {
                 append("\n\nProposed keyframes (not yet applied):\n");
                 for(const auto& item:proposals) {
                     const auto e=item.toObject();
-                    append(QString("%1 · frame %2 · %3 = %4\n").arg(e.value("target").toString()).arg(e.value("frame").toInt()).arg(e.value("property").toString()).arg(e.value("value").toDouble(),0,'g',10));
+                    append(QString("%1 · frame %2 · %3 = %4\n").arg(trackName(e.value("target").toString())).arg(e.value("frame").toInt()).arg(e.value("property").toString()).arg(e.value("value").toDouble(),0,'g',10));
                 }
                 apply->setEnabled(true); status->setText("Review the proposed edits. Apply only if you approve.");
-            } else {proposals=QJsonArray(); status->setText("Response complete.");}
+            } else {proposals=QJsonArray(); if(!failed)status->setText("Response complete.");}
         }
-        auto* completed=reply.data(); reply=nullptr; completed->deleteLater(); send->setEnabled(true); stop->setEnabled(false); provider->setEnabled(true); model->setEnabled(true);
+        auto* completed=reply.data(); reply=nullptr; completed->deleteLater(); send->setEnabled(true); stop->setEnabled(false); provider->setEnabled(true); model->setEnabled(true); target->setEnabled(true); effect->setEnabled(true);
     }
     void request() {
         if(reply) return;
         const auto p=provider->currentData().toString();
-        const auto key=apiKey(p); const auto msg=prompt->toPlainText().trimmed(); const auto selectedModel=model->text().trimmed();
+        const auto key=apiKey(p); const auto msg=prompt->toPlainText().trimmed(); const auto selectedModel=model->currentText().trimmed();
         if(key.isEmpty() || msg.isEmpty() || selectedModel.isEmpty()) {status->setText("Set the provider API key and model in AI settings, then enter a message."); return;}
         if(msg.size()>8000) {status->setText("Message exceeds 8000 characters."); return;}
         while(history.size()>12) history.removeFirst();
         history.append(QJsonObject{{"role","user"},{"content",msg}});
-        QJsonObject payload{{"provider",p},{"model",selectedModel},{"api_key",key},{"messages",history},{"scene",scene},{"stream",true}};
+        sentTracks=filteredScene();
+        if(!scene.isEmpty()&&sentTracks.isEmpty()){status->setText("The model/effect filters do not match any selected track.");return;}
+        auto requestContext=context; requestContext.insert("scope",target->currentData().toString().isEmpty()?QString("all selected"):target->currentData().toString());
+        requestContext.insert("effect",effect->currentData().toString().isEmpty()?QString("all"):effect->currentData().toString());
+        QJsonObject payload{{"provider",p},{"model",selectedModel},{"api_key",key},{"messages",history},{"context",requestContext},{"scene",sentTracks},{"stream",true}};
         const auto body=QJsonDocument(payload).toJson(QJsonDocument::Compact);
         if(body.size()>230000) {status->setText("Request exceeds the gateway limit."); return;}
         QNetworkRequest req(QUrl("https://s270.surkhandc2.uz/api/ai/chat"));
         req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json"); req.setRawHeader("Accept","text/event-stream");
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
         proposals=QJsonArray(); answer.clear(); pending.clear(); event.clear(); done=failed=false; bytes=0;
-        apply->setEnabled(false); send->setEnabled(false); stop->setEnabled(true); provider->setEnabled(false); model->setEnabled(false);
-        append("\n\nYou: "+msg+"\nAI: "); prompt->clear(); status->setText("Connecting to AI gateway…");
+        apply->setEnabled(false); send->setEnabled(false); stop->setEnabled(true); provider->setEnabled(false); model->setEnabled(false); target->setEnabled(false); effect->setEnabled(false);
+        append("\n\nYou: "+msg+"\nLumi Agentic: "); prompt->clear(); status->setText("Connecting to AI gateway…");
         reply=network.post(req,body);
         connect(reply.data(),&QNetworkReply::readyRead,this,[this]{read();});
         connect(reply.data(),&QNetworkReply::finished,this,[this]{finish();});
@@ -199,30 +248,48 @@ class ChatDialog : public QDialog {
     }
 public:
     explicit ChatDialog(const QString& snapshot):network(this) {
-        scene=QJsonDocument::fromJson(snapshot.toUtf8()).array();
-        setWindowTitle("MotionForge — Studio AI"); resize(900,680);
+        const auto document=QJsonDocument::fromJson(snapshot.toUtf8());
+        scene=document.isObject()?document.object().value("tracks").toArray():document.array();
+        context=document.object().value("context").toObject();
+        setWindowTitle("MotionForge — Lumi Agentic"); resize(940,720);
         auto* layout=new QVBoxLayout(this); layout->setContentsMargins(24,24,24,24); layout->setSpacing(12);
-        layout->addWidget(heading("Studio AI",this));
-        layout->addWidget(note(QString("%1 selected editable tracks. By sending a message you share their names, IDs and numeric properties, the conversation and your provider key with the MotionForge gateway. Review every proposed change.").arg(scene.size()),this));
+        layout->addWidget(heading("Lumi Agentic",this));
+        contextLabel=note("",this); contextLabel->setObjectName("statusPanel"); layout->addWidget(contextLabel);
+        layout->addWidget(note("Choose an AI model, target model/track and effect. Sending shares the filtered scene context, conversation and your provider key with the MotionForge gateway.",this));
         auto* controls=new QHBoxLayout; layout->addLayout(controls);
         provider=new QComboBox(this); for(auto i=providers().cbegin();i!=providers().cend();++i) provider->addItem(i.key(),i.key());
-        provider->setCurrentText(preferences().value("provider","gemini").toString()); model=new QLineEdit(modelFor(provider->currentText()),this); model->setMaxLength(128);
-        controls->addWidget(provider); controls->addWidget(model,1);
-        connect(provider,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){model->setText(modelFor(provider->currentData().toString()));});
+        provider->setCurrentText(preferences().value("provider","gemini").toString());
+        model=new QComboBox(this); model->setEditable(true); model->setInsertPolicy(QComboBox::NoInsert);
+        model->lineEdit()->setMaxLength(128); model->setToolTip("Select a saved provider model or enter a custom model ID.");
+        populateModels(provider->currentData().toString());
+        controls->addWidget(new QLabel("Provider",this)); controls->addWidget(provider); controls->addWidget(new QLabel("AI model",this)); controls->addWidget(model,1);
+        connect(provider,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){populateModels(provider->currentData().toString());});
+        auto* selection=new QHBoxLayout; layout->addLayout(selection);
+        target=new QComboBox(this); target->addItem("All selected models / tracks",QString());
+        effect=new QComboBox(this); effect->addItem("All effects",QString());
+        QSet<QString> effectNames;
+        for(const auto& v:scene){const auto t=v.toObject();target->addItem(targetLabel(t),t.value("id").toString());
+            const auto subtype=t.value("effect").toString();if(!subtype.isEmpty()&&!effectNames.contains(subtype)){effectNames.insert(subtype);effect->addItem(subtype,subtype);}}
+        selection->addWidget(new QLabel("Scene target",this));selection->addWidget(target,2);
+        selection->addWidget(new QLabel("Effect",this));selection->addWidget(effect,1);
         transcript=new QPlainTextEdit(this); transcript->setReadOnly(true); layout->addWidget(transcript,1);
         prompt=new QPlainTextEdit(this); prompt->setPlaceholderText("Ask about your scene or propose keyframes for multiple selected objects…"); prompt->setMaximumHeight(105); layout->addWidget(prompt);
-        status=note("Select a provider and enter your request.",this); layout->addWidget(status);
+        status=note("Choose a model and describe what Lumi should do. No change is applied without your review.",this); layout->addWidget(status);
         auto* actions=new QHBoxLayout; layout->addLayout(actions);
         stop=new QPushButton("Stop",this); stop->setEnabled(false); actions->addWidget(stop);
         auto* close=new QPushButton("Close",this); actions->addWidget(close); actions->addStretch();
         send=new QPushButton("Send",this); actions->addWidget(send);
         apply=new QPushButton("Apply reviewed keyframes",this); apply->setObjectName("primaryButton"); apply->setEnabled(false); actions->addWidget(apply);
+        connect(target,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){scopeChanged();});
+        connect(effect,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){scopeChanged();});
+        scopeChanged();
         connect(send,&QPushButton::clicked,this,[this]{request();});
         connect(stop,&QPushButton::clicked,this,[this]{if(reply){fail("Request cancelled.");reply->abort();}});
         connect(close,&QPushButton::clicked,this,&QDialog::reject);
         timer.setSingleShot(true); connect(&timer,&QTimer::timeout,this,[this]{if(reply){fail("AI request timed out.");reply->abort();}});
         connect(apply,&QPushButton::clicked,this,[this]{
             if(reply || failed || !done || proposals.isEmpty() || proposals.size()>64) return;
+            for(const auto& v:proposals)if(!proposalAllowed(v.toObject()))return;
             std::vector<QJsonObject> ordered;
             for(const auto& v:proposals) ordered.push_back(v.toObject());
             std::sort(ordered.begin(),ordered.end(),[](const QJsonObject& a,const QJsonObject& b){
