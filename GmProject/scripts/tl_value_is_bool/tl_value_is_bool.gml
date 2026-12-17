@@ -15,6 +15,8 @@ function tl_value_is_bool(vid)
 			vid = e_value.CAM_SIZE_USE_PROJECT ||
 			vid = e_value.CAM_SIZE_KEEP_ASPECT_RATIO ||
 			vid = e_value.CAM_ROTATE ||
+			vid = e_value.CAM_TRACK_ENABLED ||
+			vid = e_value.CAM_TRACK_LOCAL ||
 			vid = e_value.CAM_FX_DOF_FRINGE ||
 			vid = e_value.CAM_FX_LENS_DIRT_BLOOM ||
 			vid = e_value.CAM_FX_LENS_DIRT_GLOW ||

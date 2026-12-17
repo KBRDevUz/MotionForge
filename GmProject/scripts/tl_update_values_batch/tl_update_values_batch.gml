@@ -90,6 +90,8 @@ function tl_update_values_batch(transitions = false)
 		for (var vid = e_value.CAM_FOV; vid <= e_value.CAM_ROTATE_ANGLE_Z; vid++)
 			tl_update_values_ease(vid, true)
 		tl_update_values_ease(e_value.CAM_LENS_SQUEEZE, true)
+		for (var vid = e_value.CAM_TRACK_ENABLED; vid <= e_value.CAM_TRACK_LOCAL; vid++)
+			tl_update_values_ease(vid, true)
 	}
 
 	// Camera effects

@@ -27,7 +27,8 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 	{
 		var curtl = app.project_timeline_list[|i];
 		// Re-evaluate bend IK while its target may have moved
-		if (curtl.value[e_value.BEND_IK_TARGET] != null || curtl.value[e_value.LOOK_AT_TARGET] != null || curtl.value[e_value.POS_TARGET] != null || curtl.value[e_value.ROT_TARGET] != null || curtl.value[e_value.SCALE_TARGET] != null)
+		if (curtl.value[e_value.BEND_IK_TARGET] != null || curtl.value[e_value.LOOK_AT_TARGET] != null || curtl.value[e_value.POS_TARGET] != null || curtl.value[e_value.ROT_TARGET] != null || curtl.value[e_value.SCALE_TARGET] != null ||
+			(curtl.type == e_tl_type.CAMERA && curtl.value[e_value.CAM_TRACK_ENABLED]))
 			curtl.update_matrix = true
 		
 		// Re-evaluate followers along their path when they or their path changed
@@ -211,7 +212,12 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 					matrix = matrix_multiply(matrix_create(vec3(0), vec3(0), scale_ratio), matrix)
 				}
 				
-				if (instance_exists(value[e_value.LOOK_AT_TARGET]) && value[e_value.LOOK_AT_TARGET] != id)
+				var trackingtarget = null;
+				if (type == e_tl_type.CAMERA && value[e_value.CAM_TRACK_ENABLED])
+					trackingtarget = camera_tracking_target(id);
+				if (trackingtarget != null)
+					matrix = camera_tracking_matrix(id, trackingtarget);
+				else if (instance_exists(value[e_value.LOOK_AT_TARGET]) && value[e_value.LOOK_AT_TARGET] != id)
 				{
 					if (type = e_tl_type.CAMERA)
 					{
@@ -232,7 +238,7 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 					}
 				}
 				
-				if (value[e_value.ROT_TARGET] != null || value[e_value.POS_TARGET] != null || value[e_value.SCALE_TARGET] != null || value[e_value.LOOK_AT_TARGET] != null || value[e_value.MODIFIER_SHAKE])
+				if (trackingtarget != null || value[e_value.ROT_TARGET] != null || value[e_value.POS_TARGET] != null || value[e_value.SCALE_TARGET] != null || value[e_value.LOOK_AT_TARGET] != null || value[e_value.MODIFIER_SHAKE])
 				{
 					world_pos = matrix_position(matrix)
 					matrix_rotation = matrix_copy(matrix)

@@ -435,6 +435,12 @@ function enums()
 		ENV_WEATHER_SNOW_RATE,
 		ENV_WEATHER_SNOW_START,
 		ENV_WEATHER_TEMPERATURE,
+		CAM_TRACK_ENABLED,
+		CAM_TRACK_AZIMUTH,
+		CAM_TRACK_ELEVATION,
+		CAM_TRACK_DISTANCE,
+		CAM_TRACK_HEIGHT,
+		CAM_TRACK_LOCAL,
 		amount
 	} // Update app_startup_lists() when adding values
 

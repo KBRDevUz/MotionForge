@@ -17,6 +17,12 @@ function tl_value_default(valueid)
 		case e_value.ENV_WEATHER_SNOW_RATE: return app.env_weather_snow_rate
 		case e_value.ENV_WEATHER_SNOW_START: return app.env_weather_snow_start
 		case e_value.ENV_WEATHER_TEMPERATURE: return app.env_weather_temperature
+		case e_value.CAM_TRACK_ENABLED: return false
+		case e_value.CAM_TRACK_AZIMUTH:
+		case e_value.CAM_TRACK_ELEVATION: return 0
+		case e_value.CAM_TRACK_DISTANCE: return 64
+		case e_value.CAM_TRACK_HEIGHT: return 16
+		case e_value.CAM_TRACK_LOCAL: return true
 		case e_value.CAM_LENS_SQUEEZE: return 1
 		case e_value.CAM_FX_SHAKE_SEED: return 0
 		case e_value.SCA_X:

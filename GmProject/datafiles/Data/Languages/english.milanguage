@@ -5734,6 +5734,30 @@
 		"first_person_minecraft_keybinds_tip": "Assign Minecraft controls to Shift, Ctrl and Space while in first-person mode."
 	},
 	"camera/": {
+		"tracking": "Model tracking",
+		"tracking/": {
+			"target": "Follow target (Look At)",
+			"enabled": "Track model",
+			"local": "Follow model rotation",
+			"azimuth": "Horizontal angle",
+			"elevation": "Vertical angle",
+			"distance": "Follow distance",
+			"height": "Focus height",
+			"missing": "Choose a 3D model, or parent this camera to one, to unlock tracking views.",
+			"invalid": "Choose a model outside this camera's own hierarchy.",
+			"note": "Choose a view to enable tracking. Angles, distance and focus height can be animated. Tracking overrides camera movement until switched off.",
+			"free_move": "Disable model tracking before generating a free camera move.",
+			"front": "Front",
+			"left": "Left",
+			"right": "Right",
+			"rear": "Rear",
+			"front_left": "Front-left",
+			"front_right": "Front-right",
+			"rear_left": "Rear-left",
+			"rear_right": "Rear-right",
+			"top": "Top",
+			"low": "Low angle"
+		},
 		"cinematic": "Cinematic camera",
 		"cinematic/": {
 			"squeeze": "Lens squeeze",

@@ -53,6 +53,12 @@ function camera_cinematic_aim(base, target, offset, blend)
 /// @desc Resolve tracking after all targets have their final position for this frame
 function camera_cinematic_matrix(tl)
 {
+	if (tl.value[e_value.CAM_TRACK_ENABLED])
+	{
+		var tracked = camera_tracking_target(tl);
+		if (tracked != null)
+			return camera_tracking_matrix(tl, tracked);
+	}
 	var target = tl.value[e_value.LOOK_AT_TARGET];
 	if (target == null || target == tl || !instance_exists(target))
 		return matrix_copy(tl.matrix);
@@ -89,4 +95,91 @@ function camera_cinematic_move(position, rotation, preset, distance, progress)
 		angles[Z] -= angle;
 	}
 	return [result, angles];
+}
+
+
+// An explicit Look At target takes precedence over the camera hierarchy
+function camera_tracking_valid_target(cam, target)
+{
+	if (target == null || target == cam || !instance_exists(target) || target.object_index != obj_timeline)
+		return false;
+	var kind = target.type;
+	if (!(kind == e_tl_type.CHARACTER || kind == e_tl_type.EQUIPMENT || kind == e_tl_type.MODEL ||
+		kind == e_tl_type.MODEL_PART || kind == e_tl_type.ITEM || kind == e_tl_type.BLOCK ||
+		kind == e_tl_type.SPECIAL_BLOCK || kind == e_tl_type.STRUCTURE || kind == e_tl_type.SCENERY ||
+		type_is_shape(kind)))
+		return false;
+
+	// Reject descendants and broken hierarchy links; a camera cannot follow its own child
+	var ancestor = target;
+	for (var depth = 0; depth < 1024; depth++)
+	{
+		if (ancestor == app) return true;
+		if (ancestor == cam || !instance_exists(ancestor)) return false;
+		ancestor = ancestor.parent;
+	}
+	return false;
+}
+
+function camera_tracking_target(cam)
+{
+	var target = cam.value[e_value.LOOK_AT_TARGET];
+	if (camera_tracking_valid_target(cam, target)) return target;
+	if (camera_tracking_valid_target(cam, cam.parent)) return cam.parent;
+	target = cam.value[e_value.POS_TARGET];
+	if (camera_tracking_valid_target(cam, target)) return target;
+	return null;
+}
+
+// Extract an upright horizontal heading without inheriting model scale or roll
+function camera_tracking_heading(mat)
+{
+	var hx = mat[4], hy = mat[5];
+	var length = sqrt(hx * hx + hy * hy);
+	if (length < 0.000001)
+	{
+		hx = -mat[1];
+		hy = mat[0];
+		length = sqrt(hx * hx + hy * hy);
+	}
+	if (length < 0.000001) return vec3(0, 1, 0);
+	return vec3(hx / length, hy / length, 0);
+}
+
+// Native camera coordinates are +Y forward and +Z up. The analytic basis also works at the poles
+function camera_tracking_pose(origin, heading, azimuth, elevation, distance, height)
+{
+	var hx = heading[X], hy = heading[Y];
+	var length = sqrt(hx * hx + hy * hy);
+	if (length < 0.000001) { hx = 0; hy = 1; }
+	else { hx /= length; hy /= length; }
+	// Keep equivalent angles continuous after shortest-arc interpolation
+	var az = azimuth;
+	var el = clamp(elevation, -90, 90);
+	var d = clamp(distance, 1, 100000);
+	var h = clamp(height, -100000, 100000);
+	var horizontal = vec3(hx * dcos(az) - hy * dsin(az), hy * dcos(az) + hx * dsin(az), 0);
+	var forward = vec3(horizontal[X] * dcos(el), horizontal[Y] * dcos(el), -dsin(el));
+	var right = vec3(horizontal[Y], -horizontal[X], 0);
+	var up = vec3_cross(right, forward);
+	var focus = vec3(origin[X], origin[Y], origin[Z] + h);
+	var pos = vec3_sub(focus, vec3_mul(forward, d));
+	return [right[X], right[Y], right[Z], 0,
+		forward[X], forward[Y], forward[Z], 0,
+		up[X], up[Y], up[Z], 0, pos[X], pos[Y], pos[Z], 1];
+}
+
+function camera_tracking_matrix(cam, target)
+{
+	var heading = cam.value[e_value.CAM_TRACK_LOCAL] ? camera_tracking_heading(target.matrix) : vec3(0, 1, 0);
+	return camera_tracking_pose(matrix_position(target.matrix), heading,
+		cam.value[e_value.CAM_TRACK_AZIMUTH], cam.value[e_value.CAM_TRACK_ELEVATION],
+		cam.value[e_value.CAM_TRACK_DISTANCE], cam.value[e_value.CAM_TRACK_HEIGHT]);
+}
+
+// Front, left, right, rear, four three-quarter views, overhead and low angle
+function camera_tracking_presets()
+{
+	return [[0, 0], [-90, 0], [90, 0], [180, 0], [-45, 15], [45, 15],
+		[-135, 15], [135, 15], [0, 90], [0, -30]];
 }
