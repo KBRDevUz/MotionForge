@@ -16,6 +16,9 @@
 #include <QHeaderView>
 #include <QColor>
 #include <QFontDatabase>
+#include <QWheelEvent>
+#include <QPainter>
+#include <QPixmap>
 #include <QComboBox>
 #include <QCompleter>
 #include <QListWidget>
@@ -317,13 +320,14 @@ class ConversationView : public QScrollArea {
     QList<QFrame*> cards;
     QString streamed;
     QTimer paintTimer;
+    bool followLatest=true;
     void follow(bool wasBottom) {
-        if(wasBottom)QTimer::singleShot(0,this,[this]{verticalScrollBar()->setValue(verticalScrollBar()->maximum());});
+        if(wasBottom)QTimer::singleShot(0,this,[this]{if(followLatest)verticalScrollBar()->setValue(verticalScrollBar()->maximum());});
     }
     bool atBottom()const {return verticalScrollBar()->maximum()-verticalScrollBar()->value()<45;}
     void flush() {
         if(!body)return;
-        const bool followBottom=atBottom();
+        const bool followBottom=followLatest;
         // Suppress wire JSON while it is still arriving. A partial fence is
         // harmless text and a final envelope is decoded only after completion.
         const int fence=streamed.indexOf("\n```lumi-ui");
@@ -339,12 +343,17 @@ public:
         setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         auto* content=new QWidget(this);content->setObjectName("lumiConversationSurface");setWidget(content);
         rows=new QVBoxLayout(content);rows->setContentsMargins(2,4,2,4);rows->setSpacing(10);rows->addStretch();
+        connect(verticalScrollBar(),&QScrollBar::rangeChanged,this,[this](int,int){follow(followLatest);});
+        connect(verticalScrollBar(),&QScrollBar::sliderMoved,this,[this](int value){followLatest=verticalScrollBar()->maximum()-value<45;});
+        connect(verticalScrollBar(),&QScrollBar::actionTriggered,this,[this](int){QTimer::singleShot(0,this,[this]{followLatest=atBottom();});});
         welcome=new QWidget(content);auto* empty=new QVBoxLayout(welcome);empty->setContentsMargins(10,24,10,20);
         auto* title=heading("Lumi Agentic",welcome);title->setAlignment(Qt::AlignCenter);empty->addWidget(title);
         auto* intro=note("Ask about your scene, plan animation, or review keyframe changes.",welcome);intro->setAlignment(Qt::AlignCenter);empty->addWidget(intro);
         auto* examples=new SafeTranscript(welcome);examples->markdown("**Try asking**");empty->addWidget(examples);
-        for(const auto& sample:{QString("Plan a walk cycle for the selected model."),QString("Explain the current animation channels."),QString("Propose a cinematic camera move.")}){
-            auto* button=new QPushButton(sample,welcome);button->setToolTip(sample);button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        const QList<QPair<QString,QString>> samples={{"Plan a walk cycle","Plan a walk cycle for the selected model."},{"Explain scene channels","Explain the current animation channels."},{"Plan a camera move","Propose a cinematic camera move."}};
+        for(const auto& entry:samples){
+            const auto sample=entry.second;
+            auto* button=new QPushButton(entry.first,welcome);button->setToolTip(sample);button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
             empty->addWidget(button);connect(button,&QPushButton::clicked,this,[this,sample]{if(suggestion)suggestion(sample);});
         }
         rows->insertWidget(0,welcome);
@@ -352,11 +361,11 @@ public:
         connect(&paintTimer,&QTimer::timeout,this,[this]{flush();});
     }
     void clear() {
-        paintTimer.stop();current=nullptr;body=nullptr;streamed.clear();
+        paintTimer.stop();current=nullptr;body=nullptr;streamed.clear();followLatest=true;
         for(auto* card:cards){rows->removeWidget(card);delete card;}cards.clear();welcome->show();
     }
     void start(const QString& author,const QString& text,bool assistant) {
-        paintTimer.stop();streamed.clear();welcome->hide();
+        paintTimer.stop();streamed.clear();welcome->hide();followLatest=true;
         auto* frame=new QFrame(widget());frame->setObjectName(assistant?"lumiAssistantMessage":"lumiUserMessage");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(10,8,10,8);layout->setSpacing(5);
         auto* row=new QHBoxLayout;auto* label=heading(author,frame);label->setObjectName("sectionTitle");row->addWidget(label);row->addStretch();layout->addLayout(row);
@@ -373,7 +382,7 @@ public:
     }
     void finish(const QString& markdown) {
         paintTimer.stop();if(!body)return;
-        const bool bottom=atBottom();
+        const bool bottom=followLatest;
         body->markdown(markdown);
         auto* copy=new QToolButton(current);copy->setText("Copy");copy->setToolTip("Copy this response");
         copy->setAccessibleName("Copy this response");
@@ -382,7 +391,7 @@ public:
     }
     void card(const QString& title,const QString& text,bool markdown=false) {
         if(!current)return;
-        const bool bottom=atBottom();
+        const bool bottom=followLatest;
         auto* frame=new QFrame(current);frame->setObjectName("lumiResponseCard");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);layout->setSpacing(4);
         if(!title.isEmpty()){auto* label=heading(title,frame);label->setObjectName("sectionTitle");label->setWordWrap(true);layout->addWidget(label);}
@@ -392,7 +401,7 @@ public:
     }
     void table(const QString& title,const QStringList& columns,const QList<QStringList>& values) {
         if(!current||columns.isEmpty()||values.isEmpty())return;
-        const bool bottom=atBottom();
+        const bool bottom=followLatest;
         auto* frame=new QFrame(current);frame->setObjectName("lumiResponseCard");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);
         auto* label=heading(title,frame);label->setObjectName("sectionTitle");label->setWordWrap(true);layout->addWidget(label);
@@ -400,12 +409,13 @@ public:
         grid->setHorizontalHeaderLabels(columns);grid->verticalHeader()->hide();
         grid->setAlternatingRowColors(true);grid->setEditTriggers(QAbstractItemView::NoEditTriggers);
         grid->setSelectionBehavior(QAbstractItemView::SelectRows);grid->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-        grid->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
-        grid->horizontalHeader()->setDefaultSectionSize(112);grid->verticalHeader()->setDefaultSectionSize(30);
+        grid->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+        grid->horizontalHeader()->setMinimumSectionSize(48);grid->horizontalHeader()->setStretchLastSection(true);
+        grid->verticalHeader()->setDefaultSectionSize(30);
         for(int row=0;row<values.size();++row)for(int col=0;col<columns.size()&&col<values[row].size();++col){
             auto* item=new QTableWidgetItem(values[row][col]);item->setToolTip(values[row][col]);grid->setItem(row,col,item);
         }
-        grid->setFixedHeight(std::min(280,68+values.size()*30));layout->addWidget(grid);
+        grid->setFixedHeight(std::min(280,56+values.size()*30));layout->addWidget(grid);
         static_cast<QVBoxLayout*>(current->layout())->addWidget(frame);follow(bottom);
     }
     void code(const QString& title,const QString& content) {
@@ -429,6 +439,11 @@ public:
             start(assistant?"Lumi Agentic":"You",assistant?decodeLumiResponse(message).markdown:message,assistant);
         }
     }
+protected:
+    void wheelEvent(QWheelEvent* event) override {
+        if(event->angleDelta().y()>0)followLatest=false;
+        QScrollArea::wheelEvent(event);if(event->angleDelta().y()<0)followLatest=atBottom();
+    }
 };
 class PromptEditor : public QPlainTextEdit {
 public:
@@ -438,6 +453,37 @@ protected:
     void keyPressEvent(QKeyEvent* e) override {
         if((e->key()==Qt::Key_Return||e->key()==Qt::Key_Enter)&&e->modifiers()==Qt::NoModifier&&submit){submit();return;}
         QPlainTextEdit::keyPressEvent(e);
+    }
+};
+class LumiToolButton : public QToolButton {
+public:
+    enum Glyph { NewChat, History, Retry, Settings };
+    explicit LumiToolButton(Glyph glyph,QWidget* parent):QToolButton(parent),glyph(glyph){
+        setIconSize(QSize(18,18));setMinimumSize(30,30);refreshIcon();
+    }
+protected:
+    void changeEvent(QEvent* event) override {
+        QToolButton::changeEvent(event);
+        if(event->type()==QEvent::PaletteChange||event->type()==QEvent::StyleChange)refreshIcon();
+    }
+private:
+    Glyph glyph;
+    void refreshIcon(){
+        QPixmap canvas(48,48);canvas.setDevicePixelRatio(2);canvas.fill(Qt::transparent);
+        QPainter painter(&canvas);painter.setRenderHint(QPainter::Antialiasing);
+        QPen pen(palette().color(QPalette::ButtonText),1.8,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin);
+        painter.setPen(pen);painter.setBrush(Qt::NoBrush);
+        if(glyph==NewChat){
+            painter.drawRoundedRect(QRectF(4,4,16,16),3,3);painter.drawLine(QPointF(8,12),QPointF(16,12));painter.drawLine(QPointF(12,8),QPointF(12,16));
+        }else if(glyph==History){
+            painter.drawEllipse(QRectF(4,4,16,16));painter.drawLine(QPointF(12,7),QPointF(12,12));painter.drawLine(QPointF(12,12),QPointF(15,14));
+        }else if(glyph==Retry){
+            painter.drawArc(QRectF(4,4,16,16),40*16,285*16);painter.drawLine(QPointF(18,3),QPointF(18,9));painter.drawLine(QPointF(18,9),QPointF(12,9));
+        }else{
+            painter.drawLine(QPointF(4,6),QPointF(20,6));painter.drawLine(QPointF(4,12),QPointF(20,12));painter.drawLine(QPointF(4,18),QPointF(20,18));
+            painter.drawLine(QPointF(9,3),QPointF(9,9));painter.drawLine(QPointF(15,9),QPointF(15,15));painter.drawLine(QPointF(8,15),QPointF(8,21));
+        }
+        painter.end();setIcon(QIcon(canvas));
     }
 };
 class ChatPanel : public QWidget {
@@ -721,14 +767,15 @@ public:
         context=document.object().value("context").toObject();
         setObjectName("motionforgeDialogContent"); setMinimumWidth(260);
         auto* layout=new QVBoxLayout(this); layout->setContentsMargins(10,10,10,10); layout->setSpacing(8);
-        contextLabel=note("",this); contextLabel->setObjectName("statusPanel"); layout->addWidget(contextLabel);
+        contextLabel=note("",this); contextLabel->setObjectName("statusPanel");contextLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred); layout->addWidget(contextLabel);
         contextLabel->setToolTip("Sending shares the filtered scene and conversation with the selected provider. Cloud profiles may use the MotionForge gateway; local and compatible endpoints connect directly.");
         
         model=new QComboBox(this);model->setObjectName("lumiUnifiedModel");model->setEditable(true);model->setInsertPolicy(QComboBox::NoInsert);
         model->lineEdit()->setMaxLength(512);model->lineEdit()->setPlaceholderText("Search discovered models…");
         model->setToolTip("Select an API-discovered model. Models from different providers remain separate.");
         model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(12);
-        auto* scope=new QToolButton(this);scope->setText("Scene context");scope->setCheckable(true);scope->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);scope->setIcon(style()->standardIcon(QStyle::SP_ArrowDown));layout->addWidget(scope);
+        auto* scope=new QToolButton(this);scope->setText("Scene context ▾");scope->setCheckable(true);scope->setToolButtonStyle(Qt::ToolButtonTextOnly);layout->addWidget(scope);
+        connect(scope,&QToolButton::toggled,this,[scope](bool visible){scope->setText(visible?"Scene context ▴":"Scene context ▾");});
         auto* selectionPanel=new QWidget(this);auto* selection=new QFormLayout(selectionPanel); selection->setContentsMargins(0,0,0,0);layout->addWidget(selectionPanel);selectionPanel->hide();
         connect(scope,&QToolButton::toggled,selectionPanel,&QWidget::setVisible);
         target=new QComboBox(this); target->addItem("All selected models / tracks",QString());
@@ -745,16 +792,16 @@ public:
         status=note("Choose a model and describe what Lumi should do. No change is applied without your review.",this); layout->addWidget(status);
         auto* actions=new QHBoxLayout; layout->addLayout(actions);
         stop=new QPushButton("Stop",this); stop->setEnabled(false);stop->hide();
-        auto* toolbar=new QHBoxLayout;
-        auto* brand=heading("Lumi Agentic",this);brand->setObjectName("sectionTitle");toolbar->addWidget(brand,1);
-        const auto tool=[this,toolbar](const QString& label,QStyle::StandardPixmap icon){
-            auto* button=new QToolButton(this);button->setIcon(style()->standardIcon(icon));button->setToolTip(label);button->setAccessibleName(label);
+        auto* toolbar=new QHBoxLayout;toolbar->setSpacing(4);
+        auto* brand=heading("Lumi Agentic",this);brand->setObjectName("sectionTitle");brand->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);toolbar->addWidget(brand,1);
+        const auto tool=[this,toolbar](const QString& label,LumiToolButton::Glyph icon){
+            auto* button=new LumiToolButton(icon,this);button->setToolTip(label);button->setAccessibleName(label);
             toolbar->addWidget(button);return button;
         };
-        auto* fresh=tool("New chat",QStyle::SP_FileIcon);
-        auto* archive=tool("Chat history",QStyle::SP_DirOpenIcon);
-        auto* retry=tool("Retry last request",QStyle::SP_BrowserReload);
-        auto* settings=tool("AI settings",QStyle::SP_FileDialogDetailedView);
+        auto* fresh=tool("New chat",LumiToolButton::NewChat);
+        auto* archive=tool("Chat history",LumiToolButton::History);
+        auto* retry=tool("Retry last request",LumiToolButton::Retry);
+        auto* settings=tool("AI settings",LumiToolButton::Settings);
         auto* archives=new QMenu(archive);archive->setMenu(archives);archive->setPopupMode(QToolButton::InstantPopup);
         connect(archives,&QMenu::aboutToShow,this,[this,archives]{
             archives->clear();

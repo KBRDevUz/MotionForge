@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: motionforge-lumi-build-${{ github.ref }}
+  group: motionforge-lumi-preflight-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -85,12 +85,17 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MotionForge-Lumi-preview-${{ github.sha }}
-          path: ${{ runner.temp }}/lumi-preview.png
+          path: ${{ runner.temp }}/lumi-preview*.png
           if-no-files-found: warn
           retention-days: 7
 
   build:
     needs: sdk-preflight
+    # Run the inexpensive preflight on the latest revision while an earlier
+    # Windows build completes. Serialize the expensive Qt/Windows compilation.
+    concurrency:
+      group: motionforge-lumi-build-${{ github.ref }}
+      cancel-in-progress: false
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&

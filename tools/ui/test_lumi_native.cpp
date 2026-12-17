@@ -93,7 +93,7 @@ int main(int argc,char** argv) {
     assert(selector->findData(first)>=0&&selector->findData(second)>=0);
     const MotionForge::Ui::DialogTheme theme;
     panel.setStyleSheet(MotionForge::Ui::DialogStyleSheet(theme));
-    QPalette palette=panel.palette();palette.setColor(QPalette::Base,theme.input);palette.setColor(QPalette::Text,theme.text);palette.setColor(QPalette::WindowText,theme.text);panel.setPalette(palette);
+    QPalette palette=panel.palette();palette.setColor(QPalette::Base,theme.input);palette.setColor(QPalette::Text,theme.text);palette.setColor(QPalette::WindowText,theme.text);palette.setColor(QPalette::ButtonText,theme.text);panel.setPalette(palette);
     panel.resize(360,620);panel.show();app.processEvents();assert(panel.findChild<QScrollArea*>("lumiConversation"));
     selector->setCurrentIndex(selector->findData(first));
     assert(selectedModelId(selector)=="same-model");
@@ -115,7 +115,10 @@ int main(int argc,char** argv) {
     assert(panel.takeResult().isEmpty());
     const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
     if(!screenshot.isEmpty()){
-        panel.resize(440,780);app.processEvents();assert(panel.grab().save(screenshot));panel.resize(360,620);app.processEvents();
+        panel.resize(440,780);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot));
+        panel.resize(280,700);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".narrow.png"));
+        panel.resize(640,800);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".wide.png"));
+        panel.resize(360,620);app.processEvents();
     }
     reject->click();assert(!apply->isVisible()&&panel.takeResult().isEmpty());
     preferences().setValue("privacy/shareScene",false);

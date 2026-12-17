@@ -13,7 +13,7 @@ User-supplied template assets are not included in the repository or in CI artifa
 ## Lumi
 
 - Native per-message Qt widgets with Markdown rendering, bounded history, copy, selectable text, safe external HTTPS link confirmation, and streamed updates throttled to 70 ms.
-- Compact model selector, collapsible scene scope, expanding composer with mutually exclusive Send/Stop, and accessible native controls. Movable left/right/floating dock; theme follows the editor.
+- Compact model selector, collapsible scene scope, expanding composer with mutually exclusive Send/Stop, and accessible native controls. Movable left/right/floating dock; theme follows the editor. Custom palette-aware toolbar glyphs and a bottom-following conversation keep review content accessible while respecting manual scrolling.
 - LUP 1.0 final `lumi-ui` JSON envelope; legacy `mf-ui` supported. Strict version, payload, nesting and record limits. Native text, Markdown, summary, checklist, table, comparison and code display; unimplemented components fall back safely. Provider-provided HTML, scripts, arbitrary actions, or fake progress are not executed.
 - Actual proposed keyframes are reviewed in an editable-scene-validated native table with Apply/Reject. Scoped target/property checks, duplicate prevention, explicit permissions and snapshot invalidation remain mandatory.
 - Provider settings include tested discovery, credentials, favorites, request timeout, history and track limits, scene sharing and proposal permissions. Disabling sharing sends no scene context or previous conversation.
