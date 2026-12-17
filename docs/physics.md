@@ -7,8 +7,8 @@ MotionForge has an opt-in native physics solver for moving scene objects, collid
 1. Put the objects you want to simulate at the scene root. Model parts, cameras, lights, audio, paths, folders and particle emitters are not physics bodies.
 2. Select an object and open **Timeline editor → Information → Physics**.
 3. Choose **Dynamic** for a moving body, **Static** for a stationary obstacle, or **Off** to exclude it. Settings apply to the selected eligible, unlocked root objects.
-4. Choose **Box collider** or **Sphere collider**. The box is the world-aligned bounding box of the object's visible starting pose. The sphere is centered on that box and uses the largest initial half-extent as its radius; it does not enclose all box corners. Very thin axes receive a minimum half extent of `0.05 * block_size`.
-5. Set mass, bounce, friction, air damping, initial velocity and gravity scale. Velocity uses internal scene units per second; the axis labels follow the editor's Y-up/Z-up display setting. Gravity is downward on the internal Z axis at `9.81 * block_size` units per second squared, multiplied by each body's gravity scale.
+4. Choose **Auto**, **Box**, **Sphere**, **Cylinder**, **Cone** or **Torus** (see the Alpha 15 collider details below). The box is the world-aligned bounding box of the object's visible starting pose. The sphere is centered on that box and uses the largest initial half-extent as its radius; it does not enclose all box corners. Very thin axes receive a minimum half extent of `0.05 * block_size`.
+5. Set mass, bounce, friction, air damping, initial velocity, gravity scale and optional launch delay. Velocity uses internal scene units per second; the axis labels follow the editor's Y-up/Z-up display setting. Gravity is downward on the internal Z axis at `9.81 * block_size` units per second squared, multiplied by each body's gravity scale.
 6. Place the timeline marker at the starting frame and set **Bake frames**. **Bake all enabled bodies** simulates every enabled physics body in the project, including unselected static colliders. It includes the rounded starting frame and the ending frame: a value of 120 creates 121 samples per dynamic body.
 7. Play or scrub the resulting animation. One Undo restores the original keyframes and animated state for every affected body. Redo restores the prepared result without recomputing it.
 
@@ -27,7 +27,7 @@ Links are saved by stable timeline ID. Exporting a linked object includes its re
 ## What is simulated
 
 - Translation under gravity, initial velocity and exponential air damping
-- Sphere–sphere, sphere–box and box–box collision with inverse-mass-weighted impulses
+- Sphere–sphere, sphere–box and box–box collision with inverse-mass-weighted impulses, plus the Alpha 15 curved collider contacts described below
 - Ground collision, restitution and tangential friction
 - Static colliders and iterative distance constraints
 - A fixed 240 Hz simulation clock, with bounded additional collision substeps for fast motion
@@ -79,10 +79,10 @@ g++ -std=c++17 -Wall -Wextra -Werror -O2 -fPIC -I CppProject \
 ./test-physics-json
 ```
 
-The tests check elapsed-time integration, shared samples across output frame rates, repeatability, fractional endpoints, restitution, friction, mass weighting, all three collider pairs, thin-wall handling, embedded-body separation, pinned chains, stacking, malformed data and resource limits. The native function bridge and GML scripts must also pass the clean CppGen translation gate. These checks do not replace an interactive application and GPU test.
+The tests check elapsed-time integration, shared samples across output frame rates, repeatability, fractional endpoints, restitution, friction, mass weighting, legacy collider pairs, upright cylinder/cone/torus fixtures, delayed launch, heavy impact camera samples, thin-wall handling, embedded-body separation, pinned chains, stacking, malformed data and resource limits. The native function bridge and GML scripts must also pass the clean CppGen translation gate. These checks do not replace an interactive application and GPU test.
 
 
-## Next development branch: shape-aware bake
+## Alpha 15: shape-aware bake
 
 The physics mode is still **Off** by default. Select an unlocked root model or
 shape and open Timeline editor → Object information → Physics. Select Dynamic

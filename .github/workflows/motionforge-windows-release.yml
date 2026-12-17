@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.14 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.15 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.14
+      - release/motionforge-v0.1.0-alpha.15
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.14' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.15' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -87,6 +87,27 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -fPIC tools/systems/test_portal_catalog.cpp -o "$RUNNER_TEMP/portal-catalog" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
           "$RUNNER_TEMP/portal-catalog"
+      - name: Verify shape physics, JSON bridge and shared native theme
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o "$RUNNER_TEMP/physics"
+          "$RUNNER_TEMP/physics"
+          g++ -std=c++17 -Wall -Wextra -Werror -fPIC -I CppProject tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp $(pkg-config --cflags --libs Qt5Core) -o "$RUNNER_TEMP/physics-json"
+          "$RUNNER_TEMP/physics-json"
+          g++ -std=c++17 -fPIC tools/ui/test_native_theme.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets) -o "$RUNNER_TEMP/native-theme"
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/native-theme"
+          g++ -std=c++17 -fPIC tools/ui/test_shape_theme.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets) -o "$RUNNER_TEMP/shape-theme"
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/shape-theme" "$RUNNER_TEMP/material-studio.png"
+      - name: Retain Material Studio visual regression screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-Material-Studio-preview-${{ github.sha }}
+          path: ${{ runner.temp }}/material-studio.png
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Verify native Material Studio package round trip
         shell: bash
         run: |
@@ -108,7 +129,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.14' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.15' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022

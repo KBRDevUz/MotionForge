@@ -1,7 +1,6 @@
 # Native UI and shape studio — development review
 
-This branch is based on the published Alpha 14 source commit, without changing
-its version or release tag. It is not a release.
+Developed against the published Alpha 14 source in PR #40 and included in the Alpha 15 source. The Alpha 14 version and tag remain immutable.
 
 ## UI
 - Native Windows title captions retain OS snap, accessibility and maximize
