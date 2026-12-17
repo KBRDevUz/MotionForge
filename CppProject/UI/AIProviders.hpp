@@ -14,6 +14,7 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include <QObject>
+#include <QUuid>
 #include <functional>
 
 namespace MotionForge::AI {
@@ -21,8 +22,10 @@ struct Provider {
     QString name, category, base;
     bool gateway, configurable, optionalKey;
 };
-inline const QMap<QString,Provider>& providers() {
-    static const QMap<QString,Provider> entries{
+inline QSettings preferences() { return QSettings("KBRDevUz","MotionForge AI"); }
+inline QMap<QString,Provider>& providerRegistry() {
+    static QMap<QString,Provider> entries=[] {
+    QMap<QString,Provider> result{
         {"openai",{"OpenAI","Cloud","https://api.openai.com/v1",true,false,false}},
         {"gemini",{"Google Gemini","Cloud","https://generativelanguage.googleapis.com/v1beta",true,false,false}},
         {"groq",{"Groq","Cloud","https://api.groq.com/openai/v1",true,false,false}},
@@ -39,9 +42,31 @@ inline const QMap<QString,Provider>& providers() {
         {"jarvisclaw",{"JarvisClaw","Cloud","https://api.jarvisclaw.ai/v1",false,false,true}},
         {"custom",{"OpenAI-compatible endpoint","Custom","",false,true,true}}
     };
+    auto prefs=preferences(); prefs.beginGroup("customProviders");
+    for(const auto& id:prefs.childKeys()) {
+        const auto name=prefs.value(id).toString().trimmed();
+        if(id.startsWith("custom-")&&!name.isEmpty()&&name.size()<=80&&result.size()<79)
+            result.insert(id,{name,"Custom","",false,true,true});
+    }
+    return result;
+    }();
     return entries;
 }
-inline QSettings preferences() { return QSettings("KBRDevUz","MotionForge AI"); }
+inline const QMap<QString,Provider>& providers() { return providerRegistry(); }
+inline bool isCustom(const QString& id) { return id=="custom"||id.startsWith("custom-"); }
+inline QString addCustomProvider(QString name) {
+    name=name.trimmed(); if(name.isEmpty()||name.size()>80||providers().size()>=79)return {};
+    const auto id="custom-"+QUuid::createUuid().toString(QUuid::WithoutBraces);
+    providerRegistry().insert(id,{name,"Custom","",false,true,true});
+    preferences().setValue("customProviders/"+id,name);return id;
+}
+inline void eraseCustomProvider(const QString& id) {
+    if(!id.startsWith("custom-")||!providers().contains(id))return;
+    auto prefs=preferences();
+    for(const auto& group:{"customProviders/","endpoints/","catalog/","models/","favorites/","configured/","lastSync/"})prefs.remove(QString(group)+id);
+    if(prefs.value("provider").toString()==id)prefs.remove("provider");
+    providerRegistry().remove(id);
+}
 inline QString endpointFor(const QString& p) {
     const auto cfg=providers().value(p);
     return cfg.configurable ? preferences().value("endpoints/"+p,cfg.base).toString() : cfg.base;
@@ -123,7 +148,8 @@ inline void discoverModels(QNetworkAccessManager& network,QObject* receiver,cons
         const int code=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto data=reply->readAll();
         if(reply->error()!=QNetworkReply::NoError || code!=200 || data.size()>4*1024*1024) {
-            completed({},QString("Model discovery failed (HTTP %1). Check the server, endpoint and credentials.").arg(code));
+            const QString reason=code==401||code==403?"Invalid API key or access denied.":code==429?"Rate limited. Try again later.":code>=500?"Provider unavailable.":code==0?"Network error or timeout.":"Unexpected provider response.";
+            completed({},QString("%1 (HTTP %2)").arg(reason).arg(code));
         } else {
             const auto list=parseModelList(provider,data);
             completed(list,list.isEmpty()?QString("Server returned no compatible chat models."):QString());

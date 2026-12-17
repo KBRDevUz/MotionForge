@@ -34,3 +34,8 @@ assert(fb.includes("FAILED(mapped) || !texRes.pData")&&fb.includes("copyHeight")
 assert(surf.includes("img.isNull() || !frameBuffer"));
 assert(!host.includes("QFileDialog::getExistingDirectory("));
 console.log("Modal pause, framebuffer readback, swapchain presentation and native file-dialog source contracts passed.");
+
+assert(native.includes("lumiUnifiedModel")&&!native.includes("controls->addRow(\"Provider\""));
+assert(native.includes("cachedModels(p).contains(selectedModel)")&&native.includes("debounce.setInterval(650)")&&native.includes("secret!=apiKey(active)"));
+assert(registry.includes("addCustomProvider")&&registry.includes("eraseCustomProvider")&&registry.includes("lastSync/"));
+console.log("Unified selector, verified model routing, debounce and custom profile contracts passed.");
