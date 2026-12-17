@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: motionforge-lumi-preflight-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   sdk-preflight:
     name: SDK 6 source and contract gate

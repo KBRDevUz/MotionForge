@@ -116,7 +116,10 @@ int main(int argc,char** argv) {
     const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
     if(!screenshot.isEmpty()){
         panel.resize(440,780);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot));
-        panel.resize(280,700);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".narrow.png"));
+        panel.resize(280,700);for(int i=0;i<5;++i)app.processEvents();
+        assert(panel.width()<340);
+        bool compactReview=false;for(auto* list:panel.findChildren<QListWidget*>())if(list->isVisible()&&list->count()==1&&list->item(0)->text().contains("position.x = 3"))compactReview=true;
+        assert(compactReview&&panel.grab().save(screenshot+".narrow.png"));
         panel.resize(640,800);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".wide.png"));
         panel.resize(360,620);app.processEvents();
     }
