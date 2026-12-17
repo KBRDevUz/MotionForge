@@ -271,6 +271,38 @@ function plugin_sdk_write_keys(tl, positions, rows)
     }
 }
 
+function plugin_sdk_restore_keys(tl, positions, before, wasanimated)
+{
+    with (tl)
+    {
+        // Destroy only exact positions owned by this history entry.
+        for (var index = ds_list_size(keyframe_list) - 1; index >= 0; index--)
+        {
+            var kf = keyframe_list[|index];
+            if (array_contains(positions, kf.position))
+                with (kf) instance_destroy();
+        }
+        keyframe_current = null;
+        keyframe_next = null;
+        keyframe_prev = null;
+        // Remaining keyframe selection must not point at a removed SDK frame.
+        keyframe_select = null;
+        keyframe_select_amount = 0;
+        for (var index = 0; index < ds_list_size(keyframe_list); index++)
+        {
+            var remaining = keyframe_list[|index];
+            if (remaining.selected)
+            {
+                keyframe_select = remaining;
+                keyframe_select_amount++;
+            }
+        }
+        animated = wasanimated;
+        for (var channel = 0; channel < e_value.amount; channel++)
+            value[channel] = tl_value_find_save_id(channel, null, before[channel]);
+    }
+}
+
 function action_plugin_sdk_clip(tl = null, positions = null, rows = null, before = null)
 {
     if (history_undo || history_redo)
@@ -282,34 +314,7 @@ function action_plugin_sdk_clip(tl = null, positions = null, rows = null, before
         positions = record.sdk_positions;
         if (history_undo)
         {
-            with (tl)
-            {
-                // Destroy only exact positions owned by this history entry.
-                for (var index = ds_list_size(keyframe_list) - 1; index >= 0; index--)
-                {
-                    var kf = keyframe_list[|index];
-                    if (array_contains(positions, kf.position))
-                        with (kf) instance_destroy();
-                }
-                keyframe_current = null;
-                keyframe_next = null;
-                keyframe_prev = null;
-                // Remaining keyframe selection must not point at a removed SDK frame.
-                keyframe_select = null;
-                keyframe_select_amount = 0;
-                for (var index = 0; index < ds_list_size(keyframe_list); index++)
-                {
-                    var remaining = keyframe_list[|index];
-                    if (remaining.selected)
-                    {
-                        keyframe_select = remaining;
-                        keyframe_select_amount++;
-                    }
-                }
-                animated = record.sdk_animated;
-                for (var channel = 0; channel < e_value.amount; channel++)
-                    value[channel] = tl_value_find_save_id(channel, null, record.sdk_before[channel]);
-            }
+            plugin_sdk_restore_keys(tl,positions,record.sdk_before,record.sdk_animated);
         }
         else
         {
@@ -1047,6 +1052,7 @@ function ai_scene_kind(tl)
     if (tl.type == e_tl_type.CAMERA) return "camera";
     if (tl.type == e_tl_type.CAMERA_EFFECT) return "camera-effect";
     if (tl.type == e_tl_type.ENVIRONMENT) return "environment";
+    if (tl.type == e_tl_type.MODEL_PART) return "bone/model part";
     if (tl.value_type[e_value_type.LIGHT]) return "light";
     return "model/track";
 }
@@ -1197,26 +1203,59 @@ function ai_scene_apply(command, selected)
         if (plugin_sdk_has_keys(tl,positions[0],last)) return "AI edits overlap existing keyframes. Choose an empty frame interval.";
         array_add(plans,[tl,positions,rows,before],false);
     }
-    // No changes occur until every target, channel and interval has passed.
+    // Commit the complete batch to a single editor history record
+    action_ai_batch(plans);
+    return "";
+}
+
+function action_ai_batch(plans = null)
+{
+    var replay = history_undo || history_redo;
+    if (replay) plans = history_data.lumi_batch;
+    var targets = [];
     for (var i = 0; i < array_length(plans); i++)
     {
         var plan = plans[i];
-        action_plugin_sdk_clip(plan[0],plan[1],plan[2],plan[3]);
+        var tl = replay ? save_id_find(plan[0]) : plan[0];
+        if (tl == null || !instance_exists(tl)) return 0;
+        var positions = plan[1];
+        if (history_redo && plugin_sdk_has_keys(tl,positions[0],positions[array_length(positions)-1])) return 0;
+        array_add(targets,tl);
+        if (!replay) plans[i] = [save_id_get(tl),positions,plan[2],plan[3],tl.animated];
     }
-    return "";
+    if (!replay)
+    {
+        var hobj = history_set(action_ai_batch);
+        hobj.lumi_batch = plans;
+    }
+    for (var i = 0; i < array_length(plans); i++)
+    {
+        var plan = plans[i];
+        var tl = targets[i], positions = plan[1];
+        if (history_undo)
+        {
+            var before = plan[3], wasanimated = plan[4];
+            plugin_sdk_restore_keys(tl,positions,before,wasanimated);
+        }
+        else plugin_sdk_write_keys(tl,positions,plan[2]);
+        plugin_sdk_refresh(tl);
+    }
 }
 
 function action_motionforge_ai_chat()
 {
-    if (!is_cpp() || window_state != "") return 0;
-    action_tl_play_break();
+    if (is_cpp() && window_state == "") motionforge_ai_chat("toggle");
+}
+
+function ai_editor_exchange()
+{
     var epoch = sdk_project_epoch, marker = timeline_marker;
     var selected = [], snapshot = "[", props = ai_scene_properties();
     for (var i = 0; i < ds_list_size(project_timeline_list); i++)
     {
         var tl = project_timeline_list[|i];
         if (!tl.selected || tl.lock) continue;
-        if (array_length(selected) >= 64) {toast_new(e_toast.WARNING,"Select at most 64 editable tracks for Lumi Agentic."); return 0;}
+        if (array_length(selected) >= 64) {motionforge_ai_chat("overflow"); return 0;}
         var identity = save_id_get(tl), properties = "";
         if (!is_string(identity) || identity == "") continue;
         for (var c = 0; c < array_length(props); c++)
@@ -1229,26 +1268,49 @@ function action_motionforge_ai_chat()
         if (properties == "") continue;
         if (array_length(selected)>0) snapshot += ",";
         array_add(selected,identity);
+        var keypositions = "";
+        for (var k = 0; k < min(128,ds_list_size(tl.keyframe_list)); k++)
+        {
+            if (k > 0) keypositions += ",";
+            keypositions += string(tl.keyframe_list[|k].position);
+        }
+        var parentid = save_id_get(tl.parent);
+        if (!is_string(parentid)) parentid = "";
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
-            "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
+            "\",\"parent\":\"" + json_string_encode(parentid) + "\",\"keys\":[" + keypositions + "],\"keyCount\":" + string(ds_list_size(tl.keyframe_list)) +
+            ",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
     var renderer = "quick";
     if (view_main.renderer == e_renderer.STANDARD) renderer = "standard";
     if (view_main.renderer == e_renderer.REALISTIC) renderer = "realistic";
     var context = "{\"application\":\"MotionForge\",\"version\":\"" + json_string_encode(version_get()) +
-        "\",\"workspace\":\"Editor / Timeline\",\"project\":\"" + json_string_encode(string_copy(project_name,1,128)) +
+        "\",\"format\":\"miproject\",\"duration\":" + string(timeline_length) +
+        ",\"workspace\":\"Editor / Timeline\",\"project\":\"" + json_string_encode(string_copy(project_name,1,128)) +
         "\",\"frame\":" + string(marker) + ",\"tempo\":" + string(project_tempo) +
         ",\"width\":" + string(project_video_width) + ",\"height\":" + string(project_video_height) +
         ",\"renderer\":\"" + renderer + "\"}";
-    var response = motionforge_ai_chat("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
+    var canundo = "false", revision = "";
+    if (history_pos < history_amount)
+    {
+        var latest = history[history_pos];
+        revision = string(latest.id);
+        if (latest.script == action_ai_batch) canundo = "true";
+    }
+    var response = motionforge_ai_chat("{\"epoch\":" + string(epoch) + ",\"path\":\"" + json_string_encode(project_file) +
+        "\",\"revision\":\"" + revision + "\",\"undo\":" + canundo + ",\"context\":" + context + ",\"tracks\":" + snapshot + "}");
     if (response == "") return 0;
-    if (epoch != sdk_project_epoch || marker != timeline_marker || window_state != "")
-    {toast_new(e_toast.WARNING,"Project or playhead changed. AI edits discarded."); return 0;}
+    if (epoch != sdk_project_epoch || marker != timeline_marker || window_state != "" || timeline_playing)
+    {motionforge_ai_chat("result:Pause playback and request a fresh preview."); return 0;}
+    if (response == "undo")
+    {
+        if (canundo == "true") action_toolbar_undo();
+        motionforge_ai_chat("result:Undo requested. Use editor Redo to restore.");
+        return 0;
+    }
     var command = json_load_from_string(response,null);
-    if (!ds_map_valid(command)) {toast_new(e_toast.WARNING,"AI returned an invalid batch."); return 0;}
+    if (!ds_map_valid(command)) {motionforge_ai_chat("result:Invalid batch."); return 0;}
     var result = ai_scene_apply(command,selected);
     ds_map_destroy(command);
-    if (result != "") toast_new(e_toast.WARNING,result);
-    else toast_new(e_toast.INFO,"Lumi Agentic keyframes added. Undo each affected track in history.");
+    motionforge_ai_chat("result:" + (result == "" ? "Keyframes applied as one history action." : result));
 }

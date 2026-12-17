@@ -12,6 +12,7 @@ namespace CppProject
 {
 	struct GLWidget;
 	struct FrameBuffer;
+	struct KeyChecker;
 
 	// An application window
 	struct AppWindow : QMainWindow
@@ -40,7 +41,8 @@ namespace CppProject
 
 		// Window events
 		bool event(QEvent* event) override;
-		void resizeEvent(QResizeEvent* event) override;
+		bool eventFilter(QObject* watched, QEvent* event) override;
+		void ResizeCanvas();
 		void closeEvent(QCloseEvent* event) override;
 		void dragEnterEvent(QDragEnterEvent* event) override;
 		void dragMoveEvent(QDragMoveEvent* event) override;
@@ -52,6 +54,7 @@ namespace CppProject
 		void mouseMoveEvent(QMouseEvent* event) override;
 		void wheelEvent(QWheelEvent* event) override;
 
+		KeyChecker* editorKeys = nullptr;
 		bool closing = false;
 		IntType id = 0;
 		QSize newSize = { 0, 0 };
@@ -80,7 +83,7 @@ namespace CppProject
 	{
 		KeyChecker(QWidget* parent);
 
-		void focusOutEvent(QFocusEvent* e) override { QWidget::setFocus(); }
+		void focusOutEvent(QFocusEvent* e) override { QLineEdit::focusOutEvent(e); }
 		void keyPressEvent(QKeyEvent* event) override;
 		void keyReleaseEvent(QKeyEvent* event) override;
 		void mouseDoubleClickEvent(QMouseEvent* event) override { event->ignore(); }

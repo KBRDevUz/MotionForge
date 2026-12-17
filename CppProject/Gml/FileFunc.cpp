@@ -8,7 +8,8 @@
 #include "../Blockbench/BlockbenchModel.hpp"
 #include "../MeshImport/MeshImport.hpp"
 #include "../UI/EditingDialogs.hpp"
-#include "../UI/AIAssistant.hpp"
+#include "../UI/LumiBridge.hpp"
+#include "../AppWindow.hpp"
 #include "../UI/MaterialStudio.hpp"
 #include <QMessageBox>
 
@@ -37,16 +38,16 @@ namespace CppProject
 
     void motionforge_ai_settings()
     {
-        if (App->headless) return;
-        MotionForge::AI::SettingsDialog dialog;
-        App->ExecDialog(&dialog);
+        if (!App->headless && App->mainWindow)
+            MotionForge::AI::bridge(App->mainWindow, "settings", [] { return App->EditorTheme(); },
+                [](QDialog* dialog) { App->ExecDialog(dialog); });
     }
 
     StringType motionforge_ai_chat(StringType scene)
     {
-        if (App->headless) return "";
-        MotionForge::AI::ChatDialog dialog(scene.QStr());
-        return App->ExecDialog(&dialog) == QDialog::Accepted ? dialog.resultText() : QString();
+        if (App->headless || !App->mainWindow) return "";
+        return MotionForge::AI::bridge(App->mainWindow, scene.QStr(), [] { return App->EditorTheme(); },
+            [](QDialog* dialog) { App->ExecDialog(dialog); });
     }
 
 	StringType motionforge_curve_editor(RealType x1, RealType y1, RealType x2, RealType y2)
