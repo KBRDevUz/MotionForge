@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.10 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.11 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.10
+      - release/motionforge-v0.1.0-alpha.11
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.10' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.11' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -69,6 +69,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends qtbase5-dev
           g++ -std=c++17 -O2 -fPIC tools/mesh/test_mesh_import.cpp -o "$RUNNER_TEMP/mesh-import" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
           "$RUNNER_TEMP/mesh-import"
+      - name: Verify live portal catalog contract (SDK 6 only)
+        shell: bash
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/systems/test_portal_catalog.cpp -o "$RUNNER_TEMP/portal-catalog" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
+          "$RUNNER_TEMP/portal-catalog"
       - name: Verify native Material Studio package round trip
         shell: bash
         run: |
@@ -80,7 +85,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.10' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.11' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
