@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.9 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.10 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.9
+      - release/motionforge-v0.1.0-alpha.10
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.9' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.10' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -43,6 +43,9 @@ jobs:
           MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
           node tools/systems/test_plugin_sdk_plan.js
           node tools/ui/test_reui_deep.js
+          node tools/ui/test_editing_studio.js
+          node tools/ui/test_workbench_studio.js
+          node tools/ui/test_camera_tracking.js
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
           "$RUNNER_TEMP/particle-qt-keyword"
           for suite in kernel contract runtime native; do
@@ -66,13 +69,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends qtbase5-dev
           g++ -std=c++17 -O2 -fPIC tools/mesh/test_mesh_import.cpp -o "$RUNNER_TEMP/mesh-import" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
           "$RUNNER_TEMP/mesh-import"
+      - name: Verify native Material Studio package round trip
+        shell: bash
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_material_studio.cpp -o "$RUNNER_TEMP/material-studio" $(pkg-config --cflags --libs Qt5Widgets Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
 
   build:
     needs: sdk-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.9' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.10' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022

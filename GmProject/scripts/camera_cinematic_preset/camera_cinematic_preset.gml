@@ -5,6 +5,8 @@ function camera_cinematic_preset_status(tl, preset, start, frames)
 		return "camera/cinematic/unavailable";
 	if (frames < 1 || frames > 3600)
 		return "camera/cinematic/frame_limit";
+	if (tl.value[e_value.CAM_TRACK_ENABLED] && camera_tracking_target(tl) != null)
+		return "camera/tracking/free_move";
 	if (tl.value[e_value.CAM_ROTATE] || tl.value[e_value.POS_TARGET] != null || tl.value[e_value.ROT_TARGET] != null)
 		return "camera/cinematic/constraints";
 	if (preset == 7 && (tl.value[e_value.PATH_OBJ] == null || !instance_exists(tl.value[e_value.PATH_OBJ])))

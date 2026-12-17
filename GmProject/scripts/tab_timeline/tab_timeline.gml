@@ -22,7 +22,8 @@ function tab_timeline()
 	// Header
 	headerw = content_width
 	var headerlayout = tab_timeline_header_layout(content_width, content_height, max(0, min(timeline.list_width, content_width)), setting_advanced_mode);
-	headerh = headerlayout[0]
+    var overviewh = (content_height >= headerlayout[0] + 154 && content_width >= 240) ? 28 : 0;
+    headerh = headerlayout[0] + overviewh
 	headerx = content_x
 	headery = content_y
 	
@@ -175,7 +176,11 @@ function tab_timeline()
 	tip_position = "top"
 	
 	// Header
-	tab_timeline_header(headerx, headery, headerw, headerh, headerlayout)
+    tab_timeline_header(headerx, headery, headerw, headerlayout[0], headerlayout)
+    if (overviewh > 0 && tlw >= 60)
+        tab_timeline_overview(content_x, content_y + headerlayout[0], content_width, overviewh, listw, tlw)
+    else if (window_busy = "timeline/overview")
+        window_busy = ""
 	if (content_height <= headerh + barh) return 0;
 	
 	// Background
@@ -225,4 +230,96 @@ function tab_timeline()
 		if (keyboard_check(vk_control))
 			window_scroll_focus = "timeline/zoom"
 	}
+}
+
+
+// A bounded overview of the animation, selection region and visible time range.
+// Clicking/dragging the navigator pans the timeline without changing the playhead.
+function tab_timeline_overview(xx, yy, wid, hei, listwid, visiblewid)
+{
+    if (visiblewid < 60 || wid <= listwid + 60) return 0;
+    if (timeline_playing && setting_timeline_autoscroll && window_busy = "timeline/overview") window_busy = "";
+    draw_box(xx, yy, wid, hei, false, c_level_middle, 1)
+    draw_box(xx, yy + hei - 1, wid, 1, false, c_border, a_border)
+    draw_set_font(font_caption)
+    if (listwid >= 42)
+    {
+        clip_begin(xx, yy, listwid, hei)
+        draw_label(string_limit(string(ds_list_size(tree_visible_list)) + " tracks", max(1, listwid - 12)), xx + 6, yy + hei / 2, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+        clip_end()
+    }
+    var mapx = xx + listwid + 6;
+    var mapw = max(1, wid - listwid - 44);
+    var mapy = yy + 6;
+    var maph = hei - 12;
+    var extent = max(1, timeline_length, timeline_marker, timeline_marker_length);
+    var bounds = timeline_overview_bounds(extent, visiblewid, timeline_zoom, timeline.hor_scroll.value);
+    var viewing = bounds[0], span = bounds[1], left = bounds[2];
+    draw_control_surface(mapx, mapy, mapw, maph, c_input_background, c_border, a_border, 1, 5)
+
+    if (timeline_region_start != null)
+    {
+        var from = clamp(timeline_region_start / span, 0, 1);
+        var to = clamp(timeline_region_end / span, from, 1);
+        draw_button_surface(mapx + from * mapw, mapy + 2, (to - from) * mapw, maph - 4, c_accent_overlay, a_accent_overlay, 3)
+    }
+    // Markers use bounded work even with very large projects
+    var count = ds_list_size(timeline_marker_list);
+    var stride = max(1, ceil(count / 128));
+    for (var i = 0; i < count; i += stride)
+    {
+        var marker = timeline_marker_list[|i].pos;
+        var mx = mapx + clamp(marker / span, 0, 1) * (mapw - 2);
+        draw_box(mx, mapy + 3, 1, maph - 6, false, c_text_tertiary, .75)
+    }
+    var vx = mapx + left / span * mapw;
+    var vw = min(mapw - (vx - mapx), viewing / span * mapw);
+    draw_control_surface(vx, mapy + 1, max(1, vw), max(1, maph - 2), c_accent_overlay, c_accent, .9, .6, 4)
+    var play = mapx + clamp(timeline_marker / span, 0, 1) * (mapw - 2);
+    draw_box(play, mapy + 1, 2, maph - 2, false, c_accent, 1)
+
+    content_mouseon = app_mouse_box(xx, yy, wid, hei, "place") && !popup_mouseon && !toast_mouseon && !context_menu_mouseon;
+    var canpan = content_mouseon && !(timeline_playing && setting_timeline_autoscroll) && app_mouse_box(mapx, mapy - 4, mapw, maph + 8);
+    if (canpan && window_busy = "")
+    {
+        mouse_cursor = cr_handpoint
+        tip_set("Drag to pan the timeline", mapx, mapy, mapw, maph)
+        if (mouse_left_pressed)
+        {
+            window_busy = "timeline/overview"
+            window_focus = "timeline"
+        }
+    }
+    if (window_busy = "timeline/overview")
+    {
+        if (mouse_left)
+        {
+            var position = clamp((mouse_x - mapx) / mapw * span - viewing / 2, 0, extent);
+            timeline.hor_scroll.value = position * timeline_zoom
+            timeline.hor_scroll.value_goal = timeline.hor_scroll.value
+        }
+        else
+        {
+            window_busy = ""
+            app_mouse_clear()
+        }
+    }
+    var fitx = xx + wid - 32;
+    if (draw_button_icon("timeline/fit_all", fitx, yy + 2, 24, 24, false, icons.ZOOM_OUT, null, timeline_playing || window_busy != "", ""))
+    {
+        timeline_zoom = clamp((visiblewid - 12) / extent, .25, 32)
+        timeline_zoom_goal = timeline_zoom
+        timeline.hor_scroll.value = 0
+        timeline.hor_scroll.value_goal = 0
+    }
+    if (content_mouseon && app_mouse_box(fitx, yy + 2, 24, 24, "place"))
+        tip_set("Fit animation to available width", fitx, yy + 2, 24, 24)
+}
+
+function timeline_overview_bounds(extent, width, zoom, scroll)
+{
+    var viewing = max(1, width) / max(.25, zoom);
+    var span = max(1, extent) + viewing;
+    var left = clamp(scroll / max(.25, zoom), 0, max(1, extent));
+    return [viewing, span, left]
 }

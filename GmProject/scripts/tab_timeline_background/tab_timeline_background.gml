@@ -53,3 +53,14 @@ function tab_timeline_background(tlx, tly, tlw, tlh, itemh, mouseinnames, mouset
 	
 	clip_end()
 }
+
+
+function timeline_track_accent(tl)
+{
+    if (tl.color_tag != null) return setting_theme.accent_list[tl.color_tag];
+    if (tl.type = e_tl_type.AUDIO_TRACK) return make_color_rgb(58, 190, 161);
+    if (type_is_light(tl.type)) return make_color_rgb(234, 182, 85);
+    if (tl.type = e_tl_type.CAMERA || tl.type = e_tl_type.CAMERA_EFFECT) return make_color_rgb(121, 148, 236);
+    if (tl.type = e_tl_type.ENVIRONMENT) return make_color_rgb(115, 190, 117);
+    return c_text_tertiary
+}

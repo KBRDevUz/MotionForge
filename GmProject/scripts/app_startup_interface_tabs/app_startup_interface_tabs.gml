@@ -759,6 +759,12 @@ function app_startup_interface_tabs()
 		camera = tab_add_category("frame_editor/camera", icons.CAMERA_SMALL, tab_frame_editor_camera, false)
 		with (camera)
 		{
+			tbx_track_azimuth = new_textbox_ndecimals()
+			tbx_track_azimuth.suffix = "°"
+			tbx_track_elevation = new_textbox_ndecimals()
+			tbx_track_elevation.suffix = "°"
+			tbx_track_distance = new_textbox_decimals()
+			tbx_track_height = new_textbox_ndecimals()
 			tbx_lens_squeeze = new_textbox_decimals()
 			tbx_cinematic_duration = new_textbox_decimals()
 			tbx_cinematic_distance = new_textbox_decimals()

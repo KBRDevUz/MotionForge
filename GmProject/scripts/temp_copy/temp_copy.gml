@@ -118,6 +118,8 @@ function temp_copy(to, copypatternskin = true)
 		to.shape_closed = shape_closed
 		to.shape_invert = shape_invert
 		to.shape_smooth = shape_smooth
+		to.shape_profile = shape_profile
+		to.shape_profile_ratio = shape_profile_ratio
 		to.shape_detail = shape_detail
 		to.shape_face_camera = shape_face_camera
 	}

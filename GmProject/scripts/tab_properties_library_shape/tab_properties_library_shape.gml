@@ -5,6 +5,36 @@ function tab_properties_library_shape()
 	draw_button_menu("library/shape/type", e_menu.LIST, dx, dy, dw, 24, temp_edit.type, text_get("type/" + temp_type_name_list[|temp_edit.type]), action_lib_shape_type)
 	tab_next()
 		
+    if (temp_edit.type = e_temp_type.SPHERE)
+    {
+        var profile = temp_edit.shape_profile;
+        var names = ["Sphere", "Torus", "Capsule"];
+        var profiles = [0, e_shape_type.TORUS, e_shape_type.CAPSULE];
+        var cols = dw >= 210 ? 3 : 1;
+        var cell = floor((dw - (cols - 1) * 6) / cols);
+        tab_control(ceil(3 / cols) * 40)
+        for (var i = 0; i < 3; i++)
+            if (draw_button_label("shape/profile/" + string(i), dx + (i mod cols) * (cell + 6), dy + floor(i / cols) * 40, cell, null, profile = profiles[i] ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 4, names[i]))
+                action_lib_shape_profile(profiles[i])
+        tab_next()
+        if (profile >= e_shape_type.TORUS)
+        {
+            tab_control(20)
+            draw_label(profile = e_shape_type.TORUS ? "Tube thickness" : "Capsule length", dx, dy + 10, fa_left, fa_middle, c_text_secondary, 1, font_label)
+            tab_next()
+            tab_control_button_label()
+            var ratio = round(clamp(temp_edit.shape_profile_ratio, .05, profile = e_shape_type.TORUS ? .48 : .9) * 100);
+            var small = floor((dw - 8) / 3);
+            if (draw_button_label("shape/profile/less", dx, dy, small, null, e_button.NORMAL, null, e_anchor.LEFT, false, 3, "−"))
+                action_lib_shape_profile_ratio(-.05, true)
+            if (draw_button_label("shape/profile/reset", dx + small + 4, dy, small, null, e_button.NORMAL, null, e_anchor.LEFT, false, 3, string(ratio) + "%"))
+                action_lib_shape_profile_ratio(.3, false)
+            if (draw_button_label("shape/profile/more", dx + (small + 4) * 2, dy, small, null, e_button.NORMAL, null, e_anchor.LEFT, false, 3, "+"))
+                action_lib_shape_profile_ratio(.05, true)
+            tab_next()
+        }
+    }
+
 	// Texture
 	var sprite = null;
 	if (temp_edit.shape_tex != null)
@@ -20,7 +50,7 @@ function tab_properties_library_shape()
 	draw_button_menu("library/shape/tex", e_menu.LIST, dx, dy, dw, ui_large_height, temp_edit.shape_tex, content_text, action_lib_shape_tex, false, sprite)
 	tab_next()
 			
-	if (project_render_material_maps)
+	if (type_is_shape(temp_edit.type))
 	{
 		// Material texture
 		if (temp_edit.shape_tex_material != null)
@@ -152,3 +182,30 @@ function tab_properties_library_shape()
 		tab_next()
 	}
 }
+
+
+function action_lib_shape_profile(profile)
+{
+    if (!history_undo && !history_redo)
+        history_set_var(action_lib_shape_profile, temp_edit.shape_profile, profile, false)
+    with (temp_edit)
+    {
+        shape_profile = profile
+        temp_update()
+    }
+    lib_preview.update = true
+}
+
+function action_lib_shape_profile_ratio(value, add)
+{
+    var next = clamp(temp_edit.shape_profile_ratio * add + value, .05, temp_edit.shape_profile = e_shape_type.TORUS ? .48 : .9);
+    if (!history_undo && !history_redo)
+        history_set_var(action_lib_shape_profile_ratio, temp_edit.shape_profile_ratio, next, true)
+    with (temp_edit)
+    {
+        shape_profile_ratio = next
+        temp_update_shape()
+    }
+    lib_preview.update = true
+}
+

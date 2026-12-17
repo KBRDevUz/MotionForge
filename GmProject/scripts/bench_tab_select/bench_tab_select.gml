@@ -127,7 +127,7 @@ function bench_tab_select(tab, key = false)
 			
 			case e_bench_tab.SHAPE:
 			{
-				type = e_temp_type.CUBE + shape_type
+				type = shape_base_template(shape_type)
 				temp_update_shape()
 				break
 			}

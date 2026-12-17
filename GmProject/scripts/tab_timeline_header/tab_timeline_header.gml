@@ -352,6 +352,15 @@ function tab_timeline_header(headerx, headery, headerw, headerh, layout)
 	buttonsx = position[0]
 	buttonsy = position[1]
 
+    if (draw_button_icon("timeline/editcurve", buttonsx, buttonsy, 24, 24, curtransition = "bezier", icons.EASE_CUSTOM, null, transitiondisabled || !is_cpp(), ""))
+        action_tl_edit_curve()
+    if (app_mouse_box(buttonsx, buttonsy, 24, 24, "place"))
+        tip_set("Edit keyframe curve", buttonsx, buttonsy, 24, 24)
+    slot += 1
+    position = tab_timeline_header_position(slot, firstslot, capacity, columns, headerx, headery, headerw)
+    buttonsx = position[0]
+    buttonsy = position[1]
+
 	// Run/Walk cycles
 	if (draw_button_icon("timeline/walkcycle", buttonsx, buttonsy, 24, 24, false, icons.WALK_CYCLE, null, !file_exists_lib(timeline_settings_walk_fn), "tooltip/tl/walk"))
 		action_tl_load_loop(timeline_settings_walk_fn)
@@ -376,7 +385,7 @@ function tab_timeline_header_layout(width, height, listwidth, advanced)
 {
 	var columns = max(1, floor((width - 8) / 28));
 	var timecells = min(max(0, ceil(min(listwidth, 196) / 28)), max(0, columns - 4));
-	var controls = advanced ? 28 : 27;
+	var controls = advanced ? 29 : 28;
 	var fullrows = max(1, ceil((timecells + controls) / columns));
 	var maxrows = max(1, floor((height - 80) / 32));
 	if (fullrows <= maxrows || columns < 2)

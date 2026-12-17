@@ -16,12 +16,14 @@ function draw_subheader(cat, xx, yy, w, h)
 	microani_set(cat.name + "close", null, false, false, cat.show, false)
 	
 	var color, alpha, focus, frame;
-	draw_button_surface(xx, yy + 1, w, h - 2, c_level_top, 1, 5)
+	draw_control_surface(xx, yy + 1, w, h - 2, c_level_top, c_border, a_border * .4, 1, 5)
+    if (cat.show)
+        draw_button_surface(xx + 1, yy + 5, 2, max(1, h - 10), c_accent, a_accent, 1)
 	draw_button_surface(xx, yy + 1, w, h - 2, c_overlay, a_overlay * microani_arr[e_microani.HOVER], 5)
 	focus = max(microani_arr[e_microani.ACTIVE], microani_arr[e_microani.PRESS])
 	
 	color = merge_color(c_text_secondary, c_text_main, microani_arr[e_microani.HOVER])
-	color = merge_color(color, c_accent, focus)
+	color = merge_color(color, c_text_main, focus)
 	color = merge_color(color, c_accent_hover, microani_arr[e_microani.HOVER] * microani_arr[e_microani.ACTIVE])
 	color = merge_color(color, c_accent_pressed, microani_arr[e_microani.PRESS] * microani_arr[e_microani.ACTIVE])
 	

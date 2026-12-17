@@ -366,6 +366,22 @@ function tab_properties_environment()
 
 		tab_set_columns(false)
 
+        // Scene lighting color shortcuts are separate from day/time controls.
+        tab_control(18)
+        draw_label("Sunlight color", dx, dy + 8, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+        tab_next()
+        var lightcolors = [make_color_rgb(255,190,120), c_sunlight, make_color_rgb(212,229,255)];
+        var lightnames = ["Warm", "Default", "Cool"];
+        var columns = dw >= 210 ? 3 : (dw >= 132 ? 2 : 1);
+        var cell = max(1, floor((dw - (columns - 1) * 4) / columns));
+        tab_control(ceil(3 / columns) * 38)
+        for (var i = 0; i < 3; i++)
+            if (draw_button_label("environment/light_color/" + string(i), dx + (i mod columns) * (cell + 4),
+                dy + (i div columns) * 38, cell, null,
+                env_sunlight_color = lightcolors[i] ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 4, lightnames[i]))
+                action_env_sunlight_color(lightcolors[i])
+        tab_next()
+
 		// Night colors
 		dy += 20
 		draw_label(text_get("environment/night_scene_colors") + ":", dx, dy, fa_left, fa_bottom, c_text_tertiary, a_text_tertiary, font_label)

@@ -14,7 +14,7 @@ function action_toolbar_open(fn = "")
 	
 	if (project_changed)
 	{
-		var btn = show_message_ext("MotionForge", text_get("question/confirm_open", project_name), text_get("question/save"), text_get("question/dont_save"), text_get("question/cancel"));
+		var btn = motionforge_confirm_changes("MotionForge", text_get("question/confirm_open", project_name), text_get("question/save"), text_get("question/dont_save"), text_get("question/cancel"));
 		if (btn = 0)
 		{
 			if (project_file = "")

@@ -121,7 +121,7 @@ function draw_meter(name, xx, yy, wid, value, minval, maxval, def, snapval, tbx,
 	
 	// Snap markers
 	var markers = floor((maxval - minval) / snapval);
-	if (markers <= 64 && !locked)
+	if (markers > 0 && markers <= 64 && !locked)
 	{
 		// Only draw markers if not cramped
 		if ((linewid / markers) > 20)
@@ -144,11 +144,12 @@ function draw_meter(name, xx, yy, wid, value, minval, maxval, def, snapval, tbx,
 	alpha = lerp(a_text_tertiary, a_text_secondary, max(microani_arr[e_microani.HOVER], microani_arr[e_microani.ACTIVE], microani_arr[e_microani.PRESS]))
 	alpha = lerp(alpha, a_border, microani_arr[e_microani.DISABLED])
 	
-	draw_button_surface(pos, dragy - 2, linewid - (pos - linex), 4, color, alpha, 2)
+    pos = clamp(pos, linex, linex + max(0, linewid))
+    draw_button_surface(pos, dragy - 2, max(0, linewid - (pos - linex)), 4, color, alpha, 2)
 	
 	color = merge_color(c_accent, c_text_tertiary, microani_arr[e_microani.DISABLED])
-	alpha = merge_color(a_accent, a_text_tertiary, microani_arr[e_microani.DISABLED])
-	draw_button_surface(linex, dragy - 2, pos - linex, 4, color, alpha, 2)
+	alpha = lerp(a_accent, a_text_tertiary, microani_arr[e_microani.DISABLED])
+	draw_button_surface(linex, dragy - 2, max(0, pos - linex), 4, color, alpha, 2)
 	
 	// Dragger
 	color = merge_color(c_accent, c_accent_hover, microani_arr[e_microani.HOVER])

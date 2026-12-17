@@ -105,6 +105,8 @@ function temp_event_create()
 	shape_closed = true
 	shape_invert = false
 	shape_smooth = true
+	shape_profile = 0
+	shape_profile_ratio = .3
 	shape_detail = 32
 	shape_face_camera = false
 	

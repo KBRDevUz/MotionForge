@@ -10,6 +10,13 @@ function app_startup_interface_export()
 	
 	export_escape_time = 0
 	export_render_time = 0
+    export_progress_start = 0
+    export_progress_pause = 0
+    export_bytes_written = 0
+    export_bytes_poll = 0
+    export_eta_rate = 0
+    export_eta_poll = 0
+    export_eta_work = 0
 	
 	exportmovie_format = ""
 	exportmovie_width = 0

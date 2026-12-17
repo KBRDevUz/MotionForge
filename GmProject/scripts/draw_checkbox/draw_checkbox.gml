@@ -63,8 +63,8 @@ function draw_checkbox(name, xx, yy, active, script, tip = "", label = null)
 	alpha = lerp(alpha, a_text_tertiary, microani_arr[e_microani.DISABLED])
 	
 	// Draw checkbox
-	draw_button_surface(checkboxx, checkboxy, 16, 16, color, alpha)
-	draw_button_surface(checkboxx + 1, checkboxy + 1, 14, 14, c_level_middle, 1 - microani_arr[e_microani.ACTIVE])
+    draw_control_surface(checkboxx, checkboxy, 16, 16, c_input_background, color, alpha, 1, 4)
+    draw_button_surface(checkboxx + 1, checkboxy + 1, 14, 14, oncolor, onalpha * microani_arr[e_microani.ACTIVE], 3)
 	draw_image(spr_checkbox_tick, 0, checkboxx + 8, checkboxy + 8, 1, 1, c_button_text, microani_arr[e_microani.ACTIVE])
 	
 	// Draw hover outline
@@ -72,7 +72,7 @@ function draw_checkbox(name, xx, yy, active, script, tip = "", label = null)
 	
 	// Label
 	var shortlabel = string_limit(text, dw - (tip != "" ? 48 : 24));
-	draw_label(shortlabel, xx + 24, yy + (h/2), fa_left, fa_middle, c_text_secondary, a_text_secondary)
+	draw_label(shortlabel, xx + 24, yy + (h/2), fa_left, fa_middle, merge_color(c_text_secondary, c_text_main, microani_arr[e_microani.ACTIVE]), a_text_main)
 	
 	microani_update(mouseon, mouseclick, active)
 	

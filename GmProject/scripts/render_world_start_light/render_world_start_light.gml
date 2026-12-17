@@ -10,12 +10,12 @@ function render_world_start_light(from, to, offset, tl)
 	render_light_to = to
 	render_light_offset = offset
 	render_light_near = 1
-	render_light_far = tl.value[e_value.LIGHT_RANGE]
+	render_light_far = max(render_light_near + .01, tl.value[e_value.LIGHT_RANGE])
 	render_light_color = tl.value[e_value.LIGHT_COLOR]
-	render_light_strength = tl.value[e_value.LIGHT_STRENGTH]
-	render_light_specular_strength = tl.value[e_value.LIGHT_SPECULAR_STRENGTH]
-	render_light_size = tl.value[e_value.LIGHT_SIZE]
-	render_light_fade_size = tl.value[e_value.LIGHT_FADE_SIZE]
+	render_light_strength = max(0, tl.value[e_value.LIGHT_STRENGTH])
+	render_light_specular_strength = max(0, tl.value[e_value.LIGHT_SPECULAR_STRENGTH])
+	render_light_size = max(0, tl.value[e_value.LIGHT_SIZE])
+	render_light_fade_size = clamp(tl.value[e_value.LIGHT_FADE_SIZE], 0, 1)
 	render_light_realistic_falloff = tl.realistic_falloff
 	render_light_gobo_texture = spr_shape
 	render_light_gobo_enabled = false
@@ -30,10 +30,10 @@ function render_world_start_light(from, to, offset, tl)
 	}
 	else if (tl.type = e_tl_type.SPOT_LIGHT)
 	{
-		render_light_fov = tl.value[e_value.LIGHT_SPOT_RADIUS]
-		render_light_spot_sharpness = tl.value[e_value.LIGHT_SPOT_SHARPNESS]
+		render_light_fov = clamp(tl.value[e_value.LIGHT_SPOT_RADIUS], 1, 150)
+		render_light_spot_sharpness = clamp(tl.value[e_value.LIGHT_SPOT_SHARPNESS], 0, 1)
 		var gobo = tl.value[e_value.TEXTURE_OBJ];
-		if (gobo != null)
+		if (instance_exists(gobo) && gobo.object_index = obj_resource && gobo.ready && gobo.texture != null)
 		{
 			render_light_gobo_texture = gobo.texture
 			render_light_gobo_enabled = true

@@ -59,7 +59,7 @@ function sortlist_column_get(slist, value, col)
 		}
 		
 		case "shape_name":
-			return text_get("type/" + tl_type_name_list[|e_tl_type.CUBE + value])
+			return shape_display_name(value)
 		
 		case "camera_effect_name":
 			return text_get("frame_editor/camera_effect/" + camera_effect_name_list[|value])

@@ -11,6 +11,9 @@ function tl_value_interpolate(valueid, p, valuestart, valueend)
 {
 	switch (valueid)
 	{
+		case e_value.CAM_TRACK_AZIMUTH: return camera_cinematic_angle(valuestart, valueend, p)
+		case e_value.CAM_TRACK_ENABLED:
+		case e_value.CAM_TRACK_LOCAL:
 		case e_value.ENV_WEATHER_MODE:
 		case e_value.ENV_WEATHER_DENSITY:
 		case e_value.ENV_WEATHER_SEED:

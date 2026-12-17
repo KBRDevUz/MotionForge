@@ -1,0 +1,57 @@
+"use strict";
+// Evaluate production GML math and geometry functions in a mock renderer.
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
+const root=path.resolve(__dirname,"../..");
+const read=n=>fs.readFileSync(path.join(root,"GmProject/scripts",n,n+".gml"),"utf8");
+function extract(name,src){
+ const start=src.indexOf("function "+name+"(");assert(start>=0,name);
+ let j=src.indexOf("{",start)+1,depth=1;
+ while(depth&&j<src.length){if(src[j]==="{")depth++;if(src[j]==="}")depth--;j++;}
+ assert.equal(depth,0,name);return src.slice(start,j).replace(/\bmod\b/g,"%");
+}
+const code=read("temp_update_shape"),mesh=[];
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const context=vm.createContext({pi:Math.PI,sin:Math.sin,cos:Math.cos,round:Math.round,min:Math.min,max:Math.max,ceil:Math.ceil,floor:Math.floor,clamp,lerp:(a,b,t)=>a+(b-a)*t,X:0,Y:1,Z:2,
+ e_shape_type:{TORUS:5,CAPSULE:6},vec3:(...a)=>a,vec3_normalize:a=>{let l=Math.hypot(...a);return a.map(x=>x/l)},
+ vbuffer_start:()=>{mesh.length=0},vbuffer_done:()=>mesh.length,vertex_add_real:(...x)=>mesh.push(x)});
+for(const n of ["shape_profile_point","vbuffer_create_profile","shape_profile_triangle","shape_profile_vertex"]){
+  let src=extract(n,code).replace(/profile = e_shape_type.TORUS/g,"profile === e_shape_type.TORUS");
+  vm.runInContext(src,context);
+}
+let cases=0,vertices=0;
+for(const profile of [5,6])for(const ratio of [.05,.3,.48,.9])for(const detail of [8,12,24,32,64,128])for(const smooth of [true,false])for(const invert of [true,false]){
+ context.vbuffer_create_profile(profile,8,[0,0],[1,1],detail,smooth,invert,ratio);
+ assert(mesh.length>0&&mesh.length%3===0&&mesh.length<=128*64*6);
+ for(const v of mesh){
+   assert(v.every(Number.isFinite));
+   assert(v.slice(0,3).every(x=>Math.abs(x)<=8.000001));
+   assert(Math.abs(Math.hypot(...v.slice(3,6))-1)<1e-9);
+   assert(v.slice(6).every(x=>x>=0&&x<=1));
+ }
+ for(let j=0;j<mesh.length;j+=3){
+   const [a,b,c]=mesh.slice(j,j+3),u=b.slice(0,3).map((x,i)=>x-a[i]),v=c.slice(0,3).map((x,i)=>x-a[i]);
+   const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+   assert(Math.hypot(...cross)>1e-12,"degenerate triangle");
+   const norm=[0,1,2].map(i=>a[i+3]+b[i+3]+c[i+3]);
+   assert(cross.reduce((s,x,i)=>s+x*norm[i],0)>0,"winding and normal disagree");
+ }
+ vertices+=mesh.length;cases++;
+}
+vm.runInContext(extract("recent_grid_layout",read("draw_recent")),context);
+let grids=0;
+for(const w of [120,150,180,192,240,320,480,640,800,1024,1920])for(const h of [40,100,174,250,360,600])for(const count of [0,1,2,5,15,99]){
+ const [cols,cw,ch,gap,aw,total]=context.recent_grid_layout(w,h,count);
+ assert(cols>=1&&cw>0&&cols*cw+(cols-1)*gap<=aw&&aw<=w);
+ assert(total>=0&&(total<=h||aw<=w-16));assert(ch===174);grids++;
+}
+vm.runInContext(extract("material_preset_values",read("tab_frame_editor_material")),context);
+const presets=context.material_preset_values();assert.equal(presets.length,6);assert(presets.every(p=>p.length===4&&p.every(x=>x>=0&&x<=1)));assert(presets[1][0]<1&&presets[1][1]<.1);
+const material=extract("action_material_preset",read("tab_frame_editor_material"));assert.match(material,/tl_value_set_start/);assert.match(material,/tl_value_set_done/);assert.doesNotMatch(material,/TEXTURE_OBJ|TEXTURE_MATERIAL_OBJ|TEXTURE_NORMAL_OBJ/);
+const curve=extract("action_tl_edit_curve",read("tab_frame_editor_keyframe"));assert.match(curve,/if \(result = ""\) return 0/);assert.match(curve,/tl_value_set\(e_value.TRANSITION, "bezier"/);assert.equal((curve.match(/tl_value_set_start\(/g)||[]).length,1);assert.equal((curve.match(/tl_value_set_done\(/g)||[]).length,1);
+assert.match(read("tl_update_values"),/ease_bezier_curve/);
+for(const file of ["project_load_template","project_save_template"])for(const field of ["mf_profile","mf_profile_ratio"])assert(read(file).includes(field),file);
+assert.match(read("temp_copy"),/to\.shape_profile_ratio = shape_profile_ratio/);
+assert.doesNotMatch(read("draw_recent"),/project_load\(item.filename\)/);
+assert.equal((read("draw_recent").match(/action_toolbar_open\(item.filename\)/g)||[]).length,3);
+for(const file of ["action_toolbar_new","action_toolbar_open","action_setting_home_screen","app_event_game_end"])assert(read(file).includes("motionforge_confirm_changes"));
+console.log(`${cases} native parametric mesh variants, ${vertices} emitted vertices, ${grids} compact home grids; material, curve and persistence contracts passed.`);

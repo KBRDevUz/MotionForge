@@ -41,7 +41,8 @@ function tl_update_values_ease(vid, cachechannel = false)
 			if (vid >= e_value.IK_TARGET)
 				updateflags = updateflags | e_tl_update.BEND
 		}
-		else if (vid >= e_value.CAM_ROTATE && vid <= e_value.CAM_ROTATE_ANGLE_Z)
+		else if ((vid >= e_value.CAM_ROTATE && vid <= e_value.CAM_ROTATE_ANGLE_Z) ||
+				 (vid >= e_value.CAM_TRACK_ENABLED && vid <= e_value.CAM_TRACK_LOCAL))
 			updateflags = e_tl_update.TRANSFORM
 		
 		else if ((vid >= e_value.ALPHA && vid <= e_value.WIND_INFLUENCE) ||

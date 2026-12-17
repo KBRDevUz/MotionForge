@@ -6,6 +6,8 @@ function temp_update_display_name()
 	{
 		display_name = text_get("type/" + temp_type_name_list[|type])
 		
+        if (type = e_temp_type.SPHERE && shape_profile >= e_shape_type.TORUS)
+            display_name = shape_display_name(shape_profile)
 		switch (type)
 		{
 			case e_temp_type.CHARACTER:

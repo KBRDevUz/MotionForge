@@ -35,7 +35,8 @@ function colorpicker_draw()
 	draw_gradient(bx, by, bw, bh, make_color_hsv(colorpicker.hue, 255, 255), 0, 1, 1, 0)
 	draw_gradient(bx, by, bw, bh, c_black, 0, 0, 1, 1)
 	
-	draw_image(spr_colorpicker_cursor, 0, bx + (bw * (colorpicker.saturation/255)), by + (bh * (1 - (colorpicker.brightness/255))), 1, 1, c_white, 1)
+	draw_outline(bx, by, bw, bh, 1, c_border, a_border, true)
+    draw_image(spr_colorpicker_cursor, 0, bx + (bw * (colorpicker.saturation/255)), by + (bh * (1 - (colorpicker.brightness/255))), 1, 1, c_white, 1)
 	
 	dy = by + bh + 8
 	dx -= 4
@@ -67,7 +68,7 @@ function colorpicker_draw()
 		colorpicker_update(null, make_color_hsv(colorpicker.hue, colorpicker.saturation, colorpicker.brightness), false)
 	}
 	
-	draw_box(dx, by, dw, 16, false, c_red, 1) // Red background edges to account for cursor size
+	draw_control_surface(dx, by, dw, 16, c_input_background, c_border, a_border, 1, 5)
 	draw_image(spr_colorpicker_hue, 0, bx, by, bw/360, 16, c_white, 1)
 	draw_outline(dx, by, dw, 16, 1, c_border, a_border, true)
 	

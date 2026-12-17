@@ -1,7 +1,6 @@
 function tab_properties_library_text()
 {
-	// Font (Advanced mode only)
-	if (setting_advanced_mode)
+	// Font and text options
 	{
 		tab_control_menu(ui_large_height)
 		draw_button_menu("library/text_font", e_menu.LIST, dx, dy, dw, ui_large_height, temp_edit.text_font, res_eval(temp_edit.text_font).display_name, action_lib_text_font)
@@ -50,6 +49,5 @@ function tab_properties_library_text()
 		tab_collapse_end()
 	}
 
-	if (setting_advanced_mode)
-		draw_text_alignment("library/text_", "library/text_alignment", temp_edit.text_halign, temp_edit.text_valign, action_lib_text_halign, action_lib_text_valign)
+	draw_text_alignment("library/text_", "library/text_alignment", temp_edit.text_halign, temp_edit.text_valign, action_lib_text_halign, action_lib_text_valign)
 }
