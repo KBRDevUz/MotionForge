@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.12 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.13 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.12
+      - release/motionforge-v0.1.0-alpha.13
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.12' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.13' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -46,6 +46,7 @@ jobs:
           node tools/ui/test_editing_studio.js
           node tools/ui/test_workbench_studio.js
           node tools/ui/test_camera_tracking.js
+          node tools/ui/test_lumi_agentic.js
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
           "$RUNNER_TEMP/particle-qt-keyword"
           for suite in kernel contract runtime native; do
@@ -79,13 +80,15 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -fPIC tools/ui/test_material_studio.cpp -o "$RUNNER_TEMP/material-studio" $(pkg-config --cflags --libs Qt5Widgets Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/lumi-native"
 
   build:
     needs: sdk-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.12' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.13' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
