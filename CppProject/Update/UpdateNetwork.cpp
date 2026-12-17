@@ -13,6 +13,7 @@
 
 namespace MotionForge::Updates
 {
+    static const QUrl PortalReleases("https://s270.surkhandc2.uz/api/updates");
     // A transfer never forwards a repository credential to a release CDN
     class Transfer final : public QObject
     {
@@ -68,7 +69,8 @@ namespace MotionForge::Updates
         void send(const QUrl& url)
         {
             if (done) return;
-            if (!allowedDownloadUrl(url) || (apiMetadata && (!canAuthorize(url) || url.path() != releasesUrl().path())))
+            const bool portalMetadata = apiMetadata && url == PortalReleases && accessToken.isEmpty();
+            if (!portalMetadata && (!allowedDownloadUrl(url) || (apiMetadata && (!canAuthorize(url) || url.path() != releasesUrl().path()))))
             {
                 complete({}, "GitHub redirected to an unsupported update address.");
                 return;
@@ -136,6 +138,7 @@ namespace MotionForge::Updates
             reply = nullptr;
             if (networkError == QNetworkReply::NoError && (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && !redirected.isEmpty())
             {
+                if (requestUrl == PortalReleases) { complete({}, "Portal release redirect rejected."); return; }
                 if (++redirects > 5) { complete({}, "GitHub returned too many update redirects."); return; }
                 received = 0;
                 data.clear();
@@ -247,20 +250,24 @@ namespace MotionForge::Updates
         accessToken = token;
         releases.clear();
         checked = std::move(finished);
-        checkPage(1);
+        checkPage(accessToken.isEmpty() ? 0 : 1);
     }
 
     void GitHubClient::checkPage(int page)
     {
-        transfer = new Transfer(manager, releasesUrl(page), accessToken, 4 * 1024 * 1024, -1, {}, true, {},
+        transfer = new Transfer(manager, page == 0 ? PortalReleases : releasesUrl(page), accessToken, 4 * 1024 * 1024, -1, {}, true, {},
             [this, page](const QByteArray& bytes, const QString& error)
             {
                 transfer = nullptr;
-                if (!error.isEmpty()) { auto callback = std::move(checked); if (callback) callback({}, error); return; }
+                if (!error.isEmpty()) {
+                    if (page == 0 && !error.startsWith("Update cancelled")) { checkPage(1); return; }
+                    auto callback = std::move(checked); if (callback) callback({}, error); return;
+                }
                 try
                 {
                     releases += parseReleases(bytes);
-                    if (QJsonDocument::fromJson(bytes).array().size() == 100)
+                    if (page == 0 && !newestRelease(releases, installedVersion, includeBeta)) { releases.clear(); checkPage(1); return; }
+                    if (page != 0 && QJsonDocument::fromJson(bytes).array().size() == 100)
                     {
                         if (page >= 10) throw std::runtime_error("More than 1,000 releases were returned. Please check the GitHub release page manually.");
                         checkPage(page + 1);
@@ -272,6 +279,7 @@ namespace MotionForge::Updates
                 }
                 catch (const std::exception& exception)
                 {
+                    if (page == 0) { releases.clear(); checkPage(1); return; }
                     auto callback = std::move(checked);
                     if (callback) callback({}, QString::fromUtf8(exception.what()));
                 }

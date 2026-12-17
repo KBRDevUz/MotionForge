@@ -1,5 +1,10 @@
 function tab_settings_program()
 {
+    tab_control_button_label()
+    if (is_cpp() && draw_button_label("settings/ai/open_program", dx, dy, dw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "AI provider settings"))
+        motionforge_ai_settings()
+    tab_next()
+
 	// Program mode
 	tab_control_togglebutton()
 	togglebutton_add("settings/mode/simple", null, false, !setting_advanced_mode, action_setting_program_mode)
@@ -21,8 +26,11 @@ function tab_settings_program()
 	
 	// Render-frame preview visibility (also switchable with P during export)
 	tab_control(34)
-	if (draw_checkbox("export_movie/preview_toggle", dx, dy, setting_export_preview, null))
+	if (draw_checkbox("settings/export_preview", dx, dy, setting_export_preview, null))
+	{
 		setting_export_preview = !setting_export_preview
+		settings_save()
+	}
 	tab_next()
 
 	// Minecraft assets version

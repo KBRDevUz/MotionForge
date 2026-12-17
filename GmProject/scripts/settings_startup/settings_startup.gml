@@ -142,6 +142,8 @@ function settings_startup()
 	
 	// Presentation only: never skip scene rendering or encoding
 	setting_export_preview = true
+	home_marketplace_page = 0
+	export_preview_visible = true
 	setting_export_movie_format = "mp4"
 	setting_export_movie_frame_rate = 30
 	setting_export_movie_framespersecond = 30

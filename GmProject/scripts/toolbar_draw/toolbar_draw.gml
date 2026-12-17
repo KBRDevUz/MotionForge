@@ -68,6 +68,13 @@ function toolbar_draw()
 	// Optional tools stay accessible from Home / Extension Studio in compact mode.
 	if (editor && is_cpp())
 	{
+        var aiwid = 90;
+        if (rightedge - dx >= aiwid + 8)
+        {
+            if (draw_button_label("editor/ai_chat", dx, dy, aiwid, icons.WAND, e_button.TOOLBAR, null, e_anchor.LEFT, false, 4, "AI Chat"))
+                action_motionforge_ai_chat()
+            dx += aiwid + padding
+        }
 		var extensionwid = button_label_width("home/extensions", icons.WAND, 8, font_value);
 		if (rightedge - dx > extensionwid + 8)
 		{

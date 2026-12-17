@@ -49,8 +49,12 @@ DisableDirPage=no
 DisableWelcomePage=no
 DisableProgramGroupPage=yes
 DirExistsWarning=no
+#if Ver >= EncodeVer(6,6,0)
+WizardStyle=modern dark
+#else
 WizardStyle=modern
-WizardSizePercent=110
+#endif
+WizardSizePercent=125
 WizardImageFile={#HelperDir}\wizard-panel.bmp
 WizardSmallImageFile={#HelperDir}\wizard-brand.bmp
 SetupIconFile={#IconFile}
@@ -270,6 +274,8 @@ end;
 procedure InitializeWizard();
 begin
   WizardForm.Caption := 'MotionForge Setup';
+  WizardForm.Font.Name := 'Segoe UI';
+  WizardForm.Font.Size := 10;
   WizardForm.WelcomeLabel1.Font.Style := [fsBold];
   if ExistingPath <> '' then begin
     WizardForm.DirEdit.Text := RemoveBackslashUnlessRoot(ExistingPath);
@@ -298,6 +304,8 @@ end;
 procedure InitializeUninstallProgressForm();
 begin
   UninstallProgressForm.Caption := 'MotionForge Uninstall';
+  UninstallProgressForm.Font.Name := 'Segoe UI';
+  UninstallProgressForm.Font.Size := 10;
   UninstallProgressForm.PageNameLabel.Caption := 'Removing MotionForge';
   UninstallProgressForm.PageDescriptionLabel.Caption := 'Removing installed program files. Your project and data folders are retained.';
 end;

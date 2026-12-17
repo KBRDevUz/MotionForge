@@ -2,7 +2,7 @@ function window_draw_export()
 {
     // Preview is presentation-only. Rendering and encoding continue at the same quality.
     if (keyboard_check_pressed(ord("P")))
-        setting_export_preview = !setting_export_preview
+        export_preview_visible = !export_preview_visible
     if (!export_update()) return 0;
 
     var movie = window_state = "export_movie";
@@ -58,7 +58,7 @@ function window_draw_export()
     var rows = ceil(6 / columns);
     var rowheight = clamp(floor((window_height - 120) / rows), 28, 44);
     var statsh = rows * rowheight;
-    var previewh = setting_export_preview ? max(0, min(440, window_height - (180 + statsh))) : 0;
+    var previewh = export_preview_visible ? max(0, min(440, window_height - (180 + statsh))) : 0;
     var shortwindow = window_height < 158 + statsh;
     var cardh = min(window_height, 158 + statsh + previewh);
     var yy = max(0, floor((window_height - cardh) / 2));
@@ -117,9 +117,9 @@ function window_draw_export()
     if (inner >= stopw + 94)
     {
         if (draw_button_label("export/progress/preview", xx, max(0, foot), min(220, inner - stopw - 6), null,
-            setting_export_preview ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8,
-            setting_export_preview ? "Hide preview (P)" : "Show preview (P)"))
-            setting_export_preview = !setting_export_preview
+            export_preview_visible ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8,
+            export_preview_visible ? "Hide preview (P)" : "Show preview (P)"))
+            export_preview_visible = !export_preview_visible
     }
 }
 

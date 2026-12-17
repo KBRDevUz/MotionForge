@@ -5,6 +5,17 @@ function tab_frame_editor_camera_effect_type(fxtype)
 	var nameprefix = "frame_editor/camera_effect/";
 	context_menu_group_temp = e_context_group.CAMERA
 	
+    // These are real native post-processing profiles, not additional shaders.
+    var profiles = camera_effect_profiles(fxtype);
+    for (var i = 0; i < array_length(profiles); i++)
+    {
+        var profile = profiles[i];
+        tab_control_button_label()
+        if (draw_button_label("camera/preset/"+string(fxtype)+"/"+string(i),dx,dy,dw,icons.WAND,e_button.NORMAL,null,e_anchor.LEFT,false,6,profile[0]))
+            action_camera_effect_profile(fxtype,i);
+        tab_next()
+    }
+
 	switch (fxtype)
 	{
 		// Fade in/out
@@ -604,4 +615,38 @@ function tab_frame_editor_camera_effect_type(fxtype)
 	}
 	
 	context_menu_group_temp = null
+}
+
+function camera_effect_profiles(kind)
+{
+    switch (kind)
+    {
+        case e_cam_fx.BLOOM: return [["Soft highlight glow",[[e_value.CAM_FX_BLOOM_RADIUS,1.2],[e_value.CAM_FX_BLOOM_INTENSITY,.65],[e_value.CAM_FX_BLOOM_THRESHOLD,.85]]],
+            ["Dream glow",[[e_value.CAM_FX_BLOOM_RADIUS,2],[e_value.CAM_FX_BLOOM_INTENSITY,1.5],[e_value.CAM_FX_BLOOM_THRESHOLD,.55]]]];
+        case e_cam_fx.GRAIN: return [["Fine film grain",[[e_value.CAM_FX_GRAIN_STRENGTH,.12],[e_value.CAM_FX_GRAIN_SATURATION,0],[e_value.CAM_FX_GRAIN_SIZE,1]]],
+            ["Vintage film grain",[[e_value.CAM_FX_GRAIN_STRENGTH,.3],[e_value.CAM_FX_GRAIN_SATURATION,.2],[e_value.CAM_FX_GRAIN_SIZE,3]]]];
+        case e_cam_fx.VIGNETTE: return [["Soft portrait",[[e_value.CAM_FX_VIGNETTE_STRENGTH,.25],[e_value.CAM_FX_VIGNETTE_RADIUS,.8],[e_value.CAM_FX_VIGNETTE_SOFTNESS,.8]]],
+            ["Dramatic edges",[[e_value.CAM_FX_VIGNETTE_STRENGTH,.6],[e_value.CAM_FX_VIGNETTE_RADIUS,.65],[e_value.CAM_FX_VIGNETTE_SOFTNESS,.5]]]];
+        case e_cam_fx.COLOR_CORRECTION: return [["Muted cinema",[[e_value.CAM_FX_CONTRAST,.15],[e_value.CAM_FX_BRIGHTNESS,-.03],[e_value.CAM_FX_SATURATION,.7],[e_value.CAM_FX_VIBRANCE,.1]]],
+            ["Monochrome",[[e_value.CAM_FX_CONTRAST,.2],[e_value.CAM_FX_SATURATION,0],[e_value.CAM_FX_VIBRANCE,0]]]];
+        case e_cam_fx.VHS: return [["Subtle analog",[[e_value.CAM_FX_VHS_DISTORTION,.08],[e_value.CAM_FX_VHS_NOISE,.1],[e_value.CAM_FX_VHS_SCANLINES,.18],[e_value.CAM_FX_VHS_CHROMA_SHIFT,.08]]],
+            ["Retro tape",[[e_value.CAM_FX_VHS_DISTORTION,.45],[e_value.CAM_FX_VHS_NOISE,.3],[e_value.CAM_FX_VHS_SCANLINES,.55],[e_value.CAM_FX_VHS_CHROMA_SHIFT,.4]]]];
+        case e_cam_fx.DISTORT: return [["Wide lens",[[e_value.CAM_FX_DISTORT_ZOOM_AMOUNT,1.08],[e_value.CAM_FX_DISTORT_AMOUNT,.1]]],
+            ["Reverse barrel",[[e_value.CAM_FX_DISTORT_ZOOM_AMOUNT,1.04],[e_value.CAM_FX_DISTORT_AMOUNT,-.08]]]];
+    }
+    return [];
+}
+
+function action_camera_effect_profile(kind,index)
+{
+    var profiles = camera_effect_profiles(kind);
+    if (index < 0 || index >= array_length(profiles) || tl_edit == null || tl_edit.lock || tl_edit_amount != 1) return 0;
+    var profile = profiles[index], values = profile[1];
+    tl_value_set_start(action_camera_effect_profile,false);
+    for (var i = 0; i < array_length(values); i++)
+    {
+        var item = values[i];
+        tl_value_set(item[0],tl_value_clamp(item[0],item[1]),false);
+    }
+    tl_value_set_done();
 }

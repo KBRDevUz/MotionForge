@@ -25,7 +25,7 @@ namespace MotionForge::Plugins
 {
     constexpr int ApiVersion=6, MaxRegistry=512*1024, MaxPackage=256*1024;
     static_assert(ApiVersion==PluginKernel::Api,"Plugin API version mismatch");
-    inline constexpr const char* CatalogUrl="https://kbrdevuz.github.io/MotionForgee/api/plugin.json";
+    inline constexpr const char* CatalogUrl="https://s270.surkhandc2.uz/api/plugin.json";
     inline void require(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
     inline bool match(const QString& value,const char* pattern)
     {
@@ -53,13 +53,13 @@ namespace MotionForge::Plugins
     inline bool allowedCapability(const QString& name,int api);
     struct Entry
     {
-        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey,channel="stable";
+        QString id,name,author,version,description,website,icon,repository,tag,sha,asset,kind,publisherKey,hostedDownload,channel="stable";
         QStringList keywords;
         bool native()const{return kind=="native-plugin";}
         QJsonObject raw;
         int api=0; QSet<QString> permissions;
         QUrl download() const
-        {return QUrl("https://github.com/"+repository+"/releases/download/"+tag+"/"+asset);}
+        {return QUrl(hostedDownload.isEmpty()?"https://github.com/"+repository+"/releases/download/"+tag+"/"+asset:hostedDownload);}
     };
     inline Entry entry(const QJsonObject& o)
     {
@@ -83,6 +83,11 @@ namespace MotionForge::Plugins
         require(match(e.sha,R"(^[a-f0-9]{64}$)") && o.value("api_version").isDouble() &&
             o.value("api_version").toDouble()==e.api && ((e.api==1 && o.value("kind").toString()=="particle-presets") ||
             ((e.api>=2 && e.api<=5) && e.kind=="editor-extensions") || ((e.api==5||e.api==6) && e.native())),"Unsupported plugin API or checksum");
+        if(o.contains("download_url"))
+        {
+            e.hostedDownload=string(o,"download_url",512);
+            require(e.hostedDownload=="https://s270.surkhandc2.uz/api/plugins/download/"+e.id+"/"+e.version,"Invalid hosted package URL");
+        }
         e.permissions=e.api==1?QSet<QString>{"particle"}:capabilities(o.value("capabilities"));
         for(const auto& c:e.permissions)require(allowedCapability(c,e.api)&&(!e.native()||e.api>=6||c!="render-output")&&(e.api!=5||e.native()||(c!="tool"&&c!="render-output")),"Capability requires a different SDK package type");
         require(https(e.website) && (e.icon.isEmpty() || (e.icon.size()<=512 && https(e.icon) &&

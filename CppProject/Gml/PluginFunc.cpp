@@ -41,6 +41,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
+#include <memory>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPushButton>
@@ -323,7 +324,7 @@ namespace CppProject
         }
         bool networkHost(const QUrl& u)
         {
-            return https(u.toString()) && QStringList{"kbrdevuz.github.io","github.com",
+            return https(u.toString()) && QStringList{"kbrdevuz.github.io","s270.surkhandc2.uz","github.com",
                 "objects.githubusercontent.com","release-assets.githubusercontent.com",
                 "github-releases.githubusercontent.com","raw.githubusercontent.com"}.contains(u.host());
         }
@@ -778,6 +779,82 @@ namespace CppProject
             return App->ExecDialog(&dialog)==QDialog::Accepted?selected():-1;
         }
 
+    }
+    // Home's marketplace is integrated in the GML workspace. Network search is asynchronous;
+    // native package validation remains the existing SDK installation path.
+    namespace
+    {
+        QVector<Entry> homeRemote;
+        QVector<Entry> homeRows;
+        QMap<QString,Installed> homeInstalled;
+        QString homeStatus="Refresh the marketplace to retrieve packages.";
+        bool homeLoading=false;
+        void homeCatalogRebuild()
+        {
+            homeInstalled=installed();
+            QMap<QString,Entry> merged;
+            for(const auto& p:homeInstalled)merged.insert(p.info.id,p.info);
+            for(const auto& p:homeRemote)merged.insert(p.id,p);
+            homeRows.clear();for(const auto& p:merged)homeRows.append(p);
+        }
+    }
+    void motionforge_marketplace_refresh()
+    {
+        if(App->headless||homeLoading)return;
+        try {homeCatalogRebuild();} catch(const std::exception&){homeStatus="Could not load local packages.";}
+        homeLoading=true;homeStatus="Loading community catalog…";
+        auto* manager=new QNetworkAccessManager(App->mainWindow);
+        QNetworkRequest req{QUrl(CatalogUrl)};
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+        req.setRawHeader("User-Agent","MotionForge-PluginSDK/6");
+        auto* reply=manager->get(req);
+        auto data=std::make_shared<QByteArray>();
+        auto large=std::make_shared<bool>(false);
+        QObject::connect(reply,&QNetworkReply::readyRead,reply,[reply,data,large]{
+            const auto chunk=reply->readAll();
+            if(chunk.size()>MaxRegistry-data->size()){*large=true;reply->abort();}
+            else data->append(chunk);
+        });
+        QTimer::singleShot(15000,reply,[reply]{if(!reply->isFinished())reply->abort();});
+        QObject::connect(reply,&QNetworkReply::finished,manager,[manager,reply,data,large]{
+            try{
+                const auto tail=reply->readAll();
+                require(!*large&&tail.size()<=MaxRegistry-data->size(),"Catalog too large");
+                data->append(tail);
+                require(reply->error()==QNetworkReply::NoError&&reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==200,"Marketplace server unavailable");
+                homeRemote=registry(*data);homeCatalogRebuild();
+                homeStatus=QString::number(homeRows.size())+" packages · catalog updated";
+            }catch(const std::exception&){homeStatus="Marketplace unavailable. Installed plugins remain accessible.";}
+            homeLoading=false;reply->deleteLater();manager->deleteLater();
+        });
+    }
+    IntType motionforge_marketplace_count(){return homeRows.size();}
+    StringType motionforge_marketplace_field(IntType index,StringType field)
+    {
+        if(index<0||index>=homeRows.size())return "";
+        const auto& p=homeRows.at(int(index));const auto f=field.QStr();
+        if(f=="id")return p.id;if(f=="name")return p.name;if(f=="author")return p.author;
+        if(f=="version")return p.version;if(f=="description")return p.description;if(f=="kind")return p.kind;
+        if(f=="installed")return homeInstalled.contains(p.id)?"yes":"no";
+        if(f=="enabled")return homeInstalled.contains(p.id)&&enabled(p.id)?"yes":"no";
+        if(f=="update")return homeInstalled.contains(p.id)&&homeInstalled.value(p.id).info.version!=p.version?"yes":"no";
+        return "";
+    }
+    StringType motionforge_marketplace_status(){return homeStatus;}
+    void motionforge_marketplace_action(StringType operation,StringType identity)
+    {
+        if(App->headless||homeLoading)return;
+        const auto op=operation.QStr(),id=identity.QStr();
+        try{
+            if(op=="local"){if(installLocal(App->mainWindow))++projectRevision;}
+            else if(op=="enable"&&homeInstalled.contains(id)){enable(id,!enabled(id));++projectRevision;}
+            else if(op=="uninstall"&&homeInstalled.contains(id)){
+                if(confirm(App->mainWindow,"Uninstall plugin","Remove "+id+" and its retained versions?")){uninstall(homeInstalled.value(id).info);++projectRevision;}
+            }else if(op=="install"){
+                for(const auto& p:homeRemote)if(p.id==id){if(install(p,App->mainWindow))++projectRevision;break;}
+            }
+            homeCatalogRebuild();homeStatus="Package list updated.";
+        }catch(const std::exception& e){homeStatus=QString::fromUtf8(e.what());}
     }
     void motionforge_marketplace_open()
     {
