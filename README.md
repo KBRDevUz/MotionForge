@@ -21,7 +21,7 @@ See [the current draft scope, testing and release gates](docs/v1-platform.md). T
 
 ## Development status
 
-MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); This source is the [Alpha.9 release candidate](docs/releases/0.1.0-alpha.9.md), retaining SDK 6. [Alpha.8](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.8) is the previous prerelease. Check [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for successful publication of this candidate; its exact-commit automated gate does not establish full interactive Windows QA. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
+MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); This source is the [Alpha.10 release candidate](docs/releases/0.1.0-alpha.10.md), retaining SDK 6 and adding the [Workbench Studio](docs/workbench-studio.md), [editing tools](docs/editing-studio.md) and [model tracking camera](docs/camera-tracking.md). [Alpha.9](docs/releases/0.1.0-alpha.9.md) is the preceding candidate; [Alpha.8](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.8) is the previously verified release tag. Check [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for successful publication of this candidate; its exact-commit automated gate does not establish full interactive Windows QA. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
 
 This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
@@ -115,7 +115,7 @@ See [editor integration map](docs/editor-integration-map.md) for each public act
 
 ### Workspace UI extensions (development)
 
-SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; these changes are included in the Alpha.9 candidate.
+SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; these changes are included in the Alpha.10 candidate.
 
 ### Native editor UI refresh
 

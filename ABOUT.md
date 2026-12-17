@@ -11,7 +11,7 @@
 | Current maintainer | **KBRDevUz** is the observed repository stewardship/commit account; the project identifies it with its creator. This is not evidence of sole line-by-line authorship |
 | Category | Minecraft-focused desktop 3D scene creation, animation and rendering software; native editor integration and file-format interoperability |
 | Main current target | **Windows x64** packaging; other native build paths exist with separate validation requirements |
-| Development status | Early integration / prerelease development; `VERSION` is `0.1.0-alpha.1` |
+| Development status | Early integration / prerelease development; see [`VERSION`](VERSION) for the current source version |
 | Audited main revision | [`a7a51232f4ccf96685bc4919ec0d2d3f5c622585`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585), 15 December 2026 |
 | Updater integration | GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5); complete Windows update validation remains separate |
 | Distribution status | Repository private and no MotionForge tags/releases published at audit start; public-distribution permissions remain unresolved |
