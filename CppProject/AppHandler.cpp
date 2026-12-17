@@ -16,6 +16,7 @@
 #include "Render/TexturePage.hpp"
 #include "Render/VertexBufferRenderer.hpp"
 #include "UI/NativeDialogTheme.hpp"
+#include <QCursor>
 #include "Launch/OpenRequest.hpp"
 #include <QLocalSocket>
 #include <QCryptographicHash>
@@ -636,7 +637,7 @@ namespace CppProject
 		// Loop through opened windows or a single headless render target
 		for (AppWindow* win : activeWindows)
 		{
-			if (win && win->closing)
+			if (win && (win->closing || !win->PrepareRender()))
 				continue;
 
 			currentWindow = win;
@@ -644,6 +645,8 @@ namespace CppProject
 			// Set mouse to widget window
 			if (win && mouseWindow == win)
 			{
+				if(!win->mouseLocked && win->centralWidget())
+					win->mousePos=win->centralWidget()->mapFromGlobal(QCursor::pos());
 				if (AppWin->mouseLocked)
 				{
 					QPointF winPos = win->mouseLockWinPos + win->ToInterface(win->mousePos - win->mouseLastPos);

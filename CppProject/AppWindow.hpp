@@ -11,6 +11,7 @@
 namespace CppProject
 {
 	struct GLWidget;
+	struct KeyChecker;
 	struct FrameBuffer;
 
 	// An application window
@@ -37,6 +38,7 @@ namespace CppProject
 
 		// Present the rendered surface on the window.
 		void Present();
+		bool PrepareRender();
 
 		// Window events
 		bool event(QEvent* event) override;
@@ -63,8 +65,10 @@ namespace CppProject
 		ID3D11RenderTargetView* d3dRTV = nullptr;
 		IDXGISwapChain* d3dSwapchain = nullptr;
 		QWidget* d3dWidget = nullptr;
+		QSize d3dBufferSize;
 	#endif
 		GLWidget* glWidget = nullptr;
+		KeyChecker* editorKeys = nullptr;
 
 		QHash<IntType, BoolType> mouseDown;
 		int mouseWheel = 0;
@@ -80,7 +84,7 @@ namespace CppProject
 	{
 		KeyChecker(QWidget* parent);
 
-		void focusOutEvent(QFocusEvent* e) override { QWidget::setFocus(); }
+		void focusOutEvent(QFocusEvent* e) override;
 		void keyPressEvent(QKeyEvent* event) override;
 		void keyReleaseEvent(QKeyEvent* event) override;
 		void mouseDoubleClickEvent(QMouseEvent* event) override { event->ignore(); }

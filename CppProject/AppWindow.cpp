@@ -13,6 +13,7 @@
 #include <QColor>
 #include <QStyle>
 #include <QTimer>
+#include <QCursor>
 
 namespace CppProject
 {
@@ -35,7 +36,8 @@ namespace CppProject
 			d3dWidget->setMouseTracking(true);
 			QMainWindow::setCentralWidget(d3dWidget);
 
-			new KeyChecker(d3dWidget);
+			editorKeys = new KeyChecker(d3dWidget);
+			d3dWidget->setAttribute(Qt::WA_NativeWindow);
 
 			// Create swapchain
 			DXGI_SWAP_CHAIN_DESC swapchainDesc = {};
@@ -49,7 +51,7 @@ namespace CppProject
 			swapchainDesc.BufferCount = 2;
 			swapchainDesc.SampleDesc.Count = 1;
 			swapchainDesc.SampleDesc.Quality = 0;
-			swapchainDesc.OutputWindow = (HWND)winId();
+			swapchainDesc.OutputWindow = (HWND)d3dWidget->winId();
 			swapchainDesc.Windowed = true;
 			swapchainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
 			swapchainDesc.Flags = 0;
@@ -71,7 +73,7 @@ namespace CppProject
 			glWidget = new GLWidget;
 			QMainWindow::setCentralWidget(glWidget);
 
-			new KeyChecker(glWidget);
+			editorKeys = new KeyChecker(glWidget);
 		}
 
 		// Qt can expose the backing widget while the native swapchain is paused.
@@ -185,21 +187,24 @@ namespace CppProject
 
 	QSize AppWindow::InterfaceSize() const
 	{
-		return QSize(InterfaceScale::LogicalExtent(width(), App->scale), InterfaceScale::LogicalExtent(height(), App->scale));
+		const QSize physical=centralWidget()?centralWidget()->size():size();
+		return QSize(InterfaceScale::LogicalExtent(physical.width(), App->scale), InterfaceScale::LogicalExtent(physical.height(), App->scale));
 	}
 
 	QPointF AppWindow::ToInterface(const QPointF& point) const
 	{
 		QSize logical = InterfaceSize();
-		return QPointF(InterfaceScale::ToLogical(point.x(), width(), logical.width()),
-			InterfaceScale::ToLogical(point.y(), height(), logical.height()));
+		const QSize physical=centralWidget()?centralWidget()->size():size();
+		return QPointF(InterfaceScale::ToLogical(point.x(), physical.width(), logical.width()),
+			InterfaceScale::ToLogical(point.y(), physical.height(), logical.height()));
 	}
 
 	QPointF AppWindow::FromInterface(const QPointF& point) const
 	{
 		QSize logical = InterfaceSize();
-		return QPointF(InterfaceScale::ToPhysical(point.x(), width(), logical.width()),
-			InterfaceScale::ToPhysical(point.y(), height(), logical.height()));
+		const QSize physical=centralWidget()?centralWidget()->size():size();
+		return QPointF(InterfaceScale::ToPhysical(point.x(), physical.width(), logical.width()),
+			InterfaceScale::ToPhysical(point.y(), physical.height(), logical.height()));
 	}
 
 	Surface* AppWindow::GetSurface() const
@@ -221,9 +226,11 @@ namespace CppProject
 			MotionForge::Ui::ApplyNativeCaption(this, GFX->IntToQColor(global::c_level_top), GFX->IntToQColor(global::c_text_main));
 		if (IS_D3D11)
 		{
+			if(!d3dRTV||d3dBufferSize.isEmpty())return;
+			const int width=d3dBufferSize.width(),height=d3dBufferSize.height();
 			GFX->ResetTextureBindings();
 			D3DContext->OMSetRenderTargets(1, &d3dRTV, nullptr);
-			D3D11_VIEWPORT viewport = { 0, 0, (float)width(), (float)height(), 0.0, 1.0 };
+			D3D11_VIEWPORT viewport = { 0, 0, (float)width, (float)height, 0.0, 1.0 };
 			D3DContext->RSSetViewports(1, &viewport);
 
 			// Disable blending
@@ -235,11 +242,11 @@ namespace CppProject
 			// Draw rendered surface
 			GFX->surface = surface;
 			Matrix projection = surface->ortho;
-			surface->ortho = Matrix::Ortho(0, width(), height(), 0, -100, 100);
+			surface->ortho = Matrix::Ortho(0, width, height, 0, -100, 100);
 			GFX->SetCulling(false);
 			BoolType texFilter = GFX->texFilter;
-			gpu_set_texfilter(width() % surface->size.width() != 0 || height() % surface->size.height() != 0);
-			draw_surface_ext(surface->id, 0, 0, RealType(width()) / surface->size.width(), RealType(height()) / surface->size.height(), 0.0, -1, 1.0);
+			gpu_set_texfilter(width % surface->size.width() != 0 || height % surface->size.height() != 0);
+			draw_surface_ext(surface->id, 0, 0, RealType(width) / surface->size.width(), RealType(height) / surface->size.height(), 0.0, -1, 1.0);
 			GFX->SubmitBatch();
 			surface->ortho = projection;
 			gpu_set_texfilter(texFilter);
@@ -277,39 +284,40 @@ namespace CppProject
 	}
 
 	void AppWindow::resizeEvent(QResizeEvent* event)
-	{
-	#if OS_WINDOWS
-		if (IS_D3D11 && surface && d3dSwapchain && width() > 0 && height() > 0)
-		{
-			// Fullscreen switches can sharply increase render-target commitment.
-			// Release the old swap-chain view first and recreate the app surface
-			// only once the swap-chain successfully accepted its new dimensions.
-			D3DContext->OMSetRenderTargets(0, nullptr, nullptr);
-			releaseAndReset(d3dRTV);
-			const HRESULT resizeResult = d3dSwapchain->ResizeBuffers(
-				2, width(), height(), DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+    {
+        QMainWindow::resizeEvent(event);
+        // Dock layout changes may resize only the central widget. PrepareRender
+        // reconciles the swapchain immediately before the next editor frame.
+    }
 
-			// DXGI retains the previous back buffer when ResizeBuffers fails.
-			// Recover the view before reverting an unsuccessful fullscreen switch.
-			ID3D11Texture2D* backBufferTex = nullptr;
-			D3DCheckError(d3dSwapchain->GetBuffer(
-				0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&backBufferTex)));
-			if (!backBufferTex)
-				FATAL("Could not get back buffer texture");
-			D3DCheckError(D3DDevice->CreateRenderTargetView(backBufferTex, nullptr, &d3dRTV));
-			backBufferTex->Release();
-
-			if (FAILED(resizeResult))
-			{
-				WARNING("Could not resize the DX11 swap chain. Restore windowed mode or reduce display resolution.");
-				if (isFullScreen())
-					QTimer::singleShot(0, this, [this]() { if (isFullScreen()) SetFullscreen(false); });
-				return;
-			}
-			surface->Resize(InterfaceSize());
-		}
-	#endif
-	}
+    bool AppWindow::PrepareRender()
+    {
+        const QSize physical=centralWidget()?centralWidget()->size():size();
+        if(physical.width()<=0||physical.height()<=0)return false;
+#if OS_WINDOWS
+        if(IS_D3D11&&surface&&d3dSwapchain&&(!d3dRTV||physical!=d3dBufferSize))
+        {
+            D3DContext->OMSetRenderTargets(0,nullptr,nullptr);
+            releaseAndReset(d3dRTV);
+            const HRESULT resized=d3dSwapchain->ResizeBuffers(2,physical.width(),physical.height(),DXGI_FORMAT_B8G8R8A8_UNORM,0);
+            ID3D11Texture2D* backBufferTex=nullptr;
+            const HRESULT acquired=d3dSwapchain->GetBuffer(0,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(&backBufferTex));
+            if(FAILED(acquired)||!backBufferTex)return false;
+            D3D11_TEXTURE2D_DESC desc{};backBufferTex->GetDesc(&desc);
+            const HRESULT made=D3DDevice->CreateRenderTargetView(backBufferTex,nullptr,&d3dRTV);
+            backBufferTex->Release();
+            if(FAILED(made)||!d3dRTV)return false;
+            d3dBufferSize=QSize(int(desc.Width),int(desc.Height));
+            if(FAILED(resized)) {
+                WARNING("Could not resize the DX11 swap chain. Restore windowed mode or reduce display resolution.");
+                if(isFullScreen())QTimer::singleShot(0,this,[this]{if(isFullScreen())SetFullscreen(false);});
+                return false;
+            }
+            surface->Resize(InterfaceSize());
+        }
+#endif
+        return true;
+    }
 
 	void AppWindow::closeEvent(QCloseEvent* event)
 	{
@@ -419,6 +427,13 @@ namespace CppProject
 		QWidget::hide();
 	}
 
+	void KeyChecker::focusOutEvent(QFocusEvent* e)
+	{
+		QLineEdit::focusOutEvent(e);
+		// Do not steal focus from editable native controls in the Lumi dock.
+		if (e->reason() == Qt::ActiveWindowFocusReason) QWidget::setFocus();
+	}
+
 	void KeyChecker::keyPressEvent(QKeyEvent* event)
 	{
 		if (!event->isAutoRepeat())
@@ -454,6 +469,8 @@ namespace CppProject
 
 	void AppWindow::mousePressEvent(QMouseEvent* event)
 	{
+		if(centralWidget()&&!centralWidget()->geometry().contains(event->pos()))return;
+		if(editorKeys)editorKeys->setFocus();
 		switch (event->button())
 		{
 			case Qt::LeftButton:	mouseDown[mb_left] = true; break;
@@ -478,11 +495,12 @@ namespace CppProject
 	{
 		App->mouseWindow = this;
 
-		mousePos = event->pos();
+		mousePos = centralWidget()?centralWidget()->mapFrom(this,event->pos()):event->pos();
 	}
 
 	void AppWindow::wheelEvent(QWheelEvent* event)
 	{
+		if(centralWidget()&&!centralWidget()->rect().contains(centralWidget()->mapFromGlobal(QCursor::pos())))return;
 		int delta = event->angleDelta().y();
 
 		// Qt reports Alt+wheel on the horizontal axis on Windows

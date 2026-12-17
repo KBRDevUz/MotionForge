@@ -24,6 +24,9 @@ function project_reset(preserve_workspace = "")
 	
 	render_free()
 	render_samples = -1
+	project_render_pass = e_render_pass.COMBINED
+	render_fx_done = false
+	render_alpha_hash_force = false
 	render_list_default_update = true
 	render_world_changed()
 	

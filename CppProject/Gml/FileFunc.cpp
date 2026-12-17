@@ -3,6 +3,13 @@
 #include "Asset/TextFile.hpp"
 #include "Asset/Shader.hpp"
 #include "AppHandler.hpp"
+#include "AppWindow.hpp"
+#include "../UI/NativeDialogTheme.hpp"
+#include <QDockWidget>
+#include <QShortcut>
+#include <QStyleFactory>
+#include <QPointer>
+#include <QTimer>
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Resource/ProjectResourcePath.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
@@ -42,11 +49,130 @@ namespace CppProject
         App->ExecDialog(&dialog);
     }
 
-    StringType motionforge_ai_chat(StringType scene)
+    static QPointer<QDockWidget> lumiDock;
+    static QPointer<MotionForge::AI::ChatPanel> lumiPanel;
+    static QPointer<QShortcut> lumiShortcut;
+    static bool lumiRequested=false, lumiEditor=false;
+
+    static MotionForge::Ui::DialogTheme lumiTheme()
     {
-        if (App->headless) return "";
-        MotionForge::AI::ChatDialog dialog(scene.QStr());
-        return App->ExecDialog(&dialog) == QDialog::Accepted ? dialog.resultText() : QString();
+        MotionForge::Ui::DialogTheme theme;
+        theme.scale=App->scale;
+        if(global::_app&&!global::_app->startup_error) {
+            theme.background=GFX->IntToQColor(global::c_level_middle);
+            theme.panel=GFX->IntToQColor(global::c_level_top);
+            theme.input=GFX->IntToQColor(global::c_input_background);
+            theme.text=MotionForge::Ui::Blend(theme.background,GFX->IntToQColor(global::c_text_main),global::a_text_main);
+            theme.secondary=MotionForge::Ui::Blend(theme.background,GFX->IntToQColor(global::c_text_secondary),global::a_text_secondary);
+            theme.border=MotionForge::Ui::Blend(theme.background,GFX->IntToQColor(global::c_border),global::a_border);
+            theme.accent=GFX->IntToQColor(global::c_accent);
+            theme.accentText=GFX->IntToQColor(global::c_button_text);
+        }
+        return theme;
+    }
+
+    static void lumiApplyTheme()
+    {
+        if(!lumiDock)return;
+        const auto theme=lumiTheme();
+        const auto css=MotionForge::Ui::DialogStyleSheet(theme);
+        if(lumiDock->styleSheet()==css)return;
+        QPalette palette=lumiDock->palette();
+        palette.setColor(QPalette::Window,theme.background);
+        palette.setColor(QPalette::WindowText,theme.text);
+        palette.setColor(QPalette::Base,theme.input);
+        palette.setColor(QPalette::Text,theme.text);
+        palette.setColor(QPalette::Button,theme.panel);
+        palette.setColor(QPalette::ButtonText,theme.text);
+        palette.setColor(QPalette::Highlight,theme.accent);
+        palette.setColor(QPalette::HighlightedText,theme.accentText);
+        lumiDock->setPalette(palette);
+        QFont font=QApplication::font();
+        font.setPixelSize(std::max(10,int(std::round(13*theme.scale))));
+        lumiDock->setFont(font);lumiDock->setStyleSheet(css);
+    }
+
+    static void lumiToggle()
+    {
+        if(!lumiEditor || !App->mainWindow || QApplication::activeModalWidget())return;
+        if(lumiRequested || (lumiDock&&lumiDock->isVisible())) {
+            lumiRequested=false;
+            if(lumiDock)QTimer::singleShot(0,lumiDock.data(),[]{if(lumiDock)lumiDock->hide();});
+        } else {
+            lumiRequested=true;
+        }
+    }
+
+    BoolType motionforge_ai_panel_active(BoolType editor)
+    {
+        if(App->headless||!App->mainWindow)return false;
+        lumiEditor=editor;
+        if(!lumiShortcut) {
+            lumiShortcut=new QShortcut(QKeySequence(Qt::CTRL|Qt::Key_L),App->mainWindow);
+            QObject::connect(lumiShortcut.data(),&QShortcut::activated,App->mainWindow,[]{lumiToggle();});
+        }
+        if(!editor) {
+            lumiRequested=false;
+            if(lumiDock&&lumiDock->isVisible()) {
+                if(lumiPanel)lumiPanel->invalidate();
+                QTimer::singleShot(0,lumiDock.data(),[]{if(lumiDock)lumiDock->hide();});
+            }
+            return false;
+        }
+        return lumiRequested||(lumiDock&&lumiDock->isVisible());
+    }
+
+    // Existing editor menu opens/toggles the native dock. No nested render event loop.
+    StringType motionforge_ai_chat(StringType)
+    {
+        lumiEditor=true;
+        lumiToggle();
+        return "";
+    }
+
+    StringType motionforge_ai_panel_poll(StringType scene)
+    {
+        if(App->headless||!App->mainWindow||!lumiEditor)return "";
+        if(lumiRequested) {
+            lumiRequested=false;
+            if(!lumiDock) {
+                auto* dock=new QDockWidget("Lumi Agentic",App->mainWindow);
+                dock->setObjectName("motionforgeLumiDock");
+                dock->setAllowedAreas(Qt::RightDockWidgetArea);
+                dock->setFeatures(QDockWidget::DockWidgetClosable);
+                if(auto* style=QStyleFactory::create("Fusion")) {style->setParent(dock);dock->setStyle(style);}
+                lumiPanel=new MotionForge::AI::ChatPanel(scene.QStr(),dock);
+                dock->setWidget(lumiPanel.data());lumiDock=dock;
+                QObject::connect(qApp,&QApplication::focusChanged,dock,[dock](QWidget*,QWidget* now){
+                    if(now&&(now==dock||dock->isAncestorOf(now))) {
+                        for(IntType key:App->keyStateMap.keys())App->keyStateMap[key]={};
+                        for(IntType key:App->keyWinStateMap.keys())App->keyWinStateMap[key]={};
+                    }
+                });
+                // Qt panel is laid out beside the renderer, not over the swapchain.
+                lumiPanel->openSettings=[] {
+                    if(!lumiDock||!lumiPanel)return;
+                    auto* dialog=new MotionForge::AI::SettingsDialog;
+                    dialog->setParent(lumiDock.data(),dialog->windowFlags());
+                    dialog->setAttribute(Qt::WA_DeleteOnClose);
+                    MotionForge::Ui::ApplyDialogTheme(dialog,lumiTheme());
+                    QObject::connect(dialog,&QDialog::finished,lumiPanel.data(),[](int){if(lumiPanel)lumiPanel->reloadProvider();});
+                    dialog->open();
+                };
+                QTimer::singleShot(0,dock,[dock]{
+                    if(!lumiEditor)return;
+                    App->mainWindow->addDockWidget(Qt::RightDockWidgetArea,dock);
+                    App->mainWindow->resizeDocks({dock},{std::max(270,int(340*App->scale))},Qt::Horizontal);
+                    dock->show();lumiApplyTheme();
+                });
+            } else {
+                QTimer::singleShot(0,lumiDock.data(),[]{if(lumiEditor&&lumiDock)lumiDock->show();});
+            }
+        }
+        if(!lumiPanel)return "";
+        lumiPanel->updateSnapshot(scene.QStr());
+        QTimer::singleShot(0,lumiDock.data(),[]{lumiApplyTheme();});
+        return lumiPanel->takeResult();
     }
 
 	StringType motionforge_curve_editor(RealType x1, RealType y1, RealType x2, RealType y2)
