@@ -95,6 +95,12 @@ function tl_value_clamp(vid, val)
 		case e_value.CAM_FX_BLADE_AMOUNT: return clamp(val, 0, 32)
 		case e_value.CAM_FX_DOF_BLUR_RATIO:
 		case e_value.CAM_FX_BLADE_STRETCH: return clamp(val, -1, 1)
+        case e_value.LIGHT_RANGE: return clamp(val, 1.01, no_limit)
+        case e_value.LIGHT_SPOT_RADIUS: return clamp(val, 1, 150)
+        case e_value.LIGHT_SIZE:
+        case e_value.LIGHT_SPECULAR_STRENGTH: return clamp(val, 0, no_limit)
+        case e_value.LIGHT_FADE_SIZE:
+        case e_value.LIGHT_SPOT_SHARPNESS: return clamp(val, 0, 1)
 		case e_value.CAM_FX_EXPOSURE:
 		case e_value.CAM_FX_BLOOM_THRESHOLD:
 		case e_value.CAM_FX_BLOOM_TRANSITION:
@@ -111,7 +117,7 @@ function tl_value_clamp(vid, val)
 		case e_value.ENV_SUNLIGHT_STRENGTH:
 		case e_value.ENV_SUNLIGHT_SPECULAR_STRENGTH:
 		case e_value.ENV_GODRAY_STRENGTH:
-		case e_value.LIGHT_STRENGTH:
+        case e_value.LIGHT_STRENGTH:
 		case e_value.EMISSIVE:
 		case e_value.SUBSURFACE: return clamp(val, 0, no_limit)
 		case e_value.ENV_SKY_MOON_PHASE: return clamp(val, 0, 7)

@@ -423,6 +423,8 @@
         "motionforge_prisma_discard_workspace": { "return": "bool", "args": [ "string" ] },
         "motionforge_prisma_copy_workspace": { "return": "bool", "args": [ "string", "string" ] },
         "motionforge_prisma_convert": { "return": "string", "args": [ "string", "real", "string" ] },
+        "motionforge_material_studio": { "return": "string", "args": [ "real", "real", "real", "real", "real", "real", "string", "string", "string", "bool", "bool" ] },
+        "motionforge_material_studio_finish": { "return": "void", "args": [] },
         "motionforge_curve_editor": { "return": "string", "args": [ "real", "real", "real", "real" ] },
         "motionforge_confirm_dialog": { "return": "real", "args": [ "string", "string", "string", "string", "string" ] },
         "motionforge_mesh_convert": { "return": "string", "args": [ "string" ] },

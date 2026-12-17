@@ -6,7 +6,11 @@ function export_done_movie(success = true)
 	if (exportmovie_format != "png")
 	{
 		movie_done()
-		buffer_delete(exportmovie_buffer)
+        if (exportmovie_buffer != null)
+            buffer_delete(exportmovie_buffer)
+        exportmovie_buffer = null
+        if (file_exists_lib(export_filename))
+            export_bytes_written = max(0, file_get_size(export_filename))
 	}
 	
 	surface_free(export_surface)
@@ -24,7 +28,10 @@ function export_done_movie(success = true)
 	
 	var fn;
 	if (exportmovie_format = "png")
-		fn = filename_new_ext(export_filename, "") + "_1.png"
+    {
+        var total = max(1, ceil(((exportmovie_marker_end - exportmovie_marker_start) / max(1, project_tempo)) * exportmovie_framespersecond));
+        fn = filename_new_ext(export_filename, "") + "_" + string_repeat("0", string_length(string(total)) - 1) + "1.png"
+    }
 	else
 		fn = export_filename
 		
@@ -48,7 +55,8 @@ function export_done_movie(success = true)
 	
 	if (!success) return 0
     // Alert user
-	toast_new(e_toast.POSITIVE, text_get("alert/export_movie"))
+	toast_new(e_toast.POSITIVE, text_get("alert/export_movie") + " · " + export_size(export_bytes_written) + " · " +
+        export_clock(floor(max(0, (get_timer() - export_progress_start - export_progress_pause) / 1000000))))
 	toast_add_action("alert/export_movie_view", open_url, fn)
 	toast_last.dismiss_time = 10
 }

@@ -4,9 +4,7 @@ function tab_frame_editor_scale()
 		return 0
 	
 	context_menu_group_temp = e_context_group.SCALE
-	tab_frame_editor_buttons()
-	draw_label(text_get("frame_editor/scale"), dx, dy + 12, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_label)
-	dy += 26
+	tab_frame_editor_buttons("frame_editor/scale")
 	
 	var snapval, script;
 	snapval = (dragger_snap ? setting_snap_size_scale : snap_min)

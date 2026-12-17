@@ -1,5 +1,20 @@
 function tab_properties_resources()
 {
+    if (res_edit != null)
+    {
+        tab_control(52)
+        draw_control_surface(dx, dy, dw, 48, c_level_top, c_border, a_border, 1, 5)
+        draw_set_font(font_value)
+        draw_label(string_limit(res_edit.display_name, max(1, dw - 16)), dx + 8, dy + 14, fa_left, fa_middle, c_text_main, 1, font_value)
+        var description = text_get("type/" + res_type_name_list[|res_edit.type]);
+        if (is_cpp() && res_edit.type != e_res_type.PACK && res_edit.filename != "" &&
+            file_exists_lib(project_folder + "/" + res_edit.filename))
+            description = export_size(file_get_size(project_folder + "/" + res_edit.filename))
+        draw_set_font(font_caption)
+        draw_label(string_limit(description, max(1, dw - 16)), dx + 8, dy + 33, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+        tab_next()
+    }
+
 	// Preview selected resource
 	tab_control(160)
 	preview_draw(res_preview, dx, dy, dw, 160)

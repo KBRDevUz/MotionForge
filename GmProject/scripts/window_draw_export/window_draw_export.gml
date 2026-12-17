@@ -1,134 +1,150 @@
 function window_draw_export()
 {
-	// Toggle only presentation; never change renderer, samples or encoder
-	if (keyboard_check_pressed(ord("P")))
-		setting_export_preview = !setting_export_preview
-	
-	// Update rendering
-	if (!export_update())
-		return 0
-	
-	var totalframes, totalsamples, usesamples, perc;
-	var framex, framey, framew, frameh;
-	var timeleftsecs, timeleftmins, timelefthours, timeleftstr;
-	
-	// Set dimensions
-	if (window_state = "export_movie")
-	{
-		usesamples = (exportmovie_renderer = e_renderer.REALISTIC)
-		totalframes = ceil(((exportmovie_marker_end - exportmovie_marker_start) / project_tempo) * popup_exportmovie.framespersecond)
-		if (usesamples)
-			totalsamples = totalframes * project_render_samples
-		else
-			totalsamples = totalframes
-	}
-	else
-	{
-		usesamples = popup_exportimage.renderer = e_renderer.REALISTIC
-		if (usesamples)
-			totalframes = project_render_samples
-		else
-			totalframes = 1
-		totalsamples = totalframes
-	}
-	
-	perc = clamp(export_sample / max(1, totalsamples), 0, 1)
-	window_taskbar_progress_value_set(perc)
-	
-	content_width = max(1, min(960, window_width - 48, floor(window_width * .72)))
-	content_height = max(1, min(500, window_height - 164, floor(window_height * .55)))
-	content_x = floor(window_width / 2 - content_width / 2)
-	content_y = floor(window_height / 2 - content_height / 2)
-	
-	// Background
-	draw_clear(c_level_middle)
+    // Preview is presentation-only. Rendering and encoding continue at the same quality.
+    if (keyboard_check_pressed(ord("P")))
+        setting_export_preview = !setting_export_preview
+    if (!export_update()) return 0;
 
-	
-	// Current surface
-	framew = content_width
-	frameh = setting_export_preview ? content_height : 0
-	framex = floor(window_width/2 - framew/2)
-	framey = floor(window_height/2 - frameh/2)
-	
-	draw_control_surface(framex - 12, framey - 56, framew + 24, frameh + 128, c_level_top, c_border, a_border, 1, 10)
+    var movie = window_state = "export_movie";
+    var usesamples = movie ? exportmovie_renderer = e_renderer.REALISTIC : popup_exportimage.renderer = e_renderer.REALISTIC;
+    var totalframes = movie ? max(1, ceil(((exportmovie_marker_end - exportmovie_marker_start) / max(1, project_tempo)) * exportmovie_framespersecond)) : 1;
+    var samples = usesamples ? max(1, project_render_samples) : 1;
+    var totalwork = totalframes * samples;
+    var doneframes = movie ? clamp(exportmovie_frame, 0, totalframes) : 0;
+    // Image progress uses samples. Movie progress includes partial sampling of the current frame.
+    var completed = clamp(export_sample, 0, totalwork);
+    var perc = completed / totalwork;
+    var now = get_timer();
+    var elapsed = max(0, (now - export_progress_start - export_progress_pause) / 1000000);
+    if (now - export_eta_poll >= 750000)
+    {
+        var duration = (now - export_eta_poll) / 1000000;
+        var instantaneous = max(0, completed - export_eta_work) / max(.001, duration);
+        export_eta_rate = export_eta_rate <= 0 ? instantaneous : lerp(export_eta_rate, instantaneous, .30)
+        export_eta_work = completed
+        export_eta_poll = now
+    }
+    var rate = export_eta_rate > 0 ? export_eta_rate : (elapsed >= .5 ? completed / elapsed : 0);
+    var remainingseconds = export_estimated_seconds(totalwork, completed, rate);
+    var eta = remainingseconds >= 0 ? export_clock(remainingseconds) : "Calculating…";
+    // Size is actual bytes already written (PNG sequence sums only successfully saved frames).
+    if (movie && exportmovie_format != "png" && now - export_bytes_poll >= 500000)
+    {
+        export_bytes_written = file_exists_lib(export_filename) ? max(0, file_get_size(export_filename)) : 0
+        export_bytes_poll = now
+    }
+    var estimate = movie && doneframes > 0 && export_bytes_written > 0 ?
+        export_size(export_bytes_written * totalframes / doneframes) : "—";
+    var bytecaption = movie ? export_size(export_bytes_written) : "Not written yet";
+    var currentunits = usesamples ? "Sample " + string(clamp(render_samples, 1, samples)) + " / " + string(samples) : "";
+    var resolution = movie && exportmovie_format != "png" ? string(exportmovie_width) + " × " + string(exportmovie_height) :
+        string(project_video_width) + " × " + string(project_video_height);
+    var outputinfo = resolution + (movie ? " · " + string(exportmovie_framespersecond) + " FPS · " + string_upper(exportmovie_format) : "");
+    var title = movie ? text_get("export_movie/title") : text_get("export_image/title");
+    window_taskbar_progress_value_set(perc)
+    window_set_caption(string_format(perc * 100, 0, 1) + "% - MotionForge")
 
-	if (setting_export_preview && surface_exists(export_surface))
-	{
-		gpu_set_tex_filter(true)
-		draw_surface_box_center(export_surface, framex, framey, framew, frameh)
-		gpu_set_tex_filter(false)
-	}
-	else if (!setting_export_preview)
-		draw_label(text_get("export_movie/preview_hidden"), framex + framew / 2, framey, fa_center, fa_middle, c_text_secondary, a_text_secondary, font_label)
-	
-	content_x = 0
-	content_y = 0
-	content_width = window_width
-	content_height = window_height
-	
-	// Time left
-	if (perc > 0 && (window_state != "export_movie" || exportmovie_frame > 0))
-	{
-		if (window_state = "export_movie")
-			timeleftsecs = max(0, ceil(((exportmovie_frame_last_time - exportmovie_start) / exportmovie_frame) * (totalframes - exportmovie_frame) / 1000000))
-		else
-			timeleftsecs = max(0, ceil((exportmovie_start + (get_timer() - exportmovie_start) / perc - get_timer()) / 1000000))
-		timeleftmins = timeleftsecs div 60
-		timelefthours = timeleftmins div 60
-		timeleftsecs = timeleftsecs mod 60
-		timeleftmins = timeleftmins mod 60
+    content_x = 0
+    content_y = 0
+    content_width = window_width
+    content_height = window_height
+    draw_clear(c_level_middle)
+    var margin = window_width < 460 ? 8 : 24;
+    var cardw = max(1, min(960, window_width - margin * 2));
+    var cardx = floor((window_width - cardw) / 2);
+    var inner = max(1, cardw - 32);
+    var xx = cardx + 16;
+    var columns = inner >= 480 ? 3 : (inner >= 165 ? 2 : 1);
+    var rows = ceil(6 / columns);
+    var rowheight = clamp(floor((window_height - 120) / rows), 28, 44);
+    var statsh = rows * rowheight;
+    var previewh = setting_export_preview ? max(0, min(440, window_height - (180 + statsh))) : 0;
+    var shortwindow = window_height < 158 + statsh;
+    var cardh = min(window_height, 158 + statsh + previewh);
+    var yy = max(0, floor((window_height - cardh) / 2));
+    draw_control_surface(cardx, yy, cardw, cardh, c_level_top, c_border, a_border, 1, 10)
+    clip_begin(cardx, yy, cardw, cardh)
+    draw_set_font(font_heading_big)
+    draw_label(string_limit(title, inner * .62), xx, yy + 21, fa_left, fa_middle, c_text_main, 1, font_heading_big)
+    draw_label(string_format(perc * 100, 0, 1) + "%", xx + inner, yy + 21, fa_right, fa_middle, c_accent, 1, font_heading_big)
+    draw_set_font(font_caption)
+    draw_label(string_limit(outputinfo, inner), xx, yy + 43, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+    draw_loading_bar(xx, yy + 56, inner, 8, perc, "", "")
+    var top = yy + 72;
+    if (previewh > 0 && surface_exists(export_surface))
+    {
+        draw_control_surface(xx, top, inner, previewh, c_input_background, c_border, a_border, 1, 6)
+        gpu_set_tex_filter(true)
+        draw_surface_box_center(export_surface, xx + 2, top + 2, max(1, inner - 4), max(1, previewh - 4))
+        gpu_set_tex_filter(false)
+    }
+    top += previewh
+    var labels = ["Elapsed", "Remaining (est.)", movie ? "Completed frames" : "Completed samples", "Written size", "Final size (est.)", "Speed"];
+    var values = [export_clock(floor(elapsed)), eta, movie ?
+        string(doneframes) + " / " + string(totalframes) : string(completed) + " / " + string(totalwork), bytecaption, estimate,
+        rate > 0 ? string_format(rate, 0, 2) + (usesamples ? " samples/s" : " frames/s") : "—"];
+    var cell = max(1, floor((inner - (columns - 1) * 6) / columns));
+    for (var i = 0; i < 6; i++)
+    {
+        var sx = xx + (i mod columns) * (cell + 6);
+        var sy = top + (i div columns) * rowheight;
+        draw_control_surface(sx, sy + 3, cell, max(1, rowheight - 4), c_level_middle, c_border, a_border * .5, 1, 5)
+        draw_set_font(font_caption)
+        draw_label(string_limit(labels[i], max(1, cell - 12)), sx + 6, sy + min(12, rowheight / 3), fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+        draw_set_font(font_value)
+        draw_label(string_limit(values[i], max(1, cell - 12)), sx + 6, sy + min(29, rowheight - 10), fa_left, fa_middle, c_text_main, 1, font_value)
+    }
+    top += statsh
+    var remaining = movie ? string(max(0, totalframes - doneframes)) + " frames left" : string(max(0, totalwork - completed)) + " samples left";
+    if (currentunits != "") remaining += " · " + currentunits;
+    draw_set_font(font_caption)
+    draw_label(string_limit(remaining, inner), xx, top + 13, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+    if (!shortwindow)
+        draw_label(string_limit(export_filename, inner), xx, top + 31, fa_left, fa_middle, c_text_tertiary, a_text_tertiary, font_caption)
+    clip_end()
 
-		timeleftstr = ""
-		if (timelefthours > 0)
-			timeleftstr += text_get(((timelefthours = 1) ? "export_movie/time_left/hour" : "export_movie/time_left/hours"), string(timelefthours)) + ", "
-		if (timeleftmins > 0)
-			timeleftstr += text_get(((timeleftmins = 1) ? "export_movie/time_left/minute" : "export_movie/time_left/minutes"), string(timeleftmins)) + " " + text_get("export_movie/time_left/and") + " "
-		timeleftstr += text_get(((timeleftsecs = 1) ? "export_movie/time_left/second" : "export_movie/time_left/seconds"), string(timeleftsecs))
+    // Fixed footer stays usable even in a short window.
+    var foot = min(window_height - 39, top + 43);
+    content_mouseon = true
+    dw = inner
+    draw_box(cardx + 1, max(0, foot - 2), max(1, cardw - 2), 40, false, c_level_top, 1)
+    var stopw = min(134, max(70, inner * .4));
+    if (draw_button_label("export/progress/stop", xx + inner - stopw, max(0, foot), stopw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Stop render"))
+    {
+        window_taskbar_progress_state_set(e_window_taskbar_state.PAUSED)
+        if (export_confirm_stop()) return 0;
+    }
+    if (inner >= stopw + 94)
+    {
+        if (draw_button_label("export/progress/preview", xx, max(0, foot), min(220, inner - stopw - 6), null,
+            setting_export_preview ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8,
+            setting_export_preview ? "Hide preview (P)" : "Show preview (P)"))
+            setting_export_preview = !setting_export_preview
+    }
+}
 
-		draw_label(text_get("export_movie/time_left", timeleftstr), framex + framew / 2, framey + frameh + 33, fa_center, fa_bottom, c_text_secondary, a_text_secondary, font_heading_big)
-	}
-	
-	// Bar
-	var loadtext, loadw, sw, sh;
-	loadtext = text_get("export_movie/loading", string(floor(perc * 100)))
-	loadw = framew
-	// Match the preview width only when a valid surface is shown
-	if (setting_export_preview && surface_exists(export_surface) && frameh > 0)
-	{
-		sw = surface_get_width(export_surface)
-		sh = surface_get_height(export_surface)
-		if (sh > 0 && sw / sh < framew / frameh)
-			loadw = floor(sw * frameh / sh)
-	}
-	
-	var samplecount = "";
-	content_text = ""
-	
-	if (usesamples)
-		samplecount = text_get("export_movie/samples", string(max(render_samples, 1)), string(project_render_samples))
-	
-	if (window_state = "export_movie")
-		content_text = text_get("export_movie/frame", string(exportmovie_frame), string(totalframes)) + (usesamples ? (" (" + samplecount + ")") : "")
-	else if (usesamples)
-		content_text = samplecount
-	
-	var samplerate, samplehint;
-	samplerate = export_samples_per_second
-	if (usesamples && samplerate = 0 && export_sample_rate_count > 0)
-		samplerate = export_sample_rate_count * 1000000 / max(1, get_timer() - export_sample_rate_start)
-	samplehint = usesamples ? text_get("export_movie/samples_per_second", string_format(samplerate, 0, 1)) : ""
-	
-	draw_loading_bar((framex + framew/2) - loadw/2, framey + frameh + 40, loadw, 8, perc, content_text, samplehint)
-	
-	window_set_caption(loadtext + " - MotionForge")
-	
-	// Title
-	draw_label(window_state = "export_movie" ? text_get("export_movie/title") : text_get("export_image/title"), framex + framew / 2, framey - 35, fa_center, fa_bottom, c_text_main, a_text_main, font_heading_big)
-	
-	// Stop and preview toggle stay available while the export is active
-	draw_label(text_get("export_movie/stop"), framex + framew / 2, framey - 16, fa_center, fa_bottom, c_text_tertiary, a_text_tertiary, font_caption)
-	content_mouseon = true
-	dw = max(1, window_width - 24)
-	if (draw_checkbox("export_movie/preview_toggle", 12, max(0, window_height - ui_small_height - 12), setting_export_preview, null))
-		setting_export_preview = !setting_export_preview
+// Output size and time are independent of the current UI or translation language.
+function export_size(bytes)
+{
+    if (bytes >= 1073741824) return string_format(bytes / 1073741824, 0, 2) + " GiB";
+    if (bytes >= 1048576) return string_format(bytes / 1048576, 0, 2) + " MiB";
+    if (bytes >= 1024) return string_format(bytes / 1024, 0, 2) + " KiB";
+    return string(floor(max(0, bytes))) + " B"
+}
+
+function export_clock(seconds)
+{
+    seconds = floor(max(0, seconds))
+    var hours = seconds div 3600;
+    var minutes = (seconds div 60) mod 60;
+    var remainder = seconds mod 60;
+    return string(hours) + ":" + (minutes < 10 ? "0" : "") + string(minutes) + ":" +
+        (remainder < 10 ? "0" : "") + string(remainder)
+}
+
+
+function export_estimated_seconds(total, completed, rate)
+{
+    if (total <= 0 || completed <= 0 || rate <= 0) return -1;
+    return max(0, ceil((total - completed) / rate))
 }

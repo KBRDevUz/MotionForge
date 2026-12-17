@@ -19,15 +19,15 @@ function render_high_shadows_shadowless()
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 0] = light.world_pos[X]
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 1] = light.world_pos[Y]
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 2] = light.world_pos[Z]
-			render_shadowless_point_data[render_shadowless_point_amount * 12 + 3] = light.value[e_value.LIGHT_RANGE]
+			render_shadowless_point_data[render_shadowless_point_amount * 12 + 3] = max(1.01, light.value[e_value.LIGHT_RANGE])
 					
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 4] = (color_get_red(light.value[e_value.LIGHT_COLOR]) / 255)
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 5] = (color_get_green(light.value[e_value.LIGHT_COLOR]) / 255)
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 6] = (color_get_blue(light.value[e_value.LIGHT_COLOR]) / 255)
-			render_shadowless_point_data[render_shadowless_point_amount * 12 + 7] = light.value[e_value.LIGHT_FADE_SIZE]
+			render_shadowless_point_data[render_shadowless_point_amount * 12 + 7] = clamp(light.value[e_value.LIGHT_FADE_SIZE], 0, 1)
 					
-			render_shadowless_point_data[render_shadowless_point_amount * 12 + 8] = light.value[e_value.LIGHT_STRENGTH]
-			render_shadowless_point_data[render_shadowless_point_amount * 12 + 9] = light.value[e_value.LIGHT_SPECULAR_STRENGTH]
+			render_shadowless_point_data[render_shadowless_point_amount * 12 + 8] = max(0, light.value[e_value.LIGHT_STRENGTH])
+			render_shadowless_point_data[render_shadowless_point_amount * 12 + 9] = max(0, light.value[e_value.LIGHT_SPECULAR_STRENGTH])
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 10] = light.value[e_value.LIGHT_SIZE]
 			render_shadowless_point_data[render_shadowless_point_amount * 12 + 11] = light.realistic_falloff
 			render_shadowless_point_amount++

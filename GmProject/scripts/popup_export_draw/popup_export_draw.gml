@@ -122,6 +122,20 @@ function popup_export_draw()
 		tab_next()
 	}
 
+    // A concrete summary before opening the output file picker
+    tab_control(40)
+    draw_control_surface(dx, dy, dw, 36, c_level_top, c_border, a_border, 1, 6)
+    var details = string(project_video_width) + " × " + string(project_video_height);
+    if (movie)
+    {
+        var length = timeline_length;
+        if (timeline_region_start != null) length = max(0, timeline_region_end - timeline_region_start);
+        details += "  ·  " + string(popup_current.framespersecond) + " FPS  ·  " +
+            string(max(1, ceil(length / max(1, project_tempo) * popup_current.framespersecond))) + " frames"
+    }
+    draw_label(string_limit(details, max(1, dw - 16)), dx + 8, dy + 18, fa_left, fa_middle, c_text_main, 1, font_value)
+    tab_next()
+
 	// Live preview is independent from output quality
 	tab_control_checkbox()
 	if (draw_checkbox("settings/export_preview", dx, dy, setting_export_preview, null))

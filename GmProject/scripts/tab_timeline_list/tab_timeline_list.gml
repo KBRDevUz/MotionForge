@@ -103,6 +103,11 @@ function tab_timeline_list(listx, listy, listw, listh, tlx, tly, tlw, tlh, bary,
 		
 		xx = itemx + itemw - ((buttonsize + 4) * (itemhover || tl.hide || tl.lock || (!setting_timeline_hide_ghosts && tl.ghost)))
 		
+        // Track identity remains visible when controls are not hovered.
+        if (listw >= 8)
+            draw_button_surface(content_x + 1, itemy + 4, 2, max(1, itemh - 8),
+                timeline_track_accent(tl), tl.hide ? .35 : .9, 1)
+
 		// Hide/mute
 		if (itemhover || tl.hide)
 		{

@@ -10,6 +10,14 @@ function export_start(state)
 	
 	export_surface = null
 	export_sample = 0
+    export_progress_start = get_timer()
+    export_escape_time = 0
+    export_progress_pause = 0
+    export_bytes_written = 0
+    export_bytes_poll = 0
+    export_eta_rate = 0
+    export_eta_poll = export_progress_start
+    export_eta_work = 0
 	export_sample_rate_start = get_timer()
 	export_sample_rate_count = 0
 	export_samples_per_second = 0

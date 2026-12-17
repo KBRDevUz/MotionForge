@@ -46,7 +46,7 @@ const declared=[...header.matchAll(/draw_button_icon\("([^"]+)"/g)].map(m=>m[1])
 const expected=["timeline/previouskeyframe","timeline/previousframe","timeline/stop","timeline/play","timeline/playregion","timeline/nextframe","timeline/nextkeyframe","timeline/loop","timeline/seamlessloop","timeline/zoomout","timeline/zoomin","timeline/intervals","timeline/intervalsettings","timeline/recordkeyframes","timeline/recordkeyframessettings","tab/popout","tab/popback","timeline/keyframescreate","timeline/keyframescut","timeline/keyframescopy","timeline/keyframespaste","timeline/keyframesdelete","timeline/transitionlinear","timeline/transitioneasein","timeline/transitioneaseout","timeline/transitioneaseinout","timeline/transitioninstant","timeline/editcurve","timeline/walkcycle","timeline/runcycle","timeline/header/pageprev","timeline/header/pagenext"];
 assert.equal(new Set(declared).size,expected.length);for(const id of expected)assert(declared.includes(id),id);
 assert.equal((header.match(/slot \+= 1/g)||[]).length,29,"slot count differs from declared advanced controls");
-assert.match(read("tab_timeline"),/headerh = headerlayout\[0\]/);assert.match(read("tab_timeline"),/tab_timeline_header\(headerx, headery, headerw, headerh, headerlayout\)/);
+assert.match(read("tab_timeline"),/headerh = headerlayout\[0\]/);assert.match(read("tab_timeline"),/tab_timeline_header\(headerx, headery, headerw, headerlayout\[0\], headerlayout\)/);
 assert.match(read("tab_timeline_markers"),/setting_timeline_autoscroll[^\n]*barw > 0/);
 let surfaces=0;
 for(const w of [0,1,2,4,12,24,100,680])for(const h of [0,1,2,4,12,24,40,480])for(const radius of [0,1,2,5,7,100])for(const a of [0,.25,1]){

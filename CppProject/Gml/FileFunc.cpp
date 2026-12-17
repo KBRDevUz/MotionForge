@@ -8,6 +8,7 @@
 #include "../Blockbench/BlockbenchModel.hpp"
 #include "../MeshImport/MeshImport.hpp"
 #include "../UI/EditingDialogs.hpp"
+#include "../UI/MaterialStudio.hpp"
 #include <QMessageBox>
 
 #include <QDir>
@@ -47,6 +48,73 @@ namespace CppProject
 		App->ExecDialog(&dialog);
 		return dialog.selected();
 	}
+
+    // Staged textures are copied by the ordinary project resource importer before cleanup.
+    static std::unique_ptr<QTemporaryDir> materialStudioStage;
+    StringType motionforge_material_studio(RealType alpha, RealType roughness, RealType metallic,
+        RealType emission, RealType color, RealType mapFormat, StringType baseMap, StringType packedMap,
+        StringType normalMap, BoolType texturesEnabled, BoolType colorEnabled)
+    {
+        if (App->headless) return "";
+        materialStudioStage.reset();
+        using namespace MotionForge::EditingUI;
+        Material material;
+        auto bounded=[](double v,double low,double high,double fallback){
+            return std::isfinite(v)?std::clamp(v,low,high):fallback;
+        };
+        material.alpha=bounded(alpha,0.,1.,1.);
+        material.roughness=bounded(roughness,0.,1.,.8);
+        material.metallic=bounded(metallic,0.,1.,0.);
+        material.emission=bounded(emission,0.,10000.,0.);
+        material.color=int(bounded(color,0.,16777215.,16777215.));
+        material.format=int(bounded(mapFormat,0.,2.,2.));
+        const std::array<QString,3> paths{baseMap.QStr(),packedMap.QStr(),normalMap.QStr()};
+        if(texturesEnabled)
+            for(size_t i=0;i<paths.size();++i)
+                if(!paths[i].isEmpty())
+                {
+                    material.maps[i].png=readMaterialImage(paths[i]);
+                    material.maps[i].name=QFileInfo(paths[i]).fileName();
+                }
+        MaterialStudio dialog(std::move(material),texturesEnabled,colorEnabled);
+        if(App->ExecDialog(&dialog)!=QDialog::Accepted)return "";
+        const auto result=dialog.materialResult();
+        QJsonObject output{{"alpha",result.alpha},{"roughness",result.roughness},
+            {"metallic",result.metallic},{"emission",result.emission},{"color",result.color},{"format",result.format}};
+        const std::array<const char*,3> keys{"base","packed","normal"};
+        for(size_t i=0;i<keys.size();++i)
+        {
+            const auto& map=result.maps[i];
+            QString path;
+            if(texturesEnabled&&map.changed)
+            {
+                if(map.useDefault)path="-";
+                else if(!map.png.isEmpty())
+                {
+                    if(!materialStudioStage) materialStudioStage=std::make_unique<QTemporaryDir>();
+                    if(!materialStudioStage->isValid())
+                    {
+                        materialStudioStage.reset();
+                        QMessageBox::warning(nullptr,"Material Studio","Could not stage material textures.");return "";
+                    }
+                    path=materialStudioStage->path()+"/mfmat_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+                    QSaveFile file(path);
+                    if(!file.open(QIODevice::WriteOnly)||file.write(map.png)!=map.png.size()||!file.commit())
+                    {
+                        materialStudioStage.reset();
+                        QMessageBox::warning(nullptr,"Material Studio","Could not stage material textures.");return "";
+                    }
+                }
+            }
+            output.insert(QLatin1String(keys[i]),path);
+        }
+        return QString::fromUtf8(QJsonDocument(output).toJson(QJsonDocument::Compact));
+    }
+
+    void motionforge_material_studio_finish()
+    {
+        materialStudioStage.reset();
+    }
 
 	StringType motionforge_mesh_convert(StringType filename)
 	{

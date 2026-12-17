@@ -70,6 +70,10 @@ function panel_draw_content()
 		
 		dy -= 8
 		
+        // A stable identity card replaces guessing which object the inspector edits.
+        if ((tab = frame_editor || tab = timeline_editor) && tl_edit != null && dw >= 84)
+            panel_draw_inspector_summary(catamount)
+
 		// Content at top of categories
 		if (tab.header_script)
 		{
@@ -123,4 +127,35 @@ function panel_draw_content()
 		else
 			scrollbar_draw(tab.scroll, e_scroll.HORIZONTAL, content_x, content_y + content_height - 35, content_width, dx + dw - content_x + tab.scroll.value + 15)
 	}
+}
+
+
+function panel_draw_inspector_summary(catamount)
+{
+    tab_control(58)
+    draw_control_surface(dx, dy, dw, 54, c_level_top, c_border, a_border, 1, 6)
+    draw_button_surface(dx + 4, dy + 7, 3, 40, timeline_track_accent(tl_edit), 1, 1)
+    var name = tl_edit_amount > 1 ? string(tl_edit_amount) + " objects selected" : string_remove_newline(tl_edit.display_name);
+    var status = tl_edit_amount > 1 ? "Multiple selection" : string_remove_newline(tl_edit.type_name);
+    if (tl_edit_amount = 1)
+        status += tl_edit.lock ? " · Locked" : (tl_edit.animated ? " · Animated" : " · Static")
+    var reserved = dw >= 200 ? 64 : 12;
+    draw_set_font(font_value)
+    draw_label(string_limit(name, max(1, dw - reserved - 18)), dx + 12, dy + 17, fa_left, fa_middle, c_text_main, 1, font_value)
+    draw_set_font(font_caption)
+    draw_label(string_limit(status, max(1, dw - reserved - 18)), dx + 12, dy + 36, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+    if (dw >= 200)
+    {
+        var bx = dx + dw - 58;
+        var expand = draw_button_icon("inspector/expand/" + string(tab), bx, dy + 15, 24, 24, false, icons.CHEVRON_DOWN_TINY, null, catamount = 0, "");
+        var collapse = draw_button_icon("inspector/collapse/" + string(tab), bx + 28, dy + 15, 24, 24, false, icons.CHEVRON_UP_TINY, null, catamount = 0, "");
+        if (content_mouseon && app_mouse_box(bx, dy + 15, 24, 24, "place"))
+            tip_set("Expand all inspector sections", bx, dy + 15, 24, 24)
+        if (content_mouseon && app_mouse_box(bx + 28, dy + 15, 24, 24, "place"))
+            tip_set("Collapse all inspector sections", bx + 28, dy + 15, 24, 24)
+        if (expand || collapse)
+            for (var i = 0; i < tab.category_amount; i++)
+                if (tab.category[i].enabled) tab.category[i].show = expand;
+    }
+    tab_next()
 }

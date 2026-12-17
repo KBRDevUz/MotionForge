@@ -3,7 +3,9 @@
 function export_update()
 {
 	// Stop?
-	if (keyboard_check(vk_escape) && export_escape_time = 0)
+    if (!keyboard_check(vk_escape))
+        export_escape_time = 0
+    if (keyboard_check(vk_escape) && export_escape_time = 0)
 		export_escape_time = current_time
 	
 	// Stop!
@@ -12,18 +14,7 @@ function export_update()
 		export_escape_time = 0
 		window_taskbar_progress_state_set(e_window_taskbar_state.PAUSED)
 		
-		if (question(text_get("question/stop_render")))
-		{
-			if (window_state = "export_movie")
-				export_done_movie()
-			else if (window_state = "export_image")
-			{
-				var saved = surface_save_lib(export_surface, export_filename, !render_background, true);
-                export_done_image(saved)
-			}
-			
-			return false
-		}
+        if (export_confirm_stop()) return false;
 	}
 	
 	window_taskbar_progress_state_set(e_window_taskbar_state.NORMAL)
@@ -100,11 +91,14 @@ function export_update()
 				numstr = string(exportmovie_frame + 1)
 				numstr = string_repeat("0", (totallen - string_length(numstr))) + numstr
 				
-				if (!surface_save_lib(export_surface, filename_new_ext(export_filename, "") + "_" + numstr + ".png", !render_background, true))
+                var output = filename_new_ext(export_filename, "") + "_" + numstr + ".png";
+                if (!surface_save_lib(export_surface, output, !render_background, true))
                 {
                     export_done_movie(false)
                     return false
                 }
+                if (file_exists_lib(output))
+                    export_bytes_written += max(0, file_get_size(output))
 			}
 			else
 			{
@@ -136,7 +130,7 @@ function export_update()
 				
 				if (err < 0)
 				{
-					export_done_movie()
+					export_done_movie(false)
 					window_flash()
 					window_beep()
 					
@@ -191,4 +185,27 @@ function export_update()
 	}
 	
 	return true
+}
+
+
+// Cancel is distinct from successful completion. Keep completed movie frames; do not save an unfinished still.
+function export_confirm_stop()
+{
+    var start = get_timer();
+    var confirmed = question(text_get("question/stop_render"));
+    export_progress_pause += get_timer() - start
+    export_eta_poll = get_timer()
+    export_eta_work = export_sample
+    export_escape_time = 0
+    if (!confirmed)
+    {
+        window_taskbar_progress_state_set(e_window_taskbar_state.NORMAL)
+        return false
+    }
+    if (window_state = "export_movie")
+        export_done_movie(false)
+    else if (window_state = "export_image")
+        export_done_image(false)
+    toast_new(e_toast.INFO, "Render stopped. Completed output files were kept.")
+    return true
 }

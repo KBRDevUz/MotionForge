@@ -57,7 +57,7 @@ function scrollbar_draw(sb, dir, xx, yy, size, maxsize)
 	size -= (margin * 2)
 	maxsize -= (margin * 2)
 	
-	barsize = clamp(16, floor((size / maxsize) * size), size)
+	barsize = clamp(floor((size / maxsize) * size), min(16, size), size)
 	barpos = min(size - barsize, floor(sb.value * (size / maxsize)))
 	
 	if (dir = e_scroll.HORIZONTAL)
