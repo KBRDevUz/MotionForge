@@ -15,5 +15,5 @@ int main(int argc,char**argv){
  auto rows=PluginWorker::response("MFW1\nframe 0 2.5\nframe 4 8\nend\n");assert(rows.frames.size()==2&&rows.frames[0][1]==2.5);
  auto profile=PluginWorker::response("MFW1\nfield exposure 0.7\nend\n");assert(profile.fields.at("exposure")==.7);
  for(auto malformed:{"MFW1\nreport nan\nend\n","MFW1\nfield a 9\nfield a 2\nend\n","MFW1\nreport 1\nreport 2\nend\n","MFW1\nframe 0\nend\n","MFW1\nreport 9\n","MFW1\nend\nextra\n","MFW1\nunknown 1\nend\n","MFW1\nreport 1e13\nend\n"})reject([&]{PluginWorker::response(malformed);});
- std::cout<<"SDK 5 native ZIP parser interoperability and bounded IPC tests passed.\n";
+ std::cout<<"SDK 6 native ZIP parser interoperability and bounded IPC tests passed.\n";
 }

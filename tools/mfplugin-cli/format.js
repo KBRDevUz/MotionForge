@@ -47,7 +47,7 @@ const targets=['camera','timeline','camera-effect','material','light','environme
 function manifest(m){
  const exact=(o,keys)=>need(o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k)),'Unknown manifest field');
  exact(m,['schema','api_version','kind','id','version','name','author','description','capabilities','runtime','actions',...(m?.api_version===6?['platform']:[])]);
- need(m&&[5,6].includes(m.api_version)&&m.schema===m.api_version&&m.kind==='native-plugin'&&platform.id(m.id)&&/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/.test(m.version),'Invalid native manifest identity');
+ need(m&&m.api_version===6&&m.schema===m.api_version&&m.kind==='native-plugin'&&platform.id(m.id)&&/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/.test(m.version),'Invalid native manifest identity');
  for(const [k,max] of [['name',96],['author',96],['description',1024]])need(typeof m[k]==='string'&&m[k].length>0&&m[k].length<=max&&!m[k].includes('\0'),'Invalid '+k);
  const r=m.runtime;exact(r,['engine','entry','platform','protocol']);need(r&&((r.engine==='native-worker-v1'&&r.entry==='binaries/plugin.exe')||(r.engine==='native-dll-v1'&&r.entry==='binaries/plugin.dll'))&&r.platform==='windows-x64'&&r.protocol===1,'Unsupported runtime');
  need(Array.isArray(m.actions)&&m.actions.length>0&&m.actions.length<=32&&Array.isArray(m.capabilities),'Invalid actions');

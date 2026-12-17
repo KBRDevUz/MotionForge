@@ -1,17 +1,16 @@
-# MotionForge Native Plugin SDK 5 format — compatibility reference
+# MotionForge Native Plugin SDK 6 format — compatibility reference
 
-> **SDK 6.0.0 current workflow:** Package structure and native ABI v1 remain compatible; current CLI scaffolds manifest/API 6, not SDK 5. See [CLI reference](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/cli), [new native manifest](sdk/native-manifest-v6.schema.json) and [provider guide](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/providers). SDK 5 manifest is a compatibility contract only. No SDK 6-compatible published Windows binary has been verified.
+> **SDK 6.0.0 current workflow:** Package structure and native ABI v1 remain compatible; current CLI scaffolds manifest/API 6, not SDK 6. See [CLI reference](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/cli), [new native manifest](sdk/native-manifest-v6.schema.json) and [provider guide](https://github.com/KBRDevUz/MotionForgee/tree/main/docs/providers). SDK 6 manifest is a compatibility contract only. No SDK 6-compatible published Windows binary has been verified.
 
 
 See [SDK 6 platform draft](sdk-platform-v6.md) for current manifest extensions, dependency resolution, provider selection, version history and CLI templates. The ABI and package layout below remain applicable.
 
-SDK 5 separates executable plugins from settings. The marketplace registry is discovery metadata, not a scripting language. The host uses the same native action validators and per-project pins as the earlier SDK.
+SDK 6 separates executable plugins from settings. The marketplace registry is discovery metadata, not a scripting language. The host uses the same native action validators and per-project pins as the earlier SDK.
 
 | Format | Content | Marketplace asset |
 |---|---|---|
-| `.mfplugin` (SDK 5) | Signed ZIP32 STORE archive with Windows x64 native DLL, optional DLL modules and resources (EXE worker also supported) | `motionforge-plugin.mfplugin` |
-| `.mfsettings` (SDK 5) | UTF-8 JSON with schema/API 5, kind editor-extensions, static preset/command contributions only | `motionforge-plugin.mfsettings` |
-| Legacy SDK 1–4 | Existing JSON files and bounded VM code remain readable | Existing legacy asset names |
+| `.mfplugin` (SDK 6) | Signed ZIP32 STORE archive with Windows x64 native DLL, optional DLL modules and resources (EXE worker also supported) | `motionforge-plugin.mfplugin` |
+| `.mfsettings` (SDK 6) | UTF-8 JSON with schema/API 5, kind editor-extensions, static preset/command contributions only | `motionforge-plugin.mfsettings` |
 
 ## Package tree
 ```
@@ -65,7 +64,7 @@ mfplugin validate motionforge-plugin.mfplugin
 mfplugin install motionforge-plugin.mfplugin --host "C:/Program Files/MotionForge/MotionForge.exe"
 ```
 
-Node.js 18+; no npm runtime dependencies. Native Windows build needs the x64 MSVC Developer Command Prompt (cl) or a configured MinGW-w64 x64 compiler. `--compiler` selects a GCC-compatible compiler; `--cmake` invokes your own CMake project. Windows x64 is the only product target; a standalone ABI harness can test the protocol without creating a release asset. Add advanced modules with your own build system. `mfplugin keygen` generates an ECDSA P-256 publisher key under .mfkeys/; store a secure backup and never publish it. A package requires the private key, but the key is not archived. `mfplugin package --output ... --key ...` selects paths. Use a new version for updates; `mfplugin update motionforge-plugin.mfplugin --host ...` opens the same reviewed host installer with a new signed package. Host refuses equal/downgraded versions and changed repository/key/kind for an existing ID. Install and update do not execute the worker. The installer must be approved in MotionForge. `mfplugin validate file.mfsettings` also validates SDK 5 static packs.
+Node.js 18+; no npm runtime dependencies. Native Windows build needs the x64 MSVC Developer Command Prompt (cl) or a configured MinGW-w64 x64 compiler. `--compiler` selects a GCC-compatible compiler; `--cmake` invokes your own CMake project. Windows x64 is the only product target; a standalone ABI harness can test the protocol without creating a release asset. Add advanced modules with your own build system. `mfplugin keygen` generates an ECDSA P-256 publisher key under .mfkeys/; store a secure backup and never publish it. A package requires the private key, but the key is not archived. `mfplugin package --output ... --key ...` selects paths. Use a new version for updates; `mfplugin update motionforge-plugin.mfplugin --host ...` opens the same reviewed host installer with a new signed package. Host refuses equal/downgraded versions and changed repository/key/kind for an existing ID. Install and update do not execute the worker. The installer must be approved in MotionForge. `mfplugin validate file.mfsettings` also validates SDK 6 static packs.
 
 ## Native manifest and protocol
 
@@ -73,7 +72,7 @@ Manifest schema/API 5; kind native-plugin, ID publisher.plugin, semver X.Y.Z, na
 ```json
 {"engine":"native-dll-v1","entry":"binaries/plugin.dll","platform":"windows-x64","protocol":1}
 ```
-Actions use the same metadata as SDK 4 runtime actions, except no module property. The DLL handles action IDs via the exported C ABI function mfplugin_run_v1. An optional legacy EXE worker uses native-worker-v1 and binaries/plugin.exe (choose --entry exe when creating a project). Targets: camera, timeline, camera-effect, material, light, environment, physics, render, audio, UI, particle and tool. Clip metadata specifies channels and transition; camera effects also specify effect. UI specifies base/density/shortcuts and particle specifies particle_mode. See [channels.json](sdk/channels.json) and [SDK 4 actions](plugin-runtime.md). There is no direct editor process pointer, arbitrary API invocation or raw GPU device.
+Actions use the SDK 6 native action metadata; no module property. The DLL handles action IDs via the exported C ABI function mfplugin_run_v1. An optional legacy EXE worker uses native-worker-v1 and binaries/plugin.exe (choose --entry exe when creating a project). Targets: camera, timeline, camera-effect, material, light, environment, physics, render, audio, UI, particle and tool. Clip metadata specifies channels and transition; camera effects also specify effect. UI specifies base/density/shortcuts and particle specifies particle_mode. See [channels.json](sdk/channels.json) and [SDK 6 platform](sdk-platform-v6.md). There is no direct editor process pointer, arbitrary API invocation or raw GPU device.
 
 Request/stdin:
 ```text
@@ -99,7 +98,7 @@ The host owns every buffer. Return zero on success, nonzero on failure, and do n
 
 signature.mf is a JSON envelope with schema 1, algorithm ECDSA-P256-SHA256, public_key (64-byte raw x||y, lowercase hex), payload (base64 of exact UTF-8 JSON), signature (64-byte IEEE P1363 r||s hex). The signed payload lists schema, ID, version and every archive file except signature.mf as ordered path, size and SHA-256. Host compares every record and verifies using Windows CNG. Registry pins the SHA-256 of the raw public key plus whole-archive SHA-256. A valid self-signed envelope proves possession of that key and package integrity, not the real-world identity or safety of a publisher. No automatic execution or key rotation.
 
-Native action execution is Windows x64 AppContainer-based (no network capability requested), staged read/execute package ACL, explicit stdin/stdout handle list, minimal environment, 1-process job quota, 256 MiB memory, 5s wall-clock and bounded output. No unrestricted process fallback. AppContainer is an OS isolation boundary, not a guarantee against all vulnerabilities; signed binaries remain third-party code. Native worker is not exposed as background/tick/global UI code and must be enabled in the project with exact version/hash pin. Existing SDK 4 bounded image-output provider remains available; SDK 6 adds native RGB output and editable particle-emitter providers; native GPU renderer replacement, custom UI layouts/widgets, importer registration, schema migrations and AI/network services are **future host APIs**. Their package directories may store worker resources, but are not applied automatically.
+Native action execution is Windows x64 AppContainer-based (no network capability requested), staged read/execute package ACL, explicit stdin/stdout handle list, minimal environment, 1-process job quota, 256 MiB memory, 5s wall-clock and bounded output. No unrestricted process fallback. AppContainer is an OS isolation boundary, not a guarantee against all vulnerabilities; signed binaries remain third-party code. Native worker is not exposed as background/tick/global UI code and must be enabled in the project with exact version/hash pin. SDK 6 provides native RGB output and editable particle-emitter providers; native GPU renderer replacement, custom UI layouts/widgets, importer registration, schema migrations and AI/network services are **future host APIs**. Their package directories may store worker resources, but are not applied automatically.
 
 ## Marketplace publication
 

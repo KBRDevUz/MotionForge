@@ -472,13 +472,13 @@ namespace CppProject
             const auto suffix=QFileInfo(path).suffix().toLower();const bool native=data.startsWith("PK\003\004");
             if(native)require(suffix=="mfplugin","Native archives must use .mfplugin");
             else {const auto api=QJsonDocument::fromJson(data).object().value("api_version").toInt();
-                require(api==5?suffix=="mfsettings":suffix=="json"||(suffix=="mfplugin"&&(api==3||api==4)),"Settings use .mfsettings; legacy SDK files use .json or .mfplugin");}
+                require(api==6&&suffix=="mfsettings","Settings require SDK 6 and .mfsettings");}
             return data;
         }
         QByteArray chooseLocalPackage(QWidget* parent)
         {
             QFileDialog browser(parent,"MotionForge local plugin");
-            browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge packages (*.mfplugin *.mfsettings *.json)");
+            browser.setFileMode(QFileDialog::ExistingFile);browser.setNameFilter("MotionForge packages (*.mfplugin *.mfsettings)");
             if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())return {};
             return localFile(browser.selectedFiles().first());
         }
@@ -500,10 +500,10 @@ namespace CppProject
             QJsonObject raw{{"id",id},{"name",native?o.value("name").toString():id},{"author",native?o.value("author").toString():QString("Local developer")},
               {"version",version},{"description",native?o.value("description").toString():QString("Local development package (not marketplace verified).")},
               {"website","https://github.com/KBRDevUz/MotionForgee"},{"icon",""},{"repository","local/developer"},
-              {"release_tag","v"+version},{"asset",api==5&&!native?"motionforge-plugin.mfsettings":api>=3?"motionforge-plugin.mfplugin":"motionforge-plugin.json"},
+              {"release_tag","v"+version},{"asset",native?"motionforge-plugin.mfplugin":"motionforge-plugin.mfsettings"},
               {"sha256",digest(bytes)},{"api_version",api},{"kind",native?"native-plugin":"editor-extensions"},{"capabilities",o.value("capabilities")},{"local_developer",true}};
             if(native)raw.insert("publisher_key_sha256",verified.fingerprint);
-            if(api==6)raw.insert("update_channel",QString::fromStdString(verified.data.platform.channel));
+            raw.insert("update_channel",native?QString::fromStdString(verified.data.platform.channel):QString("stable"));
             const auto e=entry(raw);
             if(!confirm(parent,"Install local developer package",
                 id+" "+version+(native?"\nPublisher key SHA-256: "+verified.fingerprint+"\n"+metadataText(verified.data):"")+ "\nLocal package, not a marketplace identity verification. It will not execute automatically. Enable it for a project after installation."))return false;
@@ -613,7 +613,7 @@ namespace CppProject
                 if(selected)
                 {
                     QStringList types;for(const auto& type:e.permissions)types.append(type);types.sort();
-                    notes+="\nSDK "+QString::number(e.api)+" · "+(e.native()?"Native .mfplugin":e.api==5?"Settings .mfsettings":"Legacy extension")+" · "+types.join(", ");
+                    notes+="\nSDK "+QString::number(e.api)+" · "+(e.native()?"Native .mfplugin":"Settings .mfsettings")+" · "+types.join(", ");
                     if(e.native())notes+="\nPublisher key SHA-256: "+e.publisherKey;
                 }
                 if(has){notes+="\n\nInstalled: "+local.value(e.id).info.version+(enabled(e.id)?" (enabled)":" (disabled)")+"\n"+metadataText(local.value(e.id).data);
@@ -685,7 +685,7 @@ namespace CppProject
                     {status->setText("Publisher repository changed; remove the old plugin before installing from a new publisher.");return;}
                     QStringList permissions;for(const auto& type:e.permissions)permissions.append(type);permissions.sort();
                     if(e.id.isEmpty() || !confirm(this,"Install verified plugin",
-                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nNative packages run only on explicit action requests in AppContainer; legacy VM code is bounded. Enable plugins separately for each project."))return;
+                        "Install "+e.name+" "+e.version+"?\nPublisher: "+e.repository+"\nCapabilities: "+permissions.join(", ")+"\nNative packages run only on explicit action requests in AppContainer; settings packs are declarative. Enable plugins separately for each project."))return;
                     run([this,e]{if(install(e,this)){fill();status->setText("Installed. Enable project pins to invoke actions.");}});
                 });
                 connect(settingsButton,&QPushButton::clicked,this,[this]{
@@ -990,7 +990,7 @@ namespace CppProject
             QStringList options,descriptions;
             auto describe=[&](const Choice& item){return (item.scripted?item.script.description:item.command.description)+
                  "\n\nTarget: "+(item.scripted?item.script.target:item.command.target)+"\n"+
-                 (item.native?"Native signed worker":item.scripted?"Bounded legacy code":"Declarative settings contribution");};
+                 (item.native?"Native signed worker":item.scripted?"Internal bounded action":"Declarative settings contribution");};
             for(const auto& item:choices){options.append(item.label);descriptions.append(describe(item));}
             const int resetIndex=contexts.contains("ui")?options.size():-1;
             if(resetIndex>=0){options.append("Reset built-in appearance");descriptions.append("Restore the built-in MotionForge appearance and clear the active theme plugin.");}

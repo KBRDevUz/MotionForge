@@ -17,7 +17,7 @@ The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON re
 
 ## MotionForge 1.0 preparation
 
-See [the current draft scope, testing and release gates](docs/v1-platform.md). The public [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. [Plugin SDK 6.0.0 development source](docs/sdk-platform-v6.md) extends the [SDK 5 native format](docs/sdk-native.md) and separates signed native DLL .mfplugin archives (isolated plugin host; optional EXE compatibility) from .mfsettings static JSON packs. It includes dependency/conflict resolution, two real registered providers (completed RGB image output and editable particle emitters), version history, manual rollback, per-project pins, safe mode, diagnostics, an mfplugin CLI, explicit action execution via AppContainer, and SDK 1–5 compatibility. Native Windows execution and GPU integration still require real Windows QA; no unrestricted DLL loading.
+See [the current draft scope, testing and release gates](docs/v1-platform.md). The [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. [Plugin SDK 6.0.0 development source](docs/sdk-platform-v6.md) uses a single supported API and separates signed native DLL .mfplugin archives (isolated plugin host; optional EXE compatibility) from .mfsettings static JSON packs. It includes dependency/conflict resolution, two real registered providers (completed RGB image output and editable particle emitters), version history, manual rollback, per-project pins, safe mode, diagnostics, an mfplugin CLI, explicit action execution via AppContainer, and SDK 6-only package validation. Native Windows execution and GPU integration still require real Windows QA; no unrestricted DLL loading.
 
 ## Development status
 
@@ -105,9 +105,9 @@ This README does not assign a new license to MotionForge or to inherited materia
 
 Original Mine-imator is credited to **David Andrei and its contributors**; the Simply Upscaled codebase is associated with **YogaindoCR and its contributors**. Their code, artwork and other contributions retain their own provenance and terms. MotionForge is not presented as an official release of Mine-imator, Blockbench, Prisma3D or Minecraft, or as endorsed by their authors.
 
-## Legacy SDK 4 compatibility
+## SDK 6 extension packages
 
-The legacy SDK 4 format runs bounded numeric MotionForge Script and a JavaScript syntax subset embedded in `motionforge-plugin.mfplugin`. A plugin can calculate dynamic native keyframes, profiles, particle emitters, UI palettes and numeric tools. Each project stores exact ID/version/SHA-256 pins, and a separately selected RGB transform provider can modify completed still images and PNG sequence output. SDK 1–3 remain compatible; unrestricted code, full 3D backend replacement, encoded-video processors and AI model workers are not implemented. See the [runtime integration guide](docs/plugin-runtime.md), [machine contract](docs/sdk/runtime.json) and [extension platform roadmap](docs/sdk-platform-roadmap.md). Read the [legacy integration guide](docs/plugin-sdk.md) and [developer website source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs). This is draft implementation, not a released or Windows-validated feature.
+Only SDK 6 packages are accepted. Signed native archives use `.mfplugin`; static settings use `.mfsettings` with schema and API version 6. Older packages must be rebuilt and signed for the current API; no automatic trust migration. Existing project files remain untouched.
 
 ### ReUI-inspired workspace and developer mapping
 

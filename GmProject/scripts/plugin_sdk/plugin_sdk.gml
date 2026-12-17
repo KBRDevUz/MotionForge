@@ -1,4 +1,4 @@
-/// SDK 3 public names are resolved to explicit native channels; never accept enum IDs from a plugin.
+/// SDK 6 public names are resolved to explicit native channels; never accept enum IDs from a plugin.
 function plugin_sdk_channel(tl, category, effect, channel)
 {
     if (tl == null || !instance_exists(tl))
@@ -192,7 +192,7 @@ function plugin_sdk_effect(tl)
     return "";
 }
 
-/// SDK 3 — one explicitly selected, unlocked track only.
+/// SDK 6 — one explicitly selected, unlocked track only.
 function plugin_sdk_context(tl)
 {
     if (tl == null || !instance_exists(tl) || !tl.selected || tl.lock || app.tl_edit_amount != 1)
@@ -824,7 +824,7 @@ function plugin_sdk_ui_tools()
     }
 }
 
-/// SDK 4: host-owned project selection and an immutable, numeric context snapshot.
+/// SDK 6: host-owned project selection and an immutable, numeric context snapshot.
 /// Plugins receive only public names and numeric values, never raw engine object IDs.
 function plugin_sdk_manage_project()
 {
