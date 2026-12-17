@@ -603,6 +603,8 @@ function enums()
 		CYLINDER,
 		SPHERE,
 		SURFACE,
+		TORUS,
+		CAPSULE,
 		amount
 	}
 	

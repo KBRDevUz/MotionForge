@@ -36,8 +36,8 @@ function tab_timeline_markers(tlx, tly, tlw, bary, barw, barh, markerh, markerba
 	
 	if (markerx >= -32 && markerx < (tlw + 32))
 	{
-		draw_image(spr_marker_playback, 0, tlx + 1 + markerx, bary + barh, 1, 1, c_accent, 1)
-		draw_box(tlx + markerx, bary + barh, 2, markerh, false, c_accent, 1)
+		draw_button_surface(tlx + markerx - 5, bary + barh - 8, 12, 8, c_accent, 1, 3)
+        draw_line_ext(tlx + markerx + 1, bary + barh, tlx + markerx + 1, bary + barh + markerh, c_accent, .9)
 	}
 	
 	if (markerbarh <= 0 || tlw <= 0 || markerbarw <= 0)
@@ -71,8 +71,8 @@ function tab_timeline_markers(tlx, tly, tlw, bary, barw, barh, markerh, markerba
 		markx = tlx + floor(marker.pos * timeline_zoom - timeline.hor_scroll.value)
 		markeditx = tlx + floor(marker.edit_pos * timeline_zoom - timeline.hor_scroll.value)
 		marky = markerbary + 4
-		markw = max(32, string_width(content_name) + 8)
-		markh = 16
+		markw = max(32, min(174, string_width(content_name) + 18))
+		markh = min(20, max(12, markerbarh - 6))
 			
 		if ((markx > tlx + tlw) || (markx + markw < tlx))
 			continue
@@ -95,8 +95,9 @@ function tab_timeline_markers(tlx, tly, tlw, bary, barw, barh, markerh, markerba
 			draw_image(spr_marker_stripe, 0, markx, tly + (j * 32), 1, 1, color, a_text_tertiary)	
 		}
 			
-		draw_button_surface(markx, marky, markw, markh, color, 1, 4)
-		draw_text(markx + 4, marky + 16, content_name)
+		draw_control_surface(markx, marky, markw, markh, c_level_middle, color, .75, 1, 5)
+        draw_button_surface(markx + 3, marky + 3, 3, markh - 6, color, 1, 2)
+        draw_label(string_limit(content_name, markw - 16), markx + 10, marky + markh / 2, fa_left, fa_middle, c_text_main, 1, font_caption)
 			
 		if (barmouseon && app_mouse_box(markx, marky, markw, markh, "place"))
 		{

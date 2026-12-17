@@ -22,7 +22,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 			{
 				var hover = app_mouse_box(xx, recenty, wid, 44) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon;
 				mouseon = hover
-				var item = recent_list[|i];
+				var item = recent_list_display[|i];
 			
 				// Icons
 				var iconx = xx + wid - 8;
@@ -62,8 +62,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 					{
 						if (file_exists_lib(item.filename))
 						{
-							project_load(item.filename)
-							window_state = ""
+							if (action_toolbar_open(item.filename)) window_state = ""
 					
 							return 0
 						}
@@ -173,8 +172,7 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 					{
 						if (file_exists_lib(item.filename))
 						{
-							project_load(item.filename)
-							window_state = ""
+							if (action_toolbar_open(item.filename)) window_state = ""
 					
 							return 0
 						}
@@ -192,125 +190,68 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 			break
 		}
 		
-		case "grid":
-		{
-			// Set scrollbar
-			var liststart = 0;
-            var columns = max(1, floor((wid + 16) / 256));
-		
-			if (ceil(recent_list_amount_display / columns) * 256 > hei)
-			{
-				window_scroll_focus = string(recent_scrollbar)
-			
-				scrollbar_draw(recent_scrollbar, e_scroll.VERTICAL, xx + wid + 12, yy, hei, ceil(recent_list_amount_display / columns) * 256)
-				liststart = recent_scrollbar.value
-			}
-	
-			// Draw grid cards
-			var cardx, cardy, item, areamouseon, hover;
-			cardx = xx
-			cardy = yy - liststart
-			areamouseon = app_mouse_box(xx, yy, wid, hei)
-		
-			clip_begin(xx - 2, yy - 1, wid + 4, hei + 2)
-		
-			for (var i = 0; i < recent_list_amount_display; i++)
-			{
-				// Only draw card if visible
-				if (cardy < yy + hei && cardy + 240 + 16 > yy)
-				{
-					item = recent_list_display[|i]
-					hover = areamouseon && app_mouse_box(cardx, cardy, 240, 240) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
-					mouseon = hover
-				
-					// Animation
-			microani_set("recent" + string(item), null, mouseon, mouseon && mouse_left, false)
-				
-					// Card hover
-					draw_box(cardx, cardy, 240, 240, false, c_overlay, a_overlay * microani_arr[e_microani.HOVER])
-					draw_box_hover(cardx, cardy, 240, 240, microani_arr[e_microani.HOVER])
-					draw_box(cardx, cardy, 240, 240, false, c_accent_overlay, a_accent_overlay * microani_arr[e_microani.PRESS])
-				
-					// Card outline
-					draw_outline(cardx, cardy, 240, 240, 1, item.pinned ? c_accent : c_border, item.pinned ? 1 : a_border)
-				
-					if (item.thumbnail != null)
-						draw_sprite(item.thumbnail, 0, cardx, cardy)
-					else
-						draw_sprite(spr_missing_thumbnail, 0, cardx, cardy)
-				
-					// Icons
-					var iconwid, iconx;
-					iconwid = 4 + ((hover || item.pinned) * 28) + (hover * 28)
-					iconx = cardx + 240 - 12 - 24
-					mouseon = mouseon && !app_mouse_box(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32)
-				
-					if (hover || item.pinned)
-					{
-						draw_control_surface(cardx + 240 - iconwid - 8, cardy + 8, iconwid, 32, c_level_middle, c_border, a_border, 1, 6)
-					}
-				
-					// Oh yeah. Pin it
-					if (hover || item.pinned)
-					{
-						if (draw_button_icon("recent/pin" + string(item), iconx, cardy + 12, 24, 24, item.pinned, icons.PIN, null, false, "tooltip/pin", null))
-							action_recent_pin(item)
-					}
-					iconx -= 28
-				
-					// Remove
-					if (hover)
-					{
-						if (draw_button_icon("recent/delete", iconx, cardy + 12, 24, 24, false, icons.DELETE, null, false, "tooltip/remove", null))
-							action_recent_remove(item)
-					}
-				
-			microani_set("recent" + string(item), null, mouseon, mouseon && mouse_left, false)
-					microani_update(hover, hover && mouse_left, false)
-				
-					draw_set_font(font_value)
-				
-					draw_label(string_limit(item.name, 210), cardx + 15, cardy + 209, fa_left, fa_bottom, c_text_main, a_text_main)
-				
-					draw_label(recent_time_string(item.last_opened), cardx + 15, cardy + 228, fa_left, fa_bottom, c_text_secondary, a_text_secondary)
-				
-					// Load project
-					if (mouseon)
-					{
-						mouse_cursor = cr_handpoint
-				
-						if (mouse_left_released)
-						{
-							if (file_exists_lib(item.filename))
-							{
-								project_load(item.filename)
-								window_state = ""
-								clip_end()
-					
-								return 0
-							}
-							else
-								error("error/open_project_exists")
-						}
-					}
-				}
-			
-				cardx += 240 + 16
-			
-				if (cardx + 240 > xx + wid)
-				{
-					cardx = xx
-					cardy += 240 + 16
-				}
-			}
-		
-			clip_end()
-		
-			var gradalpha = .25 * percent(liststart, 0, 25);
-			draw_gradient(xx, yy - 1, wid, 16, c_black, gradalpha, gradalpha, 0, 0)
-			
-			break
-		}
+        case "grid":
+        {
+            if (wid < 120 || hei < 40) return 0;
+            var layout = recent_grid_layout(wid, hei, recent_list_amount_display);
+            var columns = layout[0], cardw = layout[1], cardh = layout[2], gap = layout[3], vieww = layout[4];
+            var liststart = 0;
+            if (layout[5] > hei)
+            {
+                window_scroll_focus = string(recent_scrollbar)
+                scrollbar_draw(recent_scrollbar, e_scroll.VERTICAL, xx + wid - 12, yy, hei, layout[5])
+                liststart = clamp(recent_scrollbar.value, 0, max(0, layout[5] - hei))
+            }
+            var area = app_mouse_box(xx, yy, vieww, hei);
+            clip_begin(xx, yy, vieww, hei)
+            for (var i = 0; i < recent_list_amount_display; i++)
+            {
+                var cardx = xx + (i mod columns) * (cardw + gap);
+                var cardy = yy + floor(i / columns) * (cardh + gap) - liststart;
+                if (cardy + cardh < yy || cardy >= yy + hei) continue;
+                var item = recent_list_display[|i];
+                var hover = area && app_mouse_box(cardx, cardy, cardw, cardh) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon;
+                mouseon = hover
+                draw_control_surface(cardx, cardy, cardw, cardh, c_level_top, item.pinned ? c_accent : c_border, item.pinned ? .8 : a_border, 1, 8)
+                var imageh = cardh - 54;
+                draw_button_surface(cardx + 6, cardy + 6, cardw - 12, imageh - 6, c_level_bottom, 1, 5)
+                var thumbnail = item.thumbnail != null ? item.thumbnail : spr_missing_thumbnail;
+                var sw = max(1, sprite_get_width(thumbnail)), sh = max(1, sprite_get_height(thumbnail));
+                var scale = min((cardw - 12) / sw, (imageh - 6) / sh);
+                draw_sprite_ext(thumbnail, 0, cardx + (cardw - sw * scale) / 2, cardy + 6 + (imageh - 6 - sh * scale) / 2, scale, scale, 0, c_white, 1)
+                draw_box(cardx + 8, cardy + imageh + 3, cardw - 16, 1, false, c_border, a_border)
+                draw_label(string_limit(item.name, cardw - 20), cardx + 10, cardy + imageh + 18, fa_left, fa_middle, c_text_main, 1, font_value)
+                draw_label(string_limit(recent_time_string(item.last_opened), cardw - 20), cardx + 10, cardy + cardh - 13, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_caption)
+                if (hover || item.pinned)
+                {
+                    var iconw = hover ? 58 : 30;
+                    var iconx = cardx + cardw - iconw - 9;
+                    draw_control_surface(iconx, cardy + 9, iconw, 30, c_level_middle, c_border, a_border, .95, 6)
+                    mouseon = mouseon && !app_mouse_box(iconx, cardy + 9, iconw, 30)
+                    if (hover)
+                        if (draw_button_icon("recent/delete" + string(item), iconx + 3, cardy + 12, 24, 24, false, icons.DELETE, null, false, "tooltip/remove"))
+                            action_recent_remove(item)
+                    if (draw_button_icon("recent/pin" + string(item), iconx + iconw - 27, cardy + 12, 24, 24, item.pinned, icons.PIN, null, false, "tooltip/pin"))
+                        action_recent_pin(item)
+                }
+                if (mouseon)
+                {
+                    mouse_cursor = cr_handpoint
+                    if (mouse_left_released)
+                    {
+                        clip_end()
+                        if (file_exists_lib(item.filename))
+                        {
+                            if (action_toolbar_open(item.filename)) window_state = "";
+                        }
+                        else error("error/open_project_exists")
+                        return 0
+                    }
+                }
+            }
+            clip_end()
+            break
+        }
 	}
 	
 	// Update list if anything has changed
@@ -319,4 +260,18 @@ function draw_recent(xx, yy, wid, hei, mode = "")
 		recent_update()
 		recent_list_update = false
 	}
+}
+
+
+// Compact card grid with actual scroll width reserved before computing columns.
+function recent_grid_layout(wid, hei, count)
+{
+    var gap = 12, preferred = 180, cardh = 174;
+    var columns = max(1, floor((wid + gap) / (preferred + gap)));
+    var total = max(0, ceil(count / columns) * (cardh + gap) - gap);
+    var vieww = max(0, wid - (total > hei ? 16 : 0));
+    columns = max(1, floor((vieww + gap) / (preferred + gap)))
+    var cardw = min(230, max(1, floor((vieww - (columns - 1) * gap) / columns)));
+    total = max(0, ceil(count / columns) * (cardh + gap) - gap)
+    return [columns, cardw, cardh, gap, vieww, total]
 }

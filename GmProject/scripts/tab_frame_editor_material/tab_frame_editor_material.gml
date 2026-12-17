@@ -1,6 +1,8 @@
 function tab_frame_editor_material()
 {
     plugin_sdk_button("material");
+	if (tl_edit.value_type[e_value_type.MATERIAL_SURFACE])
+        draw_material_presets()
 	// Texture
 	tab_frame_editor_texture()
 	
@@ -44,7 +46,7 @@ function tab_frame_editor_material()
 
 	// General-purpose UI still follows Advanced mode; Prisma materials show
 	// their own surface controls without changing global user preferences.
-	if (!setting_advanced_mode && !prisma_material)
+	if (!setting_advanced_mode && !prisma_material && !tl_edit.value_type[e_value_type.MATERIAL_SURFACE])
 		return 0
 	
 	// Surface properties
@@ -62,7 +64,7 @@ function tab_frame_editor_material()
 			tab_frame_editor_texture_material()
 		
 			// Normal texture
-			if (project_render_material_maps || prisma_material)
+			if (project_render_material_maps || prisma_material || tl_edit.value_type[e_value_type.MATERIAL_TEXTURE])
 				tab_frame_editor_texture_normal()
 		
 			tab_collapse_end()
@@ -110,5 +112,45 @@ function tab_frame_editor_material()
 		draw_meter("frame_editor/wind_influence", dx, dy, dw, round(tl_edit.value[e_value.WIND_INFLUENCE] * 100), 0, 100, 100, 1, tab.material.tbx_wind_influence, action_tl_frame_wind_influence)
 		tab_next()
 	}
+}
+
+
+// Surface presets apply native material values without clearing diffuse, normal or PBR texture references.
+function draw_material_presets()
+{
+    var names = ["Matte", "Glass", "Metal", "Ceramic", "Plastic", "Emissive"];
+    var presets = material_preset_values();
+    var cols = dw >= 285 ? 3 : dw >= 180 ? 2 : 1;
+    var cell = floor((dw - (cols - 1) * 6) / cols);
+    tab_control(ceil(6 / cols) * 40)
+    for (var i = 0; i < 6; i++)
+    {
+        var values = presets[i];
+        var selected = abs(tl_edit.value[e_value.ALPHA] - values[0]) < .001 &&
+            abs(tl_edit.value[e_value.ROUGHNESS] - values[1]) < .001 &&
+            abs(tl_edit.value[e_value.METALLIC] - values[2]) < .001 &&
+            abs(tl_edit.value[e_value.EMISSIVE] - values[3]) < .001;
+        if (draw_button_label("material/preset/" + string(i), dx + (i mod cols) * (cell + 6), dy + floor(i / cols) * 40, cell, null, selected ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 5, names[i]))
+            action_material_preset(i)
+    }
+    tab_next()
+}
+
+function material_preset_values()
+{
+    return [[1,.86,0,0], [.26,.06,0,0], [1,.16,.95,0], [1,.24,0,0], [1,.36,0,0], [1,.48,0,1]]
+}
+function action_material_preset(preset)
+{
+    // Alpha, roughness, metallic, emissive. Diffuse/normal/material textures remain assigned.
+    var material = material_preset_values();
+    if (preset < 0 || preset >= array_length(material)) return 0;
+    var values = material[preset];
+    tl_value_set_start(action_material_preset, false)
+    tl_value_set(e_value.ALPHA, values[0], false)
+    tl_value_set(e_value.ROUGHNESS, values[1], false)
+    tl_value_set(e_value.METALLIC, values[2], false)
+    tl_value_set(e_value.EMISSIVE, values[3], false)
+    tl_value_set_done()
 }
 

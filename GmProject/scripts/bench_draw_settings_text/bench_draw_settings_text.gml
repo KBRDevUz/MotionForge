@@ -3,16 +3,15 @@ function bench_draw_settings_text()
 	bench_buttons_bottom = false
 
 	// Text
-	var labelhei = 32;
-	tab_control(126 + labelhei)
+	var labelhei = 24;
+	tab_control(96 + labelhei)
 	bench_settings.tbx_text.text = bench_settings.text
-	draw_textfield("bench/text_text", dx, dy, dw, 126, bench_settings.tbx_text, action_bench_text, default_text, "benchtop")
+	draw_textfield("bench/text_text", dx, dy, dw, 96, bench_settings.tbx_text, action_bench_text, default_text, "benchtop")
 	tab_next()
 
 	content_capwid = text_caption_width("bench/text_font")
 
-	// Font (Advanced mode only)
-	if (setting_advanced_mode)
+	// Font and text options
 	{
 		draw_button_menu("bench/text_font", e_menu.LIST, dx, dy, dw, ui_large_height, bench_settings.text_font, res_eval(bench_settings.text_font).display_name, action_bench_text_font, false, null, null, "", null, null, content_capwid)
 		dy += (ui_large_height + 8)
@@ -61,6 +60,5 @@ function bench_draw_settings_text()
 		}
 	}
 
-	if (setting_advanced_mode)
-		draw_text_alignment("bench/text_", "bench/text_alignment", bench_settings.text_halign, bench_settings.text_valign, action_bench_text_halign, action_bench_text_valign)
+	draw_text_alignment("bench/text_", "bench/text_alignment", bench_settings.text_halign, bench_settings.text_valign, action_bench_text_halign, action_bench_text_valign)
 }

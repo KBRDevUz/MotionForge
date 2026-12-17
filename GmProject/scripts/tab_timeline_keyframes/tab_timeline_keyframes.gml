@@ -196,7 +196,8 @@ function tab_timeline_keyframes(tlx, tly, tlw, tlh, itemh, tlstartpos, mouseintl
 				}
 				
 				draw_image(spr_icons, kfspr, dx + 1, dy + itemhalf, 1, 1, c_level_top, 1)
-				draw_image(spr_icons, kfspr, dx + 1, dy + itemhalf, 1, 1, kf.selected ? c_accent : framecolor, kf.selected ? 1 : framealpha)
+				var keycolor = tl.color_tag != null ? framecolor : timeline_transition_color(kf.value[e_value.TRANSITION], framecolor);
+            draw_image(spr_icons, kfspr, dx + 1, dy + itemhalf, 1, 1, kf.selected ? c_accent : keycolor, kf.selected ? 1 : max(.85, framealpha))
 			}
 			
 			if (mouse && mouseintl && !tl.lock)
@@ -453,4 +454,13 @@ function tab_timeline_keyframes(tlx, tly, tlw, tlh, itemh, tlstartpos, mouseintl
 			window_busy = ""
 		}
 	}
+}
+
+// Color supplements shape/selection rather than replacing hit targets.
+function timeline_transition_color(transition, fallback)
+{
+    if (transition = "instant") return make_color_rgb(242, 175, 85);
+    if (transition = "bezier") return make_color_rgb(175, 143, 248);
+    if (string_contains(transition, "ease")) return make_color_rgb(74, 192, 174);
+    return fallback
 }

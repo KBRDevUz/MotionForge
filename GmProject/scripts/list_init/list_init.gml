@@ -459,14 +459,14 @@ function list_init(name)
 		case "bench/shape_type":
 		{
 			for (var i = 0; i < e_shape_type.amount; i++)
-				menu_add_item(i, text_get("type/" + tl_type_name_list[|e_tl_type.CUBE + i]))
+				menu_add_item(i, shape_display_name(i))
 			
 			break
 		}
 		
 		case "library/shape/type":
 		{
-			for (var i = 0; i < e_shape_type.amount; i++)
+			for (var i = 0; i <= e_shape_type.SURFACE; i++)
 				menu_add_item(e_temp_type.CUBE + i, text_get("type/" + temp_type_name_list[|e_temp_type.CUBE + i]))
 
 			break

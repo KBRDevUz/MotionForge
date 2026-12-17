@@ -155,7 +155,7 @@ function tab_frame_editor_texture_material()
 		if (tl_edit.value[e_value.TEXTURE_MATERIAL_OBJ] = null || tl_edit.value[e_value.TEXTURE_MATERIAL_OBJ] = project_pack_res)
 			content_text = text_get("list/default", content_text)
 			
-		if (project_render_material_maps || prisma_material)
+		if (project_render_material_maps || prisma_material || tl_edit.value_type[e_value_type.MATERIAL_TEXTURE])
 		{
 			tab_control_menu(ui_large_height)
 			draw_button_menu(content_name, e_menu.LIST, dx, dy, dw, ui_large_height, tl_edit.value[e_value.TEXTURE_MATERIAL_OBJ], content_text, action_tl_frame_texture_material_obj, false, tex)
@@ -163,6 +163,10 @@ function tab_frame_editor_texture_material()
 		}
 	}
 	
+    // Keep texture-driven surface values and scalar controls distinct.
+    if (!project_render_material_maps) sliders = true;
+    if (!sliders)
+        draw_tooltip_label("", icons.INFO, e_toast.INFO, fa_left, "Material map controls roughness and metallic. Disable mapped materials to use scalar values.")
 	// Sliders for manual edit
 	if (sliders)
 	{

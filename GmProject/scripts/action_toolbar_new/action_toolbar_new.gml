@@ -2,7 +2,7 @@ function action_toolbar_new()
 {
 	if (project_changed)
 	{
-		var btn = show_message_ext("Mine-imator", text_get("question/confirm_new", project_name), text_get("question/save"), text_get("question/dont_save"), text_get("question/cancel"));
+		var btn = motionforge_confirm_changes("MotionForge", text_get("question/confirm_new", project_name), text_get("question/save"), text_get("question/dont_save"), text_get("question/cancel"));
 		if (btn = 0)
         {
             if (project_file = "")

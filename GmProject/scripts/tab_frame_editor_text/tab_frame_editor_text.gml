@@ -4,13 +4,12 @@ function tab_frame_editor_text()
 		return 0
 	
 	// Text
-	tab_control_textfield(true, 126)
+	tab_control_textfield(true, 96)
 	tab.text.tbx_text.text = tl_edit.value[e_value.TEXT]
-	draw_textfield("frame_editor/text/text", dx, dy, dw, 126, tab.text.tbx_text, action_tl_frame_text, tl_edit.value_default[e_value.TEXT], "top")
+	draw_textfield("frame_editor/text/text", dx, dy, dw, 96, tab.text.tbx_text, action_tl_frame_text, tl_edit.value_default[e_value.TEXT], "top")
 	tab_next()
 
 	// Font
-	if (setting_advanced_mode)
 	{
 		if (!tl_edit.has_temp)
 		{

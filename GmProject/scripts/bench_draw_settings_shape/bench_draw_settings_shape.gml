@@ -12,6 +12,20 @@ function bench_draw_settings_shape()
 	sortlist_draw(bench_settings.shape_list, dx, dy, dw, tab_control_h, shape, false, text_get("bench/shape_type"))
 	tab_next()
 
+    if (shape >= e_shape_type.TORUS)
+    {
+        var ratio = round(clamp(bench_settings.shape_profile_ratio, .05, shape = e_shape_type.TORUS ? .48 : .9) * 100);
+        tab_control(20)
+        draw_label(shape = e_shape_type.TORUS ? "Tube thickness" : "Capsule length", dx, dy + 10, fa_left, fa_middle, c_text_secondary, 1, font_label)
+        tab_next()
+        tab_control_button_label()
+        var third = floor((dw - 8) / 3);
+        if (draw_button_label("bench/shape/less", dx, dy, third, null, e_button.NORMAL, null, e_anchor.LEFT, false, 3, "−")) action_bench_shape_ratio(-.05, true);
+        if (draw_button_label("bench/shape/reset", dx + third + 4, dy, third, null, e_button.NORMAL, null, e_anchor.LEFT, false, 3, string(ratio) + "%")) action_bench_shape_ratio(.3, false);
+        if (draw_button_label("bench/shape/more", dx + 2 * (third + 4), dy, third, null, e_button.NORMAL, null, e_anchor.LEFT, false, 3, "+")) action_bench_shape_ratio(.05, true);
+        tab_next()
+    }
+
 	// Texture
 	var tex = null;
 	content_text = text_get("list/none")
@@ -25,7 +39,7 @@ function bench_draw_settings_shape()
 	draw_button_menu("bench/shape_tex", e_menu.LIST, dx, dy, dw, ui_large_height, bench_settings.shape_tex, content_text, action_bench_shape_tex, false, tex, null, "", null, null, content_capwid)
 	dy += (ui_large_height + 8)
 
-	if (project_render_material_maps)
+	if (type_is_shape(bench_settings.type))
 	{
 		// Material texture
 		content_text = text_get("list/none")
@@ -90,4 +104,17 @@ function bench_draw_settings_shape()
 		draw_checkbox("bench/shape_face_camera", dx, dy, bench_settings.shape_face_camera, action_bench_shape_face_camera)
 		tab_next()
 	}
+}
+
+function action_bench_shape_ratio(value, add)
+{
+    var next = clamp(bench_settings.shape_profile_ratio * add + value, .05, bench_settings.shape_type = e_shape_type.TORUS ? .48 : .9);
+    if (!history_undo && !history_redo)
+        history_set_var(action_bench_shape_ratio, bench_settings.shape_profile_ratio, next, true)
+    with (bench_settings)
+    {
+        shape_profile_ratio = next
+        temp_update_shape()
+        preview.update = true
+    }
 }

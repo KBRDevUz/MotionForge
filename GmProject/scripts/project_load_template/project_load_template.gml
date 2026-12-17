@@ -306,6 +306,9 @@ function project_load_template(map)
 				shape_closed = value_get_real(shapemap[?"closed"], shape_closed)
 				shape_invert = value_get_real(shapemap[?"invert"], shape_invert)
 				shape_smooth = value_get_real(shapemap[?"smooth"], shape_smooth)
+                shape_profile = floor(clamp(value_get_real(shapemap[?"mf_profile"], 0), 0, e_shape_type.CAPSULE))
+                if (shape_profile != e_shape_type.TORUS && shape_profile != e_shape_type.CAPSULE) shape_profile = 0;
+                shape_profile_ratio = clamp(value_get_real(shapemap[?"mf_profile_ratio"], .3), .05, .9)
 				shape_detail = value_get_real(shapemap[?"detail"], shape_detail)
 				shape_face_camera = value_get_real(shapemap[?"face_camera"], shape_face_camera)
 				

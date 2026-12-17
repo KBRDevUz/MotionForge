@@ -43,6 +43,7 @@ jobs:
           MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
           node tools/systems/test_plugin_sdk_plan.js
           node tools/ui/test_reui_deep.js
+          node tools/ui/test_editing_studio.js
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
           "$RUNNER_TEMP/particle-qt-keyword"
           for suite in kernel contract runtime native; do

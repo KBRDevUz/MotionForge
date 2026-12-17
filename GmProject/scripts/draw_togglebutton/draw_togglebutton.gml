@@ -127,7 +127,8 @@ function draw_togglebutton(name, xx, yy, labels = true, showcaption = true, tip 
 		// Icon
 		if (icon != null)
 		{
-			draw_image(spr_icons, icon, startx + 12, buttony + (buttonh/2), 1, 1, contentcolor, contentalpha)
+			if (!draw_text_alignment_glyph(startx + 12, buttony + (buttonh/2), icon, contentcolor, contentalpha))
+                draw_image(spr_icons, icon, startx + 12, buttony + (buttonh/2), 1, 1, contentcolor, contentalpha)
 			startx += 24 + 8
 		}
 		
@@ -184,4 +185,32 @@ function draw_togglebutton(name, xx, yy, labels = true, showcaption = true, tip 
 	// Clear togglebutton options
 	togglebutton_group = []
 	togglebutton_columns = null
+}
+
+// Six crisp line icons for typography, drawn at native UI scale.
+function draw_text_alignment_glyph(xx, yy, icon, color, alpha)
+{
+    var horizontal = icon = icons.TEXT_ALIGN_LEFT || icon = icons.TEXT_ALIGN_CENTER || icon = icons.TEXT_ALIGN_RIGHT;
+    var vertical = icon = icons.ALIGN_TOP || icon = icons.ALIGN_MIDDLE || icon = icons.ALIGN_BOTTOM;
+    if (!horizontal && !vertical) return false;
+    if (horizontal)
+    {
+        var bars = [14, 9, 14, 6];
+        for (var i = 0; i < 4; i++)
+        {
+            var len = bars[i];
+            var left = icon = icons.TEXT_ALIGN_LEFT ? xx - 7 : icon = icons.TEXT_ALIGN_RIGHT ? xx + 7 - len : xx - len / 2;
+            draw_button_surface(left, yy - 7 + i * 4, len, 2, color, alpha, 1)
+        }
+    }
+    else
+    {
+        var aligny = icon = icons.ALIGN_TOP ? yy - 7 : icon = icons.ALIGN_BOTTOM ? yy + 7 : yy;
+        draw_button_surface(xx - 8, aligny - 1, 16, 2, color, alpha, 1)
+        var y1 = icon = icons.ALIGN_TOP ? yy - 5 : icon = icons.ALIGN_BOTTOM ? yy - 5 : yy - 6;
+        var length = icon = icons.ALIGN_MIDDLE ? 12 : 10;
+        draw_button_surface(xx - 4, y1, 2, length, color, alpha * .85, 1)
+        draw_button_surface(xx + 2, y1 + 2, 2, length - 4, color, alpha * .85, 1)
+    }
+    return true
 }
