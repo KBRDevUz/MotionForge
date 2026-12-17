@@ -74,6 +74,7 @@ QByteArray bakeJson(const QByteArray& input)
 		scene.settings.gravity = vector(root, QStringLiteral("gravity"), scene.settings.gravity);
 		scene.settings.ground = boolean(root, QStringLiteral("ground"), true);
 		scene.settings.groundHeight = number(root, QStringLiteral("groundHeight"), 0);
+		scene.settings.unitsPerMeter = number(root, QStringLiteral("unitsPerMeter"), 16);
 		Detail::require(root.value("bodies").isArray(), "Physics bodies must be an array");
 		const QJsonArray bodies = root.value("bodies").toArray();
 		Detail::require(bodies.size() > 0 && bodies.size() <= int(maxBodies), "Physics requires 1 to 128 bodies");
@@ -90,12 +91,16 @@ QByteArray bakeJson(const QByteArray& input)
 			body.dynamic = boolean(json, QStringLiteral("dynamic"), true);
 			Detail::require(!json.contains("shape") || json.value("shape").isString(), "Physics collider shape must be a string");
 			const QString shape = json.value("shape").toString(QStringLiteral("box"));
-			Detail::require(shape == "box" || shape == "sphere", "Physics collider must be box or sphere");
-			body.shape = shape == "sphere" ? Shape::Sphere : Shape::Box;
+			Detail::require(shape == "box" || shape == "sphere" || shape == "cylinder" || shape == "cone" || shape == "torus", "Unknown physics collider");
+			body.shape = shape == "sphere" ? Shape::Sphere : shape == "cylinder" ? Shape::Cylinder :
+				shape == "cone" ? Shape::Cone : shape == "torus" ? Shape::Torus : Shape::Box;
 			body.position = vector(json, QStringLiteral("position"), {}, true);
 			body.velocity = vector(json, QStringLiteral("velocity"), {});
-			body.halfExtents = vector(json, QStringLiteral("halfExtents"), body.halfExtents, body.shape == Shape::Box);
+			body.halfExtents = vector(json, QStringLiteral("halfExtents"), body.halfExtents, body.shape != Shape::Sphere);
 			body.radius = number(json, QStringLiteral("radius"), body.radius);
+			const double launch = number(json, QStringLiteral("launchFrame"), 0);
+			Detail::require(launch >= 0 && launch <= frames && std::floor(launch) == launch, "Physics launch frame must be an integer in the bake range");
+			body.launchFrame = int(launch);
 			body.mass = number(json, QStringLiteral("mass"), body.mass);
 			body.restitution = number(json, QStringLiteral("restitution"), body.restitution);
 			body.friction = number(json, QStringLiteral("friction"), body.friction);
@@ -137,8 +142,11 @@ QByteArray bakeJson(const QByteArray& input)
 				positions.append(QJsonArray { position.x, position.y, position.z });
 			tracks.append(QJsonObject { { "id", QString::fromStdString(track.id) }, { "positions", positions } });
 		}
+		QJsonArray cameraShake;
+		for (Vec3 sample : result.cameraShake)
+			cameraShake.append(QJsonArray{ sample.x, sample.y, sample.z });
 		return QJsonDocument(QJsonObject {
-			{ "ok", true }, { "fps", scene.settings.fps }, { "frames", scene.settings.frames },
+			{ "cameraShake", cameraShake }, { "ok", true }, { "fps", scene.settings.fps }, { "frames", scene.settings.frames },
 			{ "fixedHz", 240 }, { "substeps", double(result.substeps) }, { "tracks", tracks }
 		}).toJson(QJsonDocument::Compact);
 	}
@@ -149,3 +157,4 @@ QByteArray bakeJson(const QByteArray& input)
 }
 
 }
+

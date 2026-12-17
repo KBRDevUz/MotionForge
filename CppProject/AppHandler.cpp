@@ -22,6 +22,7 @@
 #include <QCryptographicHash>
 #include <QStandardPaths>
 #include <QSplashScreen>
+#include <QPainter>
 #include <QPixmap>
 #include <QLabel>
 #include <memory>
@@ -151,7 +152,9 @@ namespace CppProject
 			QCoreApplication::setAttribute(Qt::AA_DisableHighDpiScaling);
 
 			// Create application
+			QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 			new QApplication(argc, argv);
+			MotionForge::Ui::InstallNativeUi(qApp);
 			QCoreApplication::setApplicationName(PROJECT_NAME);
 			QCoreApplication::setApplicationVersion(MOTIONFORGE_VERSION);
 			QApplication::setWindowIcon(QIcon(":/Icons/appicon.png"));
@@ -165,10 +168,21 @@ namespace CppProject
             std::unique_ptr<QSplashScreen> splash;
             if (!headless)
             {
-                QPixmap background(420, 160);
+                QPixmap background(500, 208);
                 background.fill(QColor("#181c26"));
+                QPainter painter(&background);
+                painter.setRenderHint(QPainter::Antialiasing);
+                QPixmap brand(":/Icons/appicon.png");
+                if (!brand.isNull()) painter.drawPixmap(28, 30, brand.scaled(58,58,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+                QFont title = QApplication::font(); title.setPixelSize(26); title.setBold(true);
+                painter.setFont(title); painter.setPen(QColor("#eff2f7"));
+                painter.drawText(QRect(106,27,360,36), Qt::AlignLeft|Qt::AlignVCenter, "MotionForge");
+                title.setPixelSize(13); title.setBold(false); painter.setFont(title); painter.setPen(QColor("#a9b5c5"));
+                painter.drawText(QRect(106,64,360,24), Qt::AlignLeft|Qt::AlignVCenter, "Animation studio");
+                painter.setPen(QColor("#343b49")); painter.drawLine(28,155,472,155);
+                painter.end();
                 splash = std::make_unique<QSplashScreen>(background);
-                splash->showMessage("Starting MotionForge…", Qt::AlignCenter, Qt::white);
+                splash->showMessage("Starting MotionForge…", Qt::AlignBottom | Qt::AlignHCenter, QColor("#d3dbe6"));
                 splash->show();
                 qApp->processEvents(QEventLoop::ExcludeUserInputEvents);
             }
@@ -1084,3 +1098,4 @@ namespace CppProject
 		app_event_http(ScopeAny(global::_app->id));
 	}
 }
+

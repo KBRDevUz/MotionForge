@@ -184,6 +184,56 @@ void constraintsAndStack()
 	close(stack.tracks[1].positions.back().z, 3, 0.001, "Two boxes stay stacked without persistent sinking");
 }
 
+void curvedCollidersAndImpact()
+{
+	Scene scene;
+	scene.settings.gravity = {0,0,-9.81};
+	scene.settings.frames = 120;
+	scene.settings.ground = true;
+	Body ring;
+	ring.id = "ring";
+	ring.shape = Shape::Torus;
+	ring.radius = 4;
+	ring.halfExtents = {4,4,1};
+	ring.dynamic = false;
+	ring.position = {0,0,1};
+	scene.bodies = { sphere("falling", {0,0,7}, .5), ring };
+	const auto throughHole = run(scene);
+	close(throughHole.tracks[0].positions.back().z, .5, 1e-8, "Torus has a real open center");
+	scene.bodies[0].position = {-2.2,0,.5};
+	scene.bodies[0].velocity = {2,0,0};
+	const auto blocked = run(scene);
+	for (const auto pos : blocked.tracks[0].positions)
+		check(std::hypot(pos.x,pos.y) <= 2.2 + 1e-6, "Ring keeps a low-energy object in its center");
+	scene.bodies[1].shape = Shape::Cylinder;
+	scene.bodies[1].radius = 2;
+	scene.bodies[1].halfExtents.z = .5;
+	scene.bodies[1].position = {0,0,1};
+	scene.bodies[0] = sphere("falling", {0,0,7}, .5);
+	const auto onDisk = run(scene);
+	close(onDisk.tracks[0].positions.back().z, 2, 1e-6, "Cylinder cap supports a falling body");
+	scene.bodies[1].shape = Shape::Cone;
+	const auto onCone = run(scene);
+	check(onCone.tracks[0].positions.back().z >= .5, "Cone contact remains above ground");
+	scene.bodies = {sphere("heavy", {0,0,7}, .5)};
+	scene.bodies[0].mass = 50;
+	const auto light = run(scene);
+	for(auto v:light.cameraShake) close(length(v), 0, 1e-12, "Exactly 50 kg does not shake");
+	scene.bodies[0].mass = 80;
+	const auto heavy = run(scene);
+	bool shook = false;
+	for(auto v:heavy.cameraShake) { shook |= length(v) > .01; check(finite(v) && length(v) < 10, "Camera impact is bounded"); }
+	check(shook, "Falling heavy body shakes camera");
+	close(length(heavy.cameraShake.back()), 0, 1e-12, "Camera returns to its source animation");
+	scene.settings.gravity = {};
+	scene.settings.ground = false;
+	scene.bodies[0].velocity = {12,0,0};
+	scene.bodies[0].launchFrame = 30;
+	const auto launched = run(scene);
+	close(launched.tracks[0].positions[30].x, 0, 1e-8, "Delayed launch remains still before its launch frame");
+	close(launched.tracks[0].positions[60].x, 12, 1e-8, "Delayed launch applies velocity at the specified frame");
+}
+
 void limitsAndFailures()
 {
 	Scene scene;
@@ -236,6 +286,7 @@ int main()
 		groundAndRestitution();
 		bodyCollisions();
 		constraintsAndStack();
+		curvedCollidersAndImpact();
 		limitsAndFailures();
 		std::cout << "Physics kernel tests passed\n";
 		return 0;
@@ -246,3 +297,4 @@ int main()
 		return 1;
 	}
 }
+

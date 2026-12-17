@@ -22,6 +22,12 @@ int main(int argc,char** argv)
     assert(loaded.maps[0].changed&&loaded.maps[0].png==original.maps[0].png);
     assert(!loaded.maps[1].changed&&loaded.maps[2].useDefault);
     assert(materialColorValue(materialColor(original.color))==original.color);
+    const auto swatch=materialPreview(original,image,128);
+    assert(!swatch.isNull() && swatch.width()==128);
+    Material opaque=original;opaque.alpha=1;
+    assert(materialPreview(opaque,image,128).pixel(64,64)!=swatch.pixel(64,64));
+    Material shiny=opaque;shiny.metallic=1;shiny.roughness=.1;
+    assert(materialPreview(shiny,image,128).pixel(64,64)!=materialPreview(opaque,image,128).pixel(64,64));
     auto json=materialJson(original);
     json.insert("version",2);assert(!parseMaterial(QJsonDocument(json).toJson(),loaded));
     json=materialJson(original);json.insert("alpha",1.01);assert(!parseMaterial(QJsonDocument(json).toJson(),loaded));
@@ -32,3 +38,4 @@ int main(int argc,char** argv)
     maps[0]=QJsonObject{{"mode","embedded"},{"png","not a png"}};
     json.insert("maps",maps);assert(!parseMaterial(QJsonDocument(json).toJson(),loaded));
 }
+

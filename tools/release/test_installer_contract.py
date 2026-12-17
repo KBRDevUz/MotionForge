@@ -71,6 +71,7 @@ class InstallerContract(unittest.TestCase):
     def test_setup_and_uninstall_artwork_share_brand_and_preserve_gate(self):
         setup = dict(line.split("=", 1) for line in self.sections["Setup"])
         self.assertEqual(setup["WizardStyle"], "modern")
+        self.assertIn("WizardStyle=modern dynamic windows11 excludelightbuttons", self.sections["Setup"])
         self.assertTrue(setup["WizardImageFile"].endswith("wizard-panel.bmp"))
         self.assertTrue(setup["WizardSmallImageFile"].endswith("wizard-brand.bmp"))
         code = "\n".join(self.sections["Code"])
@@ -176,3 +177,4 @@ class InstallerContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -17,6 +17,7 @@
 #include <QLineEdit>
 #include <QLocale>
 #include <QMessageBox>
+#include "../UI/LucideIcons.hpp"
 #include <QPointer>
 #include <QProgressBar>
 #include <QProcess>
@@ -254,12 +255,15 @@ namespace MotionForge::Updates
                 accessLayout->addWidget(remember);
                 auto* credentialButtons = new QHBoxLayout;
                 saveToken = new QPushButton("Save access setting", access);
+                saveToken->setProperty("mfIcon","save");
                 forgetToken = new QPushButton("Forget token", access);
+                forgetToken->setProperty("mfIcon","trash");
                 credentialButtons->addWidget(saveToken);
                 credentialButtons->addWidget(forgetToken);
                 credentialButtons->addStretch();
                 accessLayout->addLayout(credentialButtons);
-                auto* accessToggle = new QPushButton(style()->standardIcon(QStyle::SP_ArrowRight), "GitHub access settings", content);
+                auto* accessToggle = new QPushButton("GitHub access settings", content);
+                accessToggle->setProperty("mfIcon","arrow-right");
                 accessToggle->setCheckable(true);
                 accessToggle->setChecked(false);
                 layout->addWidget(accessToggle);
@@ -268,7 +272,7 @@ namespace MotionForge::Updates
                 connect(accessToggle, &QPushButton::toggled, access, &QWidget::setVisible);
                 connect(accessToggle, &QPushButton::toggled, this, [this, accessToggle](bool expanded)
                 {
-                    accessToggle->setIcon(style()->standardIcon(expanded ? QStyle::SP_ArrowDown : QStyle::SP_ArrowRight));
+                    accessToggle->setIcon(MotionForge::Ui::LineIcon(expanded ? "chevron-down" : "arrow-right", palette().color(QPalette::ButtonText)));
                 });
 
                 layout->addWidget(paragraph("Installed copies update in place through verified Windows Setup. Portable copies use a separate verified folder. Save your work and close other MotionForge windows before installation.", this));
@@ -288,26 +292,31 @@ namespace MotionForge::Updates
                 progress->setVisible(false);
                 outer->addWidget(progress);
                 auto* actions = new QHBoxLayout;
-                checkButton = new QPushButton(style()->standardIcon(QStyle::SP_BrowserReload), "Check for updates", this);
+                checkButton = new QPushButton("Check for updates", this);
+                checkButton->setProperty("mfIcon","rotate-ccw");
                 checkButton->setObjectName("primaryButton");
                 checkButton->setMinimumHeight(40);
-                releaseButton = new QPushButton(style()->standardIcon(QStyle::SP_FileIcon), "Release notes", this);
+                releaseButton = new QPushButton("Release notes", this);
+                releaseButton->setProperty("mfIcon","info");
                 releaseButton->setEnabled(false);
                 actions->addWidget(checkButton);
                 actions->addWidget(releaseButton);
                 actions->addStretch();
                 outer->addLayout(actions);
-                installButton = new QPushButton(style()->standardIcon(QStyle::SP_ArrowDown), "Download and install update", this);
+                installButton = new QPushButton("Download and install update", this);
+                installButton->setProperty("mfIcon","download");
                 installButton->setObjectName("primaryButton");
                 installButton->setMinimumHeight(42);
                 installButton->setEnabled(false);
                 outer->addWidget(installButton);
                 auto* bottom = new QHBoxLayout;
-                folderButton = new QPushButton(style()->standardIcon(QStyle::SP_DirOpenIcon), "Open new version folder", this);
+                folderButton = new QPushButton("Open new version folder", this);
+                folderButton->setProperty("mfIcon","folder-open");
                 folderButton->setVisible(false);
                 bottom->addWidget(folderButton);
                 bottom->addStretch();
                 closeButton = new QPushButton("Close", this);
+                closeButton->setProperty("mfIcon","x");
                 bottom->addWidget(closeButton);
                 outer->addLayout(bottom);
                 const auto screen = QGuiApplication::primaryScreen();
@@ -701,3 +710,4 @@ namespace MotionForge::Updates
         });
     }
 }
+

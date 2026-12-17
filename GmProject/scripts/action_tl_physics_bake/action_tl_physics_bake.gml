@@ -16,11 +16,12 @@ function action_tl_physics_bake()
 	if (tl_edit = null || !instance_exists(tl_edit))
 		return 0
 	action_tl_play_break()
-	var marker, start, frames, prepared;
+	var marker, start, frames, prepared, impactcam;
 	marker = timeline_marker
 	start = max(0, round(marker))
 	frames = round(tl_edit.physics_settings[10])
 	physics_bake_refresh(start)
+	impactcam = timeline_camera
 	prepared = physics_bake_request(frames)
 	if (prepared[2] != "")
 	{
@@ -99,6 +100,45 @@ function action_tl_physics_bake()
 	}
 	if (failed = "" && trackindex != ds_list_size(tracks))
 		failed = text_get("physics/invalid_result")
+	// Only add shake to the active, editable root camera. No work-camera mutation.
+	var cameraSkipped = false;
+	if (failed = "")
+	{
+		var shake = result[?"cameraShake"];
+		if (!ds_list_valid(shake) || ds_list_size(shake) != frames + 1)
+			failed = text_get("physics/invalid_result")
+		else
+		{
+			var shaking = false;
+			for (var f = 0; f <= frames; f++)
+			{
+				var sample = shake[|f];
+				if (abs(sample[|X]) + abs(sample[|Y]) + abs(sample[|Z]) > 0.00001)
+					shaking = true
+			}
+			if (shaking)
+			{
+				if (!instance_exists(impactcam) || impactcam.lock || impactcam.parent != app ||
+					(array_length(pending) + 1) * (frames + 1) > 4096)
+					cameraSkipped = true
+				else
+				{
+					with (impactcam)
+					{
+						app.timeline_marker = start
+						keyframe_value_cache_valid = false
+						tl_update_values()
+						var cameraBefore = physics_keyframes_capture();
+						var cameraAfter = physics_keyframes_bake(cameraBefore, shake, point3D(0), start, frames, true);
+						if (cameraAfter = null)
+							cameraSkipped = true
+						else
+							array_add(pending, [save_id, cameraBefore, cameraAfter])
+					}
+				}
+			}
+		}
+	}
 	ds_map_destroy(result)
 	physics_bake_refresh(marker)
 	if (failed != "")
@@ -122,5 +162,9 @@ function action_tl_physics_bake()
 			physics_keyframes_apply(edit[2])
 	}
 	physics_bake_refresh(marker)
-	toast_new(e_toast.INFO, text_get("physics/bake_complete", string(array_length(pending)), string(frames + 1)))
+	if (cameraSkipped)
+		toast_new(e_toast.WARNING, text_get("physics/camera_skipped"))
+	else
+		toast_new(e_toast.INFO, text_get("physics/bake_complete", string(array_length(pending)), string(frames + 1)))
 }
+

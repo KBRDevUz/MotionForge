@@ -26,31 +26,36 @@ function tab_timeline_editor_physics()
 
 	if (mode != 0)
 	{
-		tab_control(38)
-		if (draw_button_label("physics/box", dx, dy, (dw - 4) / 2, null, tl_edit.physics_settings[1] = 0 ? e_button.FILLED : e_button.NORMAL))
+		// Compact, explicit collider selection. Auto resolves primitive shapes.
+		var colliders = [ "box", "sphere", "cylinder", "cone", "torus", "auto" ];
+		for (var row = 0; row < 3; row++)
 		{
-			axis_edit = 1
-			action_tl_physics_value(0)
+			tab_control(36)
+			for (var col = 0; col < 2; col++)
+			{
+				var collider = row * 2 + col;
+				if (draw_button_label("physics/" + colliders[collider], dx + col * (dw + 4) / 2, dy,
+					(dw - 4) / 2, null, tl_edit.physics_settings[1] = collider ? e_button.FILLED : e_button.NORMAL))
+				{
+					axis_edit = 1
+					action_tl_physics_value(collider)
+				}
+			}
+			tab_next()
 		}
-		if (draw_button_label("physics/sphere", dx + (dw + 4) / 2, dy, (dw - 4) / 2, null, tl_edit.physics_settings[1] = 1 ? e_button.FILLED : e_button.NORMAL))
-		{
-			axis_edit = 1
-			action_tl_physics_value(1)
-		}
-		tab_next()
 
 		var labels, minimums, maximums, defaults;
-		labels = [ "", "", "mass", "bounce", "friction", "damping", "velocity_x", setting_z_is_up ? "velocity_y" : "velocity_z", setting_z_is_up ? "velocity_z" : "velocity_y", "gravity_scale", "frames" ]
-		minimums = [ 0, 0, 0.001, 0, 0, 0, -10000, -10000, -10000, 0, 1 ]
-		maximums = [ 2, 1, 100000, 1, 2, 10, 10000, 10000, 10000, 10, min(900, floor(project_tempo * 30)) ]
-		defaults = [ 0, 0, 1, 0.3, 0.5, 0.05, 0, 0, 0, 1, 120 ]
-		for (var i = 2; i <= 10; i++)
+		labels = [ "", "", "mass", "bounce", "friction", "damping", "velocity_x", setting_z_is_up ? "velocity_y" : "velocity_z", setting_z_is_up ? "velocity_z" : "velocity_y", "gravity_scale", "frames", "launch_frame" ]
+		minimums = [ 0, 0, 0.001, 0, 0, 0, -10000, -10000, -10000, 0, 1, 0 ]
+		maximums = [ 2, 5, 100000, 1, 2, 10, 10000, 10000, 10000, 10, min(900, floor(project_tempo * 30)), 900 ]
+		defaults = [ 0, 5, 1, 0.3, 0.5, 0.05, 0, 0, 0, 1, 120, 0 ]
+		for (var i = 2; i <= 11; i++)
 		{
 			if (mode = 2 && i != 3 && i != 4 && i != 10)
 				continue
 			axis_edit = i
 			tab_control_dragger()
-			draw_dragger("physics/" + labels[i], dx, dy, dragger_width, tl_edit.physics_settings[i], i = 10 ? 1 : 0.05, minimums[i], maximums[i], defaults[i], i = 10 ? 1 : 0.01, tab.info.tbx_physics[i], action_tl_physics_value)
+			draw_dragger("physics/" + labels[i], dx, dy, dragger_width, tl_edit.physics_settings[i], i >= 10 ? 1 : 0.05, minimums[i], maximums[i], defaults[i], i >= 10 ? 1 : 0.01, tab.info.tbx_physics[i], action_tl_physics_value)
 			tab_next()
 		}
 
@@ -72,4 +77,5 @@ function tab_timeline_editor_physics()
 		tab_next()
 	}
 }
+
 

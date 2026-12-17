@@ -35,19 +35,9 @@ namespace MotionForge::EditingUI
     inline void styleDialog(QDialog& dialog)
     {
         dialog.setObjectName("mfEditingDialog");
-        dialog.setStyleSheet(
-            "QDialog#mfEditingDialog{background:#17191e;color:#e8eaf0;}"
-            "QDialog#mfEditingDialog QLabel{color:#e8eaf0;}"
-            "QDialog#mfEditingDialog QLabel#title{font-size:19px;font-weight:600;}"
-            "QDialog#mfEditingDialog QLabel#secondary{color:#aeb6c4;}"
-            "QDialog#mfEditingDialog QFrame#surface{background:#20232a;border:1px solid #343943;border-radius:9px;}"
-            "QDialog#mfEditingDialog QPushButton{background:#282c35;color:#e8eaf0;border:1px solid #414752;border-radius:6px;padding:8px 15px;min-height:18px;}"
-            "QDialog#mfEditingDialog QPushButton:hover{background:#353b47;}"
-            "QDialog#mfEditingDialog QPushButton#primary{background:#7361d9;color:white;border-color:#8b7ae8;}"
-            "QDialog#mfEditingDialog QPushButton#primary:hover{background:#8574e4;}"
-            "QDialog#mfEditingDialog QPushButton#danger{color:#ffacaa;border-color:#684648;}"
-            "QDialog#mfEditingDialog QComboBox,QDialog#mfEditingDialog QDoubleSpinBox{background:#20232a;color:#e8eaf0;border:1px solid #414752;border-radius:5px;padding:5px;min-height:22px;}"
-            "QDialog#mfEditingDialog QPushButton:focus,QDialog#mfEditingDialog QComboBox:focus,QDialog#mfEditingDialog QDoubleSpinBox:focus{border-color:#a69af1;}");
+        // The application-wide NativeDialogTheme owns palette, scale and widget styles.
+        // Avoid a second hardcoded stylesheet overriding the editor's selected theme.
+
     }
     inline QLabel* label(const QString& text,QWidget* parent,const char* name=nullptr)
     {
@@ -173,3 +163,4 @@ namespace MotionForge::EditingUI
         int selected() const{return choice;}
     };
 }
+
