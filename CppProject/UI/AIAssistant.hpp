@@ -345,7 +345,7 @@ class ChatPanel : public QWidget {
         const int wire=answer.lastIndexOf("```mf-ui");
         conversation.append("### Lumi Agentic\n"+(wire<0?answer:answer.left(wire)));
         while(conversation.size()>48)conversation.removeFirst();
-        transcript->document()->setMarkdown(conversation.join("\n\n---\n\n"),QTextDocument::MarkdownDialectGitHub|QTextDocument::MarkdownNoHTML);
+        transcript->document()->setMarkdown(conversation.join("\n\n---\n\n"),QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub)|QTextDocument::MarkdownNoHTML);
         transcript->moveCursor(QTextCursor::End);
     }
     void insertCard(const QString& title,const QString& body) {
@@ -464,7 +464,7 @@ public:
             archives->clear();
             if(sessions.isEmpty()){archives->addAction("No previous chats")->setEnabled(false);return;}
             for(int i=0;i<sessions.size();++i){const auto session=sessions[i];auto* action=archives->addAction(session.lastPrompt.left(60));
-                connect(action,&QAction::triggered,this,[this,session]{if(reply)return;storeSession();history=session.epoch==context.value("epoch")?session.history:QJsonArray();conversation=session.transcript;lastPrompt=session.lastPrompt;answer=session.answer;proposals=QJsonArray();output.clear();apply->setEnabled(false);transcript->document()->setMarkdown(conversation.join("\n\n---\n\n"),QTextDocument::MarkdownDialectGitHub|QTextDocument::MarkdownNoHTML);status->setText("Session restored. Old proposals cannot be reapplied.");});}
+                connect(action,&QAction::triggered,this,[this,session]{if(reply)return;storeSession();history=session.epoch==context.value("epoch")?session.history:QJsonArray();conversation=session.transcript;lastPrompt=session.lastPrompt;answer=session.answer;proposals=QJsonArray();output.clear();apply->setEnabled(false);transcript->document()->setMarkdown(conversation.join("\n\n---\n\n"),QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub)|QTextDocument::MarkdownNoHTML);status->setText("Session restored. Old proposals cannot be reapplied.");});}
         });
         layout->insertLayout(0,toolbar);
         connect(fresh,&QPushButton::clicked,this,[this]{if(reply)return;storeSession();history=QJsonArray();conversation.clear();proposals=QJsonArray();output.clear();transcript->clear();answer.clear();lastPrompt.clear();apply->setEnabled(false);});
