@@ -86,6 +86,7 @@ namespace MotionForge::Ui
             "QFrame#lumiUserMessage { background: " + input + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; }"
             "QFrame#lumiResponseCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(9) + "; }"
             "QTextBrowser#lumiMessageBody { background: transparent; border: 0; padding: 0; color: " + text + "; }"
+            "QFrame#lumiComposerCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; }"
             "QPlainTextEdit#lumiComposer { background: " + input + "; border-radius: " + px(12) + "; }"
 			"QLabel#inlineStatus { background: " + hover + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(6) + "; padding: " + px(6) + "; }"
 			"QPushButton#dangerButton:hover { border-color: #ef6262; color: #ef6262; }"
@@ -103,6 +104,8 @@ namespace MotionForge::Ui
 			"QPushButton:disabled { color: " + muted + "; background: " + bg + "; border-color: " + border + "; }"
 			"QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(7) + "; padding: " + px(9) + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
 			"QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: " + accent + "; }"
+            "QComboBox#lumiUnifiedModel, QComboBox#lumiModelEffort, QComboBox#lumiSceneTarget, QComboBox#lumiSceneEffect { padding-right: " + px(25) + "; }"
+            "QComboBox#lumiUnifiedModel::drop-down, QComboBox#lumiModelEffort::drop-down, QComboBox#lumiSceneTarget::drop-down, QComboBox#lumiSceneEffect::drop-down { border: none; width: " + px(24) + "; subcontrol-origin: border; subcontrol-position: top right; }"
 			"QComboBox QAbstractItemView { background: " + panel + "; color: " + text + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
 			"QListWidget, QPlainTextEdit, QTextBrowser, QTableView, QTreeView { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(5) + "; }"
             "QListWidget::item { padding: " + px(9) + "; border-radius: " + px(5) + "; }"
@@ -200,7 +203,7 @@ namespace MotionForge::Ui
 			}
 		}
 
-		// Also theme nested file/color/error dialogs, which do not use AppHandler::ExecDialog.
+		// Theme custom modals, but never replace native file/folder dialogs.
 		class NativeUiFilter final : public QObject
 		{
 		public:
@@ -229,7 +232,7 @@ namespace MotionForge::Ui
 
 	void ApplyDialogTheme(QDialog* dialog, const DialogTheme& theme)
 	{
-		if (!dialog || dialog->property("motionforgeThemeApplied").toBool())
+		if (!dialog || qobject_cast<QFileDialog*>(dialog) || dialog->property("motionforgeThemeApplied").toBool())
 			return;
 		dialog->setProperty("motionforgeThemeApplied", true);
 		currentTheme = theme;
@@ -275,4 +278,5 @@ namespace MotionForge::Ui
 		dialog->move(available.center() - QPoint(dialog->width() / 2, dialog->height() / 2));
 	}
 }
+
 

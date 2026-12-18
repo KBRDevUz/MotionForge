@@ -152,7 +152,7 @@ namespace CppProject
 			QCoreApplication::setAttribute(Qt::AA_DisableHighDpiScaling);
 
 			// Create application
-			QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+			// Keep Windows native file and folder dialogs enabled.
 			new QApplication(argc, argv);
 			MotionForge::Ui::InstallNativeUi(qApp);
 			QCoreApplication::setApplicationName(PROJECT_NAME);
@@ -1098,4 +1098,5 @@ namespace CppProject
 		app_event_http(ScopeAny(global::_app->id));
 	}
 }
+
 

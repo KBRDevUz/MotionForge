@@ -10,8 +10,9 @@ namespace MotionForge::Prisma
     QString extractMineArchive(const QString& filename,const QString& parent);
     // Extract a validated native archive to a new unique subdirectory
     // Conversion prepares a scene file; insertion into the editor is a separate operation
-    QString extractFile(const QString& filename, const QString& parent, bool convertScene = false, double targetFps = 0,const AudioResolver& resolver = {});
+    QString extractFile(const QString& filename, const QString& parent, bool convertScene = false, double targetFps = 0,const AudioResolver& resolver = {},const TextureResolver& textureResolver = {});
     // Convert either a native archive or a standalone .proj/.pobject/.pclip
     // The original source is preserved and failed conversions roll back their output directory
-    QString convertFile(const QString& filename, const QString& parent, double targetFps = 0,const AudioResolver& resolver = {});
+    QString convertFile(const QString& filename, const QString& parent, double targetFps = 0,const AudioResolver& resolver = {},const TextureResolver& textureResolver = {});
 }
+

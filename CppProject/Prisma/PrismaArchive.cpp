@@ -357,7 +357,7 @@ namespace MotionForge::Prisma
             return QString("Template archive import blocked: ")+QString::fromUtf8(e.what())+"\nThe current scene and original archive are unchanged.";
         }
     }
-    QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps,const AudioResolver& resolver)
+    QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps,const AudioResolver& resolver,const TextureResolver& textureResolver)
     {
         try
         {
@@ -389,7 +389,7 @@ namespace MotionForge::Prisma
             }
             if (convertScene)
             {
-                const auto model=prepareScene(QDir(output.path()).filePath("content"),output.path(),targetFps,resolver,sourceInfo.completeBaseName());
+                const auto model=prepareScene(QDir(output.path()).filePath("content"),output.path(),targetFps,resolver,sourceInfo.completeBaseName(),textureResolver);
                 manifest(output.path(),scan,filename,model);
                 output.setAutoRemove(false);
                 return model;
@@ -403,9 +403,9 @@ namespace MotionForge::Prisma
             return QString("Prisma3D extraction blocked: ")+QString::fromUtf8(e.what())+"\nThe original archive is unchanged.";
         }
     }
-    QString convertFile(const QString& filename,const QString& parent,double targetFps,const AudioResolver& resolver)
+    QString convertFile(const QString& filename,const QString& parent,double targetFps,const AudioResolver& resolver,const TextureResolver& textureResolver)
     {
-        if(!documentType(ext(filename))) return extractFile(filename,parent,true,targetFps,resolver);
+        if(!documentType(ext(filename))) return extractFile(filename,parent,true,targetFps,resolver,textureResolver);
         try
         {
             validateTargetFps(targetFps);
@@ -428,7 +428,7 @@ namespace MotionForge::Prisma
             require(copy.write(bytes)==bytes.size() && copy.flush(),"Cannot preserve source snapshot");
             copy.close();
             // The converter resolves adjacent dependencies before copying the used assets
-            const auto converted=prepareScene(QFileInfo(filename).absoluteFilePath(),output.path(),targetFps,resolver,sourceInfo.completeBaseName());
+            const auto converted=prepareScene(QFileInfo(filename).absoluteFilePath(),output.path(),targetFps,resolver,sourceInfo.completeBaseName(),textureResolver);
             manifest(output.path(),scan,filename,converted);
             output.setAutoRemove(false);
             return converted;
@@ -439,3 +439,4 @@ namespace MotionForge::Prisma
         }
     }
 }
+

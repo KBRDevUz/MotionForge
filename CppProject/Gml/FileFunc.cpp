@@ -428,7 +428,43 @@ namespace CppProject
 				if (!App->ExecDialog(&dialog) || selection.currentIndex() <= 0) return {};
 				return candidates.at(selection.currentIndex()-1);
 			};
-        const auto converted = MotionForge::Prisma::convertFile(filename.QStr(), root, targetFps, resolver);
+        // Ask once for a folder containing unbundled PNGs, using Windows' native
+        // directory picker. Match by exact basename; never guess ambiguous assets.
+        MotionForge::Prisma::TextureResolver textureResolver;
+        bool textureFolderAsked=false;
+        QString textureFolder;
+        if (!App->headless)
+            textureResolver = [&](const QString& reference) -> QString
+            {
+                if (!textureFolderAsked)
+                {
+                    textureFolderAsked=true;
+                    QFileDialog picker;
+                    picker.setWindowTitle("Prisma3D: locate missing texture folder (optional)");
+                    picker.setDirectory(QFileInfo(filename.QStr()).absolutePath());
+                    picker.setFileMode(QFileDialog::Directory);
+                    picker.setOption(QFileDialog::ShowDirsOnly,true);
+                    if (App->ExecDialog(&picker) && !picker.selectedFiles().isEmpty())
+                        textureFolder=QDir(picker.selectedFiles().first()).canonicalPath();
+                }
+                if (textureFolder.isEmpty()) return {};
+                QString normalized=reference;normalized.replace('\\','/');
+                const auto basename=QFileInfo(normalized).fileName();
+                if (basename.isEmpty()) return {};
+                QString match;int count=0;
+                QDirIterator files(textureFolder,QDir::Files,QDirIterator::Subdirectories);
+                while (files.hasNext() && count++<20000)
+                {
+                    const QFileInfo candidate(files.next());
+                    if (candidate.fileName().compare(basename,Qt::CaseInsensitive)!=0) continue;
+                    const auto path=candidate.canonicalFilePath();
+                    if (!path.startsWith(textureFolder+"/",Qt::CaseInsensitive)) continue;
+                    if (!match.isEmpty() && path!=match) return {};
+                    match=path;
+                }
+                return files.hasNext()?QString():match;
+            };
+        const auto converted = MotionForge::Prisma::convertFile(filename.QStr(), root, targetFps, resolver, textureResolver);
         if (!QFileInfo(converted).isFile()) return converted;
         const auto session = QFileInfo(converted).absolutePath();
         QSaveFile marker(QDir(session).filePath(".motionforge-import-session"));
@@ -908,3 +944,4 @@ namespace CppProject
 		return json_load_from_string(json);
 	}
 }
+
