@@ -236,7 +236,7 @@ namespace MotionForge::Prisma
         Reader reader(bytes);
         AnimationProject out;
         out.modern=isModernPrismaDocument(bytes);
-        const bool legacy=bytes[0]==0x25 && bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
+        const bool legacy=isLegacyPrismaDocument(bytes);
         geometryRequire(out.modern || legacy,"Unrecognized animated project version");
         const auto root=reader.fields(reader.next(),32);
         geometryRequire(root.size()==(out.modern?5u:4u),"Unsupported animated project layout");
@@ -248,8 +248,15 @@ namespace MotionForge::Prisma
         }
         if(settings.size()>4)
         {
-            out.startFrame=std::max(0.,animationNumber(reader,settings[3],10000000.));
-            out.endFrame=animationNumber(reader,settings[4],10000000.);
+            // The 0x2026 source uses INT32_MIN for an unset playback range.
+            // Infer duration from actual key times instead of treating the sentinel as a frame.
+            const bool explicitUnset=isLegacy2026PrismaDocument(bytes);
+            const bool startUnset=explicitUnset && settings[3].type==Token::Integer &&
+                reader.value(settings[3])=="-2147483648";
+            const bool endUnset=explicitUnset && settings[4].type==Token::Integer &&
+                reader.value(settings[4])=="-2147483648";
+            out.startFrame=startUnset?0.:std::max(0.,animationNumber(reader,settings[3],10000000.));
+            out.endFrame=endUnset?-1.:animationNumber(reader,settings[4],10000000.);
             out.endFrameTolerance=animationFloatTolerance(settings[4],out.endFrame);
         }
         if(legacy)

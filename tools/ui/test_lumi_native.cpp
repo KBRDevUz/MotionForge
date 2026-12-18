@@ -1,9 +1,13 @@
 #include "../../CppProject/UI/AIAssistant.hpp"
+#include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QEventLoop>
+#include <QMainWindow>
+#include <QDockWidget>
+#include <QElapsedTimer>
 #include <cassert>
 using namespace MotionForge::AI;
 int main(int argc,char** argv) {
@@ -23,12 +27,26 @@ int main(int argc,char** argv) {
     assert(list==QStringList({"chat"}));
     // Real asynchronous HTTP transport against a loopback fixture, not a cloud provider.
     QTcpServer server;
+    QJsonObject lastPost;
+    int posts=0;
     assert(server.listen(QHostAddress::LocalHost,0));
     QObject::connect(&server,&QTcpServer::newConnection,&server,[&]{
         auto* socket=server.nextPendingConnection();
-        QObject::connect(socket,&QTcpSocket::readyRead,socket,[socket]{
-            if(!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n"))return;
-            const auto request=socket->readAll();
+        QObject::connect(socket,&QTcpSocket::readyRead,socket,[socket,&lastPost,&posts,request=QByteArray()]() mutable {
+            request+=socket->readAll();
+            const int split=request.indexOf("\r\n\r\n");if(split<0)return;
+            const auto headers=request.left(split).split('\n');int length=0;
+            for(auto header:headers)if(header.toLower().startsWith("content-length:"))length=header.mid(15).trimmed().toInt();
+            if(request.size()<split+4+length)return;
+            if(request.startsWith("POST /v1/chat/completions")) {
+                ++posts;lastPost=QJsonDocument::fromJson(request.mid(split+4,length)).object();
+                const QString content=QString("## Fixture answer\n\n**Native response**\n\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Inspect scene"}]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```";
+                const QJsonObject delta{{"content",content}};
+                const QJsonArray choices{QJsonObject{{"delta",delta}}};
+                const QByteArray body="data: "+QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact)+"\n\ndata: [DONE]\n\n";
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
+                socket->disconnectFromHost();return;
+            }
             const bool good=request.contains("Authorization: Bearer fixture-key")||request.contains("authorization: Bearer fixture-key");
             const QByteArray body=good?QByteArray(R"({"data":[{"id":"fixture-chat"}]})"):QByteArray(R"({"error":"unauthorized"})");
             const QByteArray code=good?"200 OK":"401 Unauthorized";
@@ -52,19 +70,81 @@ int main(int argc,char** argv) {
     preferences().setValue("catalog/"+second,QStringList({"same-model"}));
     preferences().setValue("endpoints/"+first,base);
     preferences().setValue("endpoints/"+second,base);
+    const auto valid=decodeLumiResponse(QString("Hello\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Review"}]}],"edits":[]})"+"\n```");
+    assert(valid.warning.isEmpty()&&valid.markdown=="Hello"&&valid.blocks.size()==1);
+    const auto wrong=decodeLumiResponse(QString("```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"2.0","blocks":[]})"+"\n```");
+    assert(!wrong.warning.isEmpty()&&wrong.edits.isEmpty());
+    assert(!decodeLumiResponse("```lumi-ui\n{broken\n```").warning.isEmpty());
+    assert(!decodeLumiResponse(QString("```lumi-ui\n")+QString(70000,'x')+"\n```").warning.isEmpty());
+    SafeTranscript markdown;markdown.markdown("# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**bold**");
+    assert(markdown.toPlainText().contains("Heading")&&markdown.toPlainText().contains("bold"));
+    ConversationView conversation(nullptr);conversation.resize(360,600);conversation.show();
+    conversation.start("You","<script>literal</script>",false);conversation.start("Lumi Agentic","",true);
+    conversation.append("**Reply**");conversation.finish("**Reply**");conversation.card("Review","No changes made.");
+    assert(conversation.findChildren<QTextBrowser*>().size()>=3);
+    conversation.clear();
+    for(int i=0;i<80;++i){conversation.start("Lumi Agentic",QString("Message %1").arg(i),true);conversation.finish("**Reply**");}
+    app.processEvents();assert(conversation.findChildren<QTextBrowser*>().size()<=49);conversation.clear();
     const QString snapshot=R"({"context":{"epoch":1,"project":"Native fixture","frame":0,"tempo":24,"editable":true},"tracks":[{"id":"one","name":"Steve","kind":"model","effect":"none","properties":{"position.x":0}}]})";
     ChatPanel panel(snapshot,nullptr,false);
     assert(panel.findChild<QTextBrowser*>()!=nullptr);
     auto* selector=panel.findChild<QComboBox*>("lumiUnifiedModel");
     assert(selector&&selector->count()>=2);
     assert(selector->findData(first)>=0&&selector->findData(second)>=0);
+    const MotionForge::Ui::DialogTheme theme;
+    panel.setStyleSheet(MotionForge::Ui::DialogStyleSheet(theme));
+    QPalette palette=panel.palette();palette.setColor(QPalette::Base,theme.input);palette.setColor(QPalette::Text,theme.text);palette.setColor(QPalette::WindowText,theme.text);palette.setColor(QPalette::ButtonText,theme.text);panel.setPalette(palette);
+    panel.resize(360,620);panel.show();app.processEvents();assert(panel.findChild<QScrollArea*>("lumiConversation"));
     selector->setCurrentIndex(selector->findData(first));
     assert(selectedModelId(selector)=="same-model");
+    auto* composer=panel.findChild<QPlainTextEdit*>("lumiComposer");assert(composer);
+    QPushButton *send=nullptr,*apply=nullptr,*reject=nullptr;
+    for(auto* button:panel.findChildren<QPushButton*>()){
+        if(button->text()=="Send")send=button;
+        if(button->text()=="Apply keyframes")apply=button;
+        if(button->text()=="Reject")reject=button;
+    }
+    assert(send&&apply&&reject);
+    const auto submit=[&](const QString& input){
+        composer->setPlainText(input);send->click();assert(!send->isEnabled());
+        QElapsedTimer wait;wait.start();while(!send->isEnabled()&&wait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
+        assert(send->isEnabled());
+    };
+    submit("Propose an edit");assert(posts==1&&apply->isVisible()&&reject->isVisible());
+    assert(lastPost.value("model").toString()=="same-model");
+    assert(panel.takeResult().isEmpty());
+    const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
+    if(!screenshot.isEmpty()){
+        panel.resize(440,780);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot));
+        panel.resize(280,700);for(int i=0;i<5;++i)app.processEvents();
+        assert(panel.width()<340);
+        bool compactReview=false;for(auto* list:panel.findChildren<QListWidget*>())if(list->isVisible()&&list->count()==1&&list->item(0)->text().contains("position.x = 3"))compactReview=true;
+        assert(compactReview&&panel.grab().save(screenshot+".narrow.png"));
+        panel.resize(640,800);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".wide.png"));
+        panel.resize(360,620);app.processEvents();
+    }
+    reject->click();assert(!apply->isVisible()&&panel.takeResult().isEmpty());
+    preferences().setValue("privacy/shareScene",false);
+    submit("General chat only");assert(posts==2&&!apply->isVisible());
+    const auto messages=lastPost.value("messages").toArray();assert(messages.size()==2);
+    const auto instruction=messages[0].toObject().value("content").toString();
+    assert(!instruction.contains("Native fixture")&&!instruction.contains("Steve")&&instruction.contains("Eligible tracks: []"));
+    preferences().setValue("privacy/shareScene",true);
     selector->setEditText("invented-model");assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");
     assert(panel.takeResult().isEmpty());
     panel.invalidate();
+    QMainWindow window;window.resize(800,640);
+    auto* dock=new QDockWidget("Lumi Agentic",&window);dock->setAllowedAreas(Qt::LeftDockWidgetArea|Qt::RightDockWidgetArea);
+    dock->setFeatures(QDockWidget::DockWidgetClosable|QDockWidget::DockWidgetMovable|QDockWidget::DockWidgetFloatable);
+    dock->setWidget(new ChatPanel(snapshot,dock,false));
+    window.addDockWidget(Qt::LeftDockWidgetArea,dock);window.show();app.processEvents();
+    assert(window.dockWidgetArea(dock)==Qt::LeftDockWidgetArea);
+    dock->setFloating(true);app.processEvents();assert(dock->isFloating());
+    dock->setFloating(false);window.addDockWidget(Qt::RightDockWidgetArea,dock);
+    app.processEvents();assert(window.dockWidgetArea(dock)==Qt::RightDockWidgetArea);
+    window.close();
     eraseCustomProvider(first);eraseCustomProvider(second);
     assert(cachedModels(first).isEmpty()&&providers().size()==15);
     SettingsDialog settings;

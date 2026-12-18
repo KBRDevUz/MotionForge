@@ -82,11 +82,13 @@ namespace
         pack.time(duration,floatTimes);pack.text("");pack.boolean(false);pack.array(0);pack.number(999999);pack.nil();
         return pack.data;
     }
-    Bytes project(bool modern,const AnimationCurve& curve,double modifier=0,bool floatTimes=false,double endFrame=30,double duration=1)
+    Bytes project(bool modern,const AnimationCurve& curve,double modifier=0,bool floatTimes=false,double endFrame=30,double duration=1,bool december=false)
     {
         Pack pack(modern);
         pack.array(modern?5:4);
-        pack.array(5);pack.integer(1280);pack.integer(720);pack.number(30);pack.number(0);pack.time(endFrame,floatTimes);
+        pack.array(5);pack.integer(1280);pack.integer(720);pack.number(30);
+        if(december){pack.data[0]=0x26;pack.integer(-2147483647-1);pack.integer(-2147483647-1);}
+        else {pack.number(0);pack.time(endFrame,floatTimes);}
         if(modern)
         {
             pack.array(0);pack.array(0);
@@ -249,6 +251,11 @@ int main(int argc,char** argv)
     assert(!readAnimationClip(clip(smooth,"unknown-property-path")).warnings.empty());
 
     AnimationCurve frameCurve{{{0,0,1,1},{30,30,1,1}},8,8};
+    const auto december=project(false,frameCurve,0,false,30,1,true);
+    const auto parsedDecember=readProjectAnimation(december);
+    assert(parsedDecember.startFrame==0 && parsedDecember.endFrame==-1 && close(parsedDecember.legacyClip.duration,1));
+    auto unknown=december;unknown[0]=0x27;assert(rejected([&]{readProjectAnimation(unknown);}));
+    unknown[0]=0x25;assert(rejected([&]{readProjectAnimation(unknown);}));
     auto legacy=readProjectAnimation(project(false,frameCurve));
     assert(!legacy.modern && legacy.fps==30 && legacy.legacyClip.channels.size()==2 && legacy.legacyClip.keyCount==4);
     const auto& normalized=legacy.legacyClip.channels[0];
@@ -295,3 +302,4 @@ int main(int argc,char** argv)
     assert(rejected([&]{readAnimationClip(Bytes{0x14,0xd3});}));
     std::cout<<"Prisma animation parser and curve tests passed\n";
 }
+

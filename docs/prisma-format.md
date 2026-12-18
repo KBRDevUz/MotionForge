@@ -11,6 +11,7 @@ The executable definitions are in `CppProject/Prisma/PrismaDocument.hpp`, `Prism
 | Generation | Header bytes | Observed document roots |
 | --- | --- | --- |
 | Legacy | `25 20 00 00` | Project array of length 4 |
+| Legacy 2026 revision | `26 20 00 00` | Project array of length 4, same validated node, material and mesh structure |
 | Modern | `14 d3 82 18` | Project array of length 5, object array of length 3, clip array of length 9 |
 
 The legacy project also has valid MessagePack records after its main root. Readers validate those records instead of treating the first root as the whole file or rejecting all trailing bytes. Geometry metadata can retain their JSON representation; the original file is preserved in the bundle.
@@ -27,6 +28,8 @@ MessagePack strings often contain JSON, such as a vector string `{"x":0,"y":1,"z
 | Modern `.pclip` | `[clipID, name, curveMap, duration, tag, flag, array, maximum, nil]` |
 
 Only the first five project-settings fields are used by conversion: `[width, height, fps, startFrame, endFrame, ...]`. The supplied legacy settings contain nine fields and the modern settings ten. Remaining values include color arrays and other project settings; their full structure is preserved. A negative start/end value acts as an unspecified range in the observed modern project. The final modern project field correlates with authoring/project metadata and must **not** be treated as animation duration. Clip key times, durations, placements, and a valid project frame range determine imported duration.
+
+The observed revision `26 20 00 00` uses the signed integer `INT32_MIN` for unset start/end playback positions. The adapter maps this sentinel to start zero and an unspecified end; the clip's actual normalized key times determine the duration. The sentinel is accepted only for that exact header and integer type. Unknown future headers remain rejected.
 
 Node records begin `[id, name, components, parentID, visible, ...]`. Legacy IDs are generally integers and modern IDs strings. The reader normalizes IDs to strings for lookup without generating a different identity. Each component begins `[componentType, properties, ...]`; properties begin `[propertyName, propertyValue, ...]`.
 

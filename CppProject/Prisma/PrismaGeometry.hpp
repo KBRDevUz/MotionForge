@@ -381,7 +381,7 @@ namespace MotionForge::Prisma
         Reader r(bytes);
         GeometryDocument out;
         out.modern=isModernPrismaDocument(bytes);
-        const bool old=bytes[0]==0x25 && bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
+        const bool old=isLegacyPrismaDocument(bytes);
         geometryRequire(out.modern || old,"Unknown geometry version");
         const auto root=r.fields(r.next(),32);
         geometryRequire(kind!=Kind::Clip,"Clip has no mesh table");

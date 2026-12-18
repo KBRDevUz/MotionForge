@@ -328,11 +328,22 @@ namespace MotionForge::Prisma
             ((bytes[2]==0x82 && bytes[3]==0x18) ||
              (bytes[2]==0x81 && (bytes[3]==0xb5 || bytes[3]==0xb6)));
     }
+    // Legacy inline-mesh projects have a versioned little-endian signature.
+    // 0x2026 preserves the four-table layout but uses an explicit unset-range sentinel.
+    inline bool isLegacyPrismaDocument(const Bytes& bytes)
+    {
+        return bytes.size()>=4 && (bytes[0]==0x25 || bytes[0]==0x26) &&
+            bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
+    }
+    inline bool isLegacy2026PrismaDocument(const Bytes& bytes)
+    {
+        return isLegacyPrismaDocument(bytes) && bytes[0]==0x26;
+    }
     inline Document readDocument(const Bytes& bytes,Kind kind)
     {
         Reader reader(bytes);
         const bool modern=isModernPrismaDocument(bytes);
-        const bool legacy=bytes[0]==0x25 && bytes[1]==0x20 && bytes[2]==0 && bytes[3]==0;
+        const bool legacy=isLegacyPrismaDocument(bytes);
         if (!modern && !legacy) throw std::runtime_error("Unrecognized Prisma3D document version");
         Document doc; doc.modern=modern;
         const auto root=reader.fields(reader.next(),32);

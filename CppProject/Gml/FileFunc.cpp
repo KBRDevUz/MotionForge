@@ -16,6 +16,7 @@
 #include "../MeshImport/MeshImport.hpp"
 #include "../UI/EditingDialogs.hpp"
 #include "../UI/AIAssistant.hpp"
+#include "../Import/VexelCompatibility.hpp"
 #include "../UI/MaterialStudio.hpp"
 #include <QMessageBox>
 
@@ -138,8 +139,8 @@ namespace CppProject
             if(!lumiDock) {
                 auto* dock=new QDockWidget("Lumi Agentic",App->mainWindow);
                 dock->setObjectName("motionforgeLumiDock");
-                dock->setAllowedAreas(Qt::RightDockWidgetArea);
-                dock->setFeatures(QDockWidget::DockWidgetClosable);
+                dock->setAllowedAreas(Qt::LeftDockWidgetArea|Qt::RightDockWidgetArea);
+                dock->setFeatures(QDockWidget::DockWidgetClosable|QDockWidget::DockWidgetMovable|QDockWidget::DockWidgetFloatable);
                 if(auto* style=QStyleFactory::create("Fusion")) {style->setParent(dock);dock->setStyle(style);}
                 lumiPanel=new MotionForge::AI::ChatPanel(scene.QStr(),dock);
                 dock->setWidget(lumiPanel.data());lumiDock=dock;
@@ -439,6 +440,17 @@ namespace CppProject
         }
         return converted;
 	}
+
+
+    StringType motionforge_vexel_validate(StringType filename)
+    {
+        return MotionForge::Import::validateVexelFile(filename.QStr());
+    }
+
+    StringType motionforge_mine_archive(StringType filename)
+    {
+        return MotionForge::Prisma::extractMineArchive(filename.QStr(),motionforge_prisma_workspace_root().QStr());
+    }
 
 
 	StringType motionforge_shader_import()

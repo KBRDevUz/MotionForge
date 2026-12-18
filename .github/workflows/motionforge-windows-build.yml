@@ -2,21 +2,17 @@ name: MotionForge Lumi Agentic Windows build (no release)
 # Owner-requested build of the preview branch, no tag or GitHub Release.
 on:
   push:
-    branches: [feature/studio-ai-home-portal, feature/lumi-agentic-native-refactor]
+    branches: [feature/studio-ai-home-portal, feature/lumi-agentic-native-refactor, feature/template-lumi-polish]
 
 permissions:
   contents: read
-
-concurrency:
-  group: motionforge-lumi-build-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   sdk-preflight:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor') &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor' || github.ref == 'refs/heads/feature/template-lumi-polish') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -58,23 +54,48 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qtbase5-dev
+          sudo apt-get install -y --no-install-recommends qtbase5-dev libzip-dev
           g++ -std=c++17 -O2 -fPIC tools/mesh/test_mesh_import.cpp -o "$RUNNER_TEMP/mesh-import" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
           "$RUNNER_TEMP/mesh-import"
+      - name: Verify Prisma2026, native scene conversion and Vexel template archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in document geometry animation; do
+            g++ -std=c++17 -O2 "tools/prisma/test_${suite}.cpp" -o "$RUNNER_TEMP/prisma-${suite}"
+            "$RUNNER_TEMP/prisma-${suite}"
+          done
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_scene.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-scene" $(pkg-config --libs --cflags Qt5Gui Qt5Core)
+          "$RUNNER_TEMP/prisma-scene"
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-archive" $(pkg-config --libs --cflags Qt5Gui Qt5Core libzip)
+          "$RUNNER_TEMP/prisma-archive"
       - name: Verify native Material Studio package round trip
         shell: bash
         run: |
           g++ -std=c++17 -O2 -fPIC tools/ui/test_material_studio.cpp -o "$RUNNER_TEMP/material-studio" $(pkg-config --cflags --libs Qt5Widgets Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
-          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
-          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/lumi-native"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
+      - name: Retain native Lumi test screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-Lumi-preview-${{ github.sha }}
+          path: ${{ runner.temp }}/lumi-preview*.png
+          if-no-files-found: warn
+          retention-days: 7
 
   build:
     needs: sdk-preflight
+    # Run the inexpensive preflight on the latest revision while an earlier
+    # Windows build completes. Serialize the expensive Qt/Windows compilation.
+    concurrency:
+      group: motionforge-lumi-build-${{ github.ref }}
+      cancel-in-progress: false
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor') &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor' || github.ref == 'refs/heads/feature/template-lumi-polish') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     name: Build and verify Windows x64
     runs-on: windows-2022

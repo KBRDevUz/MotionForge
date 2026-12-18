@@ -1,6 +1,8 @@
 #include "PrismaArchive.hpp"
 #include "PrismaDocument.hpp"
 #include "PrismaModel.hpp"
+#include "../Import/VexelCompatibility.hpp"
+#include <QSaveFile>
 
 #include <QDir>
 #include <QFile>
@@ -291,6 +293,68 @@ namespace MotionForge::Prisma
         catch (const std::exception& e)
         {
             return QString("Prisma3D import blocked: ")+QString::fromUtf8(e.what())+"\nThe original file and current scene are unchanged.";
+        }
+    }
+    QString extractMineArchive(const QString& filename,const QString& parent)
+    {
+        try
+        {
+            QTemporaryFile normalized;
+            auto z=openArchive(filename,normalized);
+            const auto entries=inventory(z.get());
+            std::vector<Entry> projects,objects;
+            for(const auto& entry:entries) {
+                if(entry.directory)continue;
+                const auto suffix=ext(entry.name);
+                if(suffix=="miproject"||suffix=="mproj"||suffix=="mani")projects.push_back(entry);
+                else if(suffix=="miobject")objects.push_back(entry);
+            }
+            if(projects.empty()&&objects.empty())return {};
+            const auto& candidates=projects.empty()?objects:projects;
+            require(candidates.size()==1,"Multiple project files in archive; extract and select the intended project");
+            const auto chosen=candidates.front();
+            // Keep the selected project's complete directory tree, with its paths
+            // intact, in an existing managed import workspace (never Downloads).
+            const auto slash=chosen.name.lastIndexOf('/');
+            const QString prefix=slash<0?QString():chosen.name.left(slash+1);
+            require(!parent.isEmpty()&&QDir().mkpath(parent),"Cannot create template workspace");
+            const auto root=QDir(parent).canonicalPath();
+            require(!root.isEmpty(),"Invalid template workspace root");
+            QTemporaryDir output(QDir(root).filePath("prism-XXXXXX"));
+            require(output.isValid(),"Cannot create template workspace");
+            for(const auto& entry:entries) {
+                if(!entry.name.startsWith(prefix))continue;
+                const auto relative=entry.name.mid(prefix.size());
+                if(relative.isEmpty())continue;
+                require(relative.compare(".motionforge-import-session",Qt::CaseInsensitive)!=0 &&
+                    !relative.startsWith(".motionforge-import-session/",Qt::CaseInsensitive),"Reserved template workspace file");
+                const auto target=QDir(output.path()).filePath(relative);
+                if(entry.directory){require(QDir().mkpath(target),"Cannot create template directory");continue;}
+                require(QDir().mkpath(QFileInfo(target).absolutePath()),"Cannot create template directory");
+                QFile out(target);
+                require(out.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot create template file");
+                transfer(z.get(),entry,&out);
+                require(out.flush(),"Cannot flush template file");
+            }
+            const auto project=QDir(output.path()).filePath(chosen.name.mid(prefix.size()));
+            if(ext(project)=="miproject"||ext(project)=="miobject"){
+                QFile f(project);require(f.open(QIODevice::ReadOnly)&&f.size()<=64*1024*1024,"Cannot read project JSON");
+                QJsonParseError error;const auto doc=QJsonDocument::fromJson(f.readAll(),&error);
+                require(error.error==QJsonParseError::NoError&&doc.isObject(),"Invalid project JSON");
+                const auto obj=doc.object();
+                if(obj.value("format").toDouble()==46){
+                    const auto issue=MotionForge::Import::validateVexel(obj);
+                    if(!issue.isEmpty())throw std::runtime_error(issue.toUtf8().constData());
+                }
+            }
+            QSaveFile marker(QDir(output.path()).filePath(".motionforge-import-session"));
+            const QByteArray signature("MotionForge Prisma workspace v1\n");
+            require(marker.open(QIODevice::WriteOnly)&&marker.write(signature)==signature.size()&&marker.commit(),"Cannot mark template workspace");
+            output.setAutoRemove(false);
+            return project;
+        }
+        catch(const std::exception& e) {
+            return QString("Template archive import blocked: ")+QString::fromUtf8(e.what())+"\nThe current scene and original archive are unchanged.";
         }
     }
     QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps,const AudioResolver& resolver)
