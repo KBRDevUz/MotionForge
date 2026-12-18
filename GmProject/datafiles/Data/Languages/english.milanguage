@@ -4977,6 +4977,9 @@
 		"effect": "Effect",
 		"rot_point/": {
 			"custom": "Custom rotation point",
+			"center": "Center pivot",
+			"base": "Base pivot",
+			"reset": "Reset pivot",
 			"x": "X",
 			"y": "Y",
 			"z": "Z"
@@ -5802,8 +5805,12 @@
 		"mode_0": "Off",
 		"mode_1": "Dynamic",
 		"mode_2": "Static",
-		"box": "Box collider",
-		"sphere": "Sphere collider",
+		"box": "Box",
+		"sphere": "Sphere",
+		"cylinder": "Cylinder",
+		"cone": "Cone",
+		"torus": "Torus",
+		"auto": "Auto collider",
 		"mass": "Mass",
 		"bounce": "Bounce",
 		"friction": "Friction",
@@ -5813,6 +5820,8 @@
 		"velocity_z": "Initial velocity Z",
 		"gravity_scale": "Gravity scale",
 		"frames": "Bake frames",
+		"launch_frame": "Launch delay (frames)",
+		"camera_skipped": "Physics baked. Camera shake skipped: select an unlocked root camera without positional drivers, or shorten the bake.",
 		"bake": "Bake all enabled bodies",
 		"chain": "Pin and link selected",
 		"unlink": "Unlink selected",
@@ -5825,7 +5834,8 @@
 		"invalid_result": "The physics solver returned an invalid result. No keyframes were changed",
 		"static_animated": "Static colliders must remain still throughout the bake. Remove their movement or use a separate static collider",
 		"position_driver": "Disable paths, position constraints, frame skip and positional shake on physics bodies before baking",
-		"bake_complete": "Baked %1 dynamic bodies with %2 frames each. Undo restores the original keyframes",
+		"bake_complete": "Baked %1 animation tracks with %2 frames each. Undo restores the original keyframes",
 		"missing_link": "A chain target is missing from the imported project. Unlink or rebuild the chain before baking"
 	}
 }
+

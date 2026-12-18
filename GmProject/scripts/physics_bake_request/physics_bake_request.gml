@@ -3,7 +3,7 @@ function physics_bake_request(frames)
 {
 	var request, metadata, joints, count, dynamiccount;
 	request = "{\"fps\":" + string_format(project_tempo, 0, 9) + ",\"frames\":" + string(frames) +
-		",\"gravity\":[0,0," + string_format(-9.81 * block_size, 0, 9) + "],\"ground\":" +
+		",\"unitsPerMeter\":" + string_format(block_size, 0, 9) + ",\"gravity\":[0,0," + string_format(-9.81 * block_size, 0, 9) + "],\"ground\":" +
 		(env_ground_show ? "true" : "false") + ",\"bodies\":["
 	metadata = []
 	joints = ""
@@ -24,8 +24,9 @@ function physics_bake_request(frames)
 
 		with (tl)
 		{
-			var bounds, center, halfsize, offset, pose, settings;
+			var bounds, center, halfsize, offset, pose, settings, collider, radius, shapes;
 			settings = physics_settings
+			shapes = [ "box", "sphere", "cylinder", "cone", "torus" ]
 			bounds = tl_get_bounds(true)
 			if (bounds = null)
 				return [ "", [], text_get("physics/no_bounds") ]
@@ -33,6 +34,20 @@ function physics_bake_request(frames)
 			halfsize = point3D_mul(point3D_sub(bounds[1], bounds[0]), 0.5)
 			for (var a = X; a <= Z; a++)
 				halfsize[@a] = max(block_size * 0.05, halfsize[a])
+			collider = settings[1]
+			if (collider = 5)
+			{
+				collider = 0
+				if (type = e_tl_type.SPHERE)
+					collider = 1
+				else if (type = e_tl_type.CYLINDER)
+					collider = 2
+				else if (type = e_tl_type.CONE)
+					collider = 3
+			}
+			// Curved colliders are upright. Arbitrary rotated/elliptical meshes
+			// are intentionally represented by explicitly chosen bounds proxies.
+			radius = collider = 1 ? max(halfsize[X], halfsize[Y], halfsize[Z]) : min(halfsize[X], halfsize[Y])
 			pose = physics_pose_values()
 			offset = point3D_sub(point3D(pose[0], pose[1], pose[2]), center)
 			array_add(metadata, [ id, offset, pose ])
@@ -41,11 +56,11 @@ function physics_bake_request(frames)
 				request += ","
 			request += "{\"id\":\"" + json_string_encode(save_id) + "\",\"dynamic\":" +
 				(settings[0] = 1 ? "true" : "false") + ",\"shape\":\"" +
-				(settings[1] = 1 ? "sphere" : "box") + "\",\"position\":" + physics_json_vec(center) +
+				shapes[collider] + "\",\"position\":" + physics_json_vec(center) +
 				",\"halfExtents\":" + physics_json_vec(halfsize) +
-				",\"radius\":" + string_format(max(halfsize[X], halfsize[Y], halfsize[Z]), 0, 9) +
+				",\"radius\":" + string_format(radius, 0, 9) +
 				",\"velocity\":" + physics_json_vec(point3D(settings[6], settings[7], settings[8])) +
-				",\"mass\":" + string_format(settings[2], 0, 9) +
+				",\"launchFrame\":" + string(min(settings[11], frames)) + ",\"mass\":" + string_format(settings[2], 0, 9) +
 				",\"restitution\":" + string_format(settings[3], 0, 9) +
 				",\"friction\":" + string_format(settings[4], 0, 9) +
 				",\"damping\":" + string_format(settings[5], 0, 9) +
@@ -68,3 +83,4 @@ function physics_bake_request(frames)
 		return [ "", [], text_get("physics/bake_limit") ]
 	return [ request + "],\"joints\":[" + joints + "]}", metadata, "" ]
 }
+

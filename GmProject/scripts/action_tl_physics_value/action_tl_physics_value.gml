@@ -15,7 +15,7 @@ function action_tl_physics_value(value, add = false)
 
 	var index, hobj;
 	index = axis_edit
-	if (index < 0 || index > 10)
+	if (index < 0 || index > 11)
 		return 0
 	hobj = history_save_var_start(action_tl_physics_value, true)
 	hobj.physics_setting_index = index
@@ -29,3 +29,4 @@ function action_tl_physics_value(value, add = false)
 		physics_settings[index] = changed
 	}
 }
+

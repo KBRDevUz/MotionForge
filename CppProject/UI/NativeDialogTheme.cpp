@@ -1,4 +1,10 @@
 #include "NativeDialogTheme.hpp"
+#include "LucideIcons.hpp"
+#include <QEvent>
+#include <QMenu>
+#include <QMessageBox>
+#include <QFileDialog>
+#include <QAbstractButton>
 
 #include <QApplication>
 #include <QDialog>
@@ -49,6 +55,9 @@ namespace MotionForge::Ui
 		const COLORREF fg = RGB(text.red(), text.green(), text.blue());
 		apply(hwnd, 35, &bg, sizeof(bg));
 		apply(hwnd, 36, &fg, sizeof(fg));
+		// Windows 11 default rounded window corners. Older DWM versions ignore it.
+		const DWORD corners = 2;
+		apply(hwnd, 33, &corners, sizeof(corners));
 #else
 		Q_UNUSED(window)
 		Q_UNUSED(background)
@@ -70,7 +79,7 @@ namespace MotionForge::Ui
 			"QLabel, QCheckBox, QRadioButton, QGroupBox { color: " + text + "; }"
 			"QLabel#dialogTitle, QLabel#title { font-size: " + px(24) + "; font-weight: 600; }"
 			"QLabel#sectionTitle { font-size: " + px(16) + "; font-weight: 600; }"
-			"QFrame#surfaceCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(10) + "; }"
+			"QFrame#surfaceCard, QFrame#surface { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(10) + "; }"
 			"QLabel#pluginIcon { background: " + input + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; color: " + text + "; font-size: " + px(20) + "; font-weight: 600; }"
             "QWidget#lumiConversationSurface { background: " + bg + "; }"
             "QFrame#lumiAssistantMessage { background: " + bg + "; border: 0; border-radius: " + px(9) + "; }"
@@ -81,7 +90,7 @@ namespace MotionForge::Ui
 			"QLabel#inlineStatus { background: " + hover + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(6) + "; padding: " + px(6) + "; }"
 			"QPushButton#dangerButton:hover { border-color: #ef6262; color: #ef6262; }"
 			"QToolTip { background: " + panel + "; color: " + text + "; border: 1px solid " + border + "; padding: " + px(7) + "; }"
-			"QLabel#dialogSubtitle { color: " + muted + "; }"
+			"QLabel#dialogSubtitle, QLabel#secondary { color: " + muted + "; }"
 			"QLabel#statusPanel { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(12) + "; }"
 			"QScrollArea { border: none; background: " + bg + "; }"
 			"QGroupBox { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; margin-top: " + px(12) + "; padding: " + px(12) + "; }"
@@ -122,6 +131,11 @@ namespace MotionForge::Ui
             "QSplitter::handle { background: " + border + "; }"
             "QFrame[frameShape='4'] { color: " + border + "; }"
             "QCheckBox, QRadioButton { spacing: " + px(8) + "; }"
+			"QCheckBox::indicator, QRadioButton::indicator { width: " + px(17) + "; height: " + px(17) + "; }"
+			"QCheckBox:focus, QRadioButton:focus { color: " + accent + "; }"
+			"QComboBox::drop-down { border: 0; width: " + px(22) + "; }"
+			"QAbstractItemView { outline: 0; }"
+			"QPushButton#danger { color: #ef6262; }"
 			"QProgressBar { border: 1px solid " + border + "; background: " + input + "; color: " + text + "; border-radius: " + px(7) + "; min-height: " + px(14) + "; text-align: center; }"
 			"QProgressBar::chunk { background: " + accent + "; border-radius: 1px; }"
 			"QScrollBar:vertical { background: " + bg + "; width: " + px(10) + "; margin: 0; }"
@@ -136,11 +150,89 @@ namespace MotionForge::Ui
             "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: none; }";
 	}
 
+	namespace
+	{
+		DialogTheme currentTheme;
+
+		void ApplyActionIcons(QDialog* dialog, const DialogTheme& theme)
+		{
+			for (auto* box : dialog->findChildren<QDialogButtonBox*>())
+			for (auto* button : box->buttons())
+			{
+				const auto standard = box->standardButton(button);
+				QString name;
+				bool primary = false;
+				switch (standard)
+				{
+					case QDialogButtonBox::Ok: case QDialogButtonBox::Yes:
+					case QDialogButtonBox::Apply: primary = true; name = "check"; break;
+					case QDialogButtonBox::Open: primary = true; name = "folder-open"; break;
+					case QDialogButtonBox::Save: primary = true; name = "save"; break;
+					case QDialogButtonBox::Close: case QDialogButtonBox::Cancel:
+					case QDialogButtonBox::No: name = "x"; break;
+					case QDialogButtonBox::Reset: case QDialogButtonBox::RestoreDefaults: name = "rotate-ccw"; break;
+					case QDialogButtonBox::Discard: name = "trash"; break;
+					case QDialogButtonBox::Help: name = "help"; break;
+					default: break;
+				}
+				if (primary) button->setObjectName("primaryButton");
+				if (!name.isEmpty()) button->setIcon(LineIcon(name, primary ? theme.accentText : theme.text));
+			}
+			for (auto* button : dialog->findChildren<QPushButton*>())
+			{
+				const QString icon = button->property("mfIcon").toString();
+				if (!icon.isEmpty()) button->setIcon(LineIcon(icon,
+					button->objectName() == "primary" || button->objectName() == "primaryButton" ? theme.accentText : theme.text));
+			}
+			if (auto* msg = qobject_cast<QMessageBox*>(dialog))
+			{
+				QString icon;
+				QColor color = theme.accent;
+				switch (msg->icon())
+				{
+					case QMessageBox::Critical: icon = "circle-alert"; color = QColor("#eb6267"); break;
+					case QMessageBox::Warning: icon = "alert-triangle"; color = QColor("#e3a64e"); break;
+					case QMessageBox::Information: icon = "info"; break;
+					case QMessageBox::Question: icon = "help"; break;
+					default: break;
+				}
+				if (!icon.isEmpty()) msg->setIconPixmap(LineIcon(icon, color, 36).pixmap(36,36));
+			}
+		}
+
+		// Also theme nested file/color/error dialogs, which do not use AppHandler::ExecDialog.
+		class NativeUiFilter final : public QObject
+		{
+		public:
+			explicit NativeUiFilter(QObject* parent):QObject(parent) {}
+			bool eventFilter(QObject* object, QEvent* event) override
+			{
+				if (event->type() == QEvent::Show)
+				{
+					if (auto* dialog = qobject_cast<QDialog*>(object))
+					{
+						if (!dialog->property("motionforgeThemeApplied").toBool())
+							ApplyDialogTheme(dialog, currentTheme);
+					}
+					else if (auto* menu = qobject_cast<QMenu*>(object))
+						menu->setStyleSheet(DialogStyleSheet(currentTheme));
+				}
+				return false;
+			}
+		};
+	}
+
+	void InstallNativeUi(QApplication* app)
+	{
+		if (app) app->installEventFilter(new NativeUiFilter(app));
+	}
+
 	void ApplyDialogTheme(QDialog* dialog, const DialogTheme& theme)
 	{
 		if (!dialog || dialog->property("motionforgeThemeApplied").toBool())
 			return;
 		dialog->setProperty("motionforgeThemeApplied", true);
+		currentTheme = theme;
 		if (QStyle* style = QStyleFactory::create("Fusion"))
 		{
 			style->setParent(dialog);
@@ -161,13 +253,14 @@ namespace MotionForge::Ui
 		dialog->setPalette(palette);
 		ApplyNativeCaption(dialog, theme.panel, theme.text);
 		QFont font = QApplication::font();
+		#ifndef Q_OS_WIN
 		if (QFontDatabase().families().contains("Noto Sans"))
 			font.setFamily("Noto Sans");
+#endif
 		font.setPixelSize(std::max(10, int(std::round(13 * std::clamp(theme.scale, 0.75, 3.0)))));
 		dialog->setFont(font);
 		dialog->setStyleSheet(DialogStyleSheet(theme));
-		for (auto* box : dialog->findChildren<QDialogButtonBox*>())
-			if (auto* primary = box->button(QDialogButtonBox::Ok)) primary->setObjectName("primaryButton");
+		ApplyActionIcons(dialog, theme);
 
 		QScreen* screen = dialog->parentWidget() ? dialog->parentWidget()->screen() : QGuiApplication::primaryScreen();
 		if (!screen)
@@ -182,3 +275,4 @@ namespace MotionForge::Ui
 		dialog->move(available.center() - QPoint(dialog->width() / 2, dialog->height() / 2));
 	}
 }
+
