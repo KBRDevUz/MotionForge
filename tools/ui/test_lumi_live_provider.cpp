@@ -56,7 +56,6 @@ int main(int argc,char** argv) {
     }
     app.processEvents();
     const auto screenshot=qEnvironmentVariable("MF_LUMI_LIVE_SCREENSHOT");
-    if(!screenshot.isEmpty()&&!panel.grab().save(screenshot))return 5;
     const auto response=panel.findChild<QFrame*>("lumiAssistantMessage");
     const auto body=response?response->findChild<QTextBrowser*>("lumiMessageBody"):nullptr;
     const QString answer=body?body->toPlainText().trimmed():QString();
@@ -64,5 +63,27 @@ int main(int argc,char** argv) {
         qCritical()<<"LIVE chat failed:"<<status->text()<<"elapsed ms"<<deadline.elapsed();return 6;
     }
     qInfo()<<"LIVE completion received:"<<answer.left(240)<<"elapsed ms"<<deadline.elapsed();
+    if(!screenshot.isEmpty()){
+        // Capture the actual provider response, not a second request or a fixture.
+        QToolButton* model=panel.findChild<QToolButton*>("lumiModelPicker");
+        auto* conversation=panel.findChild<QScrollArea*>("lumiConversation");
+        if(!model||!conversation)return 5;
+        for(int width:{280,440,640,920}){
+            panel.resize(width,width==920?900:800);
+            for(int i=0;i<8;++i)app.processEvents();
+            auto inside=[&](QWidget* widget){
+                const QPoint top=widget->mapTo(&panel,QPoint(0,0));
+                return widget->isVisible()&&panel.rect().contains(QRect(top,widget->size()));
+            };
+            if(panel.width()!=width||!inside(composer)||!inside(model)||!inside(send)
+                ||conversation->widget()->width()>conversation->viewport()->width()){
+                qCritical()<<"LIVE responsive layout failed at width"<<width;return 5;
+            }
+            if(!panel.grab().save(screenshot+"."+QString::number(width)+".png"))return 5;
+            qInfo()<<"LIVE responsive layout verified:"<<width;
+        }
+        panel.resize(640,800);app.processEvents();
+        if(!panel.grab().save(screenshot))return 5;
+    }
     return 0;
 }

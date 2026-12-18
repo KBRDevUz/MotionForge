@@ -27,6 +27,6 @@ jobs:
         if: always()
         with:
           name: lumi-live-provider-evidence
-          path: ${{ runner.temp }}/lumi-live.png
+          path: ${{ runner.temp }}/lumi-live.png*
           if-no-files-found: warn
           retention-days: 30
