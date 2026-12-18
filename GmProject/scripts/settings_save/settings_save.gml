@@ -220,6 +220,7 @@ function settings_save()
 		
 		json_save_var("transform_space", transform_space)
 		
+		json_save_var_bool("rig_overlay", setting_rig_overlay)
 		json_save_var_bool("overlay_view_controls", setting_overlay_view_controls)
 		json_save_var_bool("overlay_view_shapes", setting_overlay_view_shapes)
 		json_save_var_bool("overlay_view_guides", setting_overlay_view_guides)

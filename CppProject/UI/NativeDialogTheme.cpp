@@ -75,7 +75,7 @@ namespace MotionForge::Ui
 		const QString hover = Blend(theme.panel, theme.accent, 0.14).name();
 		const QString pressed = Blend(theme.panel, theme.accent, 0.25).name();
 		return
-			"QDialog, QWidget#motionforgeDialogContent, QWidget#lumiWorkspace { background: " + bg + "; color: " + text + "; }"
+			"QDialog, QWidget#motionforgeDialogContent, QWidget#lumiWorkspace, QWidget#lumiSettingsSurface { background: " + bg + "; color: " + text + "; }"
 			"QLabel, QCheckBox, QRadioButton, QGroupBox { color: " + text + "; }"
 			"QLabel#dialogTitle, QLabel#title { font-size: " + px(24) + "; font-weight: 600; }"
 			"QLabel#sectionTitle { font-size: " + px(16) + "; font-weight: 600; }"
@@ -120,7 +120,7 @@ namespace MotionForge::Ui
             "QHeaderView::section { background: " + panel + "; color: " + muted + "; border: 0; padding: " + px(8) + "; }"
             "QToolButton { background: " + panel + "; color: " + text + "; padding: " + px(6) + "; border-radius: " + px(6) + "; }"
             "QToolButton:hover, QToolButton:checked { background: " + hover + "; }"
-            "QLabel#lumiAvatar { background: " + pressed + "; color: " + text + "; border-radius: 15px; font-size: 15px; font-weight: 600; }"
+            "QDialog#lumiSettings QLabel#dialogTitle { font-size: " + px(20) + "; font-weight: 600; }"
             "QLabel#lumiBrand { font-size: " + px(14) + "; font-weight: 600; }"
             "QWidget#lumiWorkspace QLabel#dialogSubtitle { font-size: " + px(12) + "; }"
             "QWidget#lumiWorkspace QLabel#sectionTitle { font-size: " + px(13) + "; }"
@@ -133,7 +133,7 @@ namespace MotionForge::Ui
             "QPushButton#lumiSend:hover, QPushButton#lumiStop:hover { background: " + hover + "; }"
             "QListWidget#lumiHistoryList { background: transparent; border: 0; }"
             "QListWidget#settingsCategoryList { background: transparent; border: 0; }"
-            "QLabel#lumiRequestStatus { color: " + muted + "; }"
+            "QLabel#lumiRequestStatus { color: " + muted + "; font-size: " + px(12) + "; }"
             "QToolButton:pressed { background: " + pressed + "; }"
             "QToolButton:disabled, QCheckBox:disabled, QRadioButton:disabled { color: " + muted + "; }"
             "QTabWidget::pane { border: 1px solid " + border + "; border-radius: " + px(7) + "; }"

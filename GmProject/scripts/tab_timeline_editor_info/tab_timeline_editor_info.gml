@@ -101,7 +101,82 @@ function tab_timeline_editor_info()
 			context_menu_group_temp = null
 		}
 	}
+	tab_timeline_editor_rigging()
 	tab_timeline_editor_physics()
 
 }
 
+
+
+
+// Rigid and imported skinned models keep their authored model-part hierarchy.
+// This editor uses actual timeline joints; it never adds a dummy skin weight.
+function tab_timeline_editor_rigging()
+{
+    if (tl_edit_amount != 1 || tl_edit = null || !instance_exists(tl_edit))
+        return 0
+    var rig = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+    if (!instance_exists(rig) || rig.part_list = null)
+        return 0
+    var count = ds_list_size(rig.part_list);
+    if (count = 0)
+        return 0
+
+    tab_control(28)
+    draw_label("Rigging / Skeleton", dx, dy + 14, fa_left, fa_middle, c_text_main, 1, font_subheading)
+    tab_next()
+    tab_control(36)
+    if (draw_button_label("rigging/overlay", dx, dy, dw, icons.JOINT_SMALL, setting_rig_overlay ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, setting_rig_overlay ? "Hide joint overlay" : "Show joint overlay"))
+    {
+        setting_rig_overlay = !setting_rig_overlay
+        settings_save()
+        view_changed()
+    }
+    tab_next()
+    if (setting_rig_overlay)
+    {
+        tab_control(24)
+        draw_label(string_limit("Ctrl-click a joint in the viewport", dw), dx, dy + 12, fa_left, fa_middle, c_text_secondary, 1, font_label)
+        tab_next()
+    }
+    if (tl_edit = rig && !rig.lock)
+    {
+        tab_control(36)
+        if (draw_button_label("rigging/rigid_pivot", dx, dy, dw, icons.PLUS, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Wrap in rigid pivot"))
+        {
+            action_tl_folder()
+            return 0
+        }
+        tab_next()
+    }
+    tab_control(26)
+    if (tl_edit != rig && draw_button_label("rigging/root", dx, dy, dw, icons.ARROW_LEFT, e_button.NO_FILL, null, e_anchor.LEFT, false, 8, "Select model root"))
+    {
+        action_tl_select_single(rig)
+        return 0
+    }
+    tab_next()
+    tab_control(24)
+    draw_label("Model parts: " + string(count), dx, dy + 12, fa_left, fa_middle, c_text_secondary, 1, font_label)
+    tab_next()
+    // The existing scrollable inspector handles all displayed rows.
+    for (var i = 0; i < min(count, 1024); i++)
+    {
+        var joint = rig.part_list[|i];
+        if (!instance_exists(joint) || joint.type != e_tl_type.MODEL_PART || string_pos("_material_", joint.model_part_name) > 0)
+            continue
+        tab_control(31)
+        if (draw_button_label("rigging/select/" + string(joint.save_id), dx, dy, dw, icons.JOINT_SMALL, joint.selected ? e_button.FILLED : e_button.NO_FILL, null, e_anchor.LEFT, false, 6, string_limit(string_remove_newline(joint.display_name), max(1, dw - 42))))
+        {
+            action_tl_select_single(joint)
+            return 0
+        }
+        tab_next()
+    }
+    if (count > 1024)
+    {
+        tab_control(26)
+        draw_label("Additional parts are available in the timeline", dx, dy + 13, fa_left, fa_middle, c_text_secondary, 1, font_label)
+        tab_next()
+    }
+}

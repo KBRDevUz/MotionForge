@@ -152,7 +152,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Hosted Windows render smoke on bundled project (DirectX and OpenGL)
+        shell: pwsh
+        run: .\tools\release\test-windows-render-smoke.ps1
+
+      - name: Retain hosted render evidence and errors
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MotionForge-hosted-render-smoke-${{ github.sha }}
+          path: render-smoke/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload unpublished build test artifacts and checksums
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.version.outputs.artifact }}

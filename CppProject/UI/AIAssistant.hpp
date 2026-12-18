@@ -211,7 +211,7 @@ class SettingsDialog : public QDialog {
     QLineEdit *key,*endpoint;
     QComboBox *model;
     QLabel *description,*status;
-    QPushButton *refresh,*save;
+    QPushButton *refresh=nullptr,*save=nullptr;
     QString active,verifiedKey,verifiedBase;
     QStringList verifiedModels;
     QJsonObject verifiedMetadata;
@@ -219,14 +219,27 @@ class SettingsDialog : public QDialog {
     QListWidget* settingsNav=nullptr;
     QStackedWidget* settingsPages=nullptr;
     QSplitter* providerSplit=nullptr;
-    QPushButton* categoryToggle=nullptr;
-    bool compactSettings=false,navOpen=false;
+    QPushButton *categoryToggle=nullptr,*providerBack=nullptr;
+    QWidget *providerSidebar=nullptr,*providerDetail=nullptr;
+    QLabel* settingsIntro=nullptr;
+    bool compactSettings=false,navOpen=false,providerDetailOpen=false;
+    void refreshCategoryIcons(){
+        if(!settingsNav)return;
+        for(int i=0;i<settingsNav->count();++i){
+            auto* entry=settingsNav->item(i);entry->setIcon(Ui::LineIcon(entry->data(Qt::UserRole+1).toString(),palette().color(QPalette::Text),18));
+        }
+    }
     void adaptSettings(){
-        if(!settingsNav||!settingsPages||!categoryToggle||!providerSplit)return;
+        if(!settingsNav||!settingsPages||!categoryToggle||!providerSplit||!providerSidebar||!providerDetail)return;
         const bool narrow=width()<650;
-        if(narrow!=compactSettings){compactSettings=narrow;navOpen=false;}
+        if(narrow!=compactSettings){compactSettings=narrow;navOpen=false;providerDetailOpen=false;}
         settingsNav->setMaximumWidth(narrow?16777215:184);settingsNav->setVisible(!narrow||navOpen);settingsPages->setVisible(!narrow||!navOpen);
-        categoryToggle->setVisible(narrow);categoryToggle->setText(navOpen?"Back to settings":"Categories");
+        categoryToggle->setVisible(narrow);categoryToggle->setText(navOpen?"Back":"Categories");
+        if(settingsIntro)settingsIntro->setVisible(!narrow);
+        providerSidebar->setVisible(!narrow||!providerDetailOpen);providerDetail->setVisible(!narrow||providerDetailOpen);
+        if(providerBack)providerBack->setVisible(narrow);
+        if(save)save->setVisible(settingsPages->currentIndex()==0&&(!narrow||(!navOpen&&providerDetailOpen)));
+        refreshCategoryIcons();
         const auto orientation=narrow?Qt::Vertical:Qt::Horizontal;
         if(providerSplit->orientation()!=orientation)providerSplit->setOrientation(orientation);
     }
@@ -268,10 +281,10 @@ class SettingsDialog : public QDialog {
 public:
     SettingsDialog():network(this) {
         network.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
-        setWindowTitle("MotionForge — Lumi Agentic settings");setMinimumWidth(260);resize(920,640);
+        setWindowTitle("MotionForge — Lumi Agentic settings");setObjectName("lumiSettings");setMinimumWidth(260);resize(920,640);
         auto* layout=new QVBoxLayout(this);layout->setSizeConstraint(QLayout::SetNoConstraint); layout->setContentsMargins(12,12,12,12); layout->setSpacing(10);
-        layout->addWidget(heading("Lumi Agentic settings",this));
-        layout->addWidget(note("Choose a provider, test its connection, and select a model. Windows credentials are stored in Credential Manager; other platforms keep them for the current session.",this));
+        auto* title=heading("Lumi settings",this);title->setWordWrap(true);layout->addWidget(title);
+        settingsIntro=note("Connect providers and manage Lumi request preferences.",this);layout->addWidget(settingsIntro);
         auto* categoryHeader=new QHBoxLayout;layout->addLayout(categoryHeader);
         auto* categorySearch=new QLineEdit(this);categorySearch->setPlaceholderText("Search settings…");categorySearch->setObjectName("settingsSearch");categoryHeader->addWidget(categorySearch,1);
         categoryToggle=new QPushButton("Categories",this);categoryHeader->addWidget(categoryToggle);categoryToggle->hide();
@@ -279,15 +292,15 @@ public:
         auto* shell=new QHBoxLayout;shell->setSpacing(16);layout->addLayout(shell,1);
         auto* categoriesList=new QListWidget(this);settingsNav=categoriesList;categoriesList->setObjectName("settingsCategoryList");categoriesList->setMaximumWidth(184);categoriesList->setMinimumWidth(138);shell->addWidget(categoriesList);
         auto* pages=new QStackedWidget(this);settingsPages=pages;pages->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Expanding);shell->addWidget(pages,1);
-        const auto category=[this,categoriesList](const QString& icon,const QString& name,const QString& terms){auto* entry=new QListWidgetItem(Ui::LineIcon(icon,palette().color(QPalette::Text),18),name,categoriesList);entry->setData(Qt::UserRole,terms);entry->setSizeHint(QSize(1,40));};
+        const auto category=[this,categoriesList](const QString& icon,const QString& name,const QString& terms){auto* entry=new QListWidgetItem(Ui::LineIcon(icon,palette().color(QPalette::Text),18),name,categoriesList);entry->setData(Qt::UserRole,terms);entry->setData(Qt::UserRole+1,icon);entry->setSizeHint(QSize(1,40));};
         category("plug","Providers","API key connection endpoint models catalog favorites");
         category("sparkles","Lumi Agentic","request timeout history track limit defaults");
         category("shield","Privacy","share project scene permission keyframe credentials");
         category("activity","Diagnostics","available providers last discovery local status");
         auto* split=new QSplitter(pages);providerSplit=split;pages->addWidget(split);
-        auto* sidebar=new QWidget(split); auto* nav=new QVBoxLayout(sidebar);
+        auto* sidebar=new QWidget(split);providerSidebar=sidebar;auto* nav=new QVBoxLayout(sidebar);nav->setContentsMargins(0,0,0,0);
         auto* search=new QLineEdit(sidebar); search->setPlaceholderText("Find a provider…"); nav->addWidget(search);
-        list=new QListWidget(sidebar);list->setObjectName("lumiProviderList");nav->addWidget(list);
+        list=new QListWidget(sidebar);list->setObjectName("lumiProviderList");list->setTextElideMode(Qt::ElideRight);list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);nav->addWidget(list);
         const QStringList categories{"Local","Cloud","Community","Custom"};
         for(const auto& category:categories) for(auto it=providers().cbegin();it!=providers().cend();++it) if(it.value().category==category) {
             auto* entry=new QListWidgetItem(it.value().name+" · "+category,list); entry->setData(Qt::UserRole,it.key());
@@ -295,8 +308,11 @@ public:
         auto* add=new QPushButton("Add custom API",sidebar);nav->addWidget(add);
         auto* remove=new QPushButton("Delete custom API",sidebar);nav->addWidget(remove);
         split->addWidget(sidebar);
-        auto* detailScroll=new QScrollArea(split);detailScroll->setWidgetResizable(true);detailScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        auto* detail=new QWidget(detailScroll);auto* formWrap=new QVBoxLayout(detail);detailScroll->setWidget(detail);split->addWidget(detailScroll);split->setStretchFactor(1,1);
+        auto* detailScroll=new QScrollArea(split);providerDetail=detailScroll;detailScroll->viewport()->setObjectName("lumiSettingsSurface");detailScroll->setWidgetResizable(true);detailScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        auto* detail=new QWidget(detailScroll);detail->setObjectName("lumiSettingsSurface");auto* formWrap=new QVBoxLayout(detail);formWrap->setContentsMargins(8,8,8,8);
+        providerBack=new QPushButton("Choose provider",detail);formWrap->addWidget(providerBack);providerBack->hide();
+        connect(providerBack,&QPushButton::clicked,this,[this]{providerDetailOpen=false;adaptSettings();});
+        detailScroll->setWidget(detail);split->addWidget(detailScroll);split->setStretchFactor(1,1);
         description=note("",detail); description->setObjectName("statusPanel"); formWrap->addWidget(description);
         auto* form=new QFormLayout;form->setRowWrapPolicy(QFormLayout::WrapLongRows);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);formWrap->addLayout(form);
         endpoint=new QLineEdit(detail); endpoint->setPlaceholderText("https://host/v1 or http://127.0.0.1:port/v1"); endpoint->setMaxLength(1024);
@@ -312,7 +328,7 @@ public:
         status=note("",detail); status->setObjectName("inlineStatus"); formWrap->addWidget(status); formWrap->addStretch();
         auto* actions=new QHBoxLayout; auto* close=new QPushButton("Close",this); actions->addWidget(close); actions->addStretch();
         save=new QPushButton("Save provider",this); save->setObjectName("primaryButton"); actions->addWidget(save); layout->addLayout(actions);
-        auto scrollPage=[pages](const QString& name){auto* scroll=new QScrollArea(pages);scroll->setObjectName(name);scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);auto* page=new QWidget(scroll);scroll->setWidget(page);pages->addWidget(scroll);return page;};
+        auto scrollPage=[pages](const QString& name){auto* scroll=new QScrollArea(pages);scroll->setObjectName(name);scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);auto* page=new QWidget(scroll);page->setObjectName("lumiSettingsSurface");scroll->viewport()->setObjectName("lumiSettingsSurface");scroll->setWidget(page);pages->addWidget(scroll);return page;};
         auto* policyPage=scrollPage("lumiRequestsPage");
         auto* policyLayout=new QVBoxLayout(policyPage);policyLayout->setContentsMargins(16,16,16,16);
         policyLayout->addWidget(heading("Request defaults",policyPage));
@@ -341,8 +357,9 @@ public:
         diagnosticLayout->addWidget(heading("Provider diagnostics",diagnosticPage));diagnosticLayout->addWidget(note("The catalog status reflects the last successful discovery. It does not establish that chat or quota is currently available.",diagnosticPage));
         auto* diagnostics=new QTableWidget(diagnosticPage);diagnostics->setColumnCount(3);diagnostics->setHorizontalHeaderLabels({"Provider","Models","Last successful discovery"});diagnostics->setEditTriggers(QAbstractItemView::NoEditTriggers);diagnostics->verticalHeader()->hide();diagnostics->horizontalHeader()->setStretchLastSection(true);diagnosticLayout->addWidget(diagnostics,1);
         auto showDiagnostics=[diagnostics]{const auto all=providers();diagnostics->setRowCount(all.size());int row=0;for(auto it=all.cbegin();it!=all.cend();++it,++row){diagnostics->setItem(row,0,new QTableWidgetItem(it.value().name));diagnostics->setItem(row,1,new QTableWidgetItem(QString::number(cachedModels(it.key()).size())));diagnostics->setItem(row,2,new QTableWidgetItem(preferences().value("lastSync/"+it.key(),"Not verified").toString()));}};
-        connect(categoriesList,&QListWidget::currentRowChanged,this,[this,pages,showDiagnostics](int index){if(index<0)return;pages->setCurrentIndex(index);save->setVisible(index==0);if(index==3)showDiagnostics();});
+        connect(categoriesList,&QListWidget::currentRowChanged,this,[this,pages,showDiagnostics](int index){if(index<0)return;if(index==0)providerDetailOpen=false;pages->setCurrentIndex(index);save->setVisible(index==0);if(index==3)showDiagnostics();adaptSettings();});
         connect(categoriesList,&QListWidget::itemClicked,this,[this](QListWidgetItem*){navOpen=false;adaptSettings();});
+        connect(categoriesList,&QListWidget::itemActivated,this,[this](QListWidgetItem*){navOpen=false;adaptSettings();});
         connect(categorySearch,&QLineEdit::textChanged,this,[this,categoriesList](const QString& text){if(compactSettings){navOpen=true;adaptSettings();}int first=-1;for(int i=0;i<categoriesList->count();++i){auto* item=categoriesList->item(i);const bool match=(item->text()+" "+item->data(Qt::UserRole).toString()).contains(text,Qt::CaseInsensitive);item->setHidden(!match);if(match&&first<0)first=i;}if(first>=0&&(!categoriesList->currentItem()||categoriesList->currentItem()->isHidden()))categoriesList->setCurrentRow(first);});
         categoriesList->setCurrentRow(0);
         connect(timeout,qOverload<int>(&QSpinBox::valueChanged),this,[](int value){preferences().setValue("request/timeout",value);});
@@ -353,7 +370,9 @@ public:
         
         connect(close,&QPushButton::clicked,this,&QDialog::accept);
         connect(search,&QLineEdit::textChanged,this,[=](const QString& text){for(int i=0;i<list->count();++i) list->item(i)->setHidden(!list->item(i)->text().contains(text,Qt::CaseInsensitive));});
-        connect(list,&QListWidget::currentItemChanged,this,[=](QListWidgetItem* current,QListWidgetItem*) {if(current) select(current->data(Qt::UserRole).toString());});
+        connect(list,&QListWidget::currentItemChanged,this,[=](QListWidgetItem* current,QListWidgetItem*) {if(current)select(current->data(Qt::UserRole).toString());});
+        auto openDetail=[this](QListWidgetItem*){providerDetailOpen=true;adaptSettings();};
+        connect(list,&QListWidget::itemClicked,this,openDetail);connect(list,&QListWidget::itemActivated,this,openDetail);
         connect(star,&QPushButton::clicked,this,[=]{toggleFavorite(active,model->currentText().trimmed());status->setText("Favorites updated.");});
         connect(refresh,&QPushButton::clicked,this,[this]{debounce.stop();discover();});
         debounce.setSingleShot(true);debounce.setInterval(650);
@@ -368,7 +387,7 @@ public:
             bool ok=false; const auto name=QInputDialog::getText(this,"Add custom API","Provider name",QLineEdit::Normal,QString(),&ok);
             if(!ok)return;const auto id=addCustomProvider(name);
             if(id.isEmpty()){status->setText("Enter a name up to 80 characters, or remove an unused custom profile.");return;}
-            auto* entry=new QListWidgetItem(providers().value(id).name+" · Custom",list);entry->setData(Qt::UserRole,id);list->setCurrentItem(entry);endpoint->setFocus();
+            auto* entry=new QListWidgetItem(providers().value(id).name+" · Custom",list);entry->setData(Qt::UserRole,id);list->setCurrentItem(entry);providerDetailOpen=true;adaptSettings();endpoint->setFocus();
         });
         connect(remove,&QPushButton::clicked,this,[=]{
             if(!active.startsWith("custom-")){status->setText("Only user-created profiles can be deleted.");return;}
@@ -409,6 +428,7 @@ public:
     }
 protected:
     void resizeEvent(QResizeEvent* event)override {QDialog::resizeEvent(event);adaptSettings();}
+    void changeEvent(QEvent* event)override {QDialog::changeEvent(event);if(event->type()==QEvent::PaletteChange||event->type()==QEvent::StyleChange)refreshCategoryIcons();}
 };
 class SafeTranscript : public QTextBrowser {
     void fit() {
@@ -681,7 +701,7 @@ class ChatPanel : public QWidget {
     bool sceneEnabled=true,regenerating=false;
     QJsonArray turnBaseHistory;
     QStringList turnBaseConversation;
-    QString turnSnapshot,turnProvider,turnModel;
+    QString turnSnapshot,turnProvider,turnModel,verifiedChatProvider,verifiedChatModel;
     struct Attachment {QString name,content;};
     QList<Attachment> attachments,lastAttachments;
     void updateAttachments(){
@@ -780,9 +800,10 @@ class ChatPanel : public QWidget {
     void updateProviderLabel(){
         if(!providerLabel)return;
         const auto p=model->currentData().toString(),id=selectedModelId(model),state=catalogStatus.value(p),provider=providers().value(p).name;
-        const QString shortState=id.isEmpty()?"Select a model":state.startsWith("Error:")?"Unavailable":state=="Discovering…"?QString("Syncing…"):state.endsWith(" models")?"Catalog loaded":"Cached catalog";
-        providerLabel->setText(width()<340?(id.isEmpty()?QString("Offline"):state.startsWith("Error:")?QString("Error"):state.endsWith(" models")?QString("Ready"):state=="Discovering…"?QString("Syncing"):QString("Cached")):(id.isEmpty()?"Disconnected":shortState));
-        if(providerDot){providerDot->setStyleSheet("background:"+QString(state.endsWith(" models")?"#44ae85":state.startsWith("Error:")?"#e47d77":"#a5a5ad")+";border-radius:4px;");}
+        const bool chatted=p==verifiedChatProvider&&id==verifiedChatModel&&!id.isEmpty();
+        const QString shortState=chatted?"Connected":id.isEmpty()?"Select a model":state.startsWith("Error:")?"Unavailable":state=="Discovering…"?QString("Syncing…"):state.endsWith(" models")?"Catalog loaded":"Cached catalog";
+        providerLabel->setText(width()<340?(chatted?QString("Connected"):id.isEmpty()?QString("Offline"):state.startsWith("Error:")?QString("Error"):state.endsWith(" models")?QString("Ready"):state=="Discovering…"?QString("Syncing"):QString("Cached")):(id.isEmpty()?"Disconnected":shortState));
+        if(providerDot){providerDot->setStyleSheet("background:"+QString((chatted||state.endsWith(" models"))?"#44ae85":state.startsWith("Error:")?"#e47d77":"#a5a5ad")+";border-radius:4px;");}
         providerLabel->setToolTip(provider+" · "+(state.isEmpty()?"Catalog not yet verified in this session.":state));
     }
     void updateModelCapabilities() {
@@ -965,7 +986,7 @@ class ChatPanel : public QWidget {
     void append(const QString& text) {
         transcript->append(text);
     }
-    void fail(const QString& message) { failed=true; proposals=QJsonArray(); status->setText(message); hideReview(); }
+    void fail(const QString& message) { failed=true; proposals=QJsonArray(); status->setText(message);status->setToolTip(message); hideReview(); }
     QByteArray eventData;
     void dispatchEvent(){
         if(eventData.isEmpty()){event.clear();return;}
@@ -1018,8 +1039,9 @@ class ChatPanel : public QWidget {
         if(reply->error()!=QNetworkReply::NoError || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200 || !done || failed) {
             fail(failed?status->text():QString("Incomplete AI response (HTTP %1). No edits accepted.").arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()));
             conversation.append("### Lumi Agentic\n"+answer.left(165000));
-            if(!stale)history=turnBaseHistory;transcript->finish(decodeLumiResponse(answer).markdown,retryPrompt());transcript->card("Request stopped",status->text());
+            if(!stale)history=turnBaseHistory;transcript->finish(decodeLumiResponse(answer).markdown,retryPrompt());transcript->card("Request stopped",status->text());verifiedChatProvider.clear();verifiedChatModel.clear();
         } else {
+            verifiedChatProvider=turnProvider;verifiedChatModel=turnModel;
             if(sentScene&&!stale&&!answer.isEmpty()) history.append(QJsonObject{{"role","assistant"},{"content",answer.left(8000)}});
             renderAnswer();
             parseUiProtocol();
@@ -1174,7 +1196,7 @@ public:
         setObjectName("lumiWorkspace");setMinimumWidth(260);
         auto* layout=new QVBoxLayout(this);layout->setContentsMargins(9,8,9,8);layout->setSpacing(8);
         auto* toolbar=new QHBoxLayout;toolbar->setSpacing(3);layout->addLayout(toolbar);
-        auto* avatar=new QLabel("L",this);avatar->setObjectName("lumiAvatar");avatar->setFixedSize(30,30);avatar->setAlignment(Qt::AlignCenter);avatar->setToolTip("Lumi Agentic");toolbar->addWidget(avatar);
+        
         auto* brand=new QVBoxLayout;brand->setSpacing(2);
         brandLabel=heading("Lumi Agentic",this);brandLabel->setObjectName("lumiBrand");brandLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);brand->addWidget(brandLabel);
         auto* providerRow=new QHBoxLayout;providerRow->setSpacing(4);providerDot=new QLabel(this);providerDot->setFixedSize(8,8);providerRow->addWidget(providerDot);
@@ -1222,7 +1244,7 @@ public:
         connect(settings,&QToolButton::clicked,this,[this]{if(!reply&&openSettings)openSettings();});
         connect(model,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateModelCapabilities();scopeChanged();});
         transcript->suggestion=[this](const QString& sample){prompt->setPlainText(sample);prompt->setFocus();};
-        transcript->editMessage=[this](const QString& text){if(reply)return;regenerating=text==lastPrompt&&turnSnapshot==snapshotText;prompt->setPlainText(text);prompt->setFocus();status->setText(regenerating?"Edit and send to replace the latest response.":"Edit and send as a new message.");};
+        transcript->editMessage=[this](const QString& text){if(reply)return;regenerating=text==lastPrompt&&turnSnapshot==snapshotText;if(regenerating){attachments=lastAttachments;updateAttachments();}prompt->setPlainText(text);prompt->setFocus();status->setText(regenerating?"Edit and send to replace the latest response.":"Edit and send as a new message.");};
         connect(prompt,&QPlainTextEdit::textChanged,this,[this]{prompt->setFixedHeight(std::clamp(38+prompt->blockCount()*fontMetrics().lineSpacing(),56,120));});
         connect(target,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateSceneEffects();scopeChanged();});
         connect(effect,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){scopeChanged();});

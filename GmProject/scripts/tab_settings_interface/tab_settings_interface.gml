@@ -224,6 +224,17 @@ function tab_settings_interface()
 
     }
     if (section = -1 || section = 4) {
+    if (section = 4)
+    {
+        tab_control(36)
+        if (draw_button_label("settings/rig_overlay", dx, dy, dw, icons.JOINT_SMALL, setting_rig_overlay ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, setting_rig_overlay ? "Hide rig joint overlay" : "Show rig joint overlay"))
+        {
+            setting_rig_overlay = !setting_rig_overlay
+            settings_save()
+            view_changed()
+        }
+        tab_next()
+    }
 	// Lock mouse
 	tab_control_switch()
 	draw_switch("settings/camera_lock_mouse", dx, dy, setting_camera_lock_mouse, action_setting_camera_lock_mouse)

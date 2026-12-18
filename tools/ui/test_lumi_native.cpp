@@ -1,6 +1,7 @@
 #include "../../CppProject/UI/AIAssistant.hpp"
 #include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
+#include <QMouseEvent>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -196,15 +197,25 @@ int main(int argc,char** argv) {
     SettingsDialog settings;
     assert(settings.findChild<QListWidget*>("lumiProviderList")->count()==15);
     settings.setStyleSheet(MotionForge::Ui::DialogStyleSheet(theme));settings.setPalette(palette);settings.show();
+    const auto clickItem=[&](QListWidget* list,QListWidgetItem* item){
+        list->scrollToItem(item);app.processEvents();const auto pos=list->visualItemRect(item).center();
+        QMouseEvent press(QEvent::MouseButtonPress,pos,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease,pos,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QApplication::sendEvent(list->viewport(),&press);QApplication::sendEvent(list->viewport(),&release);app.processEvents();
+    };
     for(const int width:{280,440,640,920}){
         settings.resize(width,700);for(int i=0;i<5;++i)app.processEvents();
         assert(settings.width()==width);
         const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
-        if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".settings-"+QString::number(width)+".png"));
         auto* settingsSearch=settings.findChild<QLineEdit*>("settingsSearch");assert(settingsSearch);
+        auto* categoryList=settings.findChild<QListWidget*>("settingsCategoryList");assert(categoryList);
         settingsSearch->setText("privacy");app.processEvents();
-        auto* categoryList=settings.findChild<QListWidget*>("settingsCategoryList");assert(categoryList&&categoryList->currentItem()->text()=="Privacy");
-        settingsSearch->clear();categoryList->setCurrentRow(0);
+        assert(categoryList->currentItem()->text()=="Privacy");clickItem(categoryList,categoryList->currentItem());
+        if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".privacy-"+QString::number(width)+".png"));
+        settingsSearch->clear();app.processEvents();clickItem(categoryList,categoryList->item(0));
+        auto* providerList=settings.findChild<QListWidget*>("lumiProviderList");assert(providerList&&providerList->isVisible());
+        clickItem(providerList,providerList->currentItem());
+        if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".settings-"+QString::number(width)+".png"));
     }
     settings.close();
     return 0;

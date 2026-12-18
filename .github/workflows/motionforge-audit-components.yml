@@ -44,6 +44,10 @@ jobs:
         if: success() || failure()
         run: |
           set -euo pipefail
+          for test in document geometry skin; do
+            g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/prisma/test_${test}.cpp" -o "/tmp/prisma-${test}"
+            "/tmp/prisma-${test}"
+          done
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/prisma/test_animation.cpp -o /tmp/prisma-animation
           /tmp/prisma-animation
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/prisma/sample_curve_audit.cpp -o /tmp/prisma-sample-audit
@@ -59,4 +63,131 @@ jobs:
           path: ${{ runner.temp }}/lumi.png*
           if-no-files-found: warn
           retention-days: 7
+
+
+  cppgen-translation:
+    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build standalone GML translator
+        run: |
+          cmake -S CppGen -B "$RUNNER_TEMP/cppgen" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/cppgen" --parallel 2
+      - name: Parse and resolve all GML scripts without cache
+        run: |
+          "$RUNNER_TEMP/cppgen/CppGen" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/CppGen/gml.json" --clean
+      - name: Retain full translation for import diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-gml-translation-${{ github.sha }}
+          path: |
+            CppProject/Generated/**
+            GmProject/scripts/**
+            GmProject/objects/**
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  systems-native:
+    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install focused native test dependencies
+        run: sudo apt-get update && sudo apt-get install -y qtbase5-dev libzip-dev
+      - name: Validate experimental rig, weight, shader and secondary motion cores
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/motionforge-rig-foundations
+          /tmp/motionforge-rig-foundations
+      - name: Validate rig JSON bridge boundaries
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-rig-json
+          /tmp/motionforge-rig-json
+      - name: Build and run fixed-step physics tests
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/motionforge-physics-test
+          /tmp/motionforge-physics-test
+      - name: Build and run physics JSON boundary tests
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -I CppProject tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-physics-json-test
+          /tmp/motionforge-physics-json-test
+      - name: Build and run Blockbench importer tests
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/test_blockbench.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-test
+          /tmp/motionforge-blockbench-test
+      - name: Build standalone Blockbench converter
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/blockbench/blockbench_convert.cpp CppProject/Blockbench/BlockbenchModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/motionforge-blockbench-convert
+      - name: Test native particle emitter translation and resource paths
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o /tmp/motionforge-particle-test
+          /tmp/motionforge-particle-test
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_resource_paths.cpp -o /tmp/motionforge-resource-paths
+          /tmp/motionforge-resource-paths
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_plugin_catalog.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-plugin-test
+          /tmp/motionforge-plugin-test
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_plugin_workspace.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-workspace-test
+          /tmp/motionforge-workspace-test
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_plugin_contract.cpp -o /tmp/motionforge-sdk-contract
+          /tmp/motionforge-sdk-contract
+          node tools/systems/test_plugin_sdk_plan.js
+          node tools/systems/test_audio_timing.js
+      - name: Verify updater channels, archive integrity and user-data recovery
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/updater/test_updater.cpp CppProject/Update/UpdateCore.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/motionforge-updater-test
+          /tmp/motionforge-updater-test
+      - name: Check editor workflow source integration
+        if: success() || failure()
+        run: python3 tools/systems/test_motionforge_ui_workflows.py
+      - name: Test cinematic camera math and timeline contracts
+        if: success() || failure()
+        run: |
+          node tools/camera/test_cinematic.js
+          node tools/camera/test_work_camera.js
+      - name: Test interface scale policy and saved preferences
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/ui/test_interface_scale.cpp -o /tmp/motionforge-ui-scale-test
+          /tmp/motionforge-ui-scale-test
+          node tools/ui/test_interface_scale.js
+      - name: Test loading layout, fullscreen actions and native dialog themes
+        if: success() || failure()
+        run: |
+          node tools/ui/test_loading.js
+          node tools/ui/test_reui_deep.js
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/ui/test_native_theme.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets) -o /tmp/motionforge-native-theme-test
+          /tmp/motionforge-native-theme-test
+      - name: Test native error dialog and restart flow
+        if: success() || failure()
+        run: python3 tools/ui/test_error_flow.py
+      - name: Test Windows shell file-opening requests
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/release/test_open_request.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-open-request-test
+          /tmp/motionforge-open-request-test
+          python3 tools/release/test_installer_contract.py
+      - name: Test atomic saving and unsaved-project recovery
+        if: success() || failure()
+        run: |
+          cmake -S tools/recovery -B /tmp/motionforge-recovery-tests
+          cmake --build /tmp/motionforge-recovery-tests --parallel 2
+          ctest --test-dir /tmp/motionforge-recovery-tests --output-on-failure
+          node tools/recovery/test_project_flow.js
+      - name: Verify serialized channels, resources and native bridges
+        if: success() || failure()
+        run: python3 tools/systems/test_integration.py
 

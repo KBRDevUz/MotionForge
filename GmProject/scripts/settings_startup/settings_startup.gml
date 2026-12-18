@@ -122,6 +122,7 @@ function settings_startup()
 	setting_view_second_width = view_second_default_width
 	setting_view_second_height = view_second_default_height
 	
+	setting_rig_overlay = false
 	setting_overlay_view_controls = true
 	setting_overlay_view_shapes = true
 	setting_overlay_view_guides = false

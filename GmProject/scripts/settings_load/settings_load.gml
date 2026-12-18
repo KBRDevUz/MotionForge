@@ -270,6 +270,7 @@ function settings_load()
 			
 			transform_space = value_get_real(interfacemap[?"transform_space"], transform_space)
 			
+			setting_rig_overlay = value_get_real(interfacemap[?"rig_overlay"], setting_rig_overlay)
 			setting_overlay_view_controls = value_get_real(interfacemap[?"overlay_view_controls"], setting_overlay_view_controls)
 			setting_overlay_view_shapes = value_get_real(interfacemap[?"overlay_view_shapes"], setting_overlay_view_shapes)
 			setting_overlay_view_guides = value_get_real(interfacemap[?"overlay_view_guides"], setting_overlay_view_guides)

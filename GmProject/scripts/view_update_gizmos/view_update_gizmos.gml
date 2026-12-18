@@ -14,6 +14,7 @@ function view_update_gizmos(view, cam)
 	view.update_gizmos = false
 	view.surface_control_edit = view_control_edit
 	view.control_mouseon = null
+	view.rig_joint_hits = []
 	view_control_show_all = (transform_space != e_transform_space.GIMBAL && window_busy = "render/control" &&
 		view_control_edit_view = view && view_control_edit >= e_view_control.ROT_X && view_control_edit <= e_view_control.ROT_Z)
 	
@@ -89,6 +90,36 @@ function view_update_gizmos(view, cam)
 				}
 			}
 			
+            // Rig hierarchy overlay: existing real model-part timelines, not an
+            // invented skeleton. Keep it independent of the render output.
+            if (setting_rig_overlay && tl_edit != null && instance_exists(tl_edit))
+            {
+                var rig = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+                if (instance_exists(rig) && rig.part_list != null)
+                {
+                    var count = min(1024, ds_list_size(rig.part_list));
+                    for (var i = 0; i < count; i++)
+                    {
+                        var joint = rig.part_list[|i];
+                        if (!instance_exists(joint) || joint.type != e_tl_type.MODEL_PART || joint.hide || !joint.value_inherit[e_value.VISIBLE])
+                            continue
+                        // Prisma material bucket timelines do not represent skeletal joints
+                        if (string_pos("_material_", joint.model_part_name) > 0)
+                            continue
+                        draw_set_color(joint.selected ? c_accent : c_controls)
+                        if (joint.parent != null && instance_exists(joint.parent) && joint.parent != app &&
+                            (joint.parent = rig || joint.parent.part_of = rig))
+                            view_shape_line(joint.parent.world_pos, joint.world_pos)
+                        var pos = view_shape_project(joint.world_pos);
+                        if (!point3D_project_error && pos[X] >= 0 && pos[Y] >= 0 && pos[X] < content_width && pos[Y] < content_height)
+                        {
+                            draw_circle_ext(pos[X], pos[Y], joint.selected ? 5 : 3, false, 16, joint.selected ? c_accent : c_white, 1)
+                            array_push(view.rig_joint_hits, [joint, pos[X], pos[Y]])
+                        }
+                    }
+                }
+            }
+
 			// Controls
 			if (setting_overlay_view_controls && tl_edit != null && tl_edit != cam && !place_selection)
 			{
@@ -226,3 +257,4 @@ function view_update_gizmos(view, cam)
 	view.surface_mouseon = prevmouseon
 	content_mouseon = prevmouseon
 }
+
