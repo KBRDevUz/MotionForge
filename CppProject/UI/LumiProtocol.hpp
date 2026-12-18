@@ -23,6 +23,35 @@ inline bool boundedUiValue(const QJsonValue& value,int depth,int& count) {
     }
     return true;
 }
+// Presentation blocks are data only. Invalid supported schemas invalidate
+// the envelope. Unknown types still use a safe, non-interactive fallback.
+inline bool validUiBlock(const QJsonObject& block){
+    const auto kind=block.value("type").toString();
+    if(kind.isEmpty()||kind.size()>80)return false;
+    for(const auto& field:{"title","content","text","language"})
+        if(block.contains(field)&&!block.value(field).isString())return false;
+    if(kind=="list"||kind=="checklist"){
+        const auto items=block.value("items");if(!items.isArray()||items.toArray().size()>30)return false;
+        for(const auto& item:items.toArray())
+            if(!item.isString()&&(!item.isObject()||!item.toObject().value("label").isString()))return false;
+    }
+    if(kind=="table"||kind=="comparison"){
+        const auto rows=block.value("rows"),columns=block.value("columns");
+        if(!rows.isArray()||rows.toArray().size()>30)return false;
+        if(block.contains("columns")&&(!columns.isArray()||columns.toArray().size()>8))return false;
+        for(const auto& column:columns.toArray())if(!column.isString())return false;
+        int width=columns.toArray().size();
+        for(const auto& row:rows.toArray()){
+            const auto cells=row.toArray();
+            if(!row.isArray()||cells.isEmpty()||cells.size()>8)return false;
+            if(width==0)width=cells.size();
+            if(cells.size()!=width)return false;
+            for(const auto& cell:cells)if(!cell.isString()&&!cell.isDouble())return false;
+        }
+    }
+    if(kind=="code_block"&&!block.value("content").isString()&&!block.value("text").isString())return false;
+    return true;
+}
 inline LumiResponse decodeLumiResponse(const QString& answer) {
     LumiResponse result;result.markdown=answer;
     // Only a final fenced protocol envelope is interpreted. No HTML, scripts,
@@ -52,7 +81,7 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
         result.warning="Unsupported or invalid Lumi UI envelope. No UI actions were accepted.";return result;
     }
     for(const auto& value:object.value("blocks").toArray()){
-        if(!value.isObject()||!value.toObject().value("type").isString()){
+        if(!value.isObject()||!value.toObject().value("type").isString()||!validUiBlock(value.toObject())){
             result.warning="Invalid component record. No UI actions were accepted.";return result;
         }
     }
@@ -60,3 +89,4 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
     return result;
 }
 }
+

@@ -1,0 +1,191 @@
+name: MotionForge Windows audit build (no release)
+# This workflow produces CI test artifacts only, never a tag or release.
+on:
+  push:
+    branches: [feature/full-audit-lumi-rig-hardening]
+permissions:
+  contents: read
+jobs:
+  build:
+    # Run the inexpensive preflight on the latest revision while an earlier
+    # Windows build completes. Serialize the expensive Qt/Windows compilation.
+    concurrency:
+      group: motionforge-lumi-build-${{ github.ref }}
+      cancel-in-progress: false
+    # Restrict the build-only verification to the audit branch.
+    if: >-
+      github.repository == 'KBRDevUz/MotionForge' &&
+      github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening' &&
+      startsWith(github.event.head_commit.message, 'Audit Windows verification')
+    name: Build Windows x64 audit candidate (no release)
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      DEV_DIR: D:\mf-deps
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact: ${{ steps.version.outputs.artifact }}
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify release identity and build tools
+        id: version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($script in @('Setup.ps1', 'WinUtils.ps1', 'tools/release/package-windows.ps1', 'tools/release/build-installer.ps1', 'tools/release/verify-installer.ps1', 'tools/release/publish-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $pwd $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "PowerShell syntax errors in ${script}: $errors" }
+          }
+          $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$') {
+            throw 'VERSION is not an allowed release version'
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'branch' -and $env:GITHUB_REF_NAME.StartsWith('release/motionforge-') -and $env:GITHUB_REF_NAME -ne "release/motionforge-v$version") {
+            throw 'The release branch must match VERSION exactly'
+          }
+          [Environment]::SetEnvironmentVariable('DEV_DIR', $env:DEV_DIR, 'User')
+          . .\WinUtils.ps1
+          Import-VisualStudioEnvironment -TargetArchitecture x64
+          $msvc = (Get-Item (Get-Command cl.exe).Source).VersionInfo.FileVersion -replace '[^0-9.]', ''
+          Require-Command -Name perl.exe
+          Require-Command -Name python.exe
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact=MotionForge-UNRELEASED-audit-$version-windows-x64-$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_OUTPUT
+          "msvc=$msvc" >> $env:GITHUB_OUTPUT
+          Write-Host "Building MotionForge $version at $env:GITHUB_SHA with MSVC $msvc"
+
+      # Compile and exercise Setup before the expensive Qt/native build.
+      - name: Verify installer contract and execute isolated Windows fixture
+        shell: pwsh
+        run: |
+          python tools/release/test_installer_contract.py
+          if ($LASTEXITCODE -ne 0) { throw 'Installer contract test failed' }
+          .\tools\release\build-installer.ps1 -FixtureOnly
+
+      - name: Build the current GML translator
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . .\WinUtils.ps1
+          $cmake = Get-VisualStudioCMake
+          & $cmake -S CppGen -B build-cppgen -G (Get-VisualStudioGenerator) -A x64
+          if ($LASTEXITCODE -ne 0) { throw 'CppGen configuration failed' }
+          & $cmake --build build-cppgen --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw 'CppGen build failed' }
+
+      - name: Extract bundled dependency sources and headers
+        shell: pwsh
+        run: .\Setup.ps1 Sources x64
+
+      # Cache the static Qt installation, license texts and the source headers CMake consumes.
+      # Build objects and Git history are deliberately excluded; no partial restore keys.
+      - name: Restore matching static Qt
+        id: qt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:\mf-deps\Qt\5.15.19\install
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\LICENSE.md
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\qt_attribution.json
+          key: motionforge-qt51519-static-x64-msvc${{ steps.version.outputs.msvc }}-${{ hashFiles('Setup.ps1', 'WinUtils.ps1', 'CppProject/External/Win64/libssl.lib', 'CppProject/External/Win64/libcrypto.lib') }}
+
+      - name: Build official static Qt 5.15.19 when uncached
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: .\Setup.ps1 Qt x64
+
+      # Save this expensive dependency before compiling MotionForge, so a source
+      # compilation failure does not force a second Qt build on the next run.
+      - name: Save completed static Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:\mf-deps\Qt\5.15.19\install
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\freetype\include
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\LICENSE*
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\LICENSE.md
+            D:\mf-deps\Qt\5.15.19\qt5\qtbase\src\3rdparty\md4c\qt_attribution.json
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      - name: Compile and install MotionForge Release
+        shell: pwsh
+        run: .\Setup.ps1 Release x64
+
+      - name: Retain translated source for import diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-translation-${{ github.sha }}
+          path: |
+            CppProject/Generated/**
+            GmProject/scripts/**
+            GmProject/objects/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Verify executable, icon and portable package
+        shell: pwsh
+        run: .\tools\release\package-windows.ps1
+
+      - name: Build and verify Windows Setup and uninstall
+        shell: pwsh
+        run: .\tools\release\build-installer.ps1
+
+      - name: Retain installer failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MotionForge-installer-diagnostics-${{ github.sha }}
+          path: |
+            build-installer/**/*.log
+            build-installer/*verification.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      # The production Release binary intentionally disables --test (the QA
+      # benchmark bypasses normal export policy). Keep that gate intact.
+      # Build the same native renderer, optimized, as a separate internal
+      # RelWithDebInfo executable; do not install or publish this binary.
+      - name: Compile the optimized internal Windows render test executable
+        shell: pwsh
+        run: |
+          . .\WinUtils.ps1
+          Import-VisualStudioEnvironment -TargetArchitecture x64
+          $cmake = Get-VisualStudioCMake
+          & $cmake --build build-release --parallel 2 --config RelWithDebInfo
+          if ($LASTEXITCODE -ne 0) { throw 'Optimized internal render build failed' }
+          Copy-Item -LiteralPath CppProject\External\Win64\vcomp140.dll -Destination build-release\RelWithDebInfo\vcomp140.dll -Force
+
+      - name: Hosted Windows optimized QA render smoke (DirectX and OpenGL)
+        shell: pwsh
+        run: .\tools\release\test-windows-render-smoke.ps1
+
+      - name: Retain hosted render evidence and errors
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MotionForge-hosted-render-smoke-${{ github.sha }}
+          path: render-smoke/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload unpublished build test artifacts and checksums
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.version.outputs.artifact }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+

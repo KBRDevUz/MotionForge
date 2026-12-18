@@ -2,8 +2,18 @@
 
 function tl_update_ik_calculate()
 {
+    // Evaluated keys may reference a deleted target after Undo, or a corrupt
+    // imported/self reference. Clear only the evaluated value; keep key data
+    // intact so Undo/Redo can restore the original target.
+    if (value[e_value.IK_TARGET] != null &&
+        !ik_target_independent(id, value[e_value.IK_TARGET]))
+        value[e_value.IK_TARGET] = null
+    if (value[e_value.IK_TARGET_ANGLE] != null &&
+        !ik_target_independent(id, value[e_value.IK_TARGET_ANGLE]))
+        value[e_value.IK_TARGET_ANGLE] = null
+
 	// Targetless joint data is only consumed by the selected-part bone display
-	if (value[e_value.IK_TARGET] = null && !(debug_show_bones && selected))
+	if ((value[e_value.IK_TARGET] = null || value[e_value.IK_BLEND] <= 0) && !(debug_show_bones && selected))
 	{
 		var hadtarget = ik_target_prev != null;
 		if (hadtarget || array_length(part_joints_matrix) > 0 || array_length(part_joints_pos) > 0 || array_length(part_joints_bone_matrix) > 0)
@@ -35,6 +45,23 @@ function tl_update_ik_calculate()
 	nobend = true
 	endpos = [ 0, 0, 0 ]
 	mat = matrix_parent_pre_ik
+
+    // A zero/singular scale cannot produce an inverse orientation.
+    var det = mat[0] * (mat[5] * mat[10] - mat[9] * mat[6]) -
+        mat[4] * (mat[1] * mat[10] - mat[9] * mat[2]) +
+        mat[8] * (mat[1] * mat[6] - mat[5] * mat[2]);
+    if (!(abs(det) > 0.000000000001) || !(abs(det) < 1000000000000))
+    {
+        if (array_length(part_joints_matrix) > 0)
+        {
+            part_joints_matrix = []
+            part_joints_pos = []
+            part_joints_bone_matrix = []
+            update_matrix = true
+        }
+        ik_target_prev = null
+        return 0
+    }
 	
 	// Do we need to update?
 	var targetupdate, poleupdate, matupdate, blendupdate;
@@ -145,50 +172,37 @@ function tl_update_ik_calculate()
 			jointpos[2] = point3D_add(jointpos[0], vec3_mul(point3D_sub(jointpos[0], jointpos[2]), 1))
 		}
 		
-		// Is the target position of out range?
-		if (point3D_distance(jointpos[0], endpos) > (jointlength[0] + jointlength[1]))
+		// Analytic two-link solution. Clamp to the reachable annulus and keep
+		// the target unchanged. A straight limb no longer needs an artificial
+		// target displacement (which failed for X-aligned chains).
+		var ika, ikb, ikd, ikaxis, ikalong, ikheight, ikbend, ikseed;
+		ika = jointlength[0]
+		ikb = jointlength[1]
+		ikd = point3D_distance(jointpos[0], endpos)
+		if (ikd > 0.000001)
+			ikaxis = vec3_direction(jointpos[0], endpos)
+		else
+			ikaxis = vec3_direction(jointpos[0], jointpos[1])
+
+		// A tiny positive radius avoids a zero-length pole/orientation axis.
+		ikd = clamp(ikd, max(abs(ika - ikb), min(0.000001, ika + ikb)), ika + ikb)
+		if (ika > 0.000001 && ikb > 0.000001 && ikd > 0)
 		{
-			var dir = vec3_direction(jointpos[0], endpos);
-			
-			for (var i = 1; i < array_length(jointpos); i++)
-				jointpos[i] = point3D_add(jointpos[i - 1], vec3_mul(dir, jointlength[i - 1]))
-		}
-		else // Calculate inverse kinematics (FABRIK)
-		{
-			// Offset target position on Y axis if aligned with joints
-			var dir1, dir2;
-			dir1 = vec3_direction(jointpos[0], endpos)
-			dir2 = vec3_direction(jointpos[0], jointpos[1])
-			
-			if (abs(dir1[X]) = abs(dir2[X]) &&
-				abs(dir1[Y]) = abs(dir2[Y]) &&
-				abs(dir1[Z]) = abs(dir2[Z]))
-					endpos = point3D_add(endpos, vec3_mul(vec3_normalize(vec3_cross(dir1, vec3(-1, 0, 0))), 0.0001))
-			
-			// The root is fixed: convergence is measured at the end effector
-			var dis = point3D_distance(jointpos[2], endpos);
-			
-			for (var t = 0; t < 30 && (dis > 0.01); t++)
+			ikalong = clamp((ika * ika - ikb * ikb + ikd * ikd) / (2 * ikd), -ika, ika)
+			ikheight = sqrt(max(0, (ika - ikalong) * (ika + ikalong)))
+			ikbend = point3D_sub(jointpos[1], jointpos[0])
+			ikbend = point3D_sub(ikbend, vec3_mul(ikaxis, vec3_dot(ikbend, ikaxis)))
+			if (point3D_distance(vec3(0), ikbend) < 0.000001)
 			{
-				// Backwards
-				for (var i = array_length(jointpos) - 1; i > 0; i--)
-				{
-					// Set last joint at target
-					if (i = array_length(jointpos) - 1)
-						jointpos[i] = endpos
-					else // Get angle between between previous point and the current point's last position and adjust
-						jointpos[i] = point3D_add(jointpos[i + 1], vec3_mul(vec3_direction(jointpos[i + 1], jointpos[i]), jointlength[i]))
-				}
-				
-				// Forwards
-				for (var i = 1; i < array_length(jointpos); i++)
-					jointpos[i] = point3D_add(jointpos[i - 1], vec3_mul(vec3_direction(jointpos[i - 1], jointpos[i]), jointlength[i - 1]))
-				
-				// Update distance
-				dis = point3D_distance(jointpos[2], endpos)
+				if (abs(ikaxis[X]) < 0.8)
+					ikseed = vec3(1, 0, 0)
+				else
+					ikseed = vec3(0, 1, 0)
+				ikbend = point3D_sub(ikseed, vec3_mul(ikaxis, vec3_dot(ikseed, ikaxis)))
 			}
-			
-			nobend = false
+			jointpos[1] = point3D_add(jointpos[0], point3D_add(vec3_mul(ikaxis, ikalong), vec3_mul(vec3_normalize(ikbend), ikheight)))
+			jointpos[2] = point3D_add(jointpos[0], vec3_mul(ikaxis, ikd))
+			nobend = ikheight < 0.000001
 		}
 	}
 	
@@ -287,4 +301,39 @@ function tl_update_ik_calculate()
 		update_matrix = true
 	
 	return 0
+}
+
+
+
+// Reject feedback from the joint's own hierarchy, including malformed parent
+// loops. Null is the explicit "no target" value and always permitted.
+function ik_target_independent(source, target)
+{
+    if (target == null)
+        return true
+    if (target == app)
+        return false
+    var cursor = target;
+    for (var depth = 0; depth < 1024; depth++)
+    {
+        if (cursor == app)
+            return true
+        if (cursor == source || cursor == null || !instance_exists(cursor))
+            return false
+        cursor = cursor.parent
+    }
+    return false
+}
+
+function ik_selection_target_valid(target)
+{
+    if (target == null)
+        return true
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+    {
+        var joint = project_timeline_list[|i];
+        if (joint.selected && !ik_target_independent(joint, target))
+            return false
+    }
+    return true
 }

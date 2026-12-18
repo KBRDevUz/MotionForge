@@ -50,6 +50,13 @@ namespace CppProject
         App->ExecDialog(&dialog);
     }
 
+    void motionforge_ai_settings_page(IntType page)
+    {
+        if (App->headless) return;
+        MotionForge::AI::SettingsDialog dialog{int(page)};
+        App->ExecDialog(&dialog);
+    }
+
     static QPointer<QDockWidget> lumiDock;
     static QPointer<MotionForge::AI::ChatPanel> lumiPanel;
     static QPointer<QShortcut> lumiShortcut;
@@ -901,6 +908,32 @@ namespace CppProject
 		return "";
 	}
 
+	// Project storage selection uses the platform's native folder dialog
+	StringType motionforge_choose_project_folder(StringType current)
+	{
+		if (App->headless) return "";
+		QFileDialog fd;
+		fd.setModal(true);
+		fd.setWindowTitle("Choose project folder");
+		fd.setAcceptMode(QFileDialog::AcceptOpen);
+		fd.setFileMode(QFileDialog::Directory);
+		fd.setOption(QFileDialog::ShowDirsOnly, true);
+		if (QDir(current.QStr()).exists()) fd.setDirectory(current.QStr());
+		if (App->ExecDialog(&fd) != QDialog::Accepted || fd.selectedFiles().isEmpty()) return "";
+		const QFileInfo info(fd.selectedFiles().first());
+		if (!info.isDir() || !info.isWritable())
+		{
+			QMessageBox message(QMessageBox::Warning, "Project folder",
+				"Choose an existing folder that you can write to. Your previous setting has not changed.",
+				QMessageBox::Ok);
+			App->ExecDialog(&message);
+			return "";
+		}
+		QString path = QDir::fromNativeSeparators(info.absoluteFilePath());
+		if (!path.endsWith('/')) path += '/';
+		return path;
+	}
+
 	StringType get_save_filename_ext(StringType filter, StringType file, StringType dir, StringType caption)
 	{
 		QFileDialog fd;
@@ -944,4 +977,5 @@ namespace CppProject
 		return json_load_from_string(json);
 	}
 }
+
 

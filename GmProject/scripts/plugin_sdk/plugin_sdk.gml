@@ -346,8 +346,12 @@ function action_plugin_sdk_physics(tl = null, profile = null)
         var hobj = history_set(action_plugin_sdk_physics);
         hobj.sdk_physics_timeline = save_id_get(tl);
         hobj.sdk_physics_before = array_copy_1d(tl.physics_settings);
-        hobj.sdk_physics_after = array_copy_1d(profile);
-        tl.physics_settings = array_copy_1d(profile);
+        // SDK6 profiles own the original eleven fields. Keep launch time,
+        // authored joint controls and wind, with the complete undo snapshot.
+        hobj.sdk_physics_after = array_copy_1d(tl.physics_settings);
+        for (var i = 0; i < 11; i++)
+            hobj.sdk_physics_after[i] = profile[i];
+        tl.physics_settings = array_copy_1d(hobj.sdk_physics_after);
     }
     // Existing physics links are never changed; physics baking remains native/user-invoked.
     app_update_tl_edit();
@@ -1257,3 +1261,4 @@ function ai_panel_tick()
     if (result != "") toast_new(e_toast.WARNING,result);
     else toast_new(e_toast.INFO,"Lumi Agentic keyframes added. Undo each affected track in history.");
 }
+

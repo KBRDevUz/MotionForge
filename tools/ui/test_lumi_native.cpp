@@ -1,6 +1,7 @@
 #include "../../CppProject/UI/AIAssistant.hpp"
 #include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
+#include <QMouseEvent>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -46,7 +47,9 @@ int main(int argc,char** argv) {
                 const QString content=QString("## Fixture answer\n\n**Native response**\n\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Inspect scene"}]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```";
                 const QJsonObject delta{{"content",content}};
                 const QJsonArray choices{QJsonObject{{"delta",delta}}};
-                const QByteArray body="data: "+QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact)+"\n\ndata: [DONE]\n\n";
+                const QByteArray data=QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact);
+                // Real SSE may split JSON over multiple data lines and use CRLF.
+                const QByteArray body=": heartbeat\r\ndata: {\r\ndata: "+data.mid(1)+"\r\n\r\ndata: [DONE]\r\n\r\n";
                 socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
                 socket->disconnectFromHost();return;
             }
@@ -94,6 +97,8 @@ int main(int argc,char** argv) {
     assert(!wrong.warning.isEmpty()&&wrong.edits.isEmpty());
     assert(!decodeLumiResponse("```lumi-ui\n{broken\n```").warning.isEmpty());
     assert(!decodeLumiResponse(QString("```lumi-ui\n")+QString(70000,'x')+"\n```").warning.isEmpty());
+    const auto badTable=decodeLumiResponse(QString("Answer\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"table","columns":["A"],"rows":[["A","B"]]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```");
+    assert(!badTable.warning.isEmpty()&&badTable.edits.isEmpty());
     SafeTranscript markdown;markdown.markdown("# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**bold**");
     assert(markdown.toPlainText().contains("Heading")&&markdown.toPlainText().contains("bold"));
     ConversationView conversation(nullptr);conversation.resize(360,600);conversation.show();
@@ -116,20 +121,27 @@ int main(int argc,char** argv) {
     selector->setCurrentIndex(selector->findData(first));
     assert(selectedModelId(selector)=="same-model");
     auto* composer=panel.findChild<QPlainTextEdit*>("lumiComposer");assert(composer);
-    QPushButton *send=nullptr,*apply=nullptr,*reject=nullptr;
+    QPushButton *send=nullptr;QPointer<QPushButton> apply,reject;
     for(auto* button:panel.findChildren<QPushButton*>()){
-        if(button->text()=="Send")send=button;
-        if(button->text()=="Apply keyframes")apply=button;
-        if(button->text()=="Reject")reject=button;
+        if(button->objectName()=="lumiSend")send=button;
+        
     }
-    assert(send&&apply&&reject);
+    assert(send&&!panel.findChild<QPushButton*>("lumiProposalApply"));
     assert(selector->parentWidget()==composer->parentWidget()&&send->parentWidget()==composer->parentWidget());
     const auto submit=[&](const QString& input){
         composer->setPlainText(input);send->click();assert(!send->isEnabled());
         QElapsedTimer wait;wait.start();while(!send->isEnabled()&&wait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
-        assert(send->isEnabled());
+        assert(send->isEnabled());app.processEvents();
     };
-    submit("Propose an edit");assert(posts==1&&apply->isVisible()&&reject->isVisible());
+    auto* picker=panel.findChild<QToolButton*>("lumiModelPicker");assert(picker&&picker->isVisible()&&!selector->isVisible());picker->click();app.processEvents();
+    auto* search=panel.findChild<QLineEdit*>("lumiCatalogSearch");auto* results=panel.findChild<QListView*>("lumiCatalogResults");
+    assert(search&&results);search->setText("Loopback two");app.processEvents();assert(results->model()->rowCount()==1);
+    static_cast<CatalogComboBox*>(selector)->hidePopup();app.processEvents();
+    submit("Propose an edit");
+    apply=panel.findChild<QPushButton*>("lumiProposalApply");reject=panel.findChild<QPushButton*>("lumiProposalReject");
+    if(!(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible()))qWarning()<<posts<<apply.data()<<reject.data()<<panel.findChild<QLabel*>("lumiRequestStatus")->text();
+    assert(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible());
+    assert(apply->parentWidget()==reject->parentWidget()&&apply->parentWidget()->objectName()=="lumiProposalReview");
     assert(lastPost.value("model").toString()=="same-model");
     assert(panel.takeResult().isEmpty());
     const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
@@ -138,6 +150,10 @@ int main(int argc,char** argv) {
         panel.resize(280,700);for(int i=0;i<5;++i)app.processEvents();
         assert(panel.width()<340);
         bool compactReview=false;for(auto* list:panel.findChildren<QListWidget*>())if(list->isVisible()&&list->count()==1&&list->item(0)->text().contains("position.x = 3"))compactReview=true;
+        auto* conversation=panel.findChild<QScrollArea*>("lumiConversation");
+        assert(conversation&&conversation->widget()->width()<=conversation->viewport()->width());
+        const auto applyPos=apply->mapTo(conversation->viewport(),QPoint(0,0));
+        assert(applyPos.x()>=0&&applyPos.x()+apply->width()<=conversation->viewport()->width());
         assert(compactReview&&panel.grab().save(screenshot+".narrow.png"));
         panel.resize(640,800);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".wide.png"));
         panel.resize(360,620);app.processEvents();
@@ -148,7 +164,20 @@ int main(int argc,char** argv) {
     const auto messages=lastPost.value("messages").toArray();assert(messages.size()==2);
     const auto instruction=messages[0].toObject().value("content").toString();
     assert(!instruction.contains("Native fixture")&&!instruction.contains("Steve")&&instruction.contains("Eligible tracks: []"));
+    submit("General follow-up");
+    assert(posts==3&&lastPost.value("messages").toArray().size()==4);
+    assert(lastPost.value("messages").toArray()[1].toObject().value("content").toString()=="General chat only");
+    selector->setCurrentIndex(selector->findData(second));
+    submit("Different provider");
+    assert(posts==4&&lastPost.value("messages").toArray().size()==2);
+    selector->setCurrentIndex(selector->findData(first));
     preferences().setValue("privacy/shareScene",true);
+    submit("Apply exactly once");auto buttons=panel.findChildren<QPushButton*>("lumiProposalApply");
+    assert(buttons.size()==2&&buttons.back()->isVisible());buttons.back()->click();
+    assert(!panel.takeResult().isEmpty()&&panel.takeResult().isEmpty());buttons.back()->click();assert(panel.takeResult().isEmpty());
+    submit("Stale proposal");buttons=panel.findChildren<QPushButton*>("lumiProposalApply");assert(buttons.back()->isVisible());
+    panel.updateSnapshot(R"({"context":{"epoch":1,"project":"Native fixture","frame":1,"tempo":24,"editable":true},"tracks":[{"id":"one","name":"Steve","kind":"model","effect":"none","properties":{"position.x":0}}]})");
+    assert(!buttons.back()->isVisible()&&panel.takeResult().isEmpty());
     selector->setCurrentIndex(-1);assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");
@@ -173,7 +202,62 @@ int main(int argc,char** argv) {
     eraseCustomProvider(first);eraseCustomProvider(second);
     assert(cachedModels(first).isEmpty()&&providers().size()==15);
     SettingsDialog settings;
-    assert(settings.findChild<QListWidget*>()->count()==15);
+    assert(settings.findChild<QListWidget*>("lumiProviderList")->count()==15);
+    settings.setStyleSheet(MotionForge::Ui::DialogStyleSheet(theme));settings.setPalette(palette);settings.show();
+    const auto clickItem=[&](QListWidget* list,QListWidgetItem* item){
+        list->scrollToItem(item);app.processEvents();const auto pos=list->visualItemRect(item).center();
+        QMouseEvent press(QEvent::MouseButtonPress,pos,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease,pos,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QApplication::sendEvent(list->viewport(),&press);QApplication::sendEvent(list->viewport(),&release);app.processEvents();
+    };
+    for(const int width:{280,440,640,920}){
+        settings.resize(width,700);for(int i=0;i<5;++i)app.processEvents();
+        assert(settings.width()==width);
+        const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
+        auto* settingsSearch=settings.findChild<QLineEdit*>("settingsSearch");assert(settingsSearch);
+        auto* categoryList=settings.findChild<QListWidget*>("settingsCategoryList");assert(categoryList);
+        settingsSearch->setText("privacy");app.processEvents();
+        assert(categoryList->currentItem()->text()=="Privacy");clickItem(categoryList,categoryList->currentItem());
+        if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".privacy-"+QString::number(width)+".png"));
+        settingsSearch->clear();app.processEvents();clickItem(categoryList,categoryList->item(0));
+        auto* providerList=settings.findChild<QListWidget*>("lumiProviderList");assert(providerList&&providerList->isVisible());
+        clickItem(providerList,providerList->currentItem());
+        auto* providerForm=settings.findChild<QFormLayout*>("providerSettingsForm");assert(providerForm);
+        assert(providerForm->rowWrapPolicy()==(width<650?QFormLayout::WrapAllRows:QFormLayout::WrapLongRows));
+        auto* endpointControl=settings.findChild<QLineEdit*>("providerEndpoint");assert(endpointControl&&endpointControl->isVisible()&&endpointControl->width()>160);
+        if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".settings-"+QString::number(width)+".png"));
+    }
+    settings.close();
+    {
+        SettingsDialog privacy(2);
+        assert(privacy.findChild<QListWidget*>("settingsCategoryList")->currentRow()==2);
+        auto* share=privacy.findChild<QCheckBox*>("lumiShareScene");assert(share);share->setChecked(false);
+        auto* proposed=privacy.findChild<QCheckBox*>("lumiProposeEdits");assert(proposed);proposed->setChecked(false);
+        SettingsDialog requests(1);
+        assert(requests.findChild<QListWidget*>("settingsCategoryList")->currentRow()==1);
+        auto* timeout=requests.findChild<QSpinBox*>("lumiRequestTimeout");assert(timeout);timeout->setValue(73);
+        requests.findChild<QSpinBox*>("lumiRequestHistory")->setValue(5);
+        requests.findChild<QSpinBox*>("lumiTrackLimit")->setValue(31);
+    }
+    {
+        SettingsDialog reopened(2);
+        assert(!reopened.findChild<QCheckBox*>("lumiShareScene")->isChecked());
+        assert(!reopened.findChild<QCheckBox*>("lumiProposeEdits")->isChecked());
+        assert(reopened.findChild<QSpinBox*>("lumiRequestTimeout")->value()==73);
+        assert(reopened.findChild<QSpinBox*>("lumiRequestHistory")->value()==5);
+        assert(reopened.findChild<QSpinBox*>("lumiTrackLimit")->value()==31);
+        reopened.findChild<QPushButton*>("lumiResetPrivacy")->click();
+        reopened.findChild<QPushButton*>("lumiResetRequest")->click();
+    }
+    {
+        SettingsDialog reset(0);
+        assert(reset.findChild<QCheckBox*>("lumiShareScene")->isChecked());
+        assert(reset.findChild<QCheckBox*>("lumiProposeEdits")->isChecked());
+        assert(reset.findChild<QSpinBox*>("lumiRequestTimeout")->value()==110);
+        assert(reset.findChild<QSpinBox*>("lumiRequestHistory")->value()==12);
+        assert(reset.findChild<QSpinBox*>("lumiTrackLimit")->value()==128);
+    }
     return 0;
 }
+
 

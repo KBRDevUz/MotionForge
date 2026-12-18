@@ -276,6 +276,34 @@ void limitsAndFailures()
 	check(damped.tracks[0].positions.back().x < 2, "Exponential drag is applied");
 }
 
+void chainControlsAndWind()
+{
+    Scene scene;
+    scene.settings.ground=false;
+    scene.settings.gravity={};
+    scene.settings.fps=60;
+    scene.settings.frames=60;
+    scene.bodies={sphere("anchor",{0,0,0}),sphere("link",{4,0,0})};
+    scene.bodies[0].dynamic=false;
+    scene.bodies[1].velocity={2,0,0};
+    scene.bodies[1].wind={6,0,0};
+    scene.joints={{0,1,4,false,1,1}};
+    const auto rigid=run(scene);
+    close(rigid.tracks[0].positions.back().x,4,1e-9,"Rigid chain retains its rest length under wind");
+    scene.joints[0].stiffness=0;
+    scene.joints[0].damping=0;
+    const auto relaxed=run(scene);
+    close(relaxed.tracks[0].positions.back().x,9,0.03,"Unconstrained link integrates wind and velocity");
+    scene.joints[0].damping=1;
+    const auto damped=run(scene);
+    check(damped.tracks[0].positions.back().x<4.1,"Joint damping independently suppresses radial velocity");
+    scene.joints[0].stiffness=-0.1;
+    check(!bake(scene).ok,"Out of range stiffness rejected");
+    scene.joints[0].stiffness=0.5;
+    scene.bodies[1].wind.x=std::numeric_limits<double>::infinity();
+    check(!bake(scene).ok,"Non-finite wind rejected");
+}
+
 }
 
 int main()
@@ -288,6 +316,7 @@ int main()
 		constraintsAndStack();
 		curvedCollidersAndImpact();
 		limitsAndFailures();
+        chainControlsAndWind();
 		std::cout << "Physics kernel tests passed\n";
 		return 0;
 	}

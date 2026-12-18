@@ -83,6 +83,8 @@ namespace CppProject
 		}
 		~AppHandler() { handlerDestroyed = true; }
 		int Run();
+		bool duplicateLaunch=false;
+		void ReleaseSingleInstance() { check(workerFinished && cacheDrained, "single-instance lock is released after shutdown"); }
 		void HandleFatalError(const QString& error);
 		void FatalFrameProbe();
 		bool fatalExit = false, eventLoopRunning = false, restartRequested = false, blocked = false, headless = false;
@@ -246,3 +248,4 @@ int main(int argc, char* argv[])
 	std::cout << "PASS: " << assertions << " native error-dialog and production shutdown/restart checks\n";
 	return 0;
 }
+

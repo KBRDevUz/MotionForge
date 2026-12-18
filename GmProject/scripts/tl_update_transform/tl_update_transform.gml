@@ -188,7 +188,7 @@ function tl_update_transform(usepaths, updatepose, hasik)
 				posebend[j] = posetl.value_inherit[e_value.BEND_ANGLE_X + j]
 			
 			// IK
-			poseik = (array_length(posetl.part_joints_matrix) > 0 && posetl.value[e_value.IK_TARGET] != null)
+			poseik = (posetl.value[e_value.IK_BLEND] > 0 && array_length(posetl.part_joints_matrix) > 0 && posetl.value[e_value.IK_TARGET] != null && ik_target_independent(posetl, posetl.value[e_value.IK_TARGET]))
 			if (poseik)
 			{
 				transformmatrix = matrix_multiply(posetl.part_joints_matrix[0], transformmatrix)

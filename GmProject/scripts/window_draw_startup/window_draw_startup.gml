@@ -7,59 +7,7 @@ function window_draw_startup()
     }
     if (window_state = "home_settings")
     {
-        draw_clear_alpha(c_level_middle, 1)
-        var side = window_width >= 820 ? 218 : 0;
-        content_x = side + 20
-        content_y = side > 0 ? 76 : 132
-        content_width = max(1, window_width - content_x - 20)
-        content_height = max(1, window_height - content_y - 16)
-        content_tab = settings
-        content_direction = e_scroll.VERTICAL
-        panel_compact = false
-        content_mouseon = app_mouse_box(content_x, content_y, content_width, content_height) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
-        clip_begin(content_x, content_y, content_width, content_height)
-        panel_draw_content()
-        clip_end()
-        if (side > 0)
-        {
-            draw_box(0, 64, side, window_height - 64, false, c_level_top, 1)
-            content_mouseon = app_mouse_box(0, 64, side, window_height - 64)
-            var names = [text_get("settings/program"), text_get("settings/interface"), text_get("settings/controls")];
-            var settingsicons = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.KEYBOARD_SMALL];
-            for (var i = 0; i < min(3, settings.category_amount); i++)
-                if (draw_button_label("settings/nav/" + string(i), 12, 82 + i * 42, side - 24, settingsicons[i], settings.category[i].show ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, names[i]))
-                {
-                    for (var k = 0; k < settings.category_amount; k++) settings.category[k].show = k == i;
-                    settings.scroll.value = 0;
-                }
-            if (is_cpp() && draw_button_label("settings/ai/open", 12, 222, side - 24, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Lumi Agentic"))
-                motionforge_ai_settings()
-        }
-        else
-        {
-            content_mouseon = app_mouse_box(0, 64, window_width, 60)
-            var tabw = floor((window_width - 40) / 4);
-            var smallnames = [text_get("settings/program"), text_get("settings/interface"), text_get("settings/controls")];
-            for (var i = 0; i < min(3, settings.category_amount); i++)
-                if (draw_button_label("settings/mobile/" + string(i), 12 + i * (tabw + 4), 78, tabw, null, settings.category[i].show ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 5, smallnames[i]))
-                {
-                    for (var k = 0; k < settings.category_amount; k++) settings.category[k].show = k == i;
-                    settings.scroll.value = 0;
-                }
-            if (is_cpp() && draw_button_label("settings/ai/mobile", 12 + 3 * (tabw + 4), 78, tabw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 5, "Lumi AI")) motionforge_ai_settings();
-        }
-        content_x = 0
-        content_y = 0
-        content_width = window_width
-        content_height = 64
-        content_mouseon = app_mouse_box(0, 0, window_width, 64) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
-        draw_box(0, 0, window_width, 64, false, c_level_top, 1)
-        if (draw_button_label("home/title", 16, 14, 112))
-        {
-            settings_save()
-            window_state = "startup"
-        }
-        draw_label(text_get("toolbar/edit/preferences"), window_width / 2, 32, fa_center, fa_middle, c_text_main, 1, font_heading)
+        home_draw_settings()
         return
     }
 	content_x = 0
@@ -294,4 +242,225 @@ function home_draw_marketplace()
     if (draw_button_label("home/market/next",xx+mainw-min(100,bw),max(0,window_height-42),min(100,bw),null,e_button.NORMAL,null,e_anchor.LEFT,home_marketplace_page>=pages-1,4,"Next"))
         home_marketplace_page++;
     draw_label(string(home_marketplace_page+1)+" / "+string(pages),window_width/2,max(0,window_height-25),fa_center,fa_middle,c_text_secondary,1,font_value)
+}
+
+
+// Home settings are a full-screen workspace; the editor's existing per-panel
+// controls are retained, not duplicated in a parallel settings store.
+function action_home_settings_search(query)
+{
+    home_settings_query = string_lower(query)
+    home_settings_page = 0
+    home_settings_nav = true
+}
+
+function home_draw_settings()
+{
+    draw_clear_alpha(c_level_middle, 1)
+    var names = ["General", "Appearance", "Workspace", "Editor", "Viewport", "Timeline", "Rendering", "Audio", "Import / Export", "Keyboard shortcuts", "Lumi Agentic", "Recovery", "Updates", "Performance", "Storage", "Advanced", "Animation", "Rigging", "Physics", "Materials", "Providers", "Plugins", "SDK6", "Privacy", "Diagnostics"];
+    var keys = ["mode spawn camera", "theme accent language scale fullscreen", "home layout shortcut guides", "place tools axis", "camera fov overlays grid mouse", "frame marker ghost snap", "watermark render preview", "audio scrub", "minecraft assets scenery", "keys shortcuts controls", "provider model reasoning privacy diagnostics", "backup restore autosave", "version channel", "shading antialias motion", "project folder", "unlimited program mode", "frame snap select keyframe", "skeleton bone joint overlay", "simulation bake frames defaults", "material preview shading lighting", "connect models provider API", "install enable manage", "SDK6 contribution project UI profile", "sharing permissions AI credentials", "provider discovery connection build"];
+    var glyphs = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.VIEW_GRID, icons.WAND, icons.VIEW_LIST, icons.KEYBOARD_SMALL, icons.BRUSH_SMALL, icons.SETTINGS_SMALL, icons.ASSET_IMPORT, icons.KEYBOARD_SMALL, icons.WAND, icons.FOLDER_RECENTS, icons.REFRESH, icons.SETTINGS_SMALL, icons.FOLDER, icons.SHIELD, icons.KEYBOARD_SMALL, icons.JOINT_SMALL, icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.WAND, icons.ASSET, icons.SHIELD, icons.SHIELD, icons.INFO];
+    var wide = window_width >= 700;
+    var side = wide ? 226 : window_width;
+    var showmenu = wide || home_settings_nav;
+    content_x = 0
+    content_y = 0
+    content_width = window_width
+    content_height = 60
+    content_mouseon = app_mouse_box(0, 0, window_width, 60) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
+    draw_box(0, 0, window_width, 60, false, c_level_top, 1)
+    if (draw_button_label("home/title", 12, 12, 88, icons.ARROW_LEFT))
+    {
+        settings_save()
+        window_state = "startup"
+        return
+    }
+    if (window_width >= 420)
+        draw_label(text_get("toolbar/edit/preferences"), window_width / 2, 30, fa_center, fa_middle, c_text_main, 1, font_heading)
+    if (!wide && !showmenu && draw_button_label("settings/category/back", window_width - 116, 12, 104, icons.VIEW_LIST, e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Categories"))
+        home_settings_nav = true
+    if (showmenu)
+    {
+        content_x = 0
+        content_y = 60
+        content_width = side
+        content_height = max(1, window_height - 60)
+        content_mouseon = app_mouse_box(0, 60, side, content_height) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
+        draw_box(0, 60, side, content_height, false, c_level_top, 1)
+        draw_box(side - 1, 60, 1, content_height, false, c_border, a_border)
+        draw_textfield("settings/search", 12, 74, side - 24, 30, home_settings_searchbox, action_home_settings_search, "Search settings", "none")
+        var matches = [];
+        var order = [0, 1, 2, 3, 4, 5, 16, 17, 18, 19, 6, 7, 8, 9, 10, 20, 21, 22, 13, 14, 11, 12, 23, 15, 24];
+        for (var i = 0; i < array_length(order); i++)
+        {
+            var entry = order[i];
+            if (home_settings_query = "" || string_pos(home_settings_query, string_lower(names[entry] + " " + keys[entry])) > 0)
+                array_push(matches, entry)
+        }
+        var pagesize = max(1, floor((window_height - 156) / 38));
+        var pagecount = max(1, ceil(array_length(matches) / pagesize));
+        home_settings_page = clamp(home_settings_page, 0, pagecount - 1)
+        if (array_length(matches) = 0)
+            draw_label("No matching settings", 12, 132, fa_left, fa_middle, c_text_secondary, 1, font_value)
+        for (var row = 0; row < pagesize; row++)
+        {
+            var idx = row + home_settings_page * pagesize;
+            if (idx >= array_length(matches)) break;
+            var section = matches[idx];
+            if (draw_button_label("settings/section/" + string(section), 10, 114 + row * 38, side - 20, glyphs[section], section = home_settings_index ? e_button.FILLED : e_button.NO_FILL, null, e_anchor.LEFT, false, 7, names[section]))
+            {
+                home_settings_index = section
+                settings.scroll.value = 0
+                home_settings_nav = false
+            }
+        }
+        if (pagecount > 1)
+        {
+            if (draw_button_icon("settings/nav/prev", 12, window_height - 36, 26, 26, false, icons.ARROW_LEFT, null, home_settings_page = 0))
+                home_settings_page--
+            draw_label(string(home_settings_page + 1) + " / " + string(pagecount), side / 2, window_height - 23, fa_center, fa_middle, c_text_secondary, 1, font_value)
+            if (draw_button_icon("settings/nav/next", side - 38, window_height - 36, 26, 26, false, icons.ARROW_RIGHT, null, home_settings_page >= pagecount - 1))
+                home_settings_page++
+        }
+    }
+    if (!wide && showmenu) return;
+    var left = wide ? side : 0;
+    content_x = left + 12
+    content_y = 110
+    content_width = max(1, window_width - content_x - 12)
+    content_height = max(1, window_height - 122)
+    draw_label(string_limit(names[home_settings_index], content_width), content_x + 10, 83, fa_left, fa_middle, c_text_main, 1, font_heading)
+    content_tab = settings
+    content_direction = e_scroll.VERTICAL
+    panel_compact = false
+    content_mouseon = app_mouse_box(content_x, content_y, content_width, content_height) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
+    clip_begin(content_x, content_y, content_width, content_height)
+    panel_draw_content()
+    clip_end()
+}
+
+// Called by panel_draw_content, with its native layout/scroll state.
+function home_settings_content()
+{
+    var section = home_settings_index;
+    if (section = 0 || section = 6 || section = 8 || section = 11 || section = 12 || section = 14 || section = 15)
+        tab_settings_program()
+    else if (section = 9)
+        tab_settings_controls()
+    else if (section = 10 || section = 20 || section = 23 || section = 24)
+    {
+        tab_control(38)
+        if (is_cpp() && draw_button_label("settings/ai/open", dx, dy, dw, icons.WAND, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Open " + (section = 10 ? "Lumi request settings" : (section = 20 ? "provider connections" : (section = 23 ? "privacy settings" : "provider diagnostics")))))
+            motionforge_ai_settings_page(section = 10 ? 1 : (section = 20 ? 0 : (section = 23 ? 2 : 3)))
+        tab_next()
+    }
+    else if (section = 16)
+    {
+        tab_control_switch()
+        draw_switch("settings/timeline/frame_snap", dx, dy, setting_timeline_frame_snap, action_setting_timeline_frame_snap)
+        tab_next()
+        tab_control_switch()
+        draw_switch("settings/timeline/select_jump", dx, dy, setting_timeline_select_jump, action_setting_timeline_select_jump)
+        tab_next()
+        tab_control(36)
+        if (draw_button_label("settings/animation_reset", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore defaults"))
+        {
+            action_setting_timeline_frame_snap(false)
+            action_setting_timeline_select_jump(true)
+            settings_save()
+        }
+        tab_next()
+    }
+    else if (section = 17)
+    {
+        tab_control(36)
+        if (draw_button_label("settings/rig_overlay", dx, dy, dw, icons.JOINT_SMALL, setting_rig_overlay ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, setting_rig_overlay ? "Hide rig joint overlay" : "Show rig joint overlay"))
+        {
+            setting_rig_overlay = !setting_rig_overlay
+            settings_save()
+            view_changed()
+        }
+        tab_next()
+        tab_control(36)
+        if (draw_button_label("settings/rig_reset", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore defaults"))
+        {
+            setting_rig_overlay = false
+            settings_save()
+            view_changed()
+        }
+        tab_next()
+    }
+    else if (section = 18)
+    {
+        tab_control(28)
+        draw_label_value(dx, dy, dw, 24, "Default bake length", string(setting_physics_bake_frames) + " frames")
+        tab_next()
+        var choices = [30, 60, 120, 240, 480, 900];
+        for (var k = 0; k < array_length(choices); k++)
+        {
+            tab_control(36)
+            if (draw_button_label("settings/physics_frames/" + string(choices[k]), dx, dy, dw, null, setting_physics_bake_frames = choices[k] ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, string(choices[k]) + " frames"))
+            {
+                setting_physics_bake_frames = choices[k]
+                settings_save()
+            }
+            tab_next()
+        }
+        tab_control(36)
+        if (draw_button_label("settings/physics_reset", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore defaults"))
+        {
+            setting_physics_bake_frames = 120
+            settings_save()
+        }
+        tab_next()
+    }
+    else if (section = 19)
+    {
+        tab_control_switch()
+        draw_switch("settings/quick_mode_shading", dx, dy, setting_quick_mode_shading, action_setting_quick_mode_shading)
+        tab_next()
+        tab_control(36)
+        if (draw_button_label("settings/materials_reset", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore preview defaults"))
+        {
+            action_setting_quick_mode_shading(true)
+            settings_save()
+        }
+        tab_next()
+    }
+    else if (section = 21 || section = 22)
+    {
+        if (is_cpp())
+        {
+            if (section = 22)
+            {
+                tab_control(28)
+                draw_label_value(dx, dy, dw, 24, "Plugin SDK", "6")
+                tab_next()
+            }
+            tab_control(38)
+            if (draw_button_label("home/extensions", dx, dy, dw, icons.ASSET, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Manage installed plugins"))
+            {
+                window_state = "home_extensions"
+                home_marketplace_page = 0
+                motionforge_marketplace_refresh()
+            }
+            tab_next()
+            if (project_name != "" || project_changed)
+            {
+                tab_control(36)
+                if (draw_button_label("home/project_plugins", dx, dy, dw, icons.ASSET, e_button.NORMAL))
+                    plugin_sdk_manage_project()
+                tab_next()
+            }
+            if (section = 22)
+            {
+                tab_control(36)
+                if (draw_button_label("settings/sdk6_profiles", dx, dy, dw, icons.SETTINGS, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "SDK6 workspace profiles"))
+                    plugin_sdk_open("ui")
+                tab_next()
+            }
+        }
+    }
+    else
+        tab_settings_interface()
 }

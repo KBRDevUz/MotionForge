@@ -96,6 +96,7 @@ QByteArray bakeJson(const QByteArray& input)
 				shape == "cone" ? Shape::Cone : shape == "torus" ? Shape::Torus : Shape::Box;
 			body.position = vector(json, QStringLiteral("position"), {}, true);
 			body.velocity = vector(json, QStringLiteral("velocity"), {});
+			body.wind = vector(json, QStringLiteral("wind"), {});
 			body.halfExtents = vector(json, QStringLiteral("halfExtents"), body.halfExtents, body.shape != Shape::Sphere);
 			body.radius = number(json, QStringLiteral("radius"), body.radius);
 			const double launch = number(json, QStringLiteral("launchFrame"), 0);
@@ -127,6 +128,8 @@ QByteArray bakeJson(const QByteArray& input)
 				joint.second = indices.value(second);
 				joint.restLength = number(json, QStringLiteral("restLength"), length(scene.bodies[joint.first].position - scene.bodies[joint.second].position));
 				joint.collideConnected = boolean(json, QStringLiteral("collideConnected"), false);
+				joint.stiffness = number(json, QStringLiteral("stiffness"), 1);
+				joint.damping = number(json, QStringLiteral("damping"), 1);
 				scene.joints.push_back(joint);
 			}
 		}
@@ -157,4 +160,5 @@ QByteArray bakeJson(const QByteArray& input)
 }
 
 }
+
 

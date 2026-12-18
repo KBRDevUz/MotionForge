@@ -54,6 +54,7 @@ function view_event_create()
 	surface_mouse_y = 0
 	surface_mouseon = false
 	surface_control_edit = null
+	rig_joint_hits = []
 	
 	mouseon = false
 	control_mouseon = null
@@ -88,3 +89,4 @@ function view_event_create()
 	
 	overlay_mouseon = false
 }
+

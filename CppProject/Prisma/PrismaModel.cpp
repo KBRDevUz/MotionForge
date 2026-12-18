@@ -123,6 +123,8 @@ namespace MotionForge::Prisma
             TextureResolver textureResolver;
             QHash<QString,QString> textureRelinks;
             QSet<QString> missingTextureRefs;
+            QHash<QString,QString> resolutionFailures,textureFailures;
+            QJsonArray textureIssues;
             QHash<QString,QString> soundResourceIds,audioChoices;
             QStringList embeddedAudio;
             bool audioScanned=false;
@@ -210,9 +212,9 @@ namespace MotionForge::Prisma
                 QString value=text(relative);
                 value.replace('\\', '/');
                 value=QDir::cleanPath(value);
-                if(value==".." || value.startsWith("../") || QDir::isAbsolutePath(value) || value.contains(':')) return {};
+                if(value==".." || value.startsWith("../") || QDir::isAbsolutePath(value) || value.contains(':')) {resolutionFailures[text(relative)]="unsafe_or_external_reference";return {};}
                 const auto root=sourceRoot();
-                if(root.isEmpty()) return {};
+                if(root.isEmpty()) {resolutionFailures[text(relative)]="source_root_unavailable";return {};}
                 const QFileInfo file(QDir(projectDir).filePath(value));
                 const auto path=file.canonicalFilePath();
                 if(file.isFile() && sourcePathAllowed(path,root)) return path;
@@ -231,7 +233,7 @@ namespace MotionForge::Prisma
                     const QString canonical=info.canonicalFilePath();
                     if(!sourcePathAllowed(canonical,root)) continue;
                     const QString relativePath=QDir(root).relativeFilePath(candidate);
-                    if(relativePath.compare(value,Qt::CaseInsensitive)==0)
+                    if(relativePath.compare(value,Qt::CaseInsensitive)==0 || QDir(projectDir).relativeFilePath(candidate).compare(value,Qt::CaseInsensitive)==0)
                     {
                         if(!foundExact.isEmpty() && foundExact!=canonical) ambiguousExact=true;
                         foundExact=canonical;
@@ -245,6 +247,7 @@ namespace MotionForge::Prisma
                 const QString found=!ambiguousExact && !foundExact.isEmpty() ? foundExact :
                     (!ambiguousBasename && !ambiguousExact ? foundBasename : QString());
                 if(!found.isEmpty()) warn("relinked_media_path",value+" -> "+QDir(root).relativeFilePath(found));
+                else resolutionFailures[text(relative)]=(ambiguousExact||ambiguousBasename)?"ambiguous_reference":checked>=20000?"search_limit_reached":"missing_from_source_assets";
                 return found;
             }
             QString preserve(const QString& path,const QString& category="source")
@@ -279,7 +282,8 @@ namespace MotionForge::Prisma
                 {
                     const auto ref=text(relative);
                     if(!missingTextureRefs.contains(ref)){++missing;missingTextureRefs.insert(ref);}
-                    warn("missing_texture",ref);return optional?Texture{}:white;
+                    textureFailures[ref]=resolutionFailures.value(ref,"missing_from_source_assets");
+                    warn("missing_texture",ref+" ("+textureFailures.value(ref)+")");return optional?Texture{}:white;
                 }
                 preserve(path,"asset");
                 if(textures.contains(path)) return textures.value(path);
@@ -287,12 +291,14 @@ namespace MotionForge::Prisma
                 const auto size=reader.size();
                 if(!size.isValid() || size.width()>8192 || size.height()>8192 || qint64(size.width())*size.height()>16777216)
                 {
-                    ++missing;warn("unsupported_texture",text(relative));return optional?Texture{}:white;
+                    if(!missingTextureRefs.contains(text(relative))){++missing;missingTextureRefs.insert(text(relative));}
+                    textureFailures[text(relative)]="unsupported_dimensions_or_format";warn("unsupported_texture",text(relative));return optional?Texture{}:white;
                 }
                 const auto image=reader.read();
                 if(image.isNull())
                 {
-                    ++missing;warn("texture_decode_failed",text(relative));return optional?Texture{}:white;
+                    if(!missingTextureRefs.contains(text(relative))){++missing;missingTextureRefs.insert(text(relative));}
+                    textureFailures[text(relative)]="image_decode_failed";warn("texture_decode_failed",text(relative));return optional?Texture{}:white;
                 }
                 Texture result{prefix+"_texture_"+QString::number(textures.size())+".png",image.width(),image.height()};
                 geometryRequire(image.save(QDir(output).filePath(result.name)),"Cannot save native texture");
@@ -318,6 +324,13 @@ namespace MotionForge::Prisma
                 const auto& p=found->second;
                 result.texture=texture(property(p,"texture"));
                 result.normal=texture(property(p,"normalMap"),true);
+                // A missing reference is not an imported texture. Preserve source
+                // IDs and exact slots so a human can relink the original asset.
+                for(const auto* slot:{"texture","normalMap"}){
+                    const auto ref=text(property(p,slot));
+                    if(!ref.isEmpty()&&textureFailures.contains(ref))
+                        textureIssues.append(QJsonObject{{"materialId",text(id)},{"slot",QString::fromLatin1(slot)},{"reference",ref},{"filename",QFileInfo(ref).fileName()},{"reason",textureFailures.value(ref)},{"originalImported",false}});
+                }
                 const auto color=jsonObject(property(p,"color"));
                 const char* channels[4]={"r","g","b","a"};
                 for(unsigned i=0;i<4;++i) result.color[i]=std::clamp(color.value(channels[i]).toDouble(1),0.,1.);
@@ -1032,7 +1045,7 @@ namespace MotionForge::Prisma
                     {"conversionPrepared",true},{"sceneImported",false},{"document",QFileInfo(result).fileName()},
                     {"nodes",static_cast<double>(nodes.size())},{"triangles",static_cast<double>(triangles)},{"skinnedMeshNodes",static_cast<double>(skinned)},
                     {"runtimeSkinNodes",static_cast<double>(skinApplied)},{"hiddenNodes",static_cast<double>(hidden)},
-                    {"missingAssets",static_cast<double>(missing)},{"missingTextureReferences",QJsonArray::fromStringList(missingTextureRefs.values())},{"proceduralPlanes",static_cast<double>(primitiveCount)},
+                    {"missingAssets",static_cast<double>(missing)},{"missingTextureReferences",QJsonArray::fromStringList(missingTextureRefs.values())},{"textureIssues",textureIssues},{"proceduralPlanes",static_cast<double>(primitiveCount)},
                     {"rejectedFaces",static_cast<double>(rejectedFaces)},{"degenerateFaces",static_cast<double>(degenerateFaces)},
                     {"sourceKeys",static_cast<double>(sourceKeys)},{"destinationKeyframes",static_cast<double>(keyframes)},
                     {"sourceAnimationChannels",static_cast<double>(sourceChannels)},{"emptyAnimationChannels",static_cast<double>(emptyChannels)},
@@ -1055,4 +1068,5 @@ namespace MotionForge::Prisma
         Builder builder;builder.output=output;builder.scene=true;builder.audioResolver=resolver;builder.textureResolver=textureResolver;builder.sourceDisplayName=displayName;builder.load(input,targetFps);return builder.finish();
     }
 }
+
 

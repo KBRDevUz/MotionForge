@@ -2,6 +2,8 @@ function tab_settings_interface()
 {
 	var dividew = content_width - floor(tab.scroll.needed * 12);
 	
+    var section = window_state = "home_settings" ? home_settings_index : -1;
+    if (section = -1 || section = 1) {
 	#region APPEARANCE
 
 	tab_control(16)
@@ -93,14 +95,20 @@ function tab_settings_interface()
 	draw_switch("settings/compact", dx, dy, setting_interface_compact, action_setting_interface_compact)
 	tab_next()
 	
+    }
+    if (section = -1 || section = 5) {
 	tab_control_switch()
 	draw_switch("settings/compact_timeline", dx, dy, setting_timeline_compact, action_setting_timeline_compact)
 	tab_next()
 	
+    }
+    if (section = -1 || section = 13) {
 	tab_control_switch()
 	draw_switch("settings/reduced_motion", dx, dy, setting_reduced_motion, action_setting_reduced_motion)
 	tab_next()
 
+    }
+    if (section = -1 || section = 2) {
 	// Home screen
 	tab_control_togglebutton()
 	togglebutton_add("settings/home_screen/popup", null, false, !setting_home_screen_fullscreen, action_setting_home_screen_fullscreen)
@@ -108,6 +116,13 @@ function tab_settings_interface()
 	draw_togglebutton("settings/home_screen", dx, dy, true, true)
 	tab_next()
 	
+    if (section = 2) {
+        tab_control_switch()
+        draw_switch("settings/shortcuts_bar", dx, dy, setting_show_shortcuts_bar, action_setting_shortcuts_bar)
+        tab_next()
+    }
+    }
+    if (section = -1 || section = 5) {
 	#region TIMELINE
 
 	draw_divide(content_x, dy, dividew)
@@ -130,10 +145,43 @@ function tab_settings_interface()
 	draw_switch("settings/timeline/frame_snap", dx, dy, setting_timeline_frame_snap, action_setting_timeline_frame_snap, "settings/timeline/frame_snap_tip")
 	tab_next()
 	
+    if (section = 5) {
+        tab_control_switch()
+        draw_switch("settings/timeline/show_markers", dx, dy, setting_timeline_show_markers, action_setting_timeline_show_markers)
+        tab_next()
+        tab_control_switch()
+        draw_switch("settings/timeline/hide_ghosts", dx, dy, setting_timeline_hide_ghosts, action_setting_timeline_hide_ghosts)
+        tab_next()
+        tab_control_switch()
+        draw_switch("settings/timeline/hide_nonanimated", dx, dy, setting_timeline_hide_nonanimated, action_setting_timeline_hide_nonanimated)
+        tab_next()
+    }
+    }
+    if (section = -1 || section = 7) {
 	tab_control_switch()
 	draw_switch("settings/timeline/audio_scrub", dx, dy, setting_timeline_audio_scrub, action_setting_timeline_audio_scrub, "settings/timeline/audio_scrub_tip")
 	tab_next()
+    if (section = 7)
+    {
+        tab_control(36)
+        if (draw_button_label("settings/audio_export", dx, dy, dw, null, popup_exportmovie.include_audio ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, popup_exportmovie.include_audio ? "Include audio in video" : "Mute video exports"))
+        {
+            popup_exportmovie.include_audio = !popup_exportmovie.include_audio
+            settings_save()
+        }
+        tab_next()
+        tab_control(36)
+        if (draw_button_label("settings/audio_reset", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore defaults"))
+        {
+            action_setting_timeline_audio_scrub(true)
+            popup_exportmovie.include_audio = true
+            settings_save()
+        }
+        tab_next()
+    }
 	
+    }
+    if (section = -1 || section = 3) {
 	#region TOOLS
 
 	draw_divide(content_x, dy, dividew)
@@ -153,6 +201,8 @@ function tab_settings_interface()
 	draw_switch("settings/separate_tool_modes", dx, dy, setting_separate_tool_modes, action_setting_separate_tool_modes, "settings/separate_tool_modes_tip")
 	tab_next()
 	
+    }
+    if (section = -1 || section = 4) {
 	#region VIEWPORT
 
 	draw_divide(content_x, dy, dividew)
@@ -167,6 +217,8 @@ function tab_settings_interface()
 	draw_dragger("settings/work_camera_fov", dx, dy, dragger_width, setting_work_camera_fov, 1, 5, 135, 45, 1, tab.interface.tbx_work_camera_fov, action_setting_work_camera_fov)
 	tab_next()
 	
+    }
+    if (section = -1 || section = 13) {
 	// Quick mode shading
 	tab_control_switch()
 	draw_switch("settings/quick_mode_shading", dx, dy, setting_quick_mode_shading, action_setting_quick_mode_shading)
@@ -177,6 +229,8 @@ function tab_settings_interface()
 	draw_switch("settings/quick_mode_aa", dx, dy, setting_quick_mode_aa, action_setting_quick_mode_aa)
 	tab_next()
 	
+    }
+    if (section = -1) {
 	// Keep export preview preference across sessions
 	tab_control_checkbox()
 	if (draw_checkbox("settings/export_preview", dx, dy, setting_export_preview, null))
@@ -186,13 +240,29 @@ function tab_settings_interface()
     }
 	tab_next()
 
+    }
+    if (section = -1 || section = 4) {
+    if (section = 4)
+    {
+        tab_control(36)
+        if (draw_button_label("settings/rig_overlay", dx, dy, dw, icons.JOINT_SMALL, setting_rig_overlay ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, setting_rig_overlay ? "Hide rig joint overlay" : "Show rig joint overlay"))
+        {
+            setting_rig_overlay = !setting_rig_overlay
+            settings_save()
+            view_changed()
+        }
+        tab_next()
+    }
 	// Lock mouse
 	tab_control_switch()
 	draw_switch("settings/camera_lock_mouse", dx, dy, setting_camera_lock_mouse, action_setting_camera_lock_mouse)
 	tab_next()
 	
+    }
+    if (section = -1 || section = 3) {
 	// Place new objects
 	tab_control_switch()
 	draw_switch("settings/place_new", dx, dy, setting_place_new, action_setting_place_new)
 	tab_next()
+    }
 }
