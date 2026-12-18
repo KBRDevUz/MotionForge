@@ -104,10 +104,10 @@ foreach ($api in @('DirectX','OpenGL')) {
             } finally { $bmp.Dispose() }
         }
         if ($api -eq 'OpenGL') {
-            $nativeLogPath = Join-Path $build 'Data\\log.txt'
+            $nativeLogPath = Join-Path $build 'Data\log.txt'
             if (!(Test-Path -LiteralPath $nativeLogPath)) { throw 'OpenGL native diagnostic log absent' }
             $nativeLogText = Get-Content -LiteralPath $nativeLogPath -Raw
-            if ($nativeLogText -notmatch 'GL_RENDERER:\\s*llvmpipe') {
+            if ($nativeLogText -notmatch 'GL_RENDERER:\s*llvmpipe') {
                 throw 'OpenGL context did not confirm the expected Mesa llvmpipe renderer'
             }
         }
