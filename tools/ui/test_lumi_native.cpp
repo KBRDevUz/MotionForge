@@ -122,7 +122,7 @@ int main(int argc,char** argv) {
     auto* composer=panel.findChild<QPlainTextEdit*>("lumiComposer");assert(composer);
     QPushButton *send=nullptr;QPointer<QPushButton> apply,reject;
     for(auto* button:panel.findChildren<QPushButton*>()){
-        if(button->text()=="Send")send=button;
+        if(button->objectName()=="lumiSend")send=button;
         
     }
     assert(send&&!panel.findChild<QPushButton*>("lumiProposalApply"));
@@ -132,7 +132,7 @@ int main(int argc,char** argv) {
         QElapsedTimer wait;wait.start();while(!send->isEnabled()&&wait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
         assert(send->isEnabled());app.processEvents();
     };
-    static_cast<CatalogComboBox*>(selector)->showPopup();app.processEvents();
+    auto* picker=panel.findChild<QToolButton*>("lumiModelPicker");assert(picker&&picker->isVisible()&&!selector->isVisible());picker->click();app.processEvents();
     auto* search=panel.findChild<QLineEdit*>("lumiCatalogSearch");auto* results=panel.findChild<QListView*>("lumiCatalogResults");
     assert(search&&results);search->setText("Loopback two");app.processEvents();assert(results->model()->rowCount()==1);
     static_cast<CatalogComboBox*>(selector)->hidePopup();app.processEvents();
@@ -194,7 +194,7 @@ int main(int argc,char** argv) {
     eraseCustomProvider(first);eraseCustomProvider(second);
     assert(cachedModels(first).isEmpty()&&providers().size()==15);
     SettingsDialog settings;
-    assert(settings.findChild<QListWidget*>()->count()==15);
+    assert(settings.findChild<QListWidget*>("lumiProviderList")->count()==15);
     return 0;
 }
 

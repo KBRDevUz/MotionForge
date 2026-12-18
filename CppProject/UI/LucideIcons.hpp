@@ -75,7 +75,21 @@ namespace MotionForge::Ui
 		else if (name == "chevron-down") path({{6,9},{12,15},{18,9}});
 		else if (name == "arrow-up") path({{12,20},{12,4},{6,10},{12,4},{18,10}});
 		else if (name == "arrow-right") { path({{4,12},{20,12},{14,6}});path({{20,12},{14,18}}); }
-		else if (name == "trash")
+		else if (name == "copy") { p.drawRoundedRect(QRectF(8,8,13,13),2,2); path({{16,4},{4,4},{4,16}}); }
+        else if (name == "pencil") { path({{4,20},{5,14},{16,3},{21,8},{10,19},{4,20}});path({{13,6},{18,11}}); }
+        else if (name == "history") { p.drawArc(QRectF(4,4,16,16),160*16,-300*16);path({{3,4},{3,11},{9,11}});path({{12,7},{12,12},{16,14}}); }
+        else if (name == "panel-left") { p.drawRoundedRect(QRectF(3,4,18,16),2,2);path({{9,4},{9,20}}); }
+        else if (name == "search") { p.drawEllipse(QRectF(3,3,13,13));path({{15,15},{21,21}}); }
+        else if (name == "paperclip") { QPainterPath q;q.moveTo(8,13);q.lineTo(15,6);q.cubicTo(19,2,24,8,20,12);q.lineTo(11,21);q.cubicTo(5,26,0,17,4,13);q.lineTo(13,4);p.drawPath(q); }
+        else if (name == "layers") { path({{12,3},{22,8},{12,13},{2,8},{12,3}});path({{2,12},{12,17},{22,12}});path({{2,16},{12,21},{22,16}}); }
+        else if (name == "sparkles") { path({{12,3},{14,9},{20,12},{14,15},{12,21},{10,15},{4,12},{10,9},{12,3}});path({{20,2},{20,6}});path({{18,4},{22,4}}); }
+        else if (name == "square") p.drawRoundedRect(QRectF(5,5,14,14),2,2);
+        else if (name == "activity") path({{2,12},{6,12},{9,5},{14,19},{17,12},{22,12}});
+        else if (name == "settings") { p.drawEllipse(QRectF(8,8,8,8));for(int i=0;i<8;++i){p.save();p.translate(12,12);p.rotate(i*45);p.drawLine(QPointF(0,-7),QPointF(0,-10));p.restore();}p.drawEllipse(QRectF(5,5,14,14)); }
+        else if (name == "shield") {path({{12,3},{21,6},{21,12},{18,18},{12,22},{6,18},{3,12},{3,6},{12,3}});path({{8,12},{11,15},{16,9}});}
+        else if (name == "plug") {path({{8,3},{8,8},{16,8},{16,3}});path({{5,8},{19,8},{19,12},{16,16},{8,16},{5,12},{5,8}});path({{12,16},{12,22}});}
+        else if (name == "star") path({{12,3},{15,9},{22,10},{17,15},{18,22},{12,19},{6,22},{7,15},{2,10},{9,9},{12,3}});
+        else if (name == "trash")
 		{
 			path({{3,6},{21,6}}); path({{8,6},{8,3},{16,3},{16,6}});
 			path({{6,6},{7,21},{17,21},{18,6}});path({{10,10},{10,17}});path({{14,10},{14,17}});
