@@ -21,7 +21,7 @@ for(const [file, needles] of Object.entries({
   project_load_update:["render_world_changed()","render_list_default_update = true"],
   project_load_project:["project_video_width < 1","project_tempo <= 0"],
   view_draw:["surface_exists(view.surface)","Viewport unavailable"],
-  window_draw_startup:["settings/mobile/","settings.category[i].show"]
+  window_draw_startup:["home_draw_settings()","var wide = window_width >= 700;","var showmenu = wide || home_settings_nav;","draw_textfield(\"settings/search\"","draw_button_label(\"settings/section/\")","if (!wide && showmenu) return;"]
 })) { const content=read("GmProject/scripts/"+file+"/"+file+".gml");for(const needle of needles)assert(content.includes(needle),file+": "+needle); }
 console.log("Lumi dock, provider routing, guarded context, UI protocol, settings and viewport invalidation source contracts passed.");
 const modal=read("CppProject/AppHandler.cpp"),gl=read("CppProject/Render/GLWidget.cpp"),fb=read("CppProject/Render/FrameBuffer.cpp"),surf=read("CppProject/Asset/Surface.cpp");
