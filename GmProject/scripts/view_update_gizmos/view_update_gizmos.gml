@@ -90,6 +90,33 @@ function view_update_gizmos(view, cam)
 				}
 			}
 			
+            // Authored rigid bones are ordinary transform timelines with explicit
+            // persisted identity. Attached objects inherit their animated matrices.
+            if (setting_rig_overlay && tl_edit != null && instance_exists(tl_edit))
+            {
+                var rigidroot = rigid_bone_root(tl_edit);
+                if (rigidroot != null)
+                {
+                    var shown = 0;
+                    for (var i = 0; i < ds_list_size(project_timeline_list) && shown < 1024; i++)
+                    {
+                        var joint = project_timeline_list[|i];
+                        if (!joint.rig_bone || joint.hide || !joint.value_inherit[e_value.VISIBLE] || rigid_bone_root(joint) != rigidroot)
+                            continue
+                        shown++
+                        draw_set_color(joint.selected ? c_accent : c_controls)
+                        if (joint.parent != app && joint.parent.rig_bone)
+                            view_shape_line(joint.parent.world_pos, joint.world_pos)
+                        var pos = view_shape_project(joint.world_pos);
+                        if (!point3D_project_error && pos[X] >= 0 && pos[Y] >= 0 && pos[X] < content_width && pos[Y] < content_height)
+                        {
+                            draw_circle_ext(pos[X], pos[Y], joint.selected ? 6 : 4, false, 16, joint.selected ? c_accent : c_white, 1)
+                            array_push(view.rig_joint_hits, [joint, pos[X], pos[Y]])
+                        }
+                    }
+                }
+            }
+
             // Rig hierarchy overlay: existing real model-part timelines, not an
             // invented skeleton. Keep it independent of the render output.
             if (setting_rig_overlay && tl_edit != null && instance_exists(tl_edit))

@@ -64,13 +64,14 @@ function physics_bake_request(frames)
 				",\"restitution\":" + string_format(settings[3], 0, 9) +
 				",\"friction\":" + string_format(settings[4], 0, 9) +
 				",\"damping\":" + string_format(settings[5], 0, 9) +
-				",\"gravityScale\":" + string_format(settings[9], 0, 9) + "}"
+				",\"gravityScale\":" + string_format(settings[9], 0, 9) + ",\"wind\":" + physics_json_vec(point3D(settings[15], settings[16], settings[17])) + "}"
 			if (physics_link != "")
 			{
 				if (joints != "")
 					joints += ","
 				joints += "{\"first\":\"" + json_string_encode(physics_link) +
-					"\",\"second\":\"" + json_string_encode(save_id) + "\"}"
+					"\",\"second\":\"" + json_string_encode(save_id) + "\",\"stiffness\":" + string_format(settings[12], 0, 9) +
+                    ",\"damping\":" + string_format(settings[13], 0, 9) + ",\"collideConnected\":" + (settings[14] ? "true" : "false") + "}"
 			}
 			dynamiccount += settings[0] = 1 ? 1 : 0
 			count++
@@ -83,4 +84,5 @@ function physics_bake_request(frames)
 		return [ "", [], text_get("physics/bake_limit") ]
 	return [ request + "],\"joints\":[" + joints + "]}", metadata, "" ]
 }
+
 

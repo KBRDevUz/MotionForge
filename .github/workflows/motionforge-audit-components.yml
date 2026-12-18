@@ -34,12 +34,14 @@ jobs:
           /tmp/rig
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_audit_workload.cpp -o /tmp/rig-workload
           /tmp/rig-workload
+          node tools/rig/test_rigid_editor.js
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/rig-json
           /tmp/rig-json
           g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/physics
           /tmp/physics
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror -I CppProject tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/physics-json
           /tmp/physics-json
+          node tools/physics/test_editor_settings.js
       - name: Test animation parser, geometry, scene conversion and archive
         if: success() || failure()
         run: |

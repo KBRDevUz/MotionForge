@@ -9,6 +9,7 @@ function tl_copy(to)
 
 	to.type = type
 	to.name = name
+    to.rig_bone = rig_bone
 	to.temp = temp
 	to.has_temp = has_temp
 	to.has_block_tex = has_block_tex
@@ -159,3 +160,4 @@ function tl_copy(to)
 		to.text_aa = text_aa
 	}
 }
+

@@ -10,6 +10,8 @@ function project_save_timeline()
 		json_save_var("id", save_id)
 		json_save_var("type", tl_type_name_list[|type])
 		json_save_var("name", json_string_encode(name))
+        if (type = e_tl_type.FOLDER && rig_bone)
+            json_save_var_bool("rig_bone", true)
 		physics_timeline_save()
 		
 		json_save_var_save_id("temp", temp)
@@ -324,3 +326,4 @@ function project_save_timeline()
 		
 	json_save_object_done()
 }
+

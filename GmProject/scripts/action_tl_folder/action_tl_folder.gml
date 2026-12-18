@@ -1,5 +1,14 @@
-function action_tl_folder()
+// rigkind: 0 ordinary folder, 1 root bone wrapping the selection,
+// 2 child bone under the selected rigid bone. All use native timeline history.
+function action_tl_folder(rigkind = 0)
 {
+    if (!history_undo && !history_redo && rigkind > 0)
+    {
+        if (tl_edit_amount != 1 || tl_edit = null || tl_edit.lock)
+            return 0
+        if (rigkind = 2 && !tl_edit.rig_bone)
+            return 0
+    }
 	if (history_undo)
 	{
 		if (history_data.folder_parented)
@@ -31,14 +40,28 @@ function action_tl_folder()
 			with (hobj)
 			{
 				history_save_tl_select()
-				folder_parented = tl_edit_amount > 0
-				folder_shift = keyboard_check(vk_shift)
+				folder_rig_kind = rigkind
+                folder_rig_parent = rigkind = 2 ? save_id_get(tl_edit) : null
+                folder_parented = tl_edit_amount > 0 && rigkind != 2
+                folder_shift = rigkind = 0 && keyboard_check(vk_shift)
 				extend_amount = 0
 			}
 		}
 		
 		tl = new_tl(e_tl_type.FOLDER)
-		if (tl_edit != null)
+        if (hobj.folder_rig_kind > 0)
+            with (tl)
+            {
+                rig_bone = true
+                name = hobj.folder_rig_kind = 1 ? "Rig root" : "Bone"
+                tl_update_display_name()
+            }
+        if (hobj.folder_rig_kind = 2)
+        {
+            with (tl)
+                tl_set_parent(save_id_find(hobj.folder_rig_parent))
+        }
+        else if (tl_edit != null)
 			with (tl)
 				tl_set_parent(tl_edit.parent, ds_list_find_index(tl_edit.parent.tree_list, tl_edit))
 		
@@ -78,3 +101,4 @@ function action_tl_folder()
 	app_update_tl_edit()
 	project_update_counts()
 }
+

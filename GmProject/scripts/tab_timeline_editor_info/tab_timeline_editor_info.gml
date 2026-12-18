@@ -116,9 +116,72 @@ function tab_timeline_editor_rigging()
     if (tl_edit_amount != 1 || tl_edit = null || !instance_exists(tl_edit))
         return 0
     var rig = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
-    if (!instance_exists(rig) || rig.part_list = null)
+    if (!instance_exists(rig))
         return 0
-    var count = ds_list_size(rig.part_list);
+    var count = rig.part_list = null ? 0 : ds_list_size(rig.part_list);
+    var rigidroot = rigid_bone_root(tl_edit);
+    if (count = 0 && rigidroot = null && tl_edit.part_of = null &&
+        (tl_edit.type = e_tl_type.MODEL || tl_edit.type = e_tl_type.CHARACTER || physics_timeline_eligible(tl_edit)))
+    {
+        tab_control(28)
+        draw_label("Rigging / Skeleton", dx, dy + 14, fa_left, fa_middle, c_text_main, 1, font_subheading)
+        tab_next()
+        tab_control(36)
+        if (draw_button_label("rigging/create", dx, dy, dw, icons.JOINT_SMALL, e_button.FILLED, null, e_anchor.LEFT, tl_edit.lock, 8, "Create rigid rig"))
+            action_tl_folder(1)
+        tab_next()
+        return 0
+    }
+
+    if (rigidroot != null)
+    {
+        tab_control(28)
+        draw_label("Rigid bone hierarchy", dx, dy + 14, fa_left, fa_middle, c_text_main, 1, font_subheading)
+        tab_next()
+        if (tl_edit.rig_bone)
+        {
+            tab_control(36)
+            if (draw_button_label("rigging/add_child", dx, dy, dw, icons.PLUS, e_button.FILLED, null, e_anchor.LEFT, tl_edit.lock, 8, "Add child bone"))
+            {
+                action_tl_folder(2)
+                return 0
+            }
+            tab_next()
+        }
+        else
+        {
+            tab_control(36)
+            if (draw_button_label("rigging/select_rigid", dx, dy, dw, icons.JOINT_SMALL, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Select rig root"))
+            {
+                action_tl_select_single(rigidroot)
+                return 0
+            }
+            tab_next()
+        }
+        tab_control(36)
+        if (draw_button_label("rigging/rigid_overlay", dx, dy, dw, icons.JOINT_SMALL, setting_rig_overlay ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, setting_rig_overlay ? "Hide bones" : "Show bones"))
+        {
+            setting_rig_overlay = !setting_rig_overlay
+            settings_save()
+            view_changed()
+        }
+        tab_next()
+        var shown = 0;
+        for (var i = 0; i < ds_list_size(project_timeline_list) && shown < 1024; i++)
+        {
+            var bone = project_timeline_list[|i];
+            if (!bone.rig_bone || rigid_bone_root(bone) != rigidroot)
+                continue
+            shown++
+            tab_control(31)
+            if (draw_button_label("rigging/rigid_select/" + string(bone.save_id), dx, dy, dw, icons.JOINT_SMALL, bone.selected ? e_button.FILLED : e_button.NO_FILL, null, e_anchor.LEFT, false, 6, string_limit(string_remove_newline(bone.display_name), max(1, dw - 42))))
+            {
+                action_tl_select_single(bone)
+                return 0
+            }
+            tab_next()
+        }
+    }
     if (count = 0)
         return 0
 
@@ -144,7 +207,7 @@ function tab_timeline_editor_rigging()
         tab_control(36)
         if (draw_button_label("rigging/rigid_pivot", dx, dy, dw, icons.PLUS, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Wrap in rigid pivot"))
         {
-            action_tl_folder()
+            action_tl_folder(1)
             return 0
         }
         tab_next()
@@ -179,4 +242,20 @@ function tab_timeline_editor_rigging()
         draw_label("Additional parts are available in the timeline", dx, dy + 13, fa_left, fa_middle, c_text_secondary, 1, font_label)
         tab_next()
     }
+}
+
+
+// Resolve the outermost marked rigid transform through the real Outliner.
+function rigid_bone_root(tl)
+{
+    var result = null;
+    for (var depth = 0; depth < 256; depth++)
+    {
+        if (tl = null || tl = app || !instance_exists(tl))
+            break
+        if (tl.rig_bone)
+            result = tl
+        tl = tl.parent
+    }
+    return result
 }

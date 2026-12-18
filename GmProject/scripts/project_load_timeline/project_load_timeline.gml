@@ -15,6 +15,7 @@ function project_load_timeline(map)
 		
 		type = ds_list_find_index(tl_type_name_list, typename)
 		name = value_get_string(map[?"name"], name)
+        rig_bone = (type = e_tl_type.FOLDER && value_get_real(map[?"rig_bone"], false))
 		physics_timeline_load(map)
 		
 		temp = value_get_save_id(map[?"temp"], temp)
@@ -510,3 +511,4 @@ function project_load_timeline(map)
 		}
 	}
 }
+

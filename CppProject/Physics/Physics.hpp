@@ -47,6 +47,7 @@ struct Body
 	double damping = 0.05;
 	double gravityScale = 1;
 	int launchFrame = 0;
+	Vec3 wind; // user-authored acceleration in scene units/s²
 };
 
 struct DistanceJoint
@@ -54,6 +55,8 @@ struct DistanceJoint
 	std::size_t first = 0, second = 0;
 	double restLength = 1;
 	bool collideConnected = false;
+	double stiffness = 1;
+	double damping = 1;
 };
 
 struct Settings
@@ -139,6 +142,7 @@ inline void validate(const Scene& scene)
 		require(!body.id.empty() && body.id.size() <= 256 && ids.insert(body.id).second, "Physics body IDs must be unique and nonempty");
 		require(body.shape == Shape::Box || body.shape == Shape::Sphere || body.shape == Shape::Cylinder || body.shape == Shape::Cone || body.shape == Shape::Torus, "Unsupported physics collider shape");
 		require(bounded(body.position, 1e7) && bounded(body.velocity, 1e5), "Physics position or velocity is invalid");
+		require(bounded(body.wind, 10000), "Physics wind acceleration is invalid");
 		require(std::isfinite(body.mass) && body.mass >= 0.001 && body.mass <= 100000, "Physics mass must be between 0.001 and 100000");
 		require(std::isfinite(body.restitution) && body.restitution >= 0 && body.restitution <= 1, "Physics restitution must be between 0 and 1");
 		require(std::isfinite(body.friction) && body.friction >= 0 && body.friction <= 2, "Physics friction must be between 0 and 2");
@@ -161,6 +165,7 @@ inline void validate(const Scene& scene)
 		require(pairs.insert(std::minmax(joint.first, joint.second)).second, "Duplicate physics joint");
 		require(scene.bodies[joint.first].dynamic || scene.bodies[joint.second].dynamic, "A physics joint cannot connect two static bodies");
 		require(std::isfinite(joint.restLength) && joint.restLength >= 0.01 && joint.restLength <= 1e7, "Physics joint rest length is invalid");
+		require(std::isfinite(joint.stiffness) && joint.stiffness >= 0 && joint.stiffness <= 1 && std::isfinite(joint.damping) && joint.damping >= 0 && joint.damping <= 1, "Physics joint stiffness and damping must be between 0 and 1");
 	}
 }
 
@@ -448,7 +453,7 @@ inline void resolveGround(Body& body, const Settings& settings, double dt, doubl
 	}
 }
 
-inline void resolveJoint(Body& a, Body& b, const DistanceJoint& joint)
+inline void resolveJoint(Body& a, Body& b, const DistanceJoint& joint, double stepStiffness, double stepDamping)
 {
 	const double wa = a.dynamic ? 1 / a.mass : 0;
 	const double wb = b.dynamic ? 1 / b.mass : 0;
@@ -456,12 +461,13 @@ inline void resolveJoint(Body& a, Body& b, const DistanceJoint& joint)
 	const Vec3 delta = b.position - a.position;
 	const double distance = length(delta);
 	const Vec3 normal = distance > 1e-12 ? delta / distance : Vec3 { 1, 0, 0 };
-	const Vec3 correction = normal * ((distance - joint.restLength) / total);
+	if (total <= 0) return;
+	const Vec3 correction = normal * ((distance - joint.restLength) * stepStiffness / total);
 	a.position = a.position + correction * wa;
 	b.position = b.position - correction * wb;
 	const Vec3 va = a.dynamic ? a.velocity : Vec3 {};
 	const Vec3 vb = b.dynamic ? b.velocity : Vec3 {};
-	const double speed = dot(vb - va, normal);
+	const double speed = dot(vb - va, normal) * stepDamping;
 	a.velocity = a.velocity + normal * (speed * wa / total);
 	b.velocity = b.velocity - normal * (speed * wb / total);
 }
@@ -502,6 +508,9 @@ inline Result bake(const Scene& scene)
 		for (const Body& body : bodies)
 			previous.push_back(body.position);
 		std::uint64_t work = 0;
+        std::vector<std::pair<double,double>> constraintRates;
+        constraintRates.reserve(scene.joints.size());
+        int priorSubdivisions = 0;
 		int tick = 0;
 		double shake = 0, previousShake = 0;
 
@@ -523,25 +532,36 @@ inline Result bake(const Scene& scene)
 						launched[i] = true;
 					}
 					if (bodies[i].dynamic)
-						fastest = std::max(fastest, length(bodies[i].velocity) + length(scene.settings.gravity) * bodies[i].gravityScale * fixedStep);
+						fastest = std::max(fastest, length(bodies[i].velocity) + length(scene.settings.gravity * bodies[i].gravityScale + bodies[i].wind) * fixedStep);
 				}
 				// Resolve movement in bounded substeps instead of silently tunnelling through thin colliders
 				const double requested = std::ceil(fastest * fixedStep * 4 / feature);
 				Detail::require(std::isfinite(requested) && requested <= 64, "Physics motion exceeds safe collision resolution; reduce speed or increase the smallest collider size");
 				const int subdivisions = std::max(1, int(requested));
 				const double dt = fixedStep / subdivisions;
-				for (int step = 0; step < subdivisions; step++)
+                if (subdivisions != priorSubdivisions)
+                {
+                    priorSubdivisions = subdivisions;
+                    constraintRates.clear();
+                    const double exponent = 1.0 / (scene.settings.iterations * subdivisions);
+                    for (const auto& joint : scene.joints)
+                        constraintRates.emplace_back(1 - std::pow(1 - joint.stiffness, exponent), 1 - std::pow(1 - joint.damping, exponent));
+                }
+                for (int step = 0; step < subdivisions; step++)
 				{
 					for (std::size_t i : dynamic)
 					{
 						Body& body = bodies[i];
-						body.velocity = (body.velocity + scene.settings.gravity * (body.gravityScale * dt)) * std::exp(-body.damping * dt);
+						body.velocity = (body.velocity + (scene.settings.gravity * body.gravityScale + body.wind) * dt) * std::exp(-body.damping * dt);
 						body.position = body.position + body.velocity * dt;
 					}
 					for (int iteration = 0; iteration < scene.settings.iterations; iteration++)
 					{
-						for (const DistanceJoint& joint : scene.joints)
-							Detail::resolveJoint(bodies[joint.first], bodies[joint.second], joint);
+						for (std::size_t j = 0; j < scene.joints.size(); ++j)
+                        {
+                            const auto& joint = scene.joints[j];
+                            Detail::resolveJoint(bodies[joint.first], bodies[joint.second], joint, constraintRates[j].first, constraintRates[j].second);
+                        }
 						for (std::size_t a = 0; a < bodies.size(); a++)
 						for (std::size_t b = a + 1; b < bodies.size(); b++)
 						{
@@ -585,4 +605,5 @@ inline Result bake(const Scene& scene)
 }
 
 }
+
 

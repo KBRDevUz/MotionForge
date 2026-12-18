@@ -175,9 +175,8 @@ namespace MotionForge::Plugins
     }
     inline bool allowedCapability(const QString& name,int api)
     {
-        for(size_t i=0;i<Capabilities.size();++i)
-            if(name==qstr(Capabilities[i]))return api>=4 || (api>=3 && i<11) || i<7;
-        return false;
+        if(api!=ApiVersion)return false;
+        return std::any_of(Capabilities.begin(),Capabilities.end(),[&](auto c){return name==qstr(c);});
     }
     template<size_t N>
     inline QJsonArray profileFields(const QJsonValue& raw,const ProfileRule (&rules)[N])
@@ -358,7 +357,7 @@ namespace MotionForge::Plugins
         a.target=string(o,"target",32);
         if(native)require(!o.contains("module")&&(nativeRender||a.target!="render-output"),"Native action cannot declare a VM module or render output hook");
         else a.module=string(o,"module",64);
-        require(match(a.id,R"(^[a-z][a-z0-9-]{1,47}$)") && allowedCapability(a.target,4),"Invalid runtime action identity or target");
+        require(match(a.id,R"(^[a-z][a-z0-9-]{1,47}$)") && allowedCapability(a.target,ApiVersion),"Invalid runtime action identity or target");
         if(clipTarget(a.target))
         {
             exact(o,{"id","name","description","target","module","effect","channels","transition"});
@@ -458,7 +457,7 @@ namespace MotionForge::Plugins
             if(a.target=="ui"){auto profile=a.ui;profile.insert("colors",settings);settings=profile;}
             o.insert("settings",settings);
         }
-        return command(o,4);
+        return command(o,ApiVersion);
     }
     inline Command runtimeCommand(const RuntimeAction& a,const PluginRuntime::Context& input){return commandFromOutput(a,PluginRuntime::run(a.program,input));}
     inline Preset presetFromOutput(const RuntimeAction& a,const PluginRuntime::Output& result)

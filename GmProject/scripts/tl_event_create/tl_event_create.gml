@@ -32,6 +32,7 @@ function tl_event_create()
 	type = null
 	type_name = ""
 	name = ""
+    rig_bone = false // Authored rigid bone: native transform timeline
 	display_name = ""
 	temp = null
 	has_temp = false
@@ -370,3 +371,4 @@ function tl_event_create()
 	
 	tl_update_path()
 }
+
