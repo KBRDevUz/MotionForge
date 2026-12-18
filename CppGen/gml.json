@@ -399,6 +399,7 @@
         "motionforge_marketplace_status": { "return": "string", "args": [] },
         "motionforge_marketplace_action": { "return": "void", "args": [ "string", "string" ] },
         "motionforge_ai_settings": { "return": "void", "args": [] },
+        "motionforge_ai_settings_page": { "return": "void", "args": [ "int" ] },
         "motionforge_ai_chat": { "return": "string", "args": [ "string" ] },
         "motionforge_ai_panel_active": { "return": "bool", "args": [ "bool" ] },
         "motionforge_ai_panel_poll": { "return": "string", "args": [ "string" ] },
@@ -689,4 +690,5 @@
         "window_set_size": { "return": "void", "args": [ "int", "int" ] }
     }
 }
+
 

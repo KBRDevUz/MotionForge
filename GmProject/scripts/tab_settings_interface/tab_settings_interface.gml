@@ -161,6 +161,24 @@ function tab_settings_interface()
 	tab_control_switch()
 	draw_switch("settings/timeline/audio_scrub", dx, dy, setting_timeline_audio_scrub, action_setting_timeline_audio_scrub, "settings/timeline/audio_scrub_tip")
 	tab_next()
+    if (section = 7)
+    {
+        tab_control(36)
+        if (draw_button_label("settings/audio_export", dx, dy, dw, null, popup_exportmovie.include_audio ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, popup_exportmovie.include_audio ? "Include audio in video" : "Mute video exports"))
+        {
+            popup_exportmovie.include_audio = !popup_exportmovie.include_audio
+            settings_save()
+        }
+        tab_next()
+        tab_control(36)
+        if (draw_button_label("settings/audio_reset", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore defaults"))
+        {
+            action_setting_timeline_audio_scrub(true)
+            popup_exportmovie.include_audio = true
+            settings_save()
+        }
+        tab_next()
+    }
 	
     }
     if (section = -1 || section = 3) {

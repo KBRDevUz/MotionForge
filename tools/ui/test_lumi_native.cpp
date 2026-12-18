@@ -228,6 +228,35 @@ int main(int argc,char** argv) {
         if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".settings-"+QString::number(width)+".png"));
     }
     settings.close();
+    {
+        SettingsDialog privacy(2);
+        assert(privacy.findChild<QListWidget*>("settingsCategoryList")->currentRow()==2);
+        auto* share=privacy.findChild<QCheckBox*>("lumiShareScene");assert(share);share->setChecked(false);
+        auto* proposed=privacy.findChild<QCheckBox*>("lumiProposeEdits");assert(proposed);proposed->setChecked(false);
+        SettingsDialog requests(1);
+        assert(requests.findChild<QListWidget*>("settingsCategoryList")->currentRow()==1);
+        auto* timeout=requests.findChild<QSpinBox*>("lumiRequestTimeout");assert(timeout);timeout->setValue(73);
+        requests.findChild<QSpinBox*>("lumiRequestHistory")->setValue(5);
+        requests.findChild<QSpinBox*>("lumiTrackLimit")->setValue(31);
+    }
+    {
+        SettingsDialog reopened(2);
+        assert(!reopened.findChild<QCheckBox*>("lumiShareScene")->isChecked());
+        assert(!reopened.findChild<QCheckBox*>("lumiProposeEdits")->isChecked());
+        assert(reopened.findChild<QSpinBox*>("lumiRequestTimeout")->value()==73);
+        assert(reopened.findChild<QSpinBox*>("lumiRequestHistory")->value()==5);
+        assert(reopened.findChild<QSpinBox*>("lumiTrackLimit")->value()==31);
+        reopened.findChild<QPushButton*>("lumiResetPrivacy")->click();
+        reopened.findChild<QPushButton*>("lumiResetRequest")->click();
+    }
+    {
+        SettingsDialog reset(0);
+        assert(reset.findChild<QCheckBox*>("lumiShareScene")->isChecked());
+        assert(reset.findChild<QCheckBox*>("lumiProposeEdits")->isChecked());
+        assert(reset.findChild<QSpinBox*>("lumiRequestTimeout")->value()==110);
+        assert(reset.findChild<QSpinBox*>("lumiRequestHistory")->value()==12);
+        assert(reset.findChild<QSpinBox*>("lumiTrackLimit")->value()==128);
+    }
     return 0;
 }
 

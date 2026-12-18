@@ -1,5 +1,7 @@
 function physics_timeline_load(map)
 {
+	// Legacy projects keep their original default values, independent of user preferences.
+	physics_timeline_init(false)
 	var data = map[?"physics"];
 	if (!ds_map_valid(data))
 		return 0

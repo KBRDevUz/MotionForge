@@ -6,6 +6,7 @@ const root=path.resolve(__dirname,'../../GmProject/scripts');
 const read=name=>fs.readFileSync(path.join(root,name,name+'.gml'),'utf8');
 let saved={};
 const state={
+  app:{setting_physics_bake_frames:120},
   clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),round:Math.round,
   array_length:a=>a.length, ds_map_valid:v=>v!==null&&typeof v==='object',
   value_get_real:(v,d)=>typeof v==='number'&&Number.isFinite(v)?v:d,
@@ -22,6 +23,13 @@ state.physics_timeline_init();
 assert.equal(state.physics_settings.length,18);
 state.physics_timeline_save();
 assert.deepEqual(saved,{},'Unchanged projects do not add new physics data');
+state.app.setting_physics_bake_frames=240;
+state.physics_timeline_init();assert.equal(state.physics_settings[10],240);
+state.physics_timeline_load({});assert.equal(state.physics_settings[10],120,'Old projects must not inherit new user defaults');
+state.physics_timeline_init();state.physics_timeline_save();
+assert.equal(saved.physics.frames,240);
+state.physics_timeline_load(saved);assert.equal(state.physics_settings[10],240);
+state.app.setting_physics_bake_frames=120;
 state.physics_timeline_load({physics:{mode:1,link:'anchor',mass:10}});
 assert.equal(state.physics_settings[2],10);
 assert.equal(state.physics_settings[12],1);

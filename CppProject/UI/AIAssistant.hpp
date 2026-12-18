@@ -282,7 +282,7 @@ class SettingsDialog : public QDialog {
         if(!verifiedKey.isEmpty()||p=="aihorde"||p=="kilo"||item.category=="Local"||preferences().value("configured/"+p).toBool()) debounce.start();
     }
 public:
-    SettingsDialog():network(this) {
+    explicit SettingsDialog(int initialPage=0):network(this) {
         network.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
         setWindowTitle("MotionForge — Lumi Agentic settings");setObjectName("lumiSettings");setMinimumWidth(260);resize(920,640);
         auto* layout=new QVBoxLayout(this);layout->setSizeConstraint(QLayout::SetNoConstraint); layout->setContentsMargins(12,12,12,12); layout->setSpacing(10);
@@ -336,25 +336,25 @@ public:
         auto* policyLayout=new QVBoxLayout(policyPage);policyLayout->setContentsMargins(16,16,16,16);
         policyLayout->addWidget(heading("Request defaults",policyPage));
         auto* policyForm=new QFormLayout;requestForm=policyForm;policyForm->setRowWrapPolicy(QFormLayout::WrapLongRows);policyLayout->addLayout(policyForm);
-        auto* timeout=new QSpinBox(policyPage);timeout->setRange(15,300);timeout->setSuffix(" s");
+        auto* timeout=new QSpinBox(policyPage);timeout->setObjectName("lumiRequestTimeout");timeout->setRange(15,300);timeout->setSuffix(" s");
         timeout->setValue(preferences().value("request/timeout",110).toInt());policyForm->addRow("Request timeout",timeout);
-        auto* remembered=new QSpinBox(policyPage);remembered->setRange(0,12);
+        auto* remembered=new QSpinBox(policyPage);remembered->setObjectName("lumiRequestHistory");remembered->setRange(0,12);
         remembered->setValue(preferences().value("request/history",12).toInt());policyForm->addRow("Prior messages sent",remembered);
-        auto* limit=new QSpinBox(policyPage);limit->setRange(1,256);
+        auto* limit=new QSpinBox(policyPage);limit->setObjectName("lumiTrackLimit");limit->setRange(1,256);
         limit->setValue(preferences().value("request/trackLimit",128).toInt());policyForm->addRow("Maximum selected tracks",limit);
         auto* privacyPage=scrollPage("lumiPrivacyPage");auto* privacyLayout=new QVBoxLayout(privacyPage);privacyLayout->setContentsMargins(16,16,16,16);privacyLayout->addWidget(heading("Privacy and permissions",privacyPage));
-        auto* share=new QCheckBox("Share scene context",privacyPage);
+        auto* share=new QCheckBox("Share scene context",privacyPage);share->setObjectName("lumiShareScene");
         share->setChecked(preferences().value("privacy/shareScene",true).toBool());privacyLayout->addWidget(share);
-        auto* edits=new QCheckBox("Allow keyframe proposals",privacyPage);
+        auto* edits=new QCheckBox("Allow keyframe proposals",privacyPage);edits->setObjectName("lumiProposeEdits");
         edits->setChecked(preferences().value("permissions/proposeEdits",true).toBool());privacyLayout->addWidget(edits);
         privacyLayout->addWidget(note("Changes take effect for the next request. Turning scene sharing off sends no project details or track data. Keyframe proposals always require explicit approval.",privacyPage));
         privacyLayout->addWidget(note("Chat history stays in this editor session. Provider credentials are stored in Windows Credential Manager. Legacy cloud providers route through the MotionForge gateway; local and compatible providers connect directly.",privacyPage));
-        auto* reset=new QPushButton("Reset request defaults",policyPage);policyLayout->addWidget(reset,0,Qt::AlignLeft);
+        auto* reset=new QPushButton("Reset request defaults",policyPage);reset->setObjectName("lumiResetRequest");policyLayout->addWidget(reset,0,Qt::AlignLeft);
         connect(reset,&QPushButton::clicked,this,[=]{
             timeout->setValue(110);remembered->setValue(12);limit->setValue(128);
         });
         policyLayout->addStretch();
-        auto* resetPrivacy=new QPushButton("Reset privacy defaults",privacyPage);privacyLayout->addWidget(resetPrivacy,0,Qt::AlignLeft);privacyLayout->addStretch();
+        auto* resetPrivacy=new QPushButton("Reset privacy defaults",privacyPage);resetPrivacy->setObjectName("lumiResetPrivacy");privacyLayout->addWidget(resetPrivacy,0,Qt::AlignLeft);privacyLayout->addStretch();
         connect(resetPrivacy,&QPushButton::clicked,this,[=]{share->setChecked(true);edits->setChecked(true);});
         auto* diagnosticPage=scrollPage("lumiDiagnosticPage");auto* diagnosticLayout=new QVBoxLayout(diagnosticPage);diagnosticLayout->setContentsMargins(16,16,16,16);
         diagnosticLayout->addWidget(heading("Provider diagnostics",diagnosticPage));diagnosticLayout->addWidget(note("The catalog status reflects the last successful discovery. It does not establish that chat or quota is currently available.",diagnosticPage));
@@ -427,7 +427,7 @@ public:
         const auto selected=preferences().value("provider","gemini").toString();
         int index=0;
         for(int i=0;i<list->count();++i) if(list->item(i)->data(Qt::UserRole).toString()==selected) index=i;
-        list->setCurrentRow(index);adaptSettings();
+        list->setCurrentRow(index);categoriesList->setCurrentRow(qBound(0,initialPage,3));adaptSettings();
     }
 protected:
     void resizeEvent(QResizeEvent* event)override {QDialog::resizeEvent(event);adaptSettings();}

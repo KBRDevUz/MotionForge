@@ -50,6 +50,13 @@ namespace CppProject
         App->ExecDialog(&dialog);
     }
 
+    void motionforge_ai_settings_page(IntType page)
+    {
+        if (App->headless) return;
+        MotionForge::AI::SettingsDialog dialog{int(page)};
+        App->ExecDialog(&dialog);
+    }
+
     static QPointer<QDockWidget> lumiDock;
     static QPointer<MotionForge::AI::ChatPanel> lumiPanel;
     static QPointer<QShortcut> lumiShortcut;
@@ -944,4 +951,5 @@ namespace CppProject
 		return json_load_from_string(json);
 	}
 }
+
 
