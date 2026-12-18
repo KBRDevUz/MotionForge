@@ -26,6 +26,11 @@ foreach ($api in @('DirectX','OpenGL')) {
     $mesaTemp = $null
     $oldGallium = $env:GALLIUM_DRIVER
     $oldQtOpenGL = $env:QT_OPENGL
+    $oldMesaVersionOverride = $env:MESA_GL_VERSION_OVERRIDE
+    $oldLibglAlwaysSoftware = $env:LIBGL_ALWAYS_SOFTWARE
+    $oldQtLoggingRules = $env:QT_LOGGING_RULES
+    $mesaLocalRedirect = "$exe.local"
+    $mesaLocalRedirectCreated = $false
     try {
         # Hosted CI has no hardware OpenGL ICD. Deploy a pinned Mesa runtime only
         # beside the internal QA executable, never into the shipping package.
@@ -45,9 +50,21 @@ foreach ($api in @('DirectX','OpenGL')) {
                 Copy-Item -LiteralPath $source -Destination $target
                 $mesaFiles += $target
             }
+            # Qt's Windows OpenGL bootstrap can request opengl32.dll from the
+            # system directory. An app-local DLL alone is therefore not enough
+            # on some hosted Windows images. Windows .exe.local redirection
+            # forces this process to resolve opengl32.dll beside MotionForge.exe.
+            if (Test-Path -LiteralPath $mesaLocalRedirect) {
+                throw "Refusing to overwrite existing DLL redirection marker $mesaLocalRedirect"
+            }
+            New-Item -ItemType File -Path $mesaLocalRedirect | Out-Null
+            $mesaLocalRedirectCreated = $true
             $env:GALLIUM_DRIVER = 'llvmpipe'
+            $env:LIBGL_ALWAYS_SOFTWARE = '1'
+            $env:MESA_GL_VERSION_OVERRIDE = '4.5'
             $env:QT_OPENGL = 'desktop'
-            Write-Host "OpenGL smoke uses Mesa $mesaVersion llvmpipe (software, not physical GPU)"
+            $env:QT_LOGGING_RULES = 'qt.qpa.gl=true'
+            Write-Host "OpenGL smoke uses Mesa $mesaVersion llvmpipe (software, not physical GPU); app-local DLL redirection enabled"
         }
         $proc = Start-Process -FilePath $exe -WorkingDirectory $build -ArgumentList $renderArgs -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         if (!$proc.WaitForExit(600000)) {
@@ -86,15 +103,29 @@ foreach ($api in @('DirectX','OpenGL')) {
                 $idx++
             } finally { $bmp.Dispose() }
         }
+        if ($api -eq 'OpenGL') {
+            $nativeLogPath = Join-Path $build 'Data\\log.txt'
+            if (!(Test-Path -LiteralPath $nativeLogPath)) { throw 'OpenGL native diagnostic log absent' }
+            $nativeLogText = Get-Content -LiteralPath $nativeLogPath -Raw
+            if ($nativeLogText -notmatch 'GL_RENDERER:\\s*llvmpipe') {
+                throw 'OpenGL context did not confirm the expected Mesa llvmpipe renderer'
+            }
+        }
         $status='passed'
     } catch {
         $reason=$_.Exception.Message
         Write-Warning "$api rendering smoke failed: $reason"
     } finally {
+        if ($mesaLocalRedirectCreated -and (Test-Path -LiteralPath $mesaLocalRedirect)) {
+            Remove-Item -LiteralPath $mesaLocalRedirect -Force
+        }
         foreach ($dll in $mesaFiles) { Remove-Item -LiteralPath $dll -Force }
         if ($mesaTemp) { Remove-Item -LiteralPath $mesaTemp -Recurse -Force }
         $env:GALLIUM_DRIVER = $oldGallium
         $env:QT_OPENGL = $oldQtOpenGL
+        $env:MESA_GL_VERSION_OVERRIDE = $oldMesaVersionOverride
+        $env:LIBGL_ALWAYS_SOFTWARE = $oldLibglAlwaysSoftware
+        $env:QT_LOGGING_RULES = $oldQtLoggingRules
         # Collect failure logs even if no PNGs were created. This is an
         # isolated GitHub runner; never include user projects or credentials.
         foreach ($logPath in @((Join-Path $build 'Data\log.txt'),(Join-Path $build 'Data\log.previous.txt'))) {
