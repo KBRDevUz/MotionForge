@@ -73,6 +73,7 @@ namespace MotionForge::Ui
 		}
 		else if (name == "plus") { path({{12,5},{12,19}});path({{5,12},{19,12}}); }
 		else if (name == "chevron-down") path({{6,9},{12,15},{18,9}});
+		else if (name == "arrow-up") path({{12,20},{12,4},{6,10},{12,4},{18,10}});
 		else if (name == "arrow-right") { path({{4,12},{20,12},{14,6}});path({{20,12},{14,18}}); }
 		else if (name == "trash")
 		{
@@ -84,3 +85,4 @@ namespace MotionForge::Ui
 		return QIcon(image);
 	}
 }
+

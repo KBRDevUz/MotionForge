@@ -84,10 +84,11 @@ namespace MotionForge::Ui
             "QWidget#lumiConversationSurface { background: " + bg + "; }"
             "QFrame#lumiAssistantMessage { background: " + bg + "; border: 0; border-radius: " + px(9) + "; }"
             "QFrame#lumiUserMessage { background: " + input + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; }"
-            "QFrame#lumiResponseCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(9) + "; }"
+            "QFrame#lumiResponseCard, QFrame#lumiProposalReview, QFrame#lumiCatalogPopup { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(9) + "; }"
             "QTextBrowser#lumiMessageBody { background: transparent; border: 0; padding: 0; color: " + text + "; }"
+            "QLabel#lumiContext { background: transparent; color: " + muted + "; padding: " + px(3) + "; }"
             "QFrame#lumiComposerCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; }"
-            "QPlainTextEdit#lumiComposer { background: " + input + "; border-radius: " + px(12) + "; }"
+            "QPlainTextEdit#lumiComposer { background: transparent; border: 0; padding: " + px(5) + "; }"
 			"QLabel#inlineStatus { background: " + hover + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(6) + "; padding: " + px(6) + "; }"
 			"QPushButton#dangerButton:hover { border-color: #ef6262; color: #ef6262; }"
 			"QToolTip { background: " + panel + "; color: " + text + "; border: 1px solid " + border + "; padding: " + px(7) + "; }"
@@ -100,17 +101,17 @@ namespace MotionForge::Ui
 			"QPushButton:hover { background: " + hover + "; border-color: " + accent + "; }"
 			"QPushButton:pressed { background: " + pressed + "; }"
 			"QPushButton:focus { border-color: " + accent + "; }"
-			"QPushButton#primaryButton:enabled, QPushButton#primary:enabled { background: " + accent + "; color: " + accentText + "; border-color: " + accent + "; }"
+			"QPushButton#primaryButton:enabled, QPushButton#primary:enabled, QPushButton#lumiProposalApply:enabled { background: " + accent + "; color: " + accentText + "; border-color: " + accent + "; }"
 			"QPushButton:disabled { color: " + muted + "; background: " + bg + "; border-color: " + border + "; }"
 			"QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(7) + "; padding: " + px(9) + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
 			"QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: " + accent + "; }"
             "QComboBox#lumiUnifiedModel, QComboBox#lumiModelEffort, QComboBox#lumiSceneTarget, QComboBox#lumiSceneEffect { padding-right: " + px(25) + "; }"
             "QComboBox#lumiUnifiedModel::drop-down, QComboBox#lumiModelEffort::drop-down, QComboBox#lumiSceneTarget::drop-down, QComboBox#lumiSceneEffect::drop-down { border: none; width: " + px(24) + "; subcontrol-origin: border; subcontrol-position: top right; }"
 			"QComboBox QAbstractItemView { background: " + panel + "; color: " + text + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
-			"QListWidget, QPlainTextEdit, QTextBrowser, QTableView, QTreeView { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(5) + "; }"
-            "QListWidget::item { padding: " + px(9) + "; border-radius: " + px(5) + "; }"
-            "QListWidget::item:hover { background: " + hover + "; }"
-            "QListWidget::item:selected { background: " + pressed + "; color: " + text + "; }"
+			"QListWidget, QListView, QPlainTextEdit, QTextBrowser, QTableView, QTreeView { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(8) + "; padding: " + px(5) + "; }"
+            "QListWidget::item, QListView::item { padding: " + px(9) + "; border-radius: " + px(5) + "; }"
+            "QListWidget::item:hover, QListView::item:hover { background: " + hover + "; }"
+            "QListWidget::item:selected, QListView::item:selected { background: " + pressed + "; color: " + text + "; }"
             "QTreeView, QTableView { alternate-background-color: " + panel + "; gridline-color: " + border + "; selection-background-color: " + pressed + "; selection-color: " + text + "; }"
             "QTreeView::item, QTableView::item { padding: " + px(6) + "; }"
             "QTreeView::item:hover, QTableView::item:hover { background: " + hover + "; }"
@@ -278,5 +279,6 @@ namespace MotionForge::Ui
 		dialog->move(available.center() - QPoint(dialog->width() / 2, dialog->height() / 2));
 	}
 }
+
 
 

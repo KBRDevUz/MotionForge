@@ -1,6 +1,10 @@
 #pragma once
 #include "AIProviders.hpp"
 #include "LumiProtocol.hpp"
+#include "LucideIcons.hpp"
+#include <QSortFilterProxyModel>
+#include <QListView>
+#include <QScreen>
 #include <QScrollArea>
 #include <QToolButton>
 #include <QStyle>
@@ -121,6 +125,40 @@ inline QLabel* note(const QString& text, QWidget* parent) {
 class CatalogComboBox final : public QComboBox {
 public:
     explicit CatalogComboBox(QWidget* parent=nullptr):QComboBox(parent){setEditable(false);}
+    bool searchable=false;
+    std::function<void()> favoriteChanged;
+    void showPopup() override {
+        if(!searchable){QComboBox::showPopup();return;}
+        if(popup){popup->raise();return;}
+        auto* frame=new QFrame(this,Qt::Popup);popup=frame;frame->setAttribute(Qt::WA_DeleteOnClose);
+        frame->setObjectName("lumiCatalogPopup");
+        auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);layout->setSpacing(6);
+        auto* search=new QLineEdit(frame);search->setObjectName("lumiCatalogSearch");search->setPlaceholderText("Search models or providers…");layout->addWidget(search);
+        auto* proxy=new QSortFilterProxyModel(frame);proxy->setSourceModel(model());proxy->setFilterCaseSensitivity(Qt::CaseInsensitive);
+        auto* list=new QListView(frame);list->setObjectName("lumiCatalogResults");list->setModel(proxy);list->setUniformItemSizes(true);list->setTextElideMode(Qt::ElideRight);layout->addWidget(list,1);
+        auto* actions=new QHBoxLayout;layout->addLayout(actions);auto* star=new QPushButton("Toggle favorite",frame);star->setEnabled(false);actions->addWidget(star);auto* use=new QPushButton("Use model",frame);use->setObjectName("primaryButton");actions->addWidget(use);
+        auto choose=[this,frame,proxy](const QModelIndex& item){if(!item.isValid())return;const int index=proxy->mapToSource(item).row();frame->close();setCurrentIndex(index);};
+        connect(list,&QListView::doubleClicked,frame,choose);
+        connect(use,&QPushButton::clicked,frame,[choose,list]{choose(list->currentIndex());});
+        connect(search,&QLineEdit::textChanged,frame,[proxy,list](const QString& text){proxy->setFilterFixedString(text);list->setCurrentIndex(proxy->index(0,0));});
+        connect(search,&QLineEdit::returnPressed,frame,[choose,list]{choose(list->currentIndex());});
+        connect(list,&QListView::activated,frame,choose);
+        connect(list->selectionModel(),&QItemSelectionModel::currentChanged,frame,[star](const QModelIndex& current,const QModelIndex&){star->setEnabled(current.isValid());});
+        connect(star,&QPushButton::clicked,frame,[this,frame,proxy,list]{
+            const auto row=proxy->mapToSource(list->currentIndex());if(!row.isValid())return;
+            toggleFavorite(itemData(row.row()).toString(),itemData(row.row(),Qt::UserRole+1).toString());
+            frame->close();if(favoriteChanged)favoriteChanged();
+        });
+        const auto index=proxy->mapFromSource(model()->index(currentIndex(),modelColumn()));list->setCurrentIndex(index.isValid()?index:proxy->index(0,0));
+        const auto screen=QApplication::screenAt(mapToGlobal(rect().center()));
+        const auto available=screen?screen->availableGeometry():QRect(0,0,800,600);
+        frame->resize(std::min(std::max(width(),280),available.width()),std::min(380,available.height()));
+        auto pos=mapToGlobal(QPoint(0,height()));
+        pos.setX(std::clamp(pos.x(),available.left(),available.right()-frame->width()+1));
+        if(pos.y()+frame->height()>available.bottom())pos.setY(std::max(available.top(),mapToGlobal(QPoint(0,0)).y()-frame->height()));
+        frame->move(pos);frame->show();search->setFocus();
+    }
+    void hidePopup() override {if(popup)popup->close();else QComboBox::hidePopup();}
 protected:
     void paintEvent(QPaintEvent*) override {
         QStyleOptionComboBox option;initStyleOption(&option);
@@ -140,6 +178,8 @@ protected:
             painter.drawPolyline(points);
         }
     }
+private:
+    QPointer<QFrame> popup;
 };
 inline QString selectedModelId(QComboBox* combo) {
     if(combo->currentIndex()<0||combo->currentText()!=combo->itemText(combo->currentIndex()))return {};
@@ -251,6 +291,10 @@ public:
         edits->setChecked(preferences().value("permissions/proposeEdits",true).toBool());policyLayout->addWidget(edits);
         policyLayout->addWidget(note("Changes take effect for the next request. Turning scene sharing off sends no project details or track data. Keyframe proposals always require explicit approval.",policyPage));
         policyLayout->addWidget(note("Chat history stays in this editor session. Provider credentials are stored in Windows Credential Manager. Legacy cloud providers route through the MotionForge gateway; local and compatible providers connect directly.",policyPage));
+        auto* reset=new QPushButton("Reset request defaults",policyPage);policyLayout->addWidget(reset,0,Qt::AlignLeft);
+        connect(reset,&QPushButton::clicked,this,[=]{
+            timeout->setValue(110);remembered->setValue(12);limit->setValue(128);share->setChecked(true);edits->setChecked(true);
+        });
         policyLayout->addStretch();
         connect(timeout,qOverload<int>(&QSpinBox::valueChanged),this,[](int value){preferences().setValue("request/timeout",value);});
         connect(remembered,qOverload<int>(&QSpinBox::valueChanged),this,[](int value){preferences().setValue("request/history",value);});
@@ -423,14 +467,16 @@ public:
         if(streamed.size()>165000)streamed.truncate(165000);
         if(!paintTimer.isActive())paintTimer.start();
     }
-    void finish(const QString& markdown) {
+    void finish(const QString& markdown,const std::function<void()>& retry={}) {
         paintTimer.stop();if(!body)return;
         const bool bottom=followLatest;
         body->markdown(markdown);
         auto* copy=new QToolButton(current);copy->setText("Copy");copy->setToolTip("Copy this response");
         copy->setAccessibleName("Copy this response");
         connect(copy,&QToolButton::clicked,this,[markdown]{QApplication::clipboard()->setText(markdown);});
-        static_cast<QVBoxLayout*>(current->layout())->addWidget(copy,0,Qt::AlignRight);follow(bottom);
+        auto* actions=new QHBoxLayout;actions->addStretch();actions->addWidget(copy);
+        if(retry){auto* again=new QToolButton(current);again->setText("Retry");again->setToolTip("Retry this prompt with the current scene and model");actions->addWidget(again);connect(again,&QToolButton::clicked,this,retry);}
+        static_cast<QVBoxLayout*>(current->layout())->addLayout(actions);follow(bottom);
     }
     void card(const QString& title,const QString& text,bool markdown=false) {
         if(!current)return;
@@ -442,8 +488,8 @@ public:
         else {auto* label=note(text,frame);label->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(label);}
         static_cast<QVBoxLayout*>(current->layout())->addWidget(frame);follow(bottom);
     }
-    void table(const QString& title,const QStringList& columns,const QList<QStringList>& values,bool review=false) {
-        if(!current||columns.isEmpty()||values.isEmpty())return;
+    QFrame* table(const QString& title,const QStringList& columns,const QList<QStringList>& values,bool review=false) {
+        if(!current||columns.isEmpty()||values.isEmpty())return nullptr;
         const bool bottom=followLatest;
         auto* frame=new QFrame(current);frame->setObjectName("lumiResponseCard");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);
@@ -469,7 +515,7 @@ public:
             }
             stack->addWidget(compact);reviewLayouts.append(ReviewLayout{stack,values.size()});layout->addWidget(stack);adaptReview();
         }else layout->addWidget(grid);
-        static_cast<QVBoxLayout*>(current->layout())->addWidget(frame);follow(bottom);
+        static_cast<QVBoxLayout*>(current->layout())->addWidget(frame);follow(bottom);return frame;
     }
     void code(const QString& title,const QString& content) {
         if(!current)return;
@@ -552,10 +598,12 @@ class ChatPanel : public QWidget {
     QString snapshotText, sentSnapshot, outputSnapshot;
     bool stale=false;
     bool editsPermitted=false;
+    bool sentScene=false;
     QComboBox *model,*target,*effect,*thinking;
     QMap<QString,QString> catalogStatus;
     QLabel* contextLabel;
     QLabel* brandLabel=nullptr;
+    QLabel* providerLabel=nullptr;
     QString targetLabel(const QJsonObject& track) const {
         return track.value("name").toString()+" · "+track.value("kind").toString();
     }
@@ -604,6 +652,12 @@ class ChatPanel : public QWidget {
         const auto p=model->currentData(Qt::UserRole).toString(),id=selectedModelId(model);
         const auto prior=thinking->currentData();
         const bool supported=supportsThinking(p,id);
+        if(providerLabel){
+            const auto state=catalogStatus.value(p);
+            const auto provider=providers().value(p).name;
+            providerLabel->setText(id.isEmpty()?"Select a model":state.startsWith("Error:")?"Catalog unavailable":state=="Discovering…"?provider+" · syncing":state.endsWith(" models")?provider+" · catalog loaded":provider+" · cached");
+            providerLabel->setToolTip(state.isEmpty()?"Catalog has not been verified in this session.":state);
+        }
         const QSignalBlocker blocker(thinking);
         thinking->clear();thinking->addItem("Default response",QString());
         if(supported){
@@ -647,7 +701,7 @@ class ChatPanel : public QWidget {
         }
         model->setCurrentIndex(desired>=0?desired:fallback>=0?fallback:freeFallback>=0?freeFallback:model->count()>0?0:-1);
         updateModelCapabilities();
-        if(!reply&&!apply->isVisible())scopeChanged();
+        if(!reply&&(!reviewActive()||chosenProvider!=model->currentData().toString()||chosenModel!=selectedModelId(model)))scopeChanged();
     }
     void updateCatalogStatus() {
         QStringList details;int failures=0,pending=0;
@@ -656,8 +710,8 @@ class ChatPanel : public QWidget {
             if(it.value()=="Discovering…")++pending;
             else if(it.value().startsWith("Error:"))++failures;
         }
-        status->setToolTip(details.join("\n"));
-        if(!reply&&!apply->isVisible()){
+        status->setToolTip(details.join("\n"));updateModelCapabilities();
+        if(!reply&&!reviewActive()){
             QString message=QString("%1 chat models • %2 providers").arg(model->count()).arg(catalogStatus.size());
             if(pending)message+=QString(" • %1 loading").arg(pending);
             if(failures)message+=QString(" • %1 unavailable (hover for details)").arg(failures);
@@ -712,52 +766,121 @@ class ChatPanel : public QWidget {
     QString lastPrompt;
     bool direct=false;
     QLabel* status;
-    QPushButton *send=nullptr,*stop=nullptr,*apply=nullptr,*reject=nullptr;
+    QPushButton *send=nullptr,*stop=nullptr;
+    QPointer<QPushButton> apply,reject;
+    QPointer<QLabel> reviewState;
+    bool reviewActive()const{return apply&&apply->isVisible();}
+    void approveProposal() {
+        if(reply || !context.value("editable").toBool(true) || stale || failed || !done || sentSnapshot!=snapshotText || proposals.isEmpty() || proposals.size()>64) return;
+        for(const auto& v:proposals)if(!proposalAllowed(v.toObject()))return;
+        std::vector<QJsonObject> ordered;
+        for(const auto& v:proposals)ordered.push_back(v.toObject());
+        std::sort(ordered.begin(),ordered.end(),[](const QJsonObject& a,const QJsonObject& b){
+            const auto x=a.value("target").toString(),y=b.value("target").toString();
+            return x==y?a.value("frame").toDouble()<b.value("frame").toDouble():x<y;
+        });
+        QJsonArray sorted;for(const auto& e:ordered)sorted.append(e);
+        output=QString::fromUtf8(QJsonDocument(QJsonObject{{"edits",sorted}}).toJson(QJsonDocument::Compact));
+        outputSnapshot=snapshotText;proposals=QJsonArray();hideReview("Sent for editor validation; application not yet confirmed.");
+        status->setText("Sending reviewed edits to the editor for validation…");
+    }
+    void addReview(QFrame* frame){
+        if(!frame)return;
+        frame->setObjectName("lumiProposalReview");
+        auto* layout=static_cast<QVBoxLayout*>(frame->layout());
+        int first=1000000,last=0;QSet<QString> affected;QStringList sampled;QSet<QString> seen;
+        for(const auto& item:proposals){
+            const auto e=item.toObject();const auto target=e.value("target").toString(),property=e.value("property").toString();const int f=e.value("frame").toInt();
+            first=std::min(first,f);last=std::max(last,f);affected.insert(target);
+            for(const auto& track:sentTracks){
+                const auto t=track.toObject();const auto key=target+"\n"+property;
+                if(t.value("id").toString()!=target||seen.contains(key))continue;
+                const auto old=t.value("properties").toObject().value(property);
+                if(old.isDouble()&&sampled.size()<8)sampled.append(trackName(target)+" · "+property+" = "+QString::number(old.toDouble(),'g',8));
+                seen.insert(key);
+            }
+        }
+        layout->addWidget(note(QString("%1 affected tracks · Frames %2–%3").arg(affected.size()).arg(first).arg(last),frame));
+        if(!sampled.isEmpty())layout->addWidget(note(QString("Values at the source frame %1 (not target-frame originals):\n").arg(context.value("frame").toDouble())+sampled.join("\n"),frame));
+        reviewState=note("Review these absolute keyframe values before approving. The scene has not changed.",frame);layout->addWidget(reviewState);
+        auto* buttons=new QHBoxLayout;layout->addLayout(buttons);
+        reject=new QPushButton("Reject",frame);reject->setObjectName("lumiProposalReject");buttons->addWidget(reject);
+        apply=new QPushButton("Apply keyframes",frame);apply->setObjectName("lumiProposalApply");buttons->addWidget(apply,1);
+        connect(reject.data(),&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview("Rejected — no edits sent.");status->setText("Proposed keyframes rejected. No changes made.");});
+        connect(apply.data(),&QPushButton::clicked,this,[this]{approveProposal();});
+    }
+    std::function<void()> retryPrompt(){
+        const auto original=lastPrompt;
+        return [this,original]{if(reply||original.isEmpty())return;prompt->setPlainText(original);prompt->setFocus();status->setText("Prompt restored. Send to retry with the current scene and model.");};
+    }
     QByteArray pending;
     QString event, answer, output;
     bool done=false, failed=false;
     qint64 bytes=0;
-    void hideReview(){if(apply){apply->setEnabled(false);apply->hide();}if(reject){reject->setEnabled(false);reject->hide();}}
+    void hideReview(const QString& reason="Proposal expired — no edits sent."){
+        if(reviewState)reviewState->setText(reason);
+        if(apply){apply->setEnabled(false);apply->hide();}
+        if(reject){reject->setEnabled(false);reject->hide();}
+        apply=nullptr;reject=nullptr;reviewState=nullptr;
+    }
     void append(const QString& text) {
         transcript->append(text);
     }
     void fail(const QString& message) { failed=true; proposals=QJsonArray(); status->setText(message); hideReview(); }
-    void read() {
-        if (!reply) return;
-        const QByteArray chunk=reply->readAll(); bytes+=chunk.size();
-        if(bytes>2*1024*1024) { fail("Response exceeds the limit."); if(!reply->isFinished())reply->abort(); return; }
+    QByteArray eventData;
+    void dispatchEvent(){
+        if(eventData.isEmpty()){event.clear();return;}
+        const auto data=eventData.trimmed();eventData.clear();
+        const auto type=event;event.clear();
+        if(direct&&data=="[DONE]"){done=true;return;}
+        if(done||failed)return;
+        QJsonParseError error;
+        const auto parsed=QJsonDocument::fromJson(data,&error);
+        if(error.error!=QJsonParseError::NoError||!parsed.isObject()){
+            fail("Malformed provider stream. No edits accepted.");return;
+        }
+        const auto json=parsed.object();
+        if(direct){
+            if(json.contains("error")){fail("Provider returned an error. Check the key, model, and quota.");return;}
+            for(const auto& v:json.value("choices").toArray()){
+                const auto c=v.toObject();
+                if(c.value("index").toInt()!=0)continue;
+                const auto part=c.value("delta").toObject().value("content").toString();
+                answer+=part;append(part);
+                if(c.value("finish_reason").toString()=="stop")done=true;
+            }
+        }else if(type=="delta"){
+            const auto part=json.value("text").toString();answer+=part;append(part);
+        }else if(type=="error")fail(json.value("message").toString("Lumi Agentic request failed. Check provider key, quota, model and gateway.").left(240));
+        else if(type=="edits")proposals=json.value("edits").toArray();
+        else if(type=="done")done=json.value("complete").toBool(false);
+    }
+    void read(){
+        if(!reply)return;
+        const QByteArray chunk=reply->readAll();bytes+=chunk.size();
+        if(bytes>2*1024*1024){fail("Response exceeds the limit.");if(!reply->isFinished())reply->abort();return;}
         pending+=chunk;
         int at;
-        while((at=pending.indexOf('\n'))>=0) {
-            QByteArray line=pending.left(at).trimmed(); pending.remove(0,at+1);
-            if(line.startsWith("event:")) {event=QString::fromUtf8(line.mid(6).trimmed()); continue;}
-            if(!line.startsWith("data:")) continue;
-            if(direct && line.mid(5).trimmed()=="[DONE]") {done=true;continue;}
-            const auto json=QJsonDocument::fromJson(line.mid(5)).object();
-            if(direct) {
-                if(json.contains("error")) {fail("Provider returned an error. Check the key, model, and quota.");continue;}
-                const auto choices=json.value("choices").toArray();
-                for(const auto& v:choices) {
-                    const auto c=v.toObject(); const auto part=c.value("delta").toObject().value("content").toString();
-                    answer+=part; append(part);
-                    if(c.value("finish_reason").toString()=="stop") done=true;
-                }
-                continue;
+        while((at=pending.indexOf('\n'))>=0){
+            QByteArray line=pending.left(at);pending.remove(0,at+1);
+            if(line.endsWith('\r'))line.chop(1);
+            if(line.isEmpty()){dispatchEvent();continue;}
+            if(line.startsWith("event:")){event=QString::fromUtf8(line.mid(6).trimmed());continue;}
+            if(line.startsWith("data:")){
+                QByteArray value=line.mid(5);if(value.startsWith(' '))value.remove(0,1);
+                if(!eventData.isEmpty())eventData+='\n';eventData+=value;
             }
-            if(event=="delta") {const auto text=json.value("text").toString(); answer+=text; append(text);}
-            else if(event=="error") fail(json.value("message").toString("Lumi Agentic request failed. Check provider key, quota, model and gateway.").left(240));
-            else if(event=="edits") { if(!failed) proposals=json.value("edits").toArray(); }
-            else if(event=="done") done=json.value("complete").toBool(false);
         }
     }
     void finish() {
         timer.stop(); if(!reply) return;
         read();
+        if(!pending.isEmpty()||!eventData.isEmpty())fail("Truncated provider stream. No edits accepted.");
         if(reply->error()!=QNetworkReply::NoError || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200 || !done || failed) {
             fail(failed?status->text():QString("Incomplete AI response (HTTP %1). No edits accepted.").arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()));
-            transcript->finish(decodeLumiResponse(answer).markdown);transcript->card("Request stopped",status->text());
+            transcript->finish(decodeLumiResponse(answer).markdown,retryPrompt());transcript->card("Request stopped",status->text());
         } else {
-            if(!stale&&!answer.isEmpty()) history.append(QJsonObject{{"role","assistant"},{"content",answer.left(8000)}});
+            if(sentScene&&!stale&&!answer.isEmpty()) history.append(QJsonObject{{"role","assistant"},{"content",answer.left(8000)}});
             renderAnswer();
             parseUiProtocol();
             if(stale){proposals=QJsonArray();status->setText("Scene changed during generation. Response kept; keyframe proposals discarded.");}
@@ -772,8 +895,8 @@ class ChatPanel : public QWidget {
                     preview.append(QStringList{trackName(e.value("target").toString()),
                         QString::number(e.value("frame").toInt()),e.value("property").toString(),QString::number(e.value("value").toDouble(),'g',10)});
                 }
-                transcript->table("Proposed keyframes (not applied)",{"Track","Frame","Property","New value"},preview,true);
-                apply->setEnabled(true);apply->show();reject->setEnabled(true);reject->show(); status->setText("Review the proposed edits. Apply only if you approve.");
+                addReview(transcript->table("Proposed keyframes",{"Track","Frame","Property","New value"},preview,true));
+                status->setText("Review the proposed edits. Apply only if you approve.");
             } else {proposals=QJsonArray(); if(!failed&&!stale)status->setText("Response complete.");}
         }
         auto* completed=reply.data(); reply=nullptr; completed->deleteLater(); send->setEnabled(true);send->show(); stop->setEnabled(false);stop->hide(); model->setEnabled(true); target->setEnabled(true); updateSceneEffects();thinking->setEnabled(true);rebuildSelector();
@@ -786,7 +909,7 @@ class ChatPanel : public QWidget {
     void renderAnswer() {
         conversation.append("### Lumi Agentic\n"+answer.left(165000));
         while(conversation.size()>48)conversation.removeFirst();
-        transcript->finish(decodeLumiResponse(answer).markdown);
+        transcript->finish(decodeLumiResponse(answer).markdown,retryPrompt());
     }
     void insertCard(const QString& title,const QString& body) {transcript->card(title,body);}
     void parseUiProtocol() {
@@ -836,7 +959,7 @@ class ChatPanel : public QWidget {
         const auto prefs=preferences();
         const bool publicFree=p=="aihorde"||(p=="kilo"&&freeModel(p,selectedModel));
         const bool shareScene=!publicFree&&prefs.value("privacy/shareScene",true).toBool();
-        editsPermitted=shareScene&&prefs.value("permissions/proposeEdits",true).toBool();
+        sentScene=shareScene;editsPermitted=shareScene&&prefs.value("permissions/proposeEdits",true).toBool();
         sentTracks=shareScene?filteredScene():QJsonArray();
         if(shareScene&&!scene.isEmpty()&&sentTracks.isEmpty()){status->setText("The model/effect filters do not match any selected track.");return;}
         if(sentTracks.size()>std::clamp(prefs.value("request/trackLimit",128).toInt(),1,256)){status->setText("Too many selected tracks. Narrow the scene scope or change the request limit in Settings.");return;}
@@ -878,10 +1001,10 @@ class ChatPanel : public QWidget {
         const auto body=QJsonDocument(payload).toJson(QJsonDocument::Compact);
         if(body.size()>230000) {status->setText("Request exceeds the gateway limit."); return;}
         QNetworkRequest req=direct?authorizedRequest(url,p,key):QNetworkRequest(url);
-        history=messages; lastPrompt=msg; preferences().setValue("models/"+p,selectedModel);preferences().setValue("provider",p);
+        history=shareScene?messages:QJsonArray(); lastPrompt=msg; preferences().setValue("models/"+p,selectedModel);preferences().setValue("provider",p);
         req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json"); req.setRawHeader("Accept","text/event-stream");
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-        proposals=QJsonArray(); output.clear(); sentSnapshot=snapshotText; stale=false; answer.clear(); pending.clear(); event.clear(); done=failed=false; bytes=0;
+        proposals=QJsonArray(); output.clear(); sentSnapshot=snapshotText; stale=false; answer.clear(); pending.clear(); eventData.clear(); event.clear(); done=failed=false; bytes=0;
         hideReview(); send->setEnabled(false);send->hide(); stop->setEnabled(true);stop->show(); model->setEnabled(false); target->setEnabled(false); effect->setEnabled(false);thinking->setEnabled(false);
         conversation.append("### You\n"+msg);transcript->start("You",msg,false);transcript->start("Lumi Agentic","",true); prompt->clear(); status->setText(direct?"Connecting directly to provider…":"Connecting to MotionForge gateway…");
         reply=network.post(req,body);
@@ -897,7 +1020,7 @@ public:
         context=document.object().value("context").toObject();
         setObjectName("motionforgeDialogContent"); setMinimumWidth(260);
         auto* layout=new QVBoxLayout(this); layout->setContentsMargins(10,10,10,10); layout->setSpacing(8);
-        contextLabel=note("",this); contextLabel->setObjectName("statusPanel");contextLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred); layout->addWidget(contextLabel);
+        contextLabel=note("",this); contextLabel->setObjectName("lumiContext");contextLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred); layout->addWidget(contextLabel);
         contextLabel->setToolTip("Sending shares the filtered scene and conversation with the selected provider. Cloud profiles may use the MotionForge gateway; local and compatible endpoints, OpenRouter free variants and optional reasoning connect directly.");
         
         transcript=new ConversationView(this); layout->addWidget(transcript,1);
@@ -915,31 +1038,36 @@ public:
         selection->addRow("Target",target);selection->addRow("Effect",effect);
         auto* messageRow=new QHBoxLayout;messageRow->setSpacing(5);composerLayout->addLayout(messageRow);
         prompt=new PromptEditor(composer);prompt->setPlaceholderText("Message Lumi Agentic…");prompt->setObjectName("lumiComposer");prompt->setFixedHeight(52);messageRow->addWidget(prompt,1);
-        auto* buttons=new QVBoxLayout;buttons->setContentsMargins(0,0,0,0);messageRow->addLayout(buttons);
-        send=new QPushButton("Send",composer);send->setObjectName("primaryButton");buttons->addWidget(send);
-        stop=new QPushButton("Stop",composer);stop->setEnabled(false);stop->hide();buttons->addWidget(stop);buttons->addStretch();
+        auto* buttons=new QHBoxLayout;buttons->setContentsMargins(0,0,0,0);
+        send=new QPushButton("Send",composer);send->setObjectName("primaryButton");send->setIcon(Ui::LineIcon("arrow-up",palette().color(QPalette::ButtonText),18));send->setAccessibleName("Send message");buttons->addWidget(send);
+        stop=new QPushButton("Stop",composer);stop->setEnabled(false);stop->hide();buttons->addWidget(stop);
         auto* modelRow=new QHBoxLayout;modelRow->setSpacing(4);composerLayout->addLayout(modelRow);
-        model=new CatalogComboBox(composer);model->setObjectName("lumiUnifiedModel");
+        auto* catalog=new CatalogComboBox(composer);catalog->searchable=true;catalog->favoriteChanged=[this]{rebuildSelector();};model=catalog;model->setObjectName("lumiUnifiedModel");
         model->setPlaceholderText("Select provider model…");
         model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(8);
         model->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);model->setMaxVisibleItems(18);
         modelRow->addWidget(model,1);
+        auto* sync=new QToolButton(composer);sync->setIcon(Ui::LineIcon("rotate-ccw",palette().color(QPalette::ButtonText),18));sync->setToolTip("Refresh provider model catalogs");sync->setAccessibleName("Refresh model catalogs");modelRow->addWidget(sync);
+        connect(sync,&QToolButton::clicked,this,[this]{if(!reply)populateModels();});
         thinking=new CatalogComboBox(composer);thinking->setObjectName("lumiModelEffort");
         thinking->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);thinking->setMinimumContentsLength(5);
-        modelRow->addWidget(thinking);thinking->hide();
+        composerLayout->addWidget(thinking);thinking->hide();modelRow->addLayout(buttons);
         connect(model,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateModelCapabilities();scopeChanged();});
         transcript->suggestion=[this](const QString& sample){prompt->setPlainText(sample);prompt->setFocus();};
         connect(prompt,&QPlainTextEdit::textChanged,this,[this]{prompt->setFixedHeight(std::clamp(32+prompt->blockCount()*fontMetrics().lineSpacing(),52,112));});
-        status=note("Discovering available models…",this);layout->addWidget(status);
+        status=note("Discovering available models…",this);status->setObjectName("lumiRequestStatus");layout->addWidget(status);
         auto* toolbar=new QHBoxLayout;toolbar->setSpacing(4);
-        brandLabel=heading("Lumi Agentic",this);brandLabel->setToolTip("Lumi Agentic");brandLabel->setObjectName("sectionTitle");brandLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);toolbar->addWidget(brandLabel,1);
+        auto* avatar=new QLabel(this);avatar->setFixedSize(30,30);
+        const auto brandIcon=QApplication::windowIcon();if(!brandIcon.isNull())avatar->setPixmap(brandIcon.pixmap(28,28));
+        avatar->setToolTip("MotionForge application icon");if(!brandIcon.isNull())toolbar->addWidget(avatar);else avatar->hide();
+        brandLabel=heading("Lumi Agentic",this);brandLabel->setToolTip("Lumi Agentic");brandLabel->setObjectName("sectionTitle");brandLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);auto* brand=new QVBoxLayout;brand->setSpacing(0);brand->addWidget(brandLabel);
+        providerLabel=note("Select a model",this);providerLabel->setWordWrap(false);providerLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);brand->addWidget(providerLabel);toolbar->addLayout(brand,1);
         const auto tool=[this,toolbar](const QString& label,LumiToolButton::Glyph icon){
             auto* button=new LumiToolButton(icon,this);button->setToolTip(label);button->setAccessibleName(label);
             toolbar->addWidget(button);return button;
         };
         auto* fresh=tool("New chat",LumiToolButton::NewChat);
         auto* archive=tool("Chat history",LumiToolButton::History);
-        auto* retry=tool("Retry last request",LumiToolButton::Retry);
         auto* settings=tool("AI settings",LumiToolButton::Settings);
         auto* archives=new QMenu(archive);archive->setMenu(archives);archive->setPopupMode(QToolButton::InstantPopup);
         connect(archives,&QMenu::aboutToShow,this,[this,archives]{
@@ -950,10 +1078,7 @@ public:
         });
         layout->insertLayout(0,toolbar);
         connect(fresh,&QToolButton::clicked,this,[this]{if(reply)return;storeSession();history=QJsonArray();conversation.clear();proposals=QJsonArray();output.clear();transcript->clear();answer.clear();lastPrompt.clear();hideReview();});
-        connect(retry,&QToolButton::clicked,this,[this]{if(!reply&&!lastPrompt.isEmpty()){if(!history.isEmpty()&&history.last().toObject().value("role").toString()=="assistant")history.removeLast();if(!history.isEmpty()&&history.last().toObject().value("content").toString()==lastPrompt)history.removeLast();prompt->setPlainText(lastPrompt);request();}});
         connect(settings,&QToolButton::clicked,this,[this]{if(!reply&&openSettings)openSettings();});
-        auto* review=new QHBoxLayout;layout->addLayout(review);reject=new QPushButton("Reject",this);review->addWidget(reject);apply=new QPushButton("Apply keyframes",this);apply->setObjectName("primaryButton");review->addWidget(apply,1);hideReview();
-        connect(reject,&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview();status->setText("Proposed keyframes rejected. No changes made.");});
         connect(target,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateSceneEffects();scopeChanged();});
         connect(effect,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){scopeChanged();});
         updateSceneEffects();scopeChanged(); if(discoverOnOpen)populateModels();else rebuildSelector();
@@ -962,18 +1087,7 @@ public:
         connect(stop,&QPushButton::clicked,this,[this]{if(reply){fail("Request cancelled.");reply->abort();}});
         
         timer.setSingleShot(true); connect(&timer,&QTimer::timeout,this,[this]{if(reply){fail("AI request timed out.");reply->abort();}});
-        connect(apply,&QPushButton::clicked,this,[this]{
-            if(reply || !context.value("editable").toBool(true) || stale || failed || !done || sentSnapshot!=snapshotText || proposals.isEmpty() || proposals.size()>64) return;
-            for(const auto& v:proposals)if(!proposalAllowed(v.toObject()))return;
-            std::vector<QJsonObject> ordered;
-            for(const auto& v:proposals) ordered.push_back(v.toObject());
-            std::sort(ordered.begin(),ordered.end(),[](const QJsonObject& a,const QJsonObject& b){
-                const auto x=a.value("target").toString(),y=b.value("target").toString();
-                return x==y?a.value("frame").toDouble()<b.value("frame").toDouble():x<y;
-            });
-            QJsonArray sorted; for(const auto& e:ordered) sorted.append(e);
-            output=QString::fromUtf8(QJsonDocument(QJsonObject{{"edits",sorted}}).toJson(QJsonDocument::Compact)); outputSnapshot=snapshotText; proposals=QJsonArray();hideReview();status->setText("Sending reviewed edits to the editor for validation…");
-        });
+
     }
     ~ChatPanel() override {if(reply){disconnect(reply.data(),nullptr,this,nullptr);reply->abort();}}
     std::function<void()> openSettings;
@@ -1018,4 +1132,5 @@ protected:
     }
 };
 }
+
 

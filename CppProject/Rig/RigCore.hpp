@@ -19,7 +19,7 @@ inline Vec3 operator-(Vec3 a,Vec3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
 inline Vec3 operator*(Vec3 a,double k){return {a.x*k,a.y*k,a.z*k};}
 inline Vec3 operator/(Vec3 a,double k){return a*(1/k);}
 inline double dot(Vec3 a,Vec3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
-inline double norm(Vec3 a){return std::sqrt(dot(a,a));}
+inline double norm(Vec3 a){return std::hypot(a.x,a.y,a.z);}
 inline bool finite(Vec3 a){return std::isfinite(a.x)&&std::isfinite(a.y)&&std::isfinite(a.z);}
 inline Vec3 normal(Vec3 a,Vec3 fallback={1,0,0}){double n=norm(a);return n>1e-12?a/n:fallback;}
 inline void check(bool ok,const char* message){if(!ok)throw std::invalid_argument(message);}
@@ -27,8 +27,11 @@ struct Quat {double w=1,x=0,y=0,z=0;};
 inline bool finite(Quat q){return std::isfinite(q.w)&&std::isfinite(q.x)&&std::isfinite(q.y)&&std::isfinite(q.z);}
 inline Quat normalized(Quat q){
  check(finite(q),"Nonfinite rotation");
+ const double scale=std::max({std::abs(q.w),std::abs(q.x),std::abs(q.y),std::abs(q.z)});
+ check(scale>0,"Zero rotation");
+ q={q.w/scale,q.x/scale,q.y/scale,q.z/scale};
  double n=std::sqrt(q.w*q.w+q.x*q.x+q.y*q.y+q.z*q.z);
- check(n>1e-12,"Zero rotation");return {q.w/n,q.x/n,q.y/n,q.z/n};
+ return {q.w/n,q.x/n,q.y/n,q.z/n};
 }
 inline Quat mul(Quat a,Quat b){return {
  a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z,
@@ -82,6 +85,24 @@ inline std::vector<Vec3> inversePositions(std::vector<Vec3> joints,Vec3 target,
   lengths.push_back(d);reach+=d;
  }
  Vec3 root=joints.front();
+ if(joints.size()==3){
+  // A straight two-link chain stalls in FABRIK for an aligned interior target.
+  // Solve the triangle directly, including the inner unreachable radius.
+  const double a=lengths[0],b=lengths[1],distance=norm(target-root);
+  const Vec3 axis=normal(target-root,normal(joints[1]-root));
+  const double d=std::clamp(distance,std::abs(a-b),a+b);
+  if(d<=1e-12){joints[1]=root+normal(joints[1]-root)*a;joints[2]=root;return joints;}
+  const double along=std::clamp((a*a-b*b+d*d)/(2*d),-a,a);
+  const double height=std::sqrt(std::max(0.0,(a-along)*(a+along)));
+  Vec3 bend=joints[1]-root-axis*dot(joints[1]-root,axis);
+  if(norm(bend)<1e-8){
+   const Vec3 seed=std::abs(axis.x)<.8?Vec3{1,0,0}:Vec3{0,1,0};
+   bend=seed-axis*dot(seed,axis);
+  }
+  joints[1]=root+axis*along+normal(bend)*height;
+  joints[2]=root+axis*d;
+  return joints;
+ }
  if(norm(target-root)>=reach){
   Vec3 direction=normal(target-root);
   for(std::size_t i=1;i<joints.size();++i)joints[i]=joints[i-1]+direction*lengths[i-1];
@@ -298,3 +319,4 @@ inline void erase(std::vector<Influence>& weights,std::size_t bone,double streng
  weights=std::move(next);
 }
 }
+

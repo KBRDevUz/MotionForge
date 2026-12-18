@@ -1,0 +1,56 @@
+name: MotionForge audit component regressions
+# Standalone regressions only. Does not build, tag, or publish MotionForge.
+on:
+  push:
+    branches: [feature/full-audit-lumi-rig-hardening]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Qt and ZIP test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qtbase5-dev libzip-dev
+      - name: Test provider pagination, composer, model capabilities and UI
+        run: |
+          g++ -std=c++17 -fPIC -O2 tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets Qt5Network) -o /tmp/lumi
+          MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi.png" /tmp/lumi
+      - name: Run rig and native physics component regressions
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/rig
+          /tmp/rig
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/rig-json
+          /tmp/rig-json
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/physics
+          /tmp/physics
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -I CppProject tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/physics-json
+          /tmp/physics-json
+      - name: Test animation parser, geometry, scene conversion and archive
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/prisma/test_animation.cpp -o /tmp/prisma-animation
+          /tmp/prisma-animation
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/prisma/test_scene.cpp CppProject/Prisma/PrismaModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/prisma-scene
+          /tmp/prisma-scene
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip) -o /tmp/prisma-archive
+          /tmp/prisma-archive
+      - name: Retain native composer screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit-lumi-preview
+          path: ${{ runner.temp }}/lumi.png*
+          if-no-files-found: warn
+          retention-days: 7
+

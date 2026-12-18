@@ -145,50 +145,37 @@ function tl_update_ik_calculate()
 			jointpos[2] = point3D_add(jointpos[0], vec3_mul(point3D_sub(jointpos[0], jointpos[2]), 1))
 		}
 		
-		// Is the target position of out range?
-		if (point3D_distance(jointpos[0], endpos) > (jointlength[0] + jointlength[1]))
+		// Analytic two-link solution. Clamp to the reachable annulus and keep
+		// the target unchanged. A straight limb no longer needs an artificial
+		// target displacement (which failed for X-aligned chains).
+		var ika, ikb, ikd, ikaxis, ikalong, ikheight, ikbend, ikseed;
+		ika = jointlength[0]
+		ikb = jointlength[1]
+		ikd = point3D_distance(jointpos[0], endpos)
+		if (ikd > 0.000001)
+			ikaxis = vec3_direction(jointpos[0], endpos)
+		else
+			ikaxis = vec3_direction(jointpos[0], jointpos[1])
+
+		// A tiny positive radius avoids a zero-length pole/orientation axis.
+		ikd = clamp(ikd, max(abs(ika - ikb), min(0.000001, ika + ikb)), ika + ikb)
+		if (ika > 0.000001 && ikb > 0.000001 && ikd > 0)
 		{
-			var dir = vec3_direction(jointpos[0], endpos);
-			
-			for (var i = 1; i < array_length(jointpos); i++)
-				jointpos[i] = point3D_add(jointpos[i - 1], vec3_mul(dir, jointlength[i - 1]))
-		}
-		else // Calculate inverse kinematics (FABRIK)
-		{
-			// Offset target position on Y axis if aligned with joints
-			var dir1, dir2;
-			dir1 = vec3_direction(jointpos[0], endpos)
-			dir2 = vec3_direction(jointpos[0], jointpos[1])
-			
-			if (abs(dir1[X]) = abs(dir2[X]) &&
-				abs(dir1[Y]) = abs(dir2[Y]) &&
-				abs(dir1[Z]) = abs(dir2[Z]))
-					endpos = point3D_add(endpos, vec3_mul(vec3_normalize(vec3_cross(dir1, vec3(-1, 0, 0))), 0.0001))
-			
-			// The root is fixed: convergence is measured at the end effector
-			var dis = point3D_distance(jointpos[2], endpos);
-			
-			for (var t = 0; t < 30 && (dis > 0.01); t++)
+			ikalong = clamp((ika * ika - ikb * ikb + ikd * ikd) / (2 * ikd), -ika, ika)
+			ikheight = sqrt(max(0, (ika - ikalong) * (ika + ikalong)))
+			ikbend = point3D_sub(jointpos[1], jointpos[0])
+			ikbend = point3D_sub(ikbend, vec3_mul(ikaxis, vec3_dot(ikbend, ikaxis)))
+			if (point3D_distance(vec3(0), ikbend) < 0.000001)
 			{
-				// Backwards
-				for (var i = array_length(jointpos) - 1; i > 0; i--)
-				{
-					// Set last joint at target
-					if (i = array_length(jointpos) - 1)
-						jointpos[i] = endpos
-					else // Get angle between between previous point and the current point's last position and adjust
-						jointpos[i] = point3D_add(jointpos[i + 1], vec3_mul(vec3_direction(jointpos[i + 1], jointpos[i]), jointlength[i]))
-				}
-				
-				// Forwards
-				for (var i = 1; i < array_length(jointpos); i++)
-					jointpos[i] = point3D_add(jointpos[i - 1], vec3_mul(vec3_direction(jointpos[i - 1], jointpos[i]), jointlength[i - 1]))
-				
-				// Update distance
-				dis = point3D_distance(jointpos[2], endpos)
+				if (abs(ikaxis[X]) < 0.8)
+					ikseed = vec3(1, 0, 0)
+				else
+					ikseed = vec3(0, 1, 0)
+				ikbend = point3D_sub(ikseed, vec3_mul(ikaxis, vec3_dot(ikseed, ikaxis)))
 			}
-			
-			nobend = false
+			jointpos[1] = point3D_add(jointpos[0], point3D_add(vec3_mul(ikaxis, ikalong), vec3_mul(vec3_normalize(ikbend), ikheight)))
+			jointpos[2] = point3D_add(jointpos[0], vec3_mul(ikaxis, ikd))
+			nobend = ikheight < 0.000001
 		}
 	}
 	
@@ -288,3 +275,4 @@ function tl_update_ik_calculate()
 	
 	return 0
 }
+

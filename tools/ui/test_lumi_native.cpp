@@ -46,7 +46,9 @@ int main(int argc,char** argv) {
                 const QString content=QString("## Fixture answer\n\n**Native response**\n\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Inspect scene"}]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```";
                 const QJsonObject delta{{"content",content}};
                 const QJsonArray choices{QJsonObject{{"delta",delta}}};
-                const QByteArray body="data: "+QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact)+"\n\ndata: [DONE]\n\n";
+                const QByteArray data=QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact);
+                // Real SSE may split JSON over multiple data lines and use CRLF.
+                const QByteArray body=": heartbeat\r\ndata: {\r\ndata: "+data.mid(1)+"\r\n\r\ndata: [DONE]\r\n\r\n";
                 socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
                 socket->disconnectFromHost();return;
             }
@@ -94,6 +96,8 @@ int main(int argc,char** argv) {
     assert(!wrong.warning.isEmpty()&&wrong.edits.isEmpty());
     assert(!decodeLumiResponse("```lumi-ui\n{broken\n```").warning.isEmpty());
     assert(!decodeLumiResponse(QString("```lumi-ui\n")+QString(70000,'x')+"\n```").warning.isEmpty());
+    const auto badTable=decodeLumiResponse(QString("Answer\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"table","columns":["A"],"rows":[["A","B"]]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```");
+    assert(!badTable.warning.isEmpty()&&badTable.edits.isEmpty());
     SafeTranscript markdown;markdown.markdown("# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**bold**");
     assert(markdown.toPlainText().contains("Heading")&&markdown.toPlainText().contains("bold"));
     ConversationView conversation(nullptr);conversation.resize(360,600);conversation.show();
@@ -116,20 +120,26 @@ int main(int argc,char** argv) {
     selector->setCurrentIndex(selector->findData(first));
     assert(selectedModelId(selector)=="same-model");
     auto* composer=panel.findChild<QPlainTextEdit*>("lumiComposer");assert(composer);
-    QPushButton *send=nullptr,*apply=nullptr,*reject=nullptr;
+    QPushButton *send=nullptr;QPointer<QPushButton> apply,reject;
     for(auto* button:panel.findChildren<QPushButton*>()){
         if(button->text()=="Send")send=button;
-        if(button->text()=="Apply keyframes")apply=button;
-        if(button->text()=="Reject")reject=button;
+        
     }
-    assert(send&&apply&&reject);
+    assert(send&&!panel.findChild<QPushButton*>("lumiProposalApply"));
     assert(selector->parentWidget()==composer->parentWidget()&&send->parentWidget()==composer->parentWidget());
     const auto submit=[&](const QString& input){
         composer->setPlainText(input);send->click();assert(!send->isEnabled());
         QElapsedTimer wait;wait.start();while(!send->isEnabled()&&wait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
         assert(send->isEnabled());
     };
-    submit("Propose an edit");assert(posts==1&&apply->isVisible()&&reject->isVisible());
+    static_cast<CatalogComboBox*>(selector)->showPopup();app.processEvents();
+    auto* search=panel.findChild<QLineEdit*>("lumiCatalogSearch");auto* results=panel.findChild<QListView*>("lumiCatalogResults");
+    assert(search&&results);search->setText("Loopback two");app.processEvents();assert(results->model()->rowCount()==1);
+    static_cast<CatalogComboBox*>(selector)->hidePopup();app.processEvents();
+    submit("Propose an edit");
+    apply=panel.findChild<QPushButton*>("lumiProposalApply");reject=panel.findChild<QPushButton*>("lumiProposalReject");
+    assert(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible());
+    assert(apply->parentWidget()==reject->parentWidget()&&apply->parentWidget()->objectName()=="lumiProposalReview");
     assert(lastPost.value("model").toString()=="same-model");
     assert(panel.takeResult().isEmpty());
     const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
@@ -149,6 +159,12 @@ int main(int argc,char** argv) {
     const auto instruction=messages[0].toObject().value("content").toString();
     assert(!instruction.contains("Native fixture")&&!instruction.contains("Steve")&&instruction.contains("Eligible tracks: []"));
     preferences().setValue("privacy/shareScene",true);
+    submit("Apply exactly once");auto buttons=panel.findChildren<QPushButton*>("lumiProposalApply");
+    assert(buttons.size()==2&&buttons.back()->isVisible());buttons.back()->click();
+    assert(!panel.takeResult().isEmpty()&&panel.takeResult().isEmpty());buttons.back()->click();assert(panel.takeResult().isEmpty());
+    submit("Stale proposal");buttons=panel.findChildren<QPushButton*>("lumiProposalApply");assert(buttons.back()->isVisible());
+    panel.updateSnapshot(R"({"context":{"epoch":1,"project":"Native fixture","frame":1,"tempo":24,"editable":true},"tracks":[{"id":"one","name":"Steve","kind":"model","effect":"none","properties":{"position.x":0}}]})");
+    assert(!buttons.back()->isVisible()&&panel.takeResult().isEmpty());
     selector->setCurrentIndex(-1);assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");
@@ -176,4 +192,5 @@ int main(int argc,char** argv) {
     assert(settings.findChild<QListWidget*>()->count()==15);
     return 0;
 }
+
 
