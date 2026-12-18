@@ -32,3 +32,35 @@ assert.match(read('project_load_timeline'),/rig_bone = \(type = e_tl_type.FOLDER
 assert.match(read('view_update_gizmos'),/rigid_bone_root\(joint\)/);
 assert.match(read('view_update'),/action_tl_select_single\(nearest\)/);
 console.log('PASS: rigid bone hierarchy lookup and native timeline/save/load/history/viewport wiring (component)');
+
+// Execute the actual independent-target check and the FK zero-blend reset
+// from the GML solver. This does not claim end-to-end model or GPU evidence.
+const ik=read('tl_update_ik_calculate');
+const helper=ik.slice(ik.indexOf('function ik_target_independent('),ik.indexOf('function ik_selection_target_valid('));
+vm.runInContext(helper,state);
+assert.equal(state.ik_target_independent(bone,mesh),false);
+assert.equal(state.ik_target_independent(bone,bone),false);
+assert.equal(state.ik_target_independent(bone,group),true);
+assert.equal(state.ik_target_independent(bone,null),true);
+assert.equal(state.ik_target_independent(bone,app),false);
+assert.equal(state.ik_target_independent(bone,broken),false);
+assert.equal(state.ik_target_independent(bone,cycle),false);
+const zero=ik.slice(ik.indexOf('function tl_update_ik_calculate('),ik.indexOf('var jointpos, jointlength'))+'}';
+const zeroJS=zero.replace('value[e_value.IK_TARGET] = null ||','value[e_value.IK_TARGET] == null ||');
+Object.assign(state,{
+  id:bone,value:[group,null,0,0],e_value:{IK_TARGET:0,IK_TARGET_ANGLE:1,IK_BLEND:2,IK_ANGLE_OFFSET:3},
+  debug_show_bones:false,selected:true,ik_target_prev:group,ik_target_angle_prev:null,
+  part_joints_matrix:[[1]],part_joints_pos:[[1]],part_joints_bone_matrix:[[1]],
+  part_joint_bend_angle:20,update_matrix:false,array_length:a=>a.length
+});
+vm.runInContext(zeroJS,state);
+state.tl_update_ik_calculate();
+assert.equal(state.value[0],group,'FK switch preserves the animation target');
+assert.equal(state.part_joints_matrix.length,0);
+assert.equal(state.part_joint_bend_angle,0);
+assert.equal(state.update_matrix,true);
+assert.match(read('tl_update_matrix'),/hasik = \(value\[e_value.IK_BLEND\] > 0/);
+assert.match(read('tl_update_transform'),/poseik = \(posetl.value\[e_value.IK_BLEND\] > 0/);
+assert.match(read('tab_frame_editor_ik'),/action_tl_frame_ik_blend\(0, false\)/);
+assert.match(read('tab_frame_editor_ik'),/action_tl_frame_ik_blend\(100, false\)/);
+console.log('PASS: actual IK target hierarchy guard and zero-blend FK reset (component)');

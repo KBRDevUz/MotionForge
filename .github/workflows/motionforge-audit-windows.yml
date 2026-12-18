@@ -152,7 +152,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Hosted Windows render smoke on bundled project (DirectX and OpenGL)
+      # The production Release binary intentionally disables --test (the QA
+      # benchmark bypasses normal export policy). Keep that gate intact.
+      # Build the same native renderer, optimized, as a separate internal
+      # RelWithDebInfo executable; do not install or publish this binary.
+      - name: Compile the optimized internal Windows render test executable
+        shell: pwsh
+        run: |
+          . .\WinUtils.ps1
+          Import-VisualStudioEnvironment -TargetArchitecture x64
+          $cmake = Get-VisualStudioCMake
+          & $cmake --build build-release --parallel 2 --config RelWithDebInfo
+          if ($LASTEXITCODE -ne 0) { throw 'Optimized internal render build failed' }
+          Copy-Item -LiteralPath CppProject\External\Win64\vcomp140.dll -Destination build-release\RelWithDebInfo\vcomp140.dll -Force
+
+      - name: Hosted Windows optimized QA render smoke (DirectX and OpenGL)
         shell: pwsh
         run: .\tools\release\test-windows-render-smoke.ps1
 

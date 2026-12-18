@@ -97,7 +97,7 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 			updateflags = (update_matrix ? e_tl_update.ALL : update_value_flags)
 			transformupdate = ((updateflags & e_tl_update.TRANSFORM) != 0)
 			appearanceupdate = ((updateflags & e_tl_update.APPEARANCE) != 0)
-			hasik = (array_length(part_joints_matrix) > 0 && value[e_value.IK_TARGET] != null && instance_exists(value[e_value.IK_TARGET]) && value[e_value.IK_TARGET] != id)
+			hasik = (value[e_value.IK_BLEND] > 0 && array_length(part_joints_matrix) > 0 && value[e_value.IK_TARGET] != null && ik_target_independent(id, value[e_value.IK_TARGET]))
 
 			if (hasik && (updateflags & e_tl_update.BEND) != 0)
 				transformupdate = true

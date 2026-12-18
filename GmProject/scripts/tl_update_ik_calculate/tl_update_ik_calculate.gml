@@ -6,14 +6,14 @@ function tl_update_ik_calculate()
     // imported/self reference. Clear only the evaluated value; keep key data
     // intact so Undo/Redo can restore the original target.
     if (value[e_value.IK_TARGET] != null &&
-        (!instance_exists(value[e_value.IK_TARGET]) || value[e_value.IK_TARGET] = id))
+        !ik_target_independent(id, value[e_value.IK_TARGET]))
         value[e_value.IK_TARGET] = null
     if (value[e_value.IK_TARGET_ANGLE] != null &&
-        (!instance_exists(value[e_value.IK_TARGET_ANGLE]) || value[e_value.IK_TARGET_ANGLE] = id))
+        !ik_target_independent(id, value[e_value.IK_TARGET_ANGLE]))
         value[e_value.IK_TARGET_ANGLE] = null
 
 	// Targetless joint data is only consumed by the selected-part bone display
-	if (value[e_value.IK_TARGET] = null && !(debug_show_bones && selected))
+	if ((value[e_value.IK_TARGET] = null || value[e_value.IK_BLEND] <= 0) && !(debug_show_bones && selected))
 	{
 		var hadtarget = ik_target_prev != null;
 		if (hadtarget || array_length(part_joints_matrix) > 0 || array_length(part_joints_pos) > 0 || array_length(part_joints_bone_matrix) > 0)
@@ -45,6 +45,23 @@ function tl_update_ik_calculate()
 	nobend = true
 	endpos = [ 0, 0, 0 ]
 	mat = matrix_parent_pre_ik
+
+    // A zero/singular scale cannot produce an inverse orientation.
+    var det = mat[0] * (mat[5] * mat[10] - mat[9] * mat[6]) -
+        mat[4] * (mat[1] * mat[10] - mat[9] * mat[2]) +
+        mat[8] * (mat[1] * mat[6] - mat[5] * mat[2]);
+    if (!(abs(det) > 0.000000000001) || !(abs(det) < 1000000000000))
+    {
+        if (array_length(part_joints_matrix) > 0)
+        {
+            part_joints_matrix = []
+            part_joints_pos = []
+            part_joints_bone_matrix = []
+            update_matrix = true
+        }
+        ik_target_prev = null
+        return 0
+    }
 	
 	// Do we need to update?
 	var targetupdate, poleupdate, matupdate, blendupdate;
@@ -286,3 +303,37 @@ function tl_update_ik_calculate()
 	return 0
 }
 
+
+
+// Reject feedback from the joint's own hierarchy, including malformed parent
+// loops. Null is the explicit "no target" value and always permitted.
+function ik_target_independent(source, target)
+{
+    if (target == null)
+        return true
+    if (target == app)
+        return false
+    var cursor = target;
+    for (var depth = 0; depth < 1024; depth++)
+    {
+        if (cursor == app)
+            return true
+        if (cursor == source || cursor == null || !instance_exists(cursor))
+            return false
+        cursor = cursor.parent
+    }
+    return false
+}
+
+function ik_selection_target_valid(target)
+{
+    if (target == null)
+        return true
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+    {
+        var joint = project_timeline_list[|i];
+        if (joint.selected && !ik_target_independent(joint, target))
+            return false
+    }
+    return true
+}
