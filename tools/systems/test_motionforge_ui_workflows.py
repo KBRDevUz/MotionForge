@@ -24,9 +24,13 @@ camera = read("GmProject/scripts/camera_control_move/camera_control_move.gml")
 rotate = read("GmProject/scripts/camera_control_rotate/camera_control_rotate.gml")
 title = read("GmProject/scripts/app_update_caption/app_update_caption.gml")
 
-assert 'motionforge_prisma_convert(fn, app.project_tempo, motionforge_prisma_workspace_root())' in asset
+assert 'motionforge_prisma_convert(fn, openproject ? 0 : app.project_tempo, motionforge_prisma_workspace_root())' in asset
 convert = filefunc.split("StringType motionforge_prisma_convert(", 1)[1].split("StringType motionforge_shader_import(", 1)[0]
-assert "QFileDialog" not in convert, "Prisma converter must not open another folder chooser"
+# Only the missing-texture resolver may offer a native, optional directory picker.
+assert convert.count("QFileDialog picker") == 1
+assert "if (!textureFolderAsked)" in convert and "textureFolderAsked=true" in convert
+assert "if (!App->headless)" in convert and "if (textureFolder.isEmpty()) return {};" in convert
+assert "MotionForge::Prisma::convertFile(filename.QStr(), root, targetFps, resolver, textureResolver)" in convert
 assert "MotionForge::Prisma::convertFile" in convert
 assert 'function action_toolbar_shader_import()' in asset
 assert 'case "toolbar/file/shader":' in menu
@@ -34,8 +38,10 @@ assert "motionforge_shader_import" in filefunc
 assert 'draw_button_label("home/title"' in toolbar
 assert 'window_state = "startup"' in toolbar
 assert 'window_state = "home_settings"' in read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
-assert 'export_movie/preview_toggle' in settings
-assert 'setting_export_preview' in preview
+assert 'draw_checkbox("settings/export_preview"' in settings
+assert 'setting_export_preview = !setting_export_preview' in settings
+assert 'export_preview_visible = setting_export_preview' in read("GmProject/scripts/export_start/export_start.gml")
+assert 'export_preview_visible' in preview
 assert 'render_weather_enabled = false' in read("GmProject/scripts/render_start/render_start.gml")
 assert 'render_weather()' not in read("GmProject/scripts/render_world/render_world.gml")
 assert 'tab_weather()' not in read("GmProject/scripts/tab_properties_environment/tab_properties_environment.gml")
@@ -109,3 +115,4 @@ for asset_name in ("manifest", "package", "setup"):
 assert 'canAuthorize(url) && !accessToken.isEmpty()' in updater
 assert 'received != expected' in updater
 print("PASS: updater public asset fallback wiring")
+

@@ -683,7 +683,6 @@ class ChatPanel : public QWidget {
     QString snapshotText, sentSnapshot, outputSnapshot;
     bool stale=false;
     bool editsPermitted=false;
-    bool sentScene=false;
     QComboBox *model,*target,*effect,*thinking;
     QMap<QString,QString> catalogStatus;
     QLabel* contextLabel;
@@ -701,7 +700,7 @@ class ChatPanel : public QWidget {
     bool sceneEnabled=true,regenerating=false;
     QJsonArray turnBaseHistory;
     QStringList turnBaseConversation;
-    QString turnSnapshot,turnProvider,turnModel,verifiedChatProvider,verifiedChatModel;
+    QString turnSnapshot,turnProvider,turnModel,verifiedChatProvider,verifiedChatModel,historyScope,turnHistoryScope;
     struct Attachment {QString name,content;};
     QList<Attachment> attachments,lastAttachments;
     void updateAttachments(){
@@ -747,7 +746,7 @@ class ChatPanel : public QWidget {
         if(!item||reply)return;
         const int id=item->data(Qt::UserRole).toInt();
         if(id>=0&&id<sessions.size()){
-            const auto session=sessions.takeAt(id);storeSession();history=session.epoch==context.value("epoch")?session.history:QJsonArray();
+            const auto session=sessions.takeAt(id);storeSession();history=session.epoch==context.value("epoch")?session.history:QJsonArray();historyScope=session.epoch==context.value("epoch")?session.scope:QString();
             conversation=session.transcript;lastPrompt=session.lastPrompt;answer=session.answer;proposals=QJsonArray();output.clear();hideReview();transcript->restore(conversation);
             turnBaseConversation.clear();turnSnapshot.clear();regenerating=false;lastAttachments.clear();status->setText("Conversation restored.");
         }
@@ -823,7 +822,7 @@ class ChatPanel : public QWidget {
         if(modelTrigger)modelTrigger->setDisplay(id.isEmpty()?QString("Choose model"):id);
         model->setToolTip(id.isEmpty()?QString("Connect a provider to discover models"):model->currentText());
         if(p=="aihorde"||(p=="kilo"&&freeModel(p,id)))
-            model->setToolTip(model->currentText()+" • Public free service: prompt only; do not send confidential information.");
+            model->setToolTip(model->currentText()+" • Public free service: chat only; do not send confidential information.");
     }
     bool providerAvailable(const QString& p) const {
         const auto config=providers().value(p);
@@ -915,7 +914,7 @@ class ChatPanel : public QWidget {
     ConversationView* transcript;
     PromptEditor* prompt;
     QStringList conversation;
-    struct Session { QJsonArray history; QStringList transcript; QString lastPrompt, answer; QJsonValue epoch; };
+    struct Session { QJsonArray history; QStringList transcript; QString lastPrompt, answer; QJsonValue epoch; QString scope; };
     QList<Session> sessions;
     QString lastPrompt;
     bool direct=false;
@@ -1036,13 +1035,13 @@ class ChatPanel : public QWidget {
         timer.stop(); if(!reply) return;
         read();
         if(!pending.isEmpty()||!eventData.isEmpty())fail("Truncated provider stream. No edits accepted.");
-        if(reply->error()!=QNetworkReply::NoError || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200 || !done || failed) {
+        if(reply->error()!=QNetworkReply::NoError || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200 || !done || failed || answer.trimmed().isEmpty()) {
             fail(failed?status->text():QString("Incomplete AI response (HTTP %1). No edits accepted.").arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()));
             conversation.append("### Lumi Agentic\n"+answer.left(165000));
             if(!stale)history=turnBaseHistory;transcript->finish(decodeLumiResponse(answer).markdown,retryPrompt());transcript->card("Request stopped",status->text());verifiedChatProvider.clear();verifiedChatModel.clear();
         } else {
             verifiedChatProvider=turnProvider;verifiedChatModel=turnModel;
-            if(sentScene&&!stale&&!answer.isEmpty()) history.append(QJsonObject{{"role","assistant"},{"content",answer.left(8000)}});
+            if(!stale&&!answer.isEmpty()) history.append(QJsonObject{{"role","assistant"},{"content",answer.left(8000)}});
             renderAnswer();
             parseUiProtocol();
             if(stale){proposals=QJsonArray();status->setText("Scene changed during generation. Response kept; keyframe proposals discarded.");}
@@ -1065,7 +1064,7 @@ class ChatPanel : public QWidget {
     }
     void storeSession() {
         if(conversation.isEmpty())return;
-        sessions.prepend(Session{history,conversation,lastPrompt,answer,context.value("epoch")});
+        sessions.prepend(Session{history,conversation,lastPrompt,answer,context.value("epoch"),historyScope});
         if(sessions.size()>12)sessions.removeLast();
     }
     void renderAnswer() {
@@ -1122,7 +1121,7 @@ class ChatPanel : public QWidget {
         const bool publicFree=p=="aihorde"||(p=="kilo"&&freeModel(p,selectedModel));
         if(publicFree&&!attachments.isEmpty()){status->setText("Remove attachments before using a public free service.");return;}
         const bool shareScene=sceneEnabled&&!publicFree&&prefs.value("privacy/shareScene",true).toBool();
-        sentScene=shareScene;editsPermitted=shareScene&&prefs.value("permissions/proposeEdits",true).toBool();
+        editsPermitted=shareScene&&prefs.value("permissions/proposeEdits",true).toBool();
         sentTracks=shareScene?filteredScene():QJsonArray();
         if(shareScene&&!scene.isEmpty()&&sentTracks.isEmpty()){status->setText("The model/effect filters do not match any selected track.");return;}
         if(sentTracks.size()>std::clamp(prefs.value("request/trackLimit",128).toInt(),1,256)){status->setText("Too many selected tracks. Narrow the scene scope or change the request limit in Settings.");return;}
@@ -1134,8 +1133,12 @@ class ChatPanel : public QWidget {
         }
         requestContext.insert("sceneSharing",shareScene);
         requestContext.insert("allowEdits",editsPermitted);
-        const bool replace=regenerating&&turnSnapshot==snapshotText&&turnProvider==p&&turnModel==selectedModel;
-        QJsonArray messages=shareScene?(replace?turnBaseHistory:history):QJsonArray();
+        // Never forward a previous provider's conversation or private scene history
+        // when the user changes provider, model, endpoint or context permission.
+        const QString scope=p+"\n"+selectedModel+"\n"+endpointFor(p)+"\n"+(shareScene?"scene":"chat");
+        const bool replace=regenerating&&turnSnapshot==snapshotText&&turnProvider==p&&turnModel==selectedModel&&turnHistoryScope==scope;
+        QJsonArray prior=historyScope==scope?history:QJsonArray();
+        QJsonArray messages=replace?turnBaseHistory:prior;
         const int historyLimit=std::clamp(prefs.value("request/history",12).toInt(),0,12);
         while(messages.size()>historyLimit) messages.removeFirst();
         QString requestText=msg;
@@ -1162,6 +1165,7 @@ class ChatPanel : public QWidget {
             for(const auto& m:messages)directMessages.append(m);
             payload=QJsonObject{{"model",selectedModel},{"messages",directMessages},{"stream",true}};
             if(!effort.isEmpty()&&supportsThinking(p,selectedModel))payload.insert("reasoning_effort",effort);
+            if(p=="aihorde")payload.insert("max_tokens",512);
         } else {
             url=QUrl("https://s270.surkhandc2.uz/api/ai/chat");
             payload=QJsonObject{{"provider",p},{"model",selectedModel},{"api_key",key},{"messages",messages},{"context",requestContext},{"scene",sentTracks},{"stream",true}};
@@ -1170,11 +1174,12 @@ class ChatPanel : public QWidget {
         const auto body=QJsonDocument(payload).toJson(QJsonDocument::Compact);
         if(body.size()>230000) {status->setText("Request exceeds the gateway limit."); return;}
         QNetworkRequest req=direct?authorizedRequest(url,p,key):QNetworkRequest(url);
+        if(p=="aihorde")req.setRawHeader("X-Title","MotionForge Lumi Agentic");
         if(replace){conversation=turnBaseConversation;transcript->restore(conversation);}
-        else {turnBaseHistory=history;turnBaseConversation=conversation;}
-        turnSnapshot=snapshotText;turnProvider=p;turnModel=selectedModel;regenerating=false;
+        else {turnBaseHistory=prior;turnBaseConversation=conversation;}
+        turnSnapshot=snapshotText;turnProvider=p;turnModel=selectedModel;turnHistoryScope=scope;regenerating=false;
         lastAttachments=attachments;
-        history=shareScene?messages:QJsonArray();lastPrompt=msg; preferences().setValue("models/"+p,selectedModel);preferences().setValue("provider",p);
+        history=messages;historyScope=scope;lastPrompt=msg; preferences().setValue("models/"+p,selectedModel);preferences().setValue("provider",p);
         req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json"); req.setRawHeader("Accept","text/event-stream");
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
         proposals=QJsonArray(); output.clear(); sentSnapshot=snapshotText; stale=false; answer.clear(); pending.clear(); eventData.clear(); event.clear(); done=failed=false; bytes=0;
@@ -1240,7 +1245,7 @@ public:
         connect(back,&QToolButton::clicked,this,[this]{workspace->setCurrentIndex(0);});connect(archive,&QToolButton::clicked,this,[this]{if(reply)return;populateHistory();workspace->setCurrentIndex(1);historySearch->setFocus();});
         connect(historySearch,&QLineEdit::textChanged,this,[this]{populateHistory();});connect(historyList,&QListWidget::itemActivated,this,[this](QListWidgetItem* item){openHistoryItem(item);});
         connect(historyList,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){if(workspace->currentIndex()==1)openHistoryItem(item);});
-        connect(fresh,&QToolButton::clicked,this,[this]{if(reply)return;storeSession();history=QJsonArray();conversation.clear();proposals=QJsonArray();output.clear();transcript->clear();answer.clear();lastPrompt.clear();hideReview();turnSnapshot.clear();regenerating=false;attachments.clear();lastAttachments.clear();updateAttachments();workspace->setCurrentIndex(0);prompt->clear();prompt->setFocus();});
+        connect(fresh,&QToolButton::clicked,this,[this]{if(reply)return;storeSession();history=QJsonArray();historyScope.clear();conversation.clear();proposals=QJsonArray();output.clear();transcript->clear();answer.clear();lastPrompt.clear();hideReview();turnSnapshot.clear();regenerating=false;attachments.clear();lastAttachments.clear();updateAttachments();workspace->setCurrentIndex(0);prompt->clear();prompt->setFocus();});
         connect(settings,&QToolButton::clicked,this,[this]{if(!reply&&openSettings)openSettings();});
         connect(model,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateModelCapabilities();scopeChanged();});
         transcript->suggestion=[this](const QString& sample){prompt->setPlainText(sample);prompt->setFocus();};
@@ -1269,7 +1274,7 @@ public:
         const auto newContext=document.object().value("context").toObject();
         if(context.value("epoch")!=newContext.value("epoch")) {
             if(reply){fail("Project changed. Generation stopped.");reply->abort();}
-            storeSession(); history=QJsonArray(); conversation.clear(); transcript->clear(); lastPrompt.clear(); answer.clear();turnSnapshot.clear();regenerating=false;lastAttachments.clear();attachments.clear();updateAttachments();
+            storeSession(); history=QJsonArray();historyScope.clear(); conversation.clear(); transcript->clear(); lastPrompt.clear(); answer.clear();turnSnapshot.clear();regenerating=false;lastAttachments.clear();attachments.clear();updateAttachments();
             status->setText("Project changed. New requests use the new project only.");
         }
         if(reply)stale=true;

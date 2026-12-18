@@ -26,10 +26,14 @@ function toJavaScript(source) {
       const previous = meaningful[i - 1]?.text;
       const beforePrevious = meaningful[i - 2]?.text;
       const parameters = beforePrevious === 'function';
-      parentheses.push(parameters ? 'parameters' : parentheses.at(-1) === 'parameters' ? 'parameters' : 'expression');
+      parentheses.push(parameters || parentheses.at(-1) === 'parameters' ? 'parameters' : previous === 'for' ? 'for-init' : 'expression');
     } else if (token.text === ')') {
       parentheses.pop();
-    } else if (token.text === '=' && parentheses.at(-1) === 'expression') {
+    } else if (token.text === ';' && parentheses.at(-1) === 'for-init') {
+      parentheses[parentheses.length-1]='for-condition';
+    } else if (token.text === ';' && parentheses.at(-1) === 'for-condition') {
+      parentheses[parentheses.length-1]='for-update';
+    } else if (token.text === '=' && ['expression','for-condition'].includes(parentheses.at(-1))) {
       tokens[token.index] = '==';
     } else if (token.text === '[?' || token.text === '[|') {
       tokens[token.index] = '[';
@@ -120,6 +124,10 @@ function scenario(options = {}) {
     show_message: message => record('message', message), error: message => record('error', message),
     log: () => {}, debug_timer_start: () => {}, debug_timer_stop: () => {},
     show_message_ext: () => { record('confirm'); return answers.length ? answers.shift() : 1; },
+    motionforge_confirm_changes: () => { record('confirm'); return answers.length ? answers.shift() : 1; },
+    plugin_sdk_sync_ui: () => record('plugin-sdk-sync'),
+    motionforge_ai_panel_active: () => false,
+    motionforge_forwarded_file: () => '',
     question: message => { record('question', message); return confirmations.length ? confirmations.shift() : true; },
     file_dialog_open_project: () => { record('project-browser'); return options.browserFile || ''; },
     file_dialog_open_asset: () => { record('asset-browser'); return options.browserFile || ''; },
@@ -487,3 +495,4 @@ for (const {name, run} of cases) {
 }
 console.log(`${cases.length - failures}/${cases.length} production GML project-flow scenarios passed`);
 process.exitCode = failures ? 1 : 0;
+

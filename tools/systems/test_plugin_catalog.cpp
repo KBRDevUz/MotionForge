@@ -122,7 +122,7 @@ int main()
     assert(!projectAllows(projectProfile(""),verified));
     blocked=false;try{projectProfile("{\"schema\":1,\"plugins\":[{\"id\":\"../bad\",\"version\":\"1.0.0\",\"sha256\":\"bad\"}]}");}catch(const std::exception&){blocked=true;}assert(blocked);
     // Actual Qt SDK 6 platform validator and registry entry (Windows/Qt QA target).
-    Package platformPackage;RuntimeAction render;render.id="grade-image";render.target="render-output";platformPackage.runtime.append(render);
+    Package platformPackage;RuntimeAction renderAction;renderAction.id="grade-image";renderAction.target="render-output";platformPackage.runtime.append(renderAction);
     QJsonObject platformData{{"type","system"},{"compatibility",QJsonObject{{"application",QJsonObject{{"min","0.1.0"},{"max","2.0.0"}}},{"api_min",6},{"api_max",6},{"allow_prerelease",true}}},
         {"dependencies",QJsonArray{}},{"conflicts",QJsonArray{}},{"load_after",QJsonArray{}},{"permissions",QJsonArray{"editor.read","render.output"}},
         {"providers",QJsonArray{QJsonObject{{"id","grade-provider"},{"service","render.output"},{"action","grade-image"},{"priority",20}}}},{"update_channel","beta"}};
@@ -137,4 +137,5 @@ int main()
     r6.remove("update_channel");blocked=false;try{entry(r6);}catch(const std::exception&){blocked=true;}assert(blocked);
 
 }
+
 

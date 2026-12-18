@@ -164,6 +164,13 @@ int main(int argc,char** argv) {
     const auto messages=lastPost.value("messages").toArray();assert(messages.size()==2);
     const auto instruction=messages[0].toObject().value("content").toString();
     assert(!instruction.contains("Native fixture")&&!instruction.contains("Steve")&&instruction.contains("Eligible tracks: []"));
+    submit("General follow-up");
+    assert(posts==3&&lastPost.value("messages").toArray().size()==4);
+    assert(lastPost.value("messages").toArray()[1].toObject().value("content").toString()=="General chat only");
+    selector->setCurrentIndex(selector->findData(second));
+    submit("Different provider");
+    assert(posts==4&&lastPost.value("messages").toArray().size()==2);
+    selector->setCurrentIndex(selector->findData(first));
     preferences().setValue("privacy/shareScene",true);
     submit("Apply exactly once");auto buttons=panel.findChildren<QPushButton*>("lumiProposalApply");
     assert(buttons.size()==2&&buttons.back()->isVisible());buttons.back()->click();

@@ -1,0 +1,32 @@
+name: MotionForge live provider smoke (anonymous AI Horde)
+on:
+  push:
+    branches: [feature/full-audit-lumi-rig-hardening]
+    paths: ['tools/ui/test_lumi_live_provider.cpp', '.github/workflows/motionforge-live-provider.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-provider:
+    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install native Qt and TLS dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qtbase5-dev libssl-dev
+      - name: Discover real online models and submit one non-sensitive chat through Lumi
+        run: |
+          g++ -std=c++17 -fPIC -O2 tools/ui/test_lumi_live_provider.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets Qt5Network) -o /tmp/lumi-live
+          MF_LUMI_LIVE_SCREENSHOT="$RUNNER_TEMP/lumi-live.png" /tmp/lumi-live
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: lumi-live-provider-evidence
+          path: ${{ runner.temp }}/lumi-live.png
+          if-no-files-found: warn
+          retention-days: 30

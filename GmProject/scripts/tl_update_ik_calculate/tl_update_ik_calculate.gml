@@ -2,6 +2,16 @@
 
 function tl_update_ik_calculate()
 {
+    // Evaluated keys may reference a deleted target after Undo, or a corrupt
+    // imported/self reference. Clear only the evaluated value; keep key data
+    // intact so Undo/Redo can restore the original target.
+    if (value[e_value.IK_TARGET] != null &&
+        (!instance_exists(value[e_value.IK_TARGET]) || value[e_value.IK_TARGET] = id))
+        value[e_value.IK_TARGET] = null
+    if (value[e_value.IK_TARGET_ANGLE] != null &&
+        (!instance_exists(value[e_value.IK_TARGET_ANGLE]) || value[e_value.IK_TARGET_ANGLE] = id))
+        value[e_value.IK_TARGET_ANGLE] = null
+
 	// Targetless joint data is only consumed by the selected-part bone display
 	if (value[e_value.IK_TARGET] = null && !(debug_show_bones && selected))
 	{

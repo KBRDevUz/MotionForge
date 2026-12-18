@@ -35,7 +35,7 @@ function setup() {
   const c = {
     clamp: (value, lo, hi) => Math.max(lo, Math.min(hi, value)), min: Math.min, max: Math.max, floor: Math.floor,
     string: String, string_width: text => text.length * 7,
-    c_level_bottom: 'bottom', c_level_middle: 'panel', c_accent: 'accent', c_text_main: 'text',
+    c_level_bottom: 'bottom', c_level_middle: 'middle', c_level_top: 'panel', c_accent: 'accent', c_text_main: 'text',
     c_text_secondary: 'secondary', c_border: 'border', c_input_background: 'input', c_black: 'black',
     a_text_main: 0.9, a_text_secondary: 0.6, a_border: 0.15,
     font_value: 'value', font_label: 'label', font_heading_big: 'heading', font_digits: 'digits', font_caption: 'caption',
@@ -47,7 +47,7 @@ function setup() {
     text_get: (key, arg) => key + (arg === undefined ? '' : ':' + arg),
     minecraft_assets_load: () => c.loadOkay,
   };
-  for (const name of ['draw_clear', 'draw_box', 'draw_label', 'draw_outline', 'draw_dropshadow',
+  for (const name of ['draw_clear', 'draw_box', 'draw_control_surface', 'draw_button_surface', 'draw_label', 'draw_outline', 'draw_dropshadow',
     'draw_set_font', 'clip_begin', 'clip_end', 'window_taskbar_progress_state_set', 'window_taskbar_progress_value_set',
     'window_flash', 'app_startup_interface', 'window_set_min_height', 'instance_deactivate_object', 'error', 'game_end'])
     c[name] = (...args) => calls.push({name, args});
@@ -59,11 +59,11 @@ function setup() {
 }
 
 let scenarios = 0;
-for (const [progress, expected] of [[-0.5, 0], [0, 0], [0.333, 33.3], [1, 100], [4, 100]]) {
+for (const [progress, expected] of [[-0.5, 0], [0, 0], [0.333, 31.968], [1, 96], [4, 96]]) {
   const {c, calls} = setup(); c.draw_loading_bar(10, 20, 100, 8, progress, '');
-  const fill = calls.filter(call => call.name === 'draw_box').at(-1);
+  const fill = calls.filter(call => call.name === 'draw_button_surface').at(-1);
   assert.ok(Math.abs(fill.args[2] - expected) < 1e-8, 'progress remains within the track');
-  assert.equal(fill.args[5], 'accent', 'uses the selected accent rather than a fixed color');
+  assert.equal(fill.args[4], 'accent', 'uses the selected accent rather than a fixed color');
   scenarios++;
 }
 {
@@ -78,7 +78,7 @@ for (const [progress, expected] of [[-0.5, 0], [0, 0], [0.333, 33.3], [1, 100], 
 for (const [width, height] of [[960, 540], [1280, 720], [2560, 1440]]) {
   const {c, calls} = setup(); c.window_width = width; c.window_height = height;
   c.window_draw_load_assets();
-  const panel = calls.find(call => call.name === 'draw_box' && call.args[5] === 'panel');
+  const panel = calls.find(call => call.name === 'draw_control_surface' && call.args[4] === 'panel');
   assert.ok(panel.args[0] >= 0 && panel.args[1] >= 0);
   assert.ok(panel.args[0] + panel.args[2] <= width && panel.args[1] + panel.args[3] <= height);
   const phase = calls.find(call => call.name === 'draw_label' && call.args[0] === 'load_assets/textures');
@@ -92,8 +92,8 @@ for (const homeScreen of [false, true]) {
   c.setting_home_screen_fullscreen = homeScreen;
   c.window_draw_load_assets();
   assert.equal(c.load_assets_progress, 1); assert.equal(c.load_assets_stage, 'exit');
-  const fill = calls.filter(call => call.name === 'draw_box').at(-1);
-  assert.equal(fill.args[2], 512, '100% is drawn before the loader closes');
+  const fill = calls.filter(call => call.name === 'draw_button_surface').at(-1);
+  assert.equal(fill.args[2], 508, '100% is drawn before the loader closes');
   assert.equal(calls.filter(call => call.name === 'app_startup_interface').length, 0);
   c.window_draw_load_assets();
   assert.equal(calls.filter(call => call.name === 'app_startup_interface').length, 1);
@@ -115,3 +115,4 @@ for (const homeScreen of [false, true]) {
   scenarios++;
 }
 console.log(`PASS: ${scenarios} production loading/state/fullscreen-action scenarios; native/GPU appearance is outside this harness`);
+

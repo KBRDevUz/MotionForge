@@ -444,7 +444,7 @@ namespace MotionForge::Plugins
                 QJsonArray clean{row.at(0)};
                 for(int col=0;col<a.channels.size();++col)
                 {
-                    const auto& r=rule(a.target,a.effect,a.channels.at(col).toString());
+                    const auto r=rule(a.target,a.effect,a.channels.at(col).toString());
                     clean.append(r.color?QJsonValue(runtimeColor(row.at(size_t(col)+1))):QJsonValue(row.at(size_t(col)+1)));
                 }
                 rows.append(clean);
@@ -578,4 +578,5 @@ namespace MotionForge::Plugins
             {"particles",particles},{"templates",QJsonArray{}},{"timelines",QJsonArray{}},{"resources",QJsonArray{}}}).toJson();
     }
 }
+
 
