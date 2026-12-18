@@ -4,6 +4,8 @@
 #include <QScrollArea>
 #include <QToolButton>
 #include <QStyle>
+#include <QStyleOptionComboBox>
+#include <QStylePainter>
 #include <QFrame>
 #include <QAbstractTextDocumentLayout>
 #include <QResizeEvent>
@@ -18,6 +20,7 @@
 #include <QFontDatabase>
 #include <QWheelEvent>
 #include <QPainter>
+#include <QPolygonF>
 #include <QPixmap>
 #include <QStackedWidget>
 #include <QComboBox>
@@ -113,6 +116,31 @@ inline QLabel* heading(const QString& text, QWidget* parent) {
 inline QLabel* note(const QString& text, QWidget* parent) {
     auto* label = new QLabel(text,parent); label->setTextFormat(Qt::PlainText); label->setObjectName("dialogSubtitle"); label->setWordWrap(true); return label;
 }
+// Keep standard keyboard/popup/accessibility behavior, but do not rely
+// on an OS arrow color that can disappear on a dark custom palette.
+class CatalogComboBox final : public QComboBox {
+public:
+    explicit CatalogComboBox(QWidget* parent=nullptr):QComboBox(parent){setEditable(false);}
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QStyleOptionComboBox option;initStyleOption(&option);
+        QStylePainter painter(this);
+        painter.drawComplexControl(QStyle::CC_ComboBox,option);
+        const auto edit=style()->subControlRect(QStyle::CC_ComboBox,&option,QStyle::SC_ComboBoxEditField,this);
+        const auto arrow=style()->subControlRect(QStyle::CC_ComboBox,&option,QStyle::SC_ComboBoxArrow,this);
+        if(currentIndex()<0)option.currentText=placeholderText();
+        option.currentText=fontMetrics().elidedText(option.currentText,Qt::ElideRight,std::max(0,edit.width()-4));
+        painter.drawControl(QStyle::CE_ComboBoxLabel,option);
+        if(!arrow.isEmpty()){
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto center=arrow.center();
+            QPen pen(palette().color(isEnabled()?QPalette::Active:QPalette::Disabled,QPalette::Text),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin);
+            painter.setPen(pen);painter.setBrush(Qt::NoBrush);
+            QPolygonF points;points<<QPointF(center.x()-4,center.y()-2)<<QPointF(center.x(),center.y()+2)<<QPointF(center.x()+4,center.y()-2);
+            painter.drawPolyline(points);
+        }
+    }
+};
 inline QString selectedModelId(QComboBox* combo) {
     if(combo->currentIndex()<0||combo->currentText()!=combo->itemText(combo->currentIndex()))return {};
     return combo->currentData(Qt::UserRole+1).toString();
@@ -200,7 +228,7 @@ public:
         auto* show=new QPushButton("Show",detail); show->setCheckable(true); secret->addWidget(show); form->addRow("API key",secret);
         auto* clearKey=new QPushButton("Remove saved key",detail);form->addRow("",clearKey);
         connect(show,&QPushButton::toggled,this,[=](bool on){key->setEchoMode(on?QLineEdit::Normal:QLineEdit::Password);show->setText(on?"Hide":"Show");});
-        model=new QComboBox(detail); model->setEditable(false);model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(12);
+        model=new CatalogComboBox(detail);model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(12);
         form->addRow("Default chat model",model);
         auto* tools=new QHBoxLayout; refresh=new QPushButton("Test connection / load models",detail); tools->addWidget(refresh);
         auto* star=new QPushButton("Toggle favorite",detail); tools->addWidget(star); formWrap->addLayout(tools);
@@ -880,8 +908,8 @@ public:
         connect(scope,&QToolButton::toggled,this,[scope](bool visible){scope->setText(visible?"Scene context ▴":"Scene context ▾");});
         auto* selectionPanel=new QWidget(composer);auto* selection=new QFormLayout(selectionPanel);selection->setContentsMargins(0,0,0,0);composerLayout->addWidget(selectionPanel);selectionPanel->hide();
         connect(scope,&QToolButton::toggled,selectionPanel,&QWidget::setVisible);
-        target=new QComboBox(selectionPanel);target->setObjectName("lumiSceneTarget");target->addItem("All selected models / tracks",QString());
-        effect=new QComboBox(selectionPanel);effect->setObjectName("lumiSceneEffect");
+        target=new CatalogComboBox(selectionPanel);target->setObjectName("lumiSceneTarget");target->addItem("All selected models / tracks",QString());
+        effect=new CatalogComboBox(selectionPanel);effect->setObjectName("lumiSceneEffect");
         for(const auto& v:scene){const auto t=v.toObject();target->addItem(targetLabel(t),t.value("id").toString());}
         for(auto* combo:{target,effect}){combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);combo->setMinimumContentsLength(6);}
         selection->addRow("Target",target);selection->addRow("Effect",effect);
@@ -891,12 +919,12 @@ public:
         send=new QPushButton("Send",composer);send->setObjectName("primaryButton");buttons->addWidget(send);
         stop=new QPushButton("Stop",composer);stop->setEnabled(false);stop->hide();buttons->addWidget(stop);buttons->addStretch();
         auto* modelRow=new QHBoxLayout;modelRow->setSpacing(4);composerLayout->addLayout(modelRow);
-        model=new QComboBox(composer);model->setObjectName("lumiUnifiedModel");model->setEditable(false);
+        model=new CatalogComboBox(composer);model->setObjectName("lumiUnifiedModel");
         model->setPlaceholderText("Select provider model…");
         model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(8);
         model->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);model->setMaxVisibleItems(18);
         modelRow->addWidget(model,1);
-        thinking=new QComboBox(composer);thinking->setObjectName("lumiModelEffort");
+        thinking=new CatalogComboBox(composer);thinking->setObjectName("lumiModelEffort");
         thinking->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);thinking->setMinimumContentsLength(5);
         modelRow->addWidget(thinking);thinking->hide();
         connect(model,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateModelCapabilities();scopeChanged();});
