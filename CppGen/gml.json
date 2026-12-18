@@ -490,6 +490,7 @@
         "gc_collect": { "return": "void", "args": [] },
         "gc_target_frame_time": { "return": "void", "args": [ "int" ] },
         "get_open_filename_ext": { "return": "string", "args": [ "string", "string", "string", "string" ] },
+        "motionforge_choose_project_folder": { "return": "string", "args": [ "string" ] },
         "get_save_filename_ext": { "return": "string", "args": [ "string", "string", "string", "string" ] },
         "get_timer": { "return": "int", "args": [] },
         "gml_pragma": { "return": "void", "varArgs": true },

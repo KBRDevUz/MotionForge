@@ -40,6 +40,15 @@ assert 'window_state = "startup"' in toolbar
 assert 'window_state = "home_settings"' in read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
 assert 'draw_checkbox("settings/export_preview"' in settings
 assert 'setting_export_preview = !setting_export_preview' in settings
+# Storage must use the native folder dialog and commit only an accepted writable directory.
+storage = filefunc.split("StringType motionforge_choose_project_folder(", 1)[1].split("StringType get_save_filename_ext(", 1)[0]
+assert "QFileDialog::Directory" in storage and "QFileDialog::ShowDirsOnly" in storage
+assert "DontUseNativeDialog" not in storage
+assert "QDialog::Accepted" in storage and "!info.isWritable()" in storage
+assert "motionforge_choose_project_folder(setting_project_folder)" in settings
+assert 'chosen != "" && directory_exists_lib(chosen)' in settings
+assert "action_setting_project_folder(chosen)" in settings
+
 assert 'export_preview_visible = setting_export_preview' in read("GmProject/scripts/export_start/export_start.gml")
 assert 'export_preview_visible' in preview
 assert 'render_weather_enabled = false' in read("GmProject/scripts/render_start/render_start.gml")

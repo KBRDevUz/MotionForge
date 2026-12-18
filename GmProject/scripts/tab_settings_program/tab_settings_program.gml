@@ -187,8 +187,22 @@ function tab_settings_program()
         tab_control(44)
         draw_label_value(dx, dy, dw, 40, "Project folder", setting_project_folder, true)
         tab_next()
+        if (is_cpp())
+        {
+            tab_control(38)
+            if (draw_button_label("settings/storage/choose", dx, dy, dw, icons.FOLDER_EDIT, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Choose project folder"))
+            {
+                var chosen = motionforge_choose_project_folder(setting_project_folder);
+                if (chosen != "" && directory_exists_lib(chosen))
+                {
+                    action_setting_project_folder(chosen)
+                    settings_save()
+                }
+            }
+            tab_next()
+        }
         tab_control(38)
-        if (draw_button_label("settings/storage/folder", dx, dy, dw, icons.FOLDER, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore default project folder"))
+        if (draw_button_label("settings/storage/folder", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Restore default project folder"))
             { action_setting_project_folder(projects_directory_get()); directory_create_lib(setting_project_folder); settings_save(); }
         tab_next()
     }
