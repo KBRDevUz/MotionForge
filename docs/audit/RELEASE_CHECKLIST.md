@@ -5,8 +5,8 @@ Last published tag v0.1.0-alpha.15. This branch follows PR #41, Alpha 16 candida
 |---|---|
 | Source inventory/targeted audit | BLOCKED — targeted subset only |
 | Focused C++ rig + parser | PASS (component only) |
-| Qt/provider/physics/Prisma isolated CI | first run FAIL (Qt review assertion); rerun required |
-| Windows x64 full compile, clean start and actual binary | NOT RUN |
+| Qt/provider/physics/Prisma isolated CI | second run PASS at 7ab0973; final layout rerun required |
+| Windows x64 full compile, clean start and actual binary | NOT RUN — build-only verification queued by follow-up |
 | Native DX11 and OpenGL, all render modes, nonblack screenshots | NOT RUN |
 | Original imports, frame/texture/audio/camera fidelity, save/reopen | BLOCKED |
 | Real provider end-to-end, privacy, engine approval and undo | BLOCKED |
@@ -15,4 +15,4 @@ Last published tag v0.1.0-alpha.15. This branch follows PR #41, Alpha 16 candida
 | 10k actions/renders multi-hardware and 72-hour soak | NOT RUN |
 | Windows release packages, dependency manifest, SHA256 | N/A — not produced |
 
-Only after all gates pass, create version-appropriate tag/release, signed/distributable EXE and Setup/Uninstall/Repair, checksums and actual evidence. Existing publishing workflows untouched.
+Only after all gates pass, create version-appropriate tag/release, signed/distributable EXE and Setup/Uninstall/Repair, checksums and actual evidence. Existing publishing workflows untouched. A new read-only audit Windows workflow builds, runs installer verification, and retains unpublished CI artifacts; it cannot publish a tag or release. VERSION is intentionally unchanged at 0.1.0-alpha.15 pending the release gates.

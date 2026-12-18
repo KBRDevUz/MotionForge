@@ -6,7 +6,9 @@
 | ASan/UBSan foundations (leak detection off) | local | PASS |
 | LeakSanitizer | host tracing restriction | BLOCKED |
 | Prisma 161 and 531-frame sample curve evaluation | local, 322,782 finite scalar samples combined | PASS |
-| Qt loopback HTTP, SSE, catalog and contextual review | isolated workflow | first run FAIL (review assertion), rerun required |
+| Qt loopback HTTP, SSE, catalog and contextual review | isolated workflow | second run PASS on 7ab0973; first run retained as FAIL |
+| Physics kernel and Qt JSON bridge | component run 50238264604 | PASS |
+| Prisma animation, native scene and archive fixtures | component run 50238264604 | PASS |
 | 5000 bones | native foundation hard limit 4096 | BLOCKED |
 | 10000 editor mutations and renders, many projects | full GPU editor unavailable | NOT RUN |
 | 1000 IK/FK toggles and interactive weight strokes | editor rigging unavailable | NOT RUN |

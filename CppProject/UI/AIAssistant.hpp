@@ -404,7 +404,7 @@ class ConversationView : public QScrollArea {
     }
     bool atBottom()const {return verticalScrollBar()->maximum()-verticalScrollBar()->value()<45;}
     void adaptReview() {
-        const bool narrow=viewport()->width()<340;
+        const bool narrow=viewport()->width()<420;
         for(auto it=reviewLayouts.begin();it!=reviewLayouts.end();){
             if(!it->stack){it=reviewLayouts.erase(it);continue;}
             it->stack->setCurrentIndex(narrow?1:0);
@@ -428,8 +428,8 @@ public:
     explicit ConversationView(QWidget* parent):QScrollArea(parent) {
         setObjectName("lumiConversation");setWidgetResizable(true);setFrameShape(QFrame::NoFrame);
         setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        auto* content=new QWidget(this);content->setObjectName("lumiConversationSurface");setWidget(content);
-        rows=new QVBoxLayout(content);rows->setContentsMargins(2,4,2,4);rows->setSpacing(10);rows->addStretch();
+        auto* content=new QWidget(this);content->setObjectName("lumiConversationSurface");content->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);setWidget(content);
+        rows=new QVBoxLayout(content);rows->setSizeConstraint(QLayout::SetNoConstraint);rows->setContentsMargins(2,4,2,4);rows->setSpacing(10);rows->addStretch();
         connect(verticalScrollBar(),&QScrollBar::rangeChanged,this,[this](int,int){follow(followLatest);});
         connect(verticalScrollBar(),&QScrollBar::sliderMoved,this,[this](int value){followLatest=verticalScrollBar()->maximum()-value<45;});
         connect(verticalScrollBar(),&QScrollBar::actionTriggered,this,[this](int){QTimer::singleShot(0,this,[this]{followLatest=atBottom();});});
@@ -453,7 +453,7 @@ public:
     }
     void start(const QString& author,const QString& text,bool assistant) {
         paintTimer.stop();streamed.clear();welcome->hide();followLatest=true;
-        auto* frame=new QFrame(widget());frame->setObjectName(assistant?"lumiAssistantMessage":"lumiUserMessage");
+        auto* frame=new QFrame(widget());frame->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);frame->setObjectName(assistant?"lumiAssistantMessage":"lumiUserMessage");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(10,8,10,8);layout->setSpacing(5);
         auto* row=new QHBoxLayout;auto* label=heading(author,frame);label->setObjectName("sectionTitle");row->addWidget(label);row->addStretch();layout->addLayout(row);
         auto* message=new SafeTranscript(frame);layout->addWidget(message);
@@ -481,9 +481,9 @@ public:
     void card(const QString& title,const QString& text,bool markdown=false) {
         if(!current)return;
         const bool bottom=followLatest;
-        auto* frame=new QFrame(current);frame->setObjectName("lumiResponseCard");
+        auto* frame=new QFrame(current);frame->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);frame->setObjectName("lumiResponseCard");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);layout->setSpacing(4);
-        if(!title.isEmpty()){auto* label=heading(title,frame);label->setObjectName("sectionTitle");label->setWordWrap(true);layout->addWidget(label);}
+        if(!title.isEmpty()){auto* label=heading(title,frame);label->setObjectName("sectionTitle");label->setWordWrap(true);label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(label);}
         if(markdown){auto* content=new SafeTranscript(frame);content->markdown(text);layout->addWidget(content);}
         else {auto* label=note(text,frame);label->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(label);}
         static_cast<QVBoxLayout*>(current->layout())->addWidget(frame);follow(bottom);
@@ -491,9 +491,9 @@ public:
     QFrame* table(const QString& title,const QStringList& columns,const QList<QStringList>& values,bool review=false) {
         if(!current||columns.isEmpty()||values.isEmpty())return nullptr;
         const bool bottom=followLatest;
-        auto* frame=new QFrame(current);frame->setObjectName("lumiResponseCard");
+        auto* frame=new QFrame(current);frame->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);frame->setObjectName("lumiResponseCard");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);
-        auto* label=heading(title,frame);label->setObjectName("sectionTitle");label->setWordWrap(true);layout->addWidget(label);
+        auto* label=heading(title,frame);label->setObjectName("sectionTitle");label->setWordWrap(true);label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(label);
         auto* grid=new QTableWidget(values.size(),columns.size(),frame);
         grid->setHorizontalHeaderLabels(columns);grid->verticalHeader()->hide();
         grid->setAlternatingRowColors(true);grid->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -519,7 +519,7 @@ public:
     }
     void code(const QString& title,const QString& content) {
         if(!current)return;
-        auto* frame=new QFrame(current);frame->setObjectName("lumiResponseCard");
+        auto* frame=new QFrame(current);frame->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);frame->setObjectName("lumiResponseCard");
         auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(8,8,8,8);
         auto* row=new QHBoxLayout;auto* label=note(title,frame);row->addWidget(label,1);
         auto* copy=new QToolButton(frame);copy->setText("Copy code");row->addWidget(copy);
@@ -648,16 +648,18 @@ class ChatPanel : public QWidget {
         effect->setCurrentIndex(std::max(0,effect->findData(prior)));
         effect->setEnabled(!reply&&effect->count()>1);
     }
+    void updateProviderLabel(){
+        if(!providerLabel)return;
+        const auto p=model->currentData().toString(),id=selectedModelId(model),state=catalogStatus.value(p),provider=providers().value(p).name;
+        const QString shortState=id.isEmpty()?"Select a model":state.startsWith("Error:")?"Unavailable":state=="Discovering…"?QString("Syncing…"):state.endsWith(" models")?"Catalog loaded":"Cached catalog";
+        providerLabel->setText(width()<340||id.isEmpty()?shortState:provider+" · "+shortState);
+        providerLabel->setToolTip(provider+" · "+(state.isEmpty()?"Catalog not yet verified in this session.":state));
+    }
     void updateModelCapabilities() {
         const auto p=model->currentData(Qt::UserRole).toString(),id=selectedModelId(model);
         const auto prior=thinking->currentData();
         const bool supported=supportsThinking(p,id);
-        if(providerLabel){
-            const auto state=catalogStatus.value(p);
-            const auto provider=providers().value(p).name;
-            providerLabel->setText(id.isEmpty()?"Select a model":state.startsWith("Error:")?"Catalog unavailable":state=="Discovering…"?provider+" · syncing":state.endsWith(" models")?provider+" · catalog loaded":provider+" · cached");
-            providerLabel->setToolTip(state.isEmpty()?"Catalog has not been verified in this session.":state);
-        }
+        updateProviderLabel();
         const QSignalBlocker blocker(thinking);
         thinking->clear();thinking->addItem("Default response",QString());
         if(supported){
@@ -800,12 +802,12 @@ class ChatPanel : public QWidget {
                 seen.insert(key);
             }
         }
-        layout->addWidget(note(QString("%1 affected tracks · Frames %2–%3").arg(affected.size()).arg(first).arg(last),frame));
-        if(!sampled.isEmpty())layout->addWidget(note(QString("Values at the source frame %1 (not target-frame originals):\n").arg(context.value("frame").toDouble())+sampled.join("\n"),frame));
-        reviewState=note("Review these absolute keyframe values before approving. The scene has not changed.",frame);layout->addWidget(reviewState);
+        auto* scope=note(QString("%1 track(s) · Frames %2–%3").arg(affected.size()).arg(first).arg(last),frame);scope->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(scope);
+        if(!sampled.isEmpty()){auto* before=note(QString("Source frame %1 (not target-frame originals):\n").arg(context.value("frame").toDouble())+sampled.join("\n"),frame);before->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(before);}
+        reviewState=note("Not applied. Review values before approving.",frame);reviewState->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(reviewState);
         auto* buttons=new QHBoxLayout;layout->addLayout(buttons);
         reject=new QPushButton("Reject",frame);reject->setObjectName("lumiProposalReject");buttons->addWidget(reject);
-        apply=new QPushButton("Apply keyframes",frame);apply->setObjectName("lumiProposalApply");buttons->addWidget(apply,1);
+        apply=new QPushButton("Apply",frame);apply->setAccessibleName("Apply proposed keyframes");apply->setObjectName("lumiProposalApply");buttons->addWidget(apply,1);
         connect(reject.data(),&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview("Rejected — no edits sent.");status->setText("Proposed keyframes rejected. No changes made.");});
         connect(apply.data(),&QPushButton::clicked,this,[this]{approveProposal();});
         frame->show();apply->show();reject->show();
@@ -897,7 +899,7 @@ class ChatPanel : public QWidget {
                         QString::number(e.value("frame").toInt()),e.value("property").toString(),QString::number(e.value("value").toDouble(),'g',10)});
                 }
                 addReview(transcript->table("Proposed keyframes",{"Track","Frame","Property","New value"},preview,true));
-                status->setText("Review the proposed edits. Apply only if you approve.");
+                status->setText("Review required");
             } else {proposals=QJsonArray(); if(!failed&&!stale)status->setText("Response complete.");}
         }
         auto* completed=reply.data(); reply=nullptr; completed->deleteLater(); send->setEnabled(true);send->show(); stop->setEnabled(false);stop->hide(); model->setEnabled(true); target->setEnabled(true); updateSceneEffects();thinking->setEnabled(true);rebuildSelector();
@@ -1048,7 +1050,7 @@ public:
         model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(8);
         model->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);model->setMaxVisibleItems(18);
         modelRow->addWidget(model,1);
-        auto* sync=new QToolButton(composer);sync->setIcon(Ui::LineIcon("rotate-ccw",palette().color(QPalette::ButtonText),18));sync->setToolTip("Refresh provider model catalogs");sync->setAccessibleName("Refresh model catalogs");modelRow->addWidget(sync);
+        auto* sync=new LumiToolButton(LumiToolButton::Retry,composer);sync->setToolTip("Refresh provider model catalogs");sync->setAccessibleName("Refresh model catalogs");modelRow->addWidget(sync);
         connect(sync,&QToolButton::clicked,this,[this]{if(!reply)populateModels();});
         thinking=new CatalogComboBox(composer);thinking->setObjectName("lumiModelEffort");
         thinking->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);thinking->setMinimumContentsLength(5);
@@ -1130,6 +1132,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override {
         QWidget::resizeEvent(event);
         if(brandLabel)brandLabel->setText(width()<int(320*fontMetrics().height()/16.)?"Lumi":"Lumi Agentic");
+        updateProviderLabel();
     }
 };
 }

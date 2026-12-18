@@ -149,6 +149,10 @@ int main(int argc,char** argv) {
         panel.resize(280,700);for(int i=0;i<5;++i)app.processEvents();
         assert(panel.width()<340);
         bool compactReview=false;for(auto* list:panel.findChildren<QListWidget*>())if(list->isVisible()&&list->count()==1&&list->item(0)->text().contains("position.x = 3"))compactReview=true;
+        auto* conversation=panel.findChild<QScrollArea*>("lumiConversation");
+        assert(conversation&&conversation->widget()->width()<=conversation->viewport()->width());
+        const auto applyPos=apply->mapTo(conversation->viewport(),QPoint(0,0));
+        assert(applyPos.x()>=0&&applyPos.x()+apply->width()<=conversation->viewport()->width());
         assert(compactReview&&panel.grab().save(screenshot+".narrow.png"));
         panel.resize(640,800);for(int i=0;i<5;++i)app.processEvents();assert(panel.grab().save(screenshot+".wide.png"));
         panel.resize(360,620);app.processEvents();

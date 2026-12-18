@@ -9,8 +9,9 @@ function window_draw_startup()
     {
         draw_clear_alpha(c_level_middle, 1)
         var side = window_width >= 820 ? 218 : 0;
+        var twocolumn = side == 0 && window_width < 540;
         content_x = side + 20
-        content_y = side > 0 ? 76 : 132
+        content_y = side > 0 ? 76 : (twocolumn ? 166 : 132)
         content_width = max(1, window_width - content_x - 20)
         content_height = max(1, window_height - content_y - 16)
         content_tab = settings
@@ -23,7 +24,7 @@ function window_draw_startup()
         if (side > 0)
         {
             draw_box(0, 64, side, window_height - 64, false, c_level_top, 1)
-            content_mouseon = app_mouse_box(0, 64, side, window_height - 64)
+            content_mouseon = app_mouse_box(0, 64, side, window_height - 64) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
             var names = [text_get("settings/program"), text_get("settings/interface"), text_get("settings/controls")];
             var settingsicons = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.KEYBOARD_SMALL];
             for (var i = 0; i < min(3, settings.category_amount); i++)
@@ -37,16 +38,17 @@ function window_draw_startup()
         }
         else
         {
-            content_mouseon = app_mouse_box(0, 64, window_width, 60)
-            var tabw = floor((window_width - 40) / 4);
+            content_mouseon = app_mouse_box(0, 64, window_width, twocolumn ? 94 : 60) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
+            var navcols = twocolumn ? 2 : 4;
+            var tabw = max(1, floor((window_width - 24 - (navcols - 1) * 4) / navcols));
             var smallnames = [text_get("settings/program"), text_get("settings/interface"), text_get("settings/controls")];
             for (var i = 0; i < min(3, settings.category_amount); i++)
-                if (draw_button_label("settings/mobile/" + string(i), 12 + i * (tabw + 4), 78, tabw, null, settings.category[i].show ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 5, smallnames[i]))
+                if (draw_button_label("settings/mobile/" + string(i), 12 + (i mod navcols) * (tabw + 4), 78 + floor(i / navcols) * 34, tabw, null, settings.category[i].show ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 5, smallnames[i]))
                 {
                     for (var k = 0; k < settings.category_amount; k++) settings.category[k].show = k == i;
                     settings.scroll.value = 0;
                 }
-            if (is_cpp() && draw_button_label("settings/ai/mobile", 12 + 3 * (tabw + 4), 78, tabw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 5, "Lumi AI")) motionforge_ai_settings();
+            if (is_cpp() && draw_button_label("settings/ai/mobile", 12 + (3 mod navcols) * (tabw + 4), 78 + floor(3 / navcols) * 34, tabw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 5, "Lumi AI")) motionforge_ai_settings();
         }
         content_x = 0
         content_y = 0
