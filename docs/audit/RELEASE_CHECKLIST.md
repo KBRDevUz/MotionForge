@@ -5,8 +5,8 @@ Last published tag v0.1.0-alpha.15. This branch follows PR #41, Alpha 16 candida
 |---|---|
 | Source inventory/targeted audit | BLOCKED — targeted subset only |
 | Focused C++ rig + parser | PASS (component only) |
-| Qt/provider/physics/Prisma isolated CI | third run PASS at c61d904, final text/layout rerun required |
-| Windows x64 full compile, clean start and actual binary | NOT RUN — build-only verification 50238673938 in progress, installer fixture PASS |
+| Qt/provider/physics/Prisma isolated CI | final component run 50239012915 PASS at 29af7eb |
+| Windows x64 full compile, clean start and actual binary | NOT RUN — build-only verification 50238673938 in progress on c61d904, installer fixture and translator build PASS |
 | Native DX11 and OpenGL, all render modes, nonblack screenshots | NOT RUN |
 | Original imports, frame/texture/audio/camera fidelity, save/reopen | BLOCKED |
 | Real provider end-to-end, privacy, engine approval and undo | BLOCKED |
