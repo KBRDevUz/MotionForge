@@ -1,0 +1,16 @@
+# Stress tests
+| Workload | Executed scope | Status |
+|---|---|---|
+| 10,000 two-link IK target positions | local C++ solver: root, target distance and two bone lengths checked | PASS |
+| Rig math + shader/secondary-motion foundation suite | local optimized C++ | PASS |
+| ASan/UBSan foundations (leak detection off) | local | PASS |
+| LeakSanitizer | host tracing restriction | BLOCKED |
+| Prisma 161 and 531-frame sample curve evaluation | local, 322,782 finite scalar samples combined | PASS |
+| Qt loopback HTTP, SSE, catalog and contextual review | isolated workflow | first run FAIL (review assertion), rerun required |
+| 5000 bones | native foundation hard limit 4096 | BLOCKED |
+| 10000 editor mutations and renders, many projects | full GPU editor unavailable | NOT RUN |
+| 1000 IK/FK toggles and interactive weight strokes | editor rigging unavailable | NOT RUN |
+| 1000 modal cycles, DPI changes, real AI calls, GPU/hardware stress | Windows runtime unavailable | NOT RUN |
+| 72-hour continuous soak | not elapsed; no suitable Windows runner | NOT RUN |
+
+Commands: `g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/mf-audit-foundations && /tmp/mf-audit-foundations`; `g++ -std=c++17 -O1 -g -fsanitize=undefined,address -fno-omit-frame-pointer tools/rig/test_foundations.cpp -o /tmp/mf-audit-rig-san && ASAN_OPTIONS=detect_leaks=0 /tmp/mf-audit-rig-san`. Parser command: `g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/prisma/test_animation.cpp -o /tmp/prisma-animation && /tmp/prisma-animation`. Local sample curve audit used the existing parser and per-frame finite scalar evaluation on the two supplied project streams; sample files are external.

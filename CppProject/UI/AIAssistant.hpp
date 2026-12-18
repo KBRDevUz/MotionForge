@@ -769,7 +769,7 @@ class ChatPanel : public QWidget {
     QPushButton *send=nullptr,*stop=nullptr;
     QPointer<QPushButton> apply,reject;
     QPointer<QLabel> reviewState;
-    bool reviewActive()const{return apply&&apply->isVisible();}
+    bool reviewActive()const{return !apply.isNull()&&!reject.isNull();}
     void approveProposal() {
         if(reply || !context.value("editable").toBool(true) || stale || failed || !done || sentSnapshot!=snapshotText || proposals.isEmpty() || proposals.size()>64) return;
         for(const auto& v:proposals)if(!proposalAllowed(v.toObject()))return;
@@ -808,6 +808,7 @@ class ChatPanel : public QWidget {
         apply=new QPushButton("Apply keyframes",frame);apply->setObjectName("lumiProposalApply");buttons->addWidget(apply,1);
         connect(reject.data(),&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview("Rejected — no edits sent.");status->setText("Proposed keyframes rejected. No changes made.");});
         connect(apply.data(),&QPushButton::clicked,this,[this]{approveProposal();});
+        frame->show();apply->show();reject->show();
     }
     std::function<void()> retryPrompt(){
         const auto original=lastPrompt;

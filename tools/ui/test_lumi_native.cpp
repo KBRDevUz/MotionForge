@@ -130,7 +130,7 @@ int main(int argc,char** argv) {
     const auto submit=[&](const QString& input){
         composer->setPlainText(input);send->click();assert(!send->isEnabled());
         QElapsedTimer wait;wait.start();while(!send->isEnabled()&&wait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
-        assert(send->isEnabled());
+        assert(send->isEnabled());app.processEvents();
     };
     static_cast<CatalogComboBox*>(selector)->showPopup();app.processEvents();
     auto* search=panel.findChild<QLineEdit*>("lumiCatalogSearch");auto* results=panel.findChild<QListView*>("lumiCatalogResults");
@@ -138,6 +138,7 @@ int main(int argc,char** argv) {
     static_cast<CatalogComboBox*>(selector)->hidePopup();app.processEvents();
     submit("Propose an edit");
     apply=panel.findChild<QPushButton*>("lumiProposalApply");reject=panel.findChild<QPushButton*>("lumiProposalReject");
+    if(!(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible()))qWarning()<<posts<<apply.data()<<reject.data()<<panel.findChild<QLabel*>("lumiRequestStatus")->text();
     assert(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible());
     assert(apply->parentWidget()==reject->parentWidget()&&apply->parentWidget()->objectName()=="lumiProposalReview");
     assert(lastPost.value("model").toString()=="same-model");

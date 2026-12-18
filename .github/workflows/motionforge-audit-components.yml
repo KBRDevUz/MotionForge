@@ -26,6 +26,7 @@ jobs:
           g++ -std=c++17 -fPIC -O2 tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp $(pkg-config --cflags --libs Qt5Widgets Qt5Network) -o /tmp/lumi
           MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi.png" /tmp/lumi
       - name: Run rig and native physics component regressions
+        if: success() || failure()
         run: |
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/rig
@@ -37,6 +38,7 @@ jobs:
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror -I CppProject tools/physics/test_physics_json.cpp CppProject/Physics/PhysicsJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/physics-json
           /tmp/physics-json
       - name: Test animation parser, geometry, scene conversion and archive
+        if: success() || failure()
         run: |
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/prisma/test_animation.cpp -o /tmp/prisma-animation
