@@ -33,6 +33,7 @@ function tl_event_create()
 	type_name = ""
 	name = ""
     rig_bone = false // Authored rigid bone: native transform timeline
+    rig_rest_pose = []
 	display_name = ""
 	temp = null
 	has_temp = false

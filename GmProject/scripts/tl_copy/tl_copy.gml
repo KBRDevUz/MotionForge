@@ -10,6 +10,7 @@ function tl_copy(to)
 	to.type = type
 	to.name = name
     to.rig_bone = rig_bone
+    to.rig_rest_pose = array_copy_1d(rig_rest_pose)
 	to.temp = temp
 	to.has_temp = has_temp
 	to.has_block_tex = has_block_tex

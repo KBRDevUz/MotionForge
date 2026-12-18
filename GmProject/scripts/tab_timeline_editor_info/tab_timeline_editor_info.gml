@@ -147,6 +147,29 @@ function tab_timeline_editor_rigging()
                 return 0
             }
             tab_next()
+            tab_control(36)
+            if (draw_button_label("rigging/capture_rest", dx, dy, dw, icons.JOINT_SMALL, e_button.NORMAL, null, e_anchor.LEFT, !rigid_bone_editable(), 8, "Capture rigid rest pose"))
+                action_rigid_bone_capture()
+            tab_next()
+            tab_control(36)
+            if (draw_button_label("rigging/restore_rest", dx, dy, dw, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, !rigid_bone_editable() || array_length(tl_edit.rig_rest_pose) != 9, 8, "Restore rigid rest pose"))
+                action_rigid_bone_restore()
+            tab_next()
+            var leaf = ds_list_size(tl_edit.tree_list) = 0;
+            tab_control(36)
+            if (draw_button_label("rigging/duplicate_leaf", dx, dy, dw, icons.DUPLICATE, e_button.NORMAL, null, e_anchor.LEFT, !leaf || !rigid_bone_editable(), 8, "Duplicate bone"))
+            {
+                action_rigid_bone_duplicate_leaf()
+                return 0
+            }
+            tab_next()
+            tab_control(36)
+            if (draw_button_label("rigging/delete_leaf", dx, dy, dw, icons.DELETE, e_button.NORMAL, null, e_anchor.LEFT, !leaf || !rigid_bone_editable(), 8, "Delete empty bone"))
+            {
+                action_rigid_bone_delete_leaf()
+                return 0
+            }
+            tab_next()
         }
         else
         {

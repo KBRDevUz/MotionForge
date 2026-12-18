@@ -16,6 +16,23 @@ function project_load_timeline(map)
 		type = ds_list_find_index(tl_type_name_list, typename)
 		name = value_get_string(map[?"name"], name)
         rig_bone = (type = e_tl_type.FOLDER && value_get_real(map[?"rig_bone"], false))
+        if (rig_bone && ds_list_valid(map[?"rig_rest_pose"]))
+        {
+            var rest = map[?"rig_rest_pose"];
+            if (ds_list_size(rest) = 9)
+            {
+                var pose = [];
+                for (var k = 0; k < 9; k++)
+                {
+                    var entry = rest[|k];
+                    if (!is_real(entry) || !(abs(entry) <= 16000000))
+                        break
+                    array_push(pose, entry)
+                }
+                if (array_length(pose) = 9)
+                    rig_rest_pose = pose
+            }
+        }
 		physics_timeline_load(map)
 		
 		temp = value_get_save_id(map[?"temp"], temp)

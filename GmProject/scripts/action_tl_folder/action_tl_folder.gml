@@ -102,3 +102,83 @@ function action_tl_folder(rigkind = 0)
 	project_update_counts()
 }
 
+
+
+// Rest transforms are local to a rigid bone's authored parent. This is not
+// a rewrite of imported skinned-mesh bind matrices.
+function rigid_bone_pose(tl)
+{
+    return [tl.value[e_value.POS_X], tl.value[e_value.POS_Y], tl.value[e_value.POS_Z],
+            tl.value[e_value.ROT_X], tl.value[e_value.ROT_Y], tl.value[e_value.ROT_Z],
+            tl.value[e_value.SCA_X], tl.value[e_value.SCA_Y], tl.value[e_value.SCA_Z]]
+}
+
+function rigid_bone_editable()
+{
+    if (tl_edit_amount != 1 || tl_edit == null || !instance_exists(tl_edit) || !tl_edit.rig_bone || tl_edit.lock)
+        return false
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+    {
+        var candidate = project_timeline_list[|i];
+        if (candidate.selected && candidate != tl_edit)
+            return false
+    }
+    return true
+}
+
+function action_rigid_bone_capture()
+{
+    if (history_undo || history_redo)
+    {
+        var joint = save_id_find(history_data.rig_rest_id);
+        if (instance_exists(joint) && joint.rig_bone)
+            joint.rig_rest_pose = array_copy_1d(history_undo ? history_data.rig_rest_before : history_data.rig_rest_after)
+        return 0
+    }
+    if (!rigid_bone_editable())
+        return 0
+    action_tl_play_break()
+    var pose = rigid_bone_pose(tl_edit);
+    for (var i = 0; i < 9; i++)
+        if (!is_real(pose[i]) || !(abs(pose[i]) <= 16000000))
+            return 0
+    var record = history_set(action_rigid_bone_capture);
+    record.rig_rest_id = save_id_get(tl_edit)
+    record.rig_rest_before = array_copy_1d(tl_edit.rig_rest_pose)
+    record.rig_rest_after = array_copy_1d(pose)
+    tl_edit.rig_rest_pose = pose
+}
+
+function action_rigid_bone_restore()
+{
+    if (!rigid_bone_editable() || array_length(tl_edit.rig_rest_pose) != 9)
+        return 0
+    var pose = array_copy_1d(tl_edit.rig_rest_pose);
+    var channels = [e_value.POS_X, e_value.POS_Y, e_value.POS_Z,
+                    e_value.ROT_X, e_value.ROT_Y, e_value.ROT_Z,
+                    e_value.SCA_X, e_value.SCA_Y, e_value.SCA_Z];
+    // Use the ordinary keyframe transaction so rendering and Undo/Redo see
+    // precisely the same nine channels as manual editing.
+    tl_value_set_start(action_rigid_bone_restore, false)
+    for (var i = 0; i < 9; i++)
+        tl_value_set(channels[i], pose[i], false)
+    tl_value_set_done()
+}
+
+function action_rigid_bone_delete_leaf()
+{
+    if (!rigid_bone_editable() || ds_list_size(tl_edit.tree_list) != 0)
+        return 0
+    // No recursive deletion from the rig inspector. Explicitly detach or
+    // reparent a bone's children first, so geometry is never lost by mistake.
+    list_item_value = null
+    action_tl_remove()
+}
+
+function action_rigid_bone_duplicate_leaf()
+{
+    if (!rigid_bone_editable() || ds_list_size(tl_edit.tree_list) != 0)
+        return 0
+    list_item_value = null
+    action_tl_duplicate()
+}
