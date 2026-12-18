@@ -200,3 +200,21 @@ Public semantic cross-checks, without claiming that Prisma3D uses an unmodified 
 - [MessagePack C# Unity formatters](https://github.com/Cysharp/MessagePack-CSharp/blob/master/src/MessagePack.Unity/Runtime/UnityFormatters.cs): four-field keyframe order and column-major matrix order.
 - [Unity animation bindings](https://github.com/Unity-Technologies/UnityCsReference/blob/master/Runtime/Export/Animation/AnimationCurve.bindings.cs): wrap and weighted-mode enum values.
 - [Unity keyframe input weight](https://docs.unity.com/en-us/engine/6000.0/script-reference/unityengine/keyframe/inweight): tangent-weight semantics. Nonzero weighted Prisma modes remain an inference pending a representative source fixture.
+
+
+### Project-open fidelity and missing textures
+Opening a complete Prisma project uses the source FPS (the destination project
+tempo is not overwritten with the previously opened project's tempo). Importing
+an asset into an existing scene still resamples to that scene's tempo. The
+native result records the full destination end frame and playback region,
+including authored endpoints without a key. Unsaved imported projects preserve
+their source; previously converted native files still use their existing data.
+
+New generated meshes store normalized UVs with `uv_normalized: true`; the
+existing runtime recognizes the marker and loads the original unpadded image,
+including non-square RGBA textures. Legacy converted meshes remain compatible.
+If referenced images are missing, the interactive importer can ask once for a
+user-selected folder using the system file picker. Only a unique filename match
+is accepted. The image is copied into the import workspace; missing references
+are recorded in the report and remain unresolved rather than being replaced
+with an unrelated image. Headless/standalone conversion never prompts.

@@ -1,7 +1,7 @@
 /// @desc Converts supported external scene files without changing the current project.
 /// @arg filename
 
-function asset_prepare_import(fn)
+function asset_prepare_import(fn, openproject = false)
 {
 	var ext = string_lower(filename_ext(fn));
 	if (ext = ".obj" || ext = ".glb")
@@ -42,7 +42,7 @@ function asset_prepare_import(fn)
 			{
 				// Prisma documents open as native editable scenes automatically:
 				// no Yes/No conversion prompt and no second file/folder picker.
-				var scenepath = motionforge_prisma_convert(fn, app.project_tempo, motionforge_prisma_workspace_root());
+				var scenepath = motionforge_prisma_convert(fn, openproject ? 0 : app.project_tempo, motionforge_prisma_workspace_root());
 				if (scenepath = "")
 					return ""
 				if (!file_exists_lib(scenepath))
@@ -91,3 +91,4 @@ function action_toolbar_shader_import()
 	else if (result != "")
 		show_message(result)
 }
+

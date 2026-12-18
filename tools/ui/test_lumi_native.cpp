@@ -25,6 +25,9 @@ int main(int argc,char** argv) {
     assert(list.size()==2 && list.contains("local-chat") && list.contains("test-chat"));
     list=parseModelList("gemini",R"({"models":[{"name":"models/chat","supportedGenerationMethods":["generateContent"]},{"name":"models/embed","supportedGenerationMethods":["embedContent"]}]})");
     assert(list==QStringList({"chat"}));
+    assert(freeModel("kilo","kilo-auto/free")&&freeModel("kilo","x:free")&&!freeModel("kilo","x")&&freeModel("aihorde","any-worker-model")&&freeModel("openrouter","vendor/model:free")&&!freeModel("openrouter","vendor/model"));
+    saveCatalog("openrouter",{"a:free","b"},QJsonObject{{"a:free",QJsonArray{"reasoning"}},{"b",QJsonArray{"temperature"}}});
+    assert(supportsThinking("openrouter","a:free")&&!supportsThinking("openrouter","b"));
     // Real asynchronous HTTP transport against a loopback fixture, not a cloud provider.
     QTcpServer server;
     QJsonObject lastPost;
@@ -47,6 +50,13 @@ int main(int argc,char** argv) {
                 socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
                 socket->disconnectFromHost();return;
             }
+            if(request.startsWith("GET /v1/models?") && request.contains("pageSize=1000")) {
+                const QByteArray body=request.contains("pageToken=next")
+                    ? QByteArray(R"({"models":[{"name":"models/second","supportedGenerationMethods":["generateContent"]}]})")
+                    : QByteArray(R"({"models":[{"name":"models/first","supportedGenerationMethods":["generateContent"]}],"nextPageToken":"next"})");
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
+                socket->disconnectFromHost();return;
+            }
             const bool good=request.contains("Authorization: Bearer fixture-key")||request.contains("authorization: Bearer fixture-key");
             const QByteArray body=good?QByteArray(R"({"data":[{"id":"fixture-chat"}]})"):QByteArray(R"({"error":"unauthorized"})");
             const QByteArray code=good?"200 OK":"401 Unauthorized";
@@ -57,6 +67,13 @@ int main(int argc,char** argv) {
     QNetworkAccessManager network;
     network.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     const QString base=QString("http://127.0.0.1:%1/v1").arg(server.serverPort());
+    {
+        QEventLoop loop;QStringList models;QString error;
+        QTimer::singleShot(4000,&loop,&QEventLoop::quit);
+        discoverModels(network,&loop,"gemini",base,"key",[&](QStringList ids,QString failure){models=ids;error=failure;loop.quit();});
+        loop.exec();assert(error.isEmpty()&&models==QStringList({"first","second"}));
+    }
+
     for(const auto& key:{QString("fixture-key"),QString("wrong")}) {
         QEventLoop loop;QStringList discovered;QString failure;bool finished=false;
         discoverModels(network,&loop,"ollama",base,key,[&](QStringList models,QString error){discovered=models;failure=error;finished=true;loop.quit();});
@@ -68,6 +85,7 @@ int main(int argc,char** argv) {
     assert(!first.isEmpty()&&!second.isEmpty()&&first!=second&&providers().size()==17);
     preferences().setValue("catalog/"+first,QStringList({"same-model"}));
     preferences().setValue("catalog/"+second,QStringList({"same-model"}));
+    preferences().setValue("configured/"+first,true);preferences().setValue("configured/"+second,true);
     preferences().setValue("endpoints/"+first,base);
     preferences().setValue("endpoints/"+second,base);
     const auto valid=decodeLumiResponse(QString("Hello\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Review"}]}],"edits":[]})"+"\n```");
@@ -89,7 +107,7 @@ int main(int argc,char** argv) {
     ChatPanel panel(snapshot,nullptr,false);
     assert(panel.findChild<QTextBrowser*>()!=nullptr);
     auto* selector=panel.findChild<QComboBox*>("lumiUnifiedModel");
-    assert(selector&&selector->count()>=2);
+    assert(selector&&selector->count()>=2&&!selector->isEditable());
     assert(selector->findData(first)>=0&&selector->findData(second)>=0);
     const MotionForge::Ui::DialogTheme theme;
     panel.setStyleSheet(MotionForge::Ui::DialogStyleSheet(theme));
@@ -105,6 +123,7 @@ int main(int argc,char** argv) {
         if(button->text()=="Reject")reject=button;
     }
     assert(send&&apply&&reject);
+    assert(selector->parentWidget()==composer->parentWidget()&&send->parentWidget()==composer->parentWidget());
     const auto submit=[&](const QString& input){
         composer->setPlainText(input);send->click();assert(!send->isEnabled());
         QElapsedTimer wait;wait.start();while(!send->isEnabled()&&wait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
@@ -130,11 +149,17 @@ int main(int argc,char** argv) {
     const auto instruction=messages[0].toObject().value("content").toString();
     assert(!instruction.contains("Native fixture")&&!instruction.contains("Steve")&&instruction.contains("Eligible tracks: []"));
     preferences().setValue("privacy/shareScene",true);
-    selector->setEditText("invented-model");assert(selectedModelId(selector).isEmpty());
+    selector->setCurrentIndex(-1);assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");
     assert(panel.takeResult().isEmpty());
     panel.invalidate();
+    ChatPanel scoped(R"({"context":{"editable":true},"tracks":[{"id":"a","name":"A","kind":"model","effect":"glow"},{"id":"b","name":"B","kind":"model","effect":"blur"}]})",nullptr,false);
+    auto* scopeTarget=scoped.findChild<QComboBox*>("lumiSceneTarget");
+    auto* scopeEffect=scoped.findChild<QComboBox*>("lumiSceneEffect");
+    assert(scopeTarget&&scopeEffect&&scopeEffect->count()==3);
+    scopeTarget->setCurrentIndex(scopeTarget->findData("a"));
+    assert(scopeEffect->count()==2&&scopeEffect->findData("glow")>=0&&scopeEffect->findData("blur")==-1);
     QMainWindow window;window.resize(800,640);
     auto* dock=new QDockWidget("Lumi Agentic",&window);dock->setAllowedAreas(Qt::LeftDockWidgetArea|Qt::RightDockWidgetArea);
     dock->setFeatures(QDockWidget::DockWidgetClosable|QDockWidget::DockWidgetMovable|QDockWidget::DockWidgetFloatable);
@@ -151,3 +176,4 @@ int main(int argc,char** argv) {
     assert(settings.findChild<QListWidget*>()->count()==15);
     return 0;
 }
+

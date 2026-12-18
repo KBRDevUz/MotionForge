@@ -135,6 +135,7 @@ class SettingsDialog : public QDialog {
     QPushButton *refresh,*save;
     QString active,verifiedKey,verifiedBase;
     QStringList verifiedModels;
+    QJsonObject verifiedMetadata;
     QTimer debounce;
     int generation=0;
     void discover() {
@@ -142,15 +143,15 @@ class SettingsDialog : public QDialog {
         if(p.isEmpty())return;
         if(secret.isEmpty()&&!providers().value(p).optionalKey){status->setText("Enter an API key.");return;}
         refresh->setEnabled(false);status->setText("Connecting to "+providers().value(p).name+"…");
-        discoverModels(network,this,p,base,secret,[=](QStringList models,QString error){
+        discoverModelCatalog(network,this,p,base,secret,[=](QStringList models,QString error,QJsonObject metadata){
             if(attempt!=generation||p!=active)return;
             refresh->setEnabled(true);
-            if(!error.isEmpty()){verifiedModels.clear(); status->setText(error);return;}
+            if(!error.isEmpty()){verifiedModels.clear();verifiedMetadata=QJsonObject();fillModels(model,p,QString(),{});status->setText(error);return;}
             const auto selection=model->currentText();
-            verifiedKey=secret;verifiedBase=base;verifiedModels=models;
+            verifiedKey=secret;verifiedBase=base;verifiedModels=models;verifiedMetadata=metadata;
             fillModels(model,p,selection,models);
             if(base==endpointFor(p)&&secret==apiKey(p)) {
-                auto prefs=preferences();prefs.setValue("catalog/"+p,models);prefs.setValue("lastSync/"+p,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+                saveCatalog(p,models,metadata);auto prefs=preferences();prefs.setValue("lastSync/"+p,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
             }
             status->setText(QString("Connected · %1 chat models · %2").arg(models.size()).arg(QDateTime::currentDateTime().toString("HH:mm")));
         });
@@ -160,14 +161,16 @@ class SettingsDialog : public QDialog {
         const auto item=providers().value(p);
         const QSignalBlocker keyBlock(key),baseBlock(endpoint);
         key->setText(apiKey(p)); endpoint->setText(endpointFor(p)); endpoint->setEnabled(item.configurable);
-        verifiedKey=key->text();verifiedBase=endpoint->text();verifiedModels=cachedModels(p);
+        verifiedKey=key->text();verifiedBase=endpoint->text();verifiedModels=cachedModels(p);verifiedMetadata=cachedModelMetadata(p);
         fillModels(model,p,modelFor(p),verifiedModels);
-        description->setText(item.name+" · "+item.category+"\n"+(item.gateway?
+        description->setText(item.name+" · "+item.category+"\n"+(p=="openrouter"?
+            "Free variants and optional reasoning use OpenRouter directly. Other requests use the MotionForge gateway.":item.gateway?
             "Chat sends the selected scene and API key through the MotionForge gateway. Model discovery connects to the provider.":
             "Chat and model discovery connect directly to this endpoint. Nothing is sent to the MotionForge gateway."));
         const auto sync=preferences().value("lastSync/"+p).toString();
         status->setText(!sync.isEmpty()?"Last successful discovery: "+sync:(item.optionalKey?"API key optional for servers/models that permit anonymous access.":"API key required for chat."));
         refresh->setEnabled(true); save->setEnabled(true);
+        if(!verifiedKey.isEmpty()||p=="aihorde"||p=="kilo"||item.category=="Local"||preferences().value("configured/"+p).toBool()) debounce.start();
     }
 public:
     SettingsDialog():network(this) {
@@ -254,7 +257,7 @@ public:
         });
         connect(clearKey,&QPushButton::clicked,this,[=]{
             if(!saveKey(active,QString())){status->setText("Could not remove the saved credential.");return;}
-            auto prefs=preferences();prefs.remove("catalog/"+active);prefs.remove("models/"+active);prefs.remove("lastSync/"+active);
+            auto prefs=preferences();prefs.remove("catalog/"+active);prefs.remove("catalogMeta/"+active);prefs.remove("models/"+active);prefs.remove("lastSync/"+active);
             ++generation;debounce.stop();key->clear();verifiedModels.clear();fillModels(model,active,QString(),{});
             refresh->setEnabled(true);status->setText("Saved credential and cached models removed.");
         });
@@ -265,13 +268,13 @@ public:
             const bool changed=base!=endpointFor(active)||secret!=apiKey(active);
             if(!saveKey(active,secret)){status->setText("Credential storage failed. Check Windows Credential Manager.");return;}
             auto prefs=preferences();
-            if(changed){prefs.remove("catalog/"+active);prefs.remove("lastSync/"+active);}
+            if(changed){prefs.remove("catalog/"+active);prefs.remove("catalogMeta/"+active);prefs.remove("lastSync/"+active);}
 
             if(providers().value(active).configurable) {
                 prefs.setValue("endpoints/"+active,base);
             }
             if(!verifiedModels.isEmpty()&&verifiedBase==base&&verifiedKey==secret){
-                prefs.setValue("catalog/"+active,verifiedModels);prefs.setValue("lastSync/"+active,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+                saveCatalog(active,verifiedModels,verifiedMetadata);prefs.setValue("lastSync/"+active,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
                 if(verifiedModels.contains(model->currentText()))prefs.setValue("models/"+active,model->currentText());
             } else if(changed) prefs.remove("models/"+active);
             prefs.setValue("configured/"+active,true);
@@ -521,7 +524,8 @@ class ChatPanel : public QWidget {
     QString snapshotText, sentSnapshot, outputSnapshot;
     bool stale=false;
     bool editsPermitted=false;
-    QComboBox *model,*target,*effect;
+    QComboBox *model,*target,*effect,*thinking;
+    QMap<QString,QString> catalogStatus;
     QLabel* contextLabel;
     QLabel* brandLabel=nullptr;
     QString targetLabel(const QJsonObject& track) const {
@@ -539,6 +543,9 @@ class ChatPanel : public QWidget {
     }
     void scopeChanged() {
         proposals=QJsonArray(); output.clear(); hideReview();
+        if(model->currentIndex()>=0&&(model->currentData().toString()=="aihorde"||(model->currentData().toString()=="kilo"&&freeModel("kilo",selectedModelId(model))))){
+            contextLabel->setText("Public free service · prompt only; do not send confidential information.");return;
+        }
         if(!preferences().value("privacy/shareScene",true).toBool()){
             contextLabel->setText("Private conversation · no scene or prior messages sent");
             return;
@@ -549,47 +556,109 @@ class ChatPanel : public QWidget {
             .arg(context.value("frame").toDouble(),0,'g',8)
             .arg(context.value("tempo").toDouble(),0,'g',8).arg(filteredScene().size()));
     }
+    void updateSceneEffects() {
+        const auto selected=target->currentData().toString();const auto prior=effect->currentData();
+        const QSignalBlocker blocker(effect);
+        effect->clear();
+        effect->addItem("All applicable effects",QString());
+        QSet<QString> seen;
+        for(const auto& item:scene){
+            const auto track=item.toObject();
+            if(!selected.isEmpty()&&track.value("id").toString()!=selected)continue;
+            const auto subtype=track.value("effect").toString();
+            if(subtype.isEmpty()||subtype=="none"||seen.contains(subtype))continue;
+            seen.insert(subtype);effect->addItem(subtype,subtype);
+        }
+        effect->setCurrentIndex(std::max(0,effect->findData(prior)));
+        effect->setEnabled(!reply&&effect->count()>1);
+    }
+    void updateModelCapabilities() {
+        const auto p=model->currentData(Qt::UserRole).toString(),id=selectedModelId(model);
+        const auto prior=thinking->currentData();
+        const bool supported=supportsThinking(p,id);
+        const QSignalBlocker blocker(thinking);
+        thinking->clear();thinking->addItem("Default response",QString());
+        if(supported){
+            thinking->addItem("Think · low","low");
+            thinking->addItem("Think · medium","medium");
+            thinking->addItem("Think · high","high");
+        }
+        thinking->setCurrentIndex(std::max(0,thinking->findData(prior)));
+        thinking->setVisible(supported);
+        model->setToolTip(id.isEmpty()?QString("Connect a provider to discover models"):model->currentText());
+        if(p=="aihorde"||(p=="kilo"&&freeModel(p,id)))
+            model->setToolTip(model->currentText()+" • Public free service: prompt only; do not send confidential information.");
+    }
+    bool providerAvailable(const QString& p) const {
+        const auto config=providers().value(p);
+        return !apiKey(p).isEmpty() || (config.optionalKey &&
+            (p=="aihorde"||p=="kilo"||config.category=="Local"||preferences().value("configured/"+p).toBool()));
+    }
     void rebuildSelector() {
         const auto chosenProvider=model->currentData(Qt::UserRole).toString(),chosenModel=selectedModelId(model);
         const auto defaultProvider=preferences().value("provider").toString();
         const auto defaultModel=modelFor(defaultProvider);
         const QSignalBlocker blocker(model);
-        model->clear();int desired=-1,fallback=-1;
+        model->clear();int desired=-1,fallback=-1,freeFallback=-1;
         for(auto it=providers().cbegin();it!=providers().cend();++it) {
             const auto p=it.key();
-            if(!it.value().optionalKey&&apiKey(p).isEmpty())continue;
+            if(!providerAvailable(p))continue;
             auto ids=cachedModels(p);
             const auto recent=modelFor(p);const auto fav=favorites(p);
             if(ids.contains(recent)){ids.removeAll(recent);ids.prepend(recent);}
             for(const auto& id:fav)if(ids.contains(id)){ids.removeAll(id);ids.prepend(id);}
             for(const auto& id:ids) {
-                model->addItem(it.value().name+" · "+id+(fav.contains(id)?" ★":QString()),p);
+                const bool free=freeModel(p,id);
+                if(p=="kilo"&&apiKey(p).isEmpty()&&!free)continue;
+                model->addItem(it.value().name+" · "+id+(free?" · FREE":"")+(fav.contains(id)?" ★":QString()),p);
                 const int index=model->count()-1;model->setItemData(index,id,Qt::UserRole+1);
+                if(free&&freeFallback<0)freeFallback=index;
                 if(p==chosenProvider&&id==chosenModel)desired=index;
-                if(p==defaultProvider&&id==defaultModel)fallback=index;
+                if(p==defaultProvider&&(fallback<0||id==defaultModel))fallback=index;
             }
         }
-        model->setCurrentIndex(desired>=0?desired:fallback>=0?fallback:model->count()>0?0:-1);
-        model->lineEdit()->setCursorPosition(0);
-        model->setToolTip(model->currentText().isEmpty()?QString("Search discovered models"):model->currentText());
-        if(model->completer()){model->completer()->setCaseSensitivity(Qt::CaseInsensitive);model->completer()->setFilterMode(Qt::MatchContains);}
+        model->setCurrentIndex(desired>=0?desired:fallback>=0?fallback:freeFallback>=0?freeFallback:model->count()>0?0:-1);
+        updateModelCapabilities();
+        if(!reply&&!apply->isVisible())scopeChanged();
+    }
+    void updateCatalogStatus() {
+        QStringList details;int failures=0,pending=0;
+        for(auto it=catalogStatus.cbegin();it!=catalogStatus.cend();++it){
+            details.append(providers().value(it.key()).name+": "+it.value());
+            if(it.value()=="Discovering…")++pending;
+            else if(it.value().startsWith("Error:"))++failures;
+        }
+        status->setToolTip(details.join("\n"));
+        if(!reply&&!apply->isVisible()){
+            QString message=QString("%1 chat models • %2 providers").arg(model->count()).arg(catalogStatus.size());
+            if(pending)message+=QString(" • %1 loading").arg(pending);
+            if(failures)message+=QString(" • %1 unavailable (hover for details)").arg(failures);
+            status->setText(message);
+        }
     }
     void populateModels() {
         rebuildSelector();
-        const auto attempt=++catalogGeneration;
+        const auto attempt=++catalogGeneration;catalogStatus.clear();
         for(auto it=providers().cbegin();it!=providers().cend();++it) {
             const auto p=it.key(),base=endpointFor(p),key=apiKey(p);
-            const bool configured=preferences().value("configured/"+p).toBool();
-            if((key.isEmpty()&&!it.value().optionalKey)||(!configured&&key.isEmpty()&&it.value().category!="Local"))continue;
-            if(apiUrl(base,"/models").isEmpty())continue;
-            discoverModels(catalogNetwork,this,p,base,key,[this,p,attempt,base,key](QStringList models,QString error){
+            if(!providerAvailable(p)||apiUrl(base,"/models").isEmpty())continue;
+            catalogStatus[p]="Discovering…";
+            discoverModelCatalog(catalogNetwork,this,p,base,key,[this,p,attempt,base,key](QStringList models,QString error,QJsonObject metadata){
                 if(attempt!=catalogGeneration||!providers().contains(p)||base!=endpointFor(p)||key!=apiKey(p))return;
-                if(!error.isEmpty())return;
-                auto prefs=preferences();prefs.setValue("catalog/"+p,models);prefs.setValue("lastSync/"+p,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+                if(!error.isEmpty()){
+                    if(error.contains("HTTP 401")||error.contains("HTTP 403")||error.contains("no compatible chat models")){
+                        saveCatalog(p,{},{});if(!reply)rebuildSelector();
+                    }
+                    catalogStatus[p]="Error: "+error;updateCatalogStatus();return;
+                }
+                saveCatalog(p,models,metadata);
+                preferences().setValue("lastSync/"+p,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+                catalogStatus[p]=QString("%1 models").arg(models.size());
                 if(!reply)rebuildSelector();
-                if(!reply&&!apply->isVisible())status->setText(QString("%1 discovered models available.").arg(model->count()));
+                updateCatalogStatus();
             });
         }
+        updateCatalogStatus();
     }
     bool proposalAllowed(const QJsonObject& edit) const {
         if(!editsPermitted||!edit.value("value").isDouble()||!edit.value("frame").isDouble()||
@@ -679,7 +748,7 @@ class ChatPanel : public QWidget {
                 apply->setEnabled(true);apply->show();reject->setEnabled(true);reject->show(); status->setText("Review the proposed edits. Apply only if you approve.");
             } else {proposals=QJsonArray(); if(!failed&&!stale)status->setText("Response complete.");}
         }
-        auto* completed=reply.data(); reply=nullptr; completed->deleteLater(); send->setEnabled(true);send->show(); stop->setEnabled(false);stop->hide(); model->setEnabled(true); target->setEnabled(true); effect->setEnabled(true);
+        auto* completed=reply.data(); reply=nullptr; completed->deleteLater(); send->setEnabled(true);send->show(); stop->setEnabled(false);stop->hide(); model->setEnabled(true); target->setEnabled(true); updateSceneEffects();thinking->setEnabled(true);rebuildSelector();
     }
     void storeSession() {
         if(conversation.isEmpty())return;
@@ -733,11 +802,12 @@ class ChatPanel : public QWidget {
         if(!context.value("editable").toBool(true)){status->setText("Finish the current editor operation before sending.");return;}
         const auto p=model->currentData(Qt::UserRole).toString();
         const auto key=apiKey(p); const auto msg=prompt->toPlainText().trimmed(); const auto selectedModel=selectedModelId(model);
-        if(!providers().contains(p)||!cachedModels(p).contains(selectedModel)||(key.isEmpty()&&!providers().value(p).optionalKey)||msg.isEmpty()||selectedModel.isEmpty()) {status->setText("Choose a discovered model or connect a provider in Settings, then enter a message."); return;}
+        if(!providers().contains(p)||!providerAvailable(p)||(p=="kilo"&&key.isEmpty()&&!freeModel(p,selectedModel))||!cachedModels(p).contains(selectedModel)||(key.isEmpty()&&!providers().value(p).optionalKey)||msg.isEmpty()||selectedModel.isEmpty()) {status->setText("Choose a discovered model or connect a provider in Settings, then enter a message."); return;}
         if(msg.size()>8000) {status->setText("Message exceeds 8000 characters."); return;}
         
         const auto prefs=preferences();
-        const bool shareScene=prefs.value("privacy/shareScene",true).toBool();
+        const bool publicFree=p=="aihorde"||(p=="kilo"&&freeModel(p,selectedModel));
+        const bool shareScene=!publicFree&&prefs.value("privacy/shareScene",true).toBool();
         editsPermitted=shareScene&&prefs.value("permissions/proposeEdits",true).toBool();
         sentTracks=shareScene?filteredScene():QJsonArray();
         if(shareScene&&!scene.isEmpty()&&sentTracks.isEmpty()){status->setText("The model/effect filters do not match any selected track.");return;}
@@ -754,7 +824,10 @@ class ChatPanel : public QWidget {
         const int historyLimit=std::clamp(prefs.value("request/history",12).toInt(),0,12);
         while(messages.size()>historyLimit) messages.removeFirst();
         messages.append(QJsonObject{{"role","user"},{"content",msg}});
-        direct=!providers().value(p).gateway;
+        const auto effort=thinking->currentData().toString();
+        // Keep existing gateway routes for ordinary profiles. OpenRouter's free
+        // variants and explicitly selected reasoning settings use its supported direct API.
+        direct=!providers().value(p).gateway || (p=="openrouter"&&(freeModel(p,selectedModel)||!effort.isEmpty()));
         QJsonObject payload;
         QUrl url;
         if(direct) {
@@ -768,6 +841,7 @@ class ChatPanel : public QWidget {
             QJsonArray directMessages;directMessages.append(QJsonObject{{"role","system"},{"content",instruction}});
             for(const auto& m:messages)directMessages.append(m);
             payload=QJsonObject{{"model",selectedModel},{"messages",directMessages},{"stream",true}};
+            if(!effort.isEmpty()&&supportsThinking(p,selectedModel))payload.insert("reasoning_effort",effort);
         } else {
             url=QUrl("https://s270.surkhandc2.uz/api/ai/chat");
             payload=QJsonObject{{"provider",p},{"model",selectedModel},{"api_key",key},{"messages",messages},{"context",requestContext},{"scene",sentTracks},{"stream",true}};
@@ -780,7 +854,7 @@ class ChatPanel : public QWidget {
         req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json"); req.setRawHeader("Accept","text/event-stream");
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
         proposals=QJsonArray(); output.clear(); sentSnapshot=snapshotText; stale=false; answer.clear(); pending.clear(); event.clear(); done=failed=false; bytes=0;
-        hideReview(); send->setEnabled(false);send->hide(); stop->setEnabled(true);stop->show(); model->setEnabled(false); target->setEnabled(false); effect->setEnabled(false);
+        hideReview(); send->setEnabled(false);send->hide(); stop->setEnabled(true);stop->show(); model->setEnabled(false); target->setEnabled(false); effect->setEnabled(false);thinking->setEnabled(false);
         conversation.append("### You\n"+msg);transcript->start("You",msg,false);transcript->start("Lumi Agentic","",true); prompt->clear(); status->setText(direct?"Connecting directly to provider…":"Connecting to MotionForge gateway…");
         reply=network.post(req,body);
         connect(reply.data(),&QNetworkReply::readyRead,this,[this]{read();});
@@ -796,31 +870,39 @@ public:
         setObjectName("motionforgeDialogContent"); setMinimumWidth(260);
         auto* layout=new QVBoxLayout(this); layout->setContentsMargins(10,10,10,10); layout->setSpacing(8);
         contextLabel=note("",this); contextLabel->setObjectName("statusPanel");contextLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred); layout->addWidget(contextLabel);
-        contextLabel->setToolTip("Sending shares the filtered scene and conversation with the selected provider. Cloud profiles may use the MotionForge gateway; local and compatible endpoints connect directly.");
+        contextLabel->setToolTip("Sending shares the filtered scene and conversation with the selected provider. Cloud profiles may use the MotionForge gateway; local and compatible endpoints, OpenRouter free variants and optional reasoning connect directly.");
         
-        model=new QComboBox(this);model->setObjectName("lumiUnifiedModel");model->setEditable(true);model->setInsertPolicy(QComboBox::NoInsert);
-        model->lineEdit()->setMaxLength(512);model->lineEdit()->setPlaceholderText("Search discovered models…");
-        model->setToolTip("Select an API-discovered model. Models from different providers remain separate.");
-        model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(12);
-        connect(model,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){model->lineEdit()->setCursorPosition(0);model->setToolTip(model->currentText());});
-        auto* scope=new QToolButton(this);scope->setText("Scene context ▾");scope->setCheckable(true);scope->setToolButtonStyle(Qt::ToolButtonTextOnly);layout->addWidget(scope);
-        connect(scope,&QToolButton::toggled,this,[scope](bool visible){scope->setText(visible?"Scene context ▴":"Scene context ▾");});
-        auto* selectionPanel=new QWidget(this);auto* selection=new QFormLayout(selectionPanel); selection->setContentsMargins(0,0,0,0);layout->addWidget(selectionPanel);selectionPanel->hide();
-        connect(scope,&QToolButton::toggled,selectionPanel,&QWidget::setVisible);
-        target=new QComboBox(this); target->addItem("All selected models / tracks",QString());
-        effect=new QComboBox(this); effect->addItem("All effects",QString());
-        QSet<QString> effectNames;
-        for(const auto& v:scene){const auto t=v.toObject();target->addItem(targetLabel(t),t.value("id").toString());
-            const auto subtype=t.value("effect").toString();if(!subtype.isEmpty()&&!effectNames.contains(subtype)){effectNames.insert(subtype);effect->addItem(subtype,subtype);}}
-        target->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);target->setMinimumContentsLength(8);
-        selection->addRow("Target",target);selection->addRow("Effect",effect);
         transcript=new ConversationView(this); layout->addWidget(transcript,1);
-        prompt=new PromptEditor(this); prompt->setPlaceholderText("Message Lumi Agentic…"); prompt->setObjectName("lumiComposer");prompt->setFixedHeight(52); layout->addWidget(prompt);
+        auto* composer=new QFrame(this);composer->setObjectName("lumiComposerCard");
+        auto* composerLayout=new QVBoxLayout(composer);composerLayout->setContentsMargins(6,6,6,6);composerLayout->setSpacing(5);
+        layout->addWidget(composer);
+        auto* scope=new QToolButton(composer);scope->setText("Scene context ▾");scope->setCheckable(true);scope->setToolButtonStyle(Qt::ToolButtonTextOnly);composerLayout->addWidget(scope,0,Qt::AlignLeft);
+        connect(scope,&QToolButton::toggled,this,[scope](bool visible){scope->setText(visible?"Scene context ▴":"Scene context ▾");});
+        auto* selectionPanel=new QWidget(composer);auto* selection=new QFormLayout(selectionPanel);selection->setContentsMargins(0,0,0,0);composerLayout->addWidget(selectionPanel);selectionPanel->hide();
+        connect(scope,&QToolButton::toggled,selectionPanel,&QWidget::setVisible);
+        target=new QComboBox(selectionPanel);target->setObjectName("lumiSceneTarget");target->addItem("All selected models / tracks",QString());
+        effect=new QComboBox(selectionPanel);effect->setObjectName("lumiSceneEffect");
+        for(const auto& v:scene){const auto t=v.toObject();target->addItem(targetLabel(t),t.value("id").toString());}
+        for(auto* combo:{target,effect}){combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);combo->setMinimumContentsLength(6);}
+        selection->addRow("Target",target);selection->addRow("Effect",effect);
+        auto* messageRow=new QHBoxLayout;messageRow->setSpacing(5);composerLayout->addLayout(messageRow);
+        prompt=new PromptEditor(composer);prompt->setPlaceholderText("Message Lumi Agentic…");prompt->setObjectName("lumiComposer");prompt->setFixedHeight(52);messageRow->addWidget(prompt,1);
+        auto* buttons=new QVBoxLayout;buttons->setContentsMargins(0,0,0,0);messageRow->addLayout(buttons);
+        send=new QPushButton("Send",composer);send->setObjectName("primaryButton");buttons->addWidget(send);
+        stop=new QPushButton("Stop",composer);stop->setEnabled(false);stop->hide();buttons->addWidget(stop);buttons->addStretch();
+        auto* modelRow=new QHBoxLayout;modelRow->setSpacing(4);composerLayout->addLayout(modelRow);
+        model=new QComboBox(composer);model->setObjectName("lumiUnifiedModel");model->setEditable(false);
+        model->setPlaceholderText("Select provider model…");
+        model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);model->setMinimumContentsLength(8);
+        model->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);model->setMaxVisibleItems(18);
+        modelRow->addWidget(model,1);
+        thinking=new QComboBox(composer);thinking->setObjectName("lumiModelEffort");
+        thinking->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);thinking->setMinimumContentsLength(5);
+        modelRow->addWidget(thinking);thinking->hide();
+        connect(model,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateModelCapabilities();scopeChanged();});
         transcript->suggestion=[this](const QString& sample){prompt->setPlainText(sample);prompt->setFocus();};
         connect(prompt,&QPlainTextEdit::textChanged,this,[this]{prompt->setFixedHeight(std::clamp(32+prompt->blockCount()*fontMetrics().lineSpacing(),52,112));});
-        status=note("Choose a model and describe what Lumi should do. No change is applied without your review.",this); layout->addWidget(status);
-        auto* actions=new QHBoxLayout; layout->addLayout(actions);
-        stop=new QPushButton("Stop",this); stop->setEnabled(false);stop->hide();
+        status=note("Discovering available models…",this);layout->addWidget(status);
         auto* toolbar=new QHBoxLayout;toolbar->setSpacing(4);
         brandLabel=heading("Lumi Agentic",this);brandLabel->setToolTip("Lumi Agentic");brandLabel->setObjectName("sectionTitle");brandLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);toolbar->addWidget(brandLabel,1);
         const auto tool=[this,toolbar](const QString& label,LumiToolButton::Glyph icon){
@@ -842,13 +924,11 @@ public:
         connect(fresh,&QToolButton::clicked,this,[this]{if(reply)return;storeSession();history=QJsonArray();conversation.clear();proposals=QJsonArray();output.clear();transcript->clear();answer.clear();lastPrompt.clear();hideReview();});
         connect(retry,&QToolButton::clicked,this,[this]{if(!reply&&!lastPrompt.isEmpty()){if(!history.isEmpty()&&history.last().toObject().value("role").toString()=="assistant")history.removeLast();if(!history.isEmpty()&&history.last().toObject().value("content").toString()==lastPrompt)history.removeLast();prompt->setPlainText(lastPrompt);request();}});
         connect(settings,&QToolButton::clicked,this,[this]{if(!reply&&openSettings)openSettings();});
-        actions->addWidget(model,1);actions->addWidget(stop);
-        send=new QPushButton("Send",this);send->setObjectName("primaryButton");actions->addWidget(send);
         auto* review=new QHBoxLayout;layout->addLayout(review);reject=new QPushButton("Reject",this);review->addWidget(reject);apply=new QPushButton("Apply keyframes",this);apply->setObjectName("primaryButton");review->addWidget(apply,1);hideReview();
         connect(reject,&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview();status->setText("Proposed keyframes rejected. No changes made.");});
-        connect(target,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){scopeChanged();});
+        connect(target,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){updateSceneEffects();scopeChanged();});
         connect(effect,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){scopeChanged();});
-        scopeChanged(); if(discoverOnOpen)populateModels();else rebuildSelector();
+        updateSceneEffects();scopeChanged(); if(discoverOnOpen)populateModels();else rebuildSelector();
         prompt->submit=[this]{request();};
         connect(send,&QPushButton::clicked,this,[this]{request();});
         connect(stop,&QPushButton::clicked,this,[this]{if(reply){fail("Request cancelled.");reply->abort();}});
@@ -887,15 +967,12 @@ public:
         if(!output.isEmpty()){output.clear();status->setText("Scene changed. Pending keyframes discarded.");}
         snapshotText=snapshot;
         context=newContext;scene=document.object().value("tracks").toArray();
-        const auto priorTarget=target->currentData(),priorEffect=effect->currentData();
-        const QSignalBlocker a(target),b(effect);
-        target->clear();effect->clear();
-        target->addItem("All selected models / tracks",QString());effect->addItem("All effects",QString());
-        QSet<QString> effectNames;
-        for(const auto& v:scene){const auto t=v.toObject();target->addItem(targetLabel(t),t.value("id").toString());
-            const auto subtype=t.value("effect").toString();if(!subtype.isEmpty()&&!effectNames.contains(subtype)){effectNames.insert(subtype);effect->addItem(subtype,subtype);}}
+        const auto priorTarget=target->currentData();
+        const QSignalBlocker a(target);
+        target->clear();target->addItem("All selected models / tracks",QString());
+        for(const auto& v:scene){const auto t=v.toObject();target->addItem(targetLabel(t),t.value("id").toString());}
         target->setCurrentIndex(std::max(0,target->findData(priorTarget)));
-        effect->setCurrentIndex(std::max(0,effect->findData(priorEffect)));
+        updateSceneEffects();
         scopeChanged();
     }
     QString takeResult() {
@@ -913,3 +990,4 @@ protected:
     }
 };
 }
+

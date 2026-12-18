@@ -86,6 +86,7 @@ namespace MotionForge::Ui
             "QFrame#lumiUserMessage { background: " + input + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; }"
             "QFrame#lumiResponseCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(9) + "; }"
             "QTextBrowser#lumiMessageBody { background: transparent; border: 0; padding: 0; color: " + text + "; }"
+            "QFrame#lumiComposerCard { background: " + panel + "; border: 1px solid " + border + "; border-radius: " + px(12) + "; }"
             "QPlainTextEdit#lumiComposer { background: " + input + "; border-radius: " + px(12) + "; }"
 			"QLabel#inlineStatus { background: " + hover + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(6) + "; padding: " + px(6) + "; }"
 			"QPushButton#dangerButton:hover { border-color: #ef6262; color: #ef6262; }"
@@ -200,7 +201,7 @@ namespace MotionForge::Ui
 			}
 		}
 
-		// Also theme nested file/color/error dialogs, which do not use AppHandler::ExecDialog.
+		// Theme custom modals, but never replace native file/folder dialogs.
 		class NativeUiFilter final : public QObject
 		{
 		public:
@@ -229,7 +230,7 @@ namespace MotionForge::Ui
 
 	void ApplyDialogTheme(QDialog* dialog, const DialogTheme& theme)
 	{
-		if (!dialog || dialog->property("motionforgeThemeApplied").toBool())
+		if (!dialog || qobject_cast<QFileDialog*>(dialog) || dialog->property("motionforgeThemeApplied").toBool())
 			return;
 		dialog->setProperty("motionforgeThemeApplied", true);
 		currentTheme = theme;
@@ -275,4 +276,5 @@ namespace MotionForge::Ui
 		dialog->move(available.center() - QPoint(dialog->width() / 2, dialog->height() / 2));
 	}
 }
+
 
