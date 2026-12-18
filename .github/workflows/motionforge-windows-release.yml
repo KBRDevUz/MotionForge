@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.15 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.16 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.15
+      - release/motionforge-v0.1.0-alpha.16
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: SDK 6 source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.15' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -129,7 +129,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.15' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
@@ -273,6 +273,29 @@ jobs:
             build-installer/*verification.json
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Compile the optimized internal Windows render test executable
+        shell: pwsh
+        run: |
+          . .\WinUtils.ps1
+          Import-VisualStudioEnvironment -TargetArchitecture x64
+          $cmake = Get-VisualStudioCMake
+          & $cmake --build build-release --parallel 2 --config RelWithDebInfo
+          if ($LASTEXITCODE -ne 0) { throw 'Optimized internal render build failed' }
+          Copy-Item -LiteralPath CppProject\External\Win64\vcomp140.dll -Destination build-release\RelWithDebInfo\vcomp140.dll -Force
+
+      - name: Hosted Windows optimized QA render smoke (DirectX and OpenGL)
+        shell: pwsh
+        run: .\tools\release\test-windows-render-smoke.ps1
+
+      - name: Retain hosted render evidence and errors
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MotionForge-hosted-render-smoke-${{ github.sha }}
+          path: render-smoke/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload verified portable ZIP, Setup and checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
