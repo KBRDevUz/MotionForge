@@ -783,7 +783,7 @@ class ChatPanel : public QWidget {
         });
         QJsonArray sorted;for(const auto& e:ordered)sorted.append(e);
         output=QString::fromUtf8(QJsonDocument(QJsonObject{{"edits",sorted}}).toJson(QJsonDocument::Compact));
-        outputSnapshot=snapshotText;proposals=QJsonArray();hideReview("Sent for editor validation; application not yet confirmed.");
+        outputSnapshot=snapshotText;proposals=QJsonArray();hideReview("Sent for validation");
         status->setText("Sending reviewed edits to the editor for validation…");
     }
     void addReview(QFrame* frame){
@@ -804,11 +804,11 @@ class ChatPanel : public QWidget {
         }
         auto* scope=note(QString("%1 track(s) · Frames %2–%3").arg(affected.size()).arg(first).arg(last),frame);scope->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(scope);
         if(!sampled.isEmpty()){auto* before=note(QString("Source frame %1 (not target-frame originals):\n").arg(context.value("frame").toDouble())+sampled.join("\n"),frame);before->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(before);}
-        reviewState=note("Not applied. Review values before approving.",frame);reviewState->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(reviewState);
+        reviewState=note("Not applied",frame);reviewState->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);layout->addWidget(reviewState);
         auto* buttons=new QHBoxLayout;layout->addLayout(buttons);
         reject=new QPushButton("Reject",frame);reject->setObjectName("lumiProposalReject");buttons->addWidget(reject);
         apply=new QPushButton("Apply",frame);apply->setAccessibleName("Apply proposed keyframes");apply->setObjectName("lumiProposalApply");buttons->addWidget(apply,1);
-        connect(reject.data(),&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview("Rejected — no edits sent.");status->setText("Proposed keyframes rejected. No changes made.");});
+        connect(reject.data(),&QPushButton::clicked,this,[this]{proposals=QJsonArray();output.clear();hideReview("Rejected. No edits sent.");status->setText("Proposed keyframes rejected. No changes made.");});
         connect(apply.data(),&QPushButton::clicked,this,[this]{approveProposal();});
         frame->show();apply->show();reject->show();
     }
@@ -820,7 +820,7 @@ class ChatPanel : public QWidget {
     QString event, answer, output;
     bool done=false, failed=false;
     qint64 bytes=0;
-    void hideReview(const QString& reason="Proposal expired — no edits sent."){
+    void hideReview(const QString& reason="Expired. No edits sent."){
         if(reviewState)reviewState->setText(reason);
         if(apply){apply->setEnabled(false);apply->hide();}
         if(reject){reject->setEnabled(false);reject->hide();}

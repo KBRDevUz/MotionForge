@@ -3,6 +3,7 @@ name: MotionForge audit component regressions
 on:
   push:
     branches: [feature/full-audit-lumi-rig-hardening]
+    paths-ignore: ['docs/**', 'FEATURE_AUDIT.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +32,8 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o /tmp/rig
           /tmp/rig
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_audit_workload.cpp -o /tmp/rig-workload
+          /tmp/rig-workload
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/rig-json
           /tmp/rig-json
           g++ -std=c++17 -Wall -Wextra -Werror -O2 -I CppProject tools/physics/test_physics.cpp -o /tmp/physics
@@ -43,6 +46,7 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/prisma/test_animation.cpp -o /tmp/prisma-animation
           /tmp/prisma-animation
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/prisma/sample_curve_audit.cpp -o /tmp/prisma-sample-audit
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/prisma/test_scene.cpp CppProject/Prisma/PrismaModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui) -o /tmp/prisma-scene
           /tmp/prisma-scene
           g++ -std=c++17 -fPIC -Wall -Wextra -Werror -O2 tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip) -o /tmp/prisma-archive
