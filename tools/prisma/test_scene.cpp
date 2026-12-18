@@ -456,6 +456,34 @@ int main(int argc,char** argv)
     write(decemberPath,december);const auto decemberOutput=directory.filePath("december-output");
     const auto decemberScene=json(prepareScene(decemberPath,decemberOutput,60));
     checkReferences(decemberScene);assert(close(frame(findTimeline(decemberScene,"rig"),"60").value("POS_X").toDouble(),48));
+    const auto fullOutput=directory.filePath("full-fps");
+    const auto fullScene=json(prepareScene(sourcePath,fullOutput,0));
+    assert(fullScene.value("project").toObject().value("tempo").toInt()==30);
+    assert(fullScene.value("project").toObject().value("timeline").toObject().value("region_end").toInt()==30);
+    assert(close(frame(findTimeline(fullScene,"rig"),"30").value("POS_X").toDouble(),48));
+    const auto missingSource=directory.filePath("missing-source.proj");
+    const A missingMaterials{A{"matA","Missing",A{prop("texture","absent.png")}},A{"matB","Other",A{}}};
+    write(missingSource,document(A{A{1280,720,30,0,530},nodes,missingMaterials,A{mesh()}}));
+    const auto missingOutput=directory.filePath("missing-output");
+    int relinkCalls=0;
+    const auto relinkPath=directory.filePath("relink-image.png");
+    QImage relinkImage(19,16,QImage::Format_ARGB32);relinkImage.fill(qRgba(40,80,180,90));assert(relinkImage.save(relinkPath));
+    const auto relinkScene=json(prepareScene(missingSource,missingOutput,0,{},"",[&](const QString& ref){
+        assert(ref=="absent.png");++relinkCalls;return relinkPath;
+    }));
+    const auto relinkReport=json(QDir(missingOutput).filePath("motionforge-conversion-report.json"));
+    assert(relinkCalls==1&&relinkReport.value("missingTextureReferences").toArray().isEmpty());
+    assert(relinkReport.value("destinationEndFrame").toInt()==530&&relinkScene.value("project").toObject().value("tempo").toInt()==30);
+    assert(relinkScene.value("project").toObject().value("timeline").toObject().value("region_end").toInt()==530);
+    bool foundRelink=false;
+    for(const auto& item:relinkScene.value("resources").toArray()){
+        const auto resource=item.toObject();
+        if(resource.value("type")=="texture"){
+            const QImage image(QDir(missingOutput).filePath(resource.value("filename").toString()));
+            if(image.size()==QSize(19,16)){assert(qAlpha(image.pixel(0,0))==90);foundRelink=true;}
+        }
+    }
+    assert(foundRelink);
     checkAnimationCounts(report);
     assert(scenePath.endsWith(".miobject") && scene.value("format").toInt()==36);
     assert(scene.value("project").toObject().value("name").toString()=="test");
@@ -503,9 +531,10 @@ int main(int argc,char** argv)
     assert(shape.value("color_blend").toString()=="#ffffff" && shape.value("color_alpha").toDouble()==1);
     assert(shape.value("use_model_color").toBool());
     const auto vertices=shape.value("vertices").toArray();
-    assert(vertices.at(0).toArray()==A({0,0,0,0,.5}));
+    assert(shape.value("uv_normalized").toBool());
+    assert(vertices.at(0).toArray()==A({0,0,0,0,1}));
     assert(vertices.at(1).toArray()==A({16,0,16,1,0}));
-    assert(vertices.at(2).toArray()==A({16,0,0,1,.5}));
+    assert(vertices.at(2).toArray()==A({16,0,0,1,1}));
     assert(shape.value("normals").toArray().at(0).toArray()==A({0,1,0}));
     const auto skin=shape.value("skin").toObject();
     assert(skin.value("bones").toArray().at(0)==findTimeline(scene,"jointA").value("model_part_name"));
@@ -598,3 +627,4 @@ int main(int argc,char** argv)
     testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testAuthoredCameraOrder(directory);testEndpointFrames(directory);testAudioAssociation(directory);
     std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }
+

@@ -46,6 +46,16 @@ int main()
 		const QJsonArray tracks = result.value("tracks").toArray();
 		check(tracks.size() == 1 && tracks[0].toObject().value("id").toString() == "ball", "Only dynamic tracks are returned with stable IDs");
 		check(tracks[0].toObject().value("positions").toArray().size() == 61, "Both output frame endpoints are present");
+		check(result.value("cameraShake").toArray().size() == 61, "Camera shake follows the same inclusive frame range");
+		QJsonObject ring=anchor;
+		ring["shape"]="torus"; ring["radius"]=4; ring["halfExtents"]=QJsonArray{4,4,1};
+		ring["position"]=QJsonArray{0,0,1};
+		QJsonObject curved=scene; curved.remove("joints"); curved["bodies"]=QJsonArray{ring,ball};
+		check(bake(curved).value("ok").toBool(),"Torus is supported through the JSON adapter");
+		ring["halfExtents"]=QJsonArray{4,4,3};curved["bodies"]=QJsonArray{ring,ball};
+		check(!bake(curved).value("ok").toBool(),"Invalid torus radius is rejected");
+		QJsonObject delayed=ball;delayed["launchFrame"]=60.5;curved["bodies"]=QJsonArray{delayed};
+		check(!bake(curved).value("ok").toBool(),"Fractional launch frames are rejected");
 
 		QJsonObject invalid = scene;
 		invalid["frames"] = 60.5;
@@ -83,3 +93,4 @@ int main()
 		return 1;
 	}
 }
+

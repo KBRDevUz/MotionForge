@@ -1,6 +1,11 @@
 #pragma once
 
 #include "EditingDialogs.hpp"
+#include "LucideIcons.hpp"
+#include <QSlider>
+#include <QSignalBlocker>
+#include <QImage>
+#include <QPalette>
 #include <QBuffer>
 #include <QColorDialog>
 #include <QFile>
@@ -125,12 +130,59 @@ namespace MotionForge::EditingUI
     inline int materialColorValue(const QColor& color)
     {return color.red() | (color.green()<<8) | (color.blue()<<16);}
 
+    // Lightweight material swatch: not a renderer replacement. The native shader
+    // remains authoritative for packed PBR formats, normals and lighting.
+    inline QImage materialPreview(const Material& m, const QImage& texture, int pixels=176)
+    {
+        pixels=std::clamp(pixels,64,320);
+        QImage image(pixels,pixels,QImage::Format_RGB32);
+        const QColor tint=materialColor(m.color);
+        const double opacity=std::clamp(m.alpha,0.,1.);
+        const double rough=std::clamp(m.roughness,0.,1.), metal=std::clamp(m.metallic,0.,1.);
+        const double radius=pixels*.44;
+        for(int py=0;py<pixels;++py) for(int px=0;px<pixels;++px)
+        {
+            const int tile=((px/12+py/12)%2)*23+37;
+            const double x=(px+.5-pixels/2.)/radius, y=(pixels/2.-py-.5)/radius;
+            const double d=x*x+y*y;
+            if(d>1){image.setPixel(px,py,qRgb(tile,tile,tile+5));continue;}
+            const double z=std::sqrt(1-d);
+            const double diffuse=std::max(0.,-.42*x+.56*y+.714*z);
+            const double highlight=std::pow(std::max(0.,-.23*x+.35*y+.908*z), 2+130*std::pow(1-rough,3));
+            const double spec=highlight*(.17+.65*metal)*(1-.5*rough);
+            QColor tex=Qt::white;
+            if(!texture.isNull())
+            {
+                const double u=.5+std::atan2(x,z)/(2*3.14159265358979323846);
+                const double v=.5-std::asin(std::clamp(y,-1.,1.))/3.14159265358979323846;
+                tex=texture.pixelColor(std::clamp(int(u*texture.width()),0,texture.width()-1),
+                    std::clamp(int(v*texture.height()),0,texture.height()-1));
+            }
+            const double alpha=opacity*tex.alphaF();
+            const double emission=std::log1p(std::max(0.,m.emission))*.24;
+            auto channel=[&](double c,double t){
+                const double base=c*t;
+                const double lit=base*(.18+.75*diffuse*(1-.65*metal)+emission)+spec*(metal*base+1-metal);
+                const double display=std::clamp(lit,0.,1.)*255;
+                return int(std::clamp(display*alpha+tile*(1-alpha),0.,255.));
+            };
+            image.setPixel(px,py,qRgb(channel(tint.redF(),tex.redF()),channel(tint.greenF(),tex.greenF()),channel(tint.blueF(),tex.blueF())));
+        }
+        return image;
+    }
+
     // Modal edits are staged until Apply; file export never mutates the selected object.
     class MaterialStudio final: public QDialog
     {
         Material value,initial;
         bool texturesEnabled,colorEnabled;
         std::array<QDoubleSpinBox*,4> controls{};
+        std::array<QSlider*,3> sliders{};
+        QLabel* preview=nullptr;
+        QComboBox* presets=nullptr;
+        QImage previewTexture;
+        QByteArray cachedPng;
+        bool refreshing=false;
         std::array<QLabel*,3> thumbnails{}, statuses{};
         QPushButton* colorButton=nullptr;
         QComboBox* formatBox=nullptr;
@@ -142,10 +194,31 @@ namespace MotionForge::EditingUI
             value.metallic=controls[2]->value()/100.; value.emission=controls[3]->value();
             value.format=formatBox->currentIndex();
         }
+        void refreshPreview()
+        {
+            if(!preview)return;
+            if(cachedPng!=value.maps[0].png)
+            {
+                cachedPng=value.maps[0].png;
+                previewTexture=QImage::fromData(cachedPng,"PNG");
+                if(!previewTexture.isNull())previewTexture=previewTexture.scaled(256,256,Qt::KeepAspectRatio,Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
+            }
+            preview->setPixmap(QPixmap::fromImage(materialPreview(value,previewTexture)));
+        }
+        void markCustom()
+        {
+            if(refreshing)return;
+            pull(); if(presets){QSignalBlocker block(presets);presets->setCurrentIndex(0);}
+            if(summary)summary->setText(value.format==0 ? "Scalar roughness and metallic are used. Normal maps remain independent." :
+                "Packed PBR maps take precedence over scalar values when mapped rendering is enabled. The preview approximates scalar lighting.");
+            refreshPreview();
+        }
         void refresh()
         {
+            refreshing=true;
             const std::array<double,4> numbers{value.alpha*100,value.roughness*100,value.metallic*100,value.emission};
             for(size_t i=0;i<4;++i) controls[i]->setValue(numbers[i]);
+            for(size_t i=0;i<3;++i) sliders[i]->setValue(int(std::round(numbers[i]*10)));
             formatBox->setCurrentIndex(value.format);
             const QColor color=materialColor(value.color);
             colorButton->setText(color.name().toUpper());
@@ -163,8 +236,10 @@ namespace MotionForge::EditingUI
                     map.useDefault?"Object default":!map.png.isEmpty()?(map.name.isEmpty()?"Embedded texture":map.name):
                     (!map.name.isEmpty()?"Existing texture retained (not embedded)":"Keep assigned / model default"));
             }
-            summary->setText("Packed material maps override scalar roughness/metallic when mapped materials are enabled.\n"
-                "Transparency uses the native renderer; glass is not physical refraction.");
+            summary->setText(value.format == 0 ? "Scalar roughness and metallic are used. Normal maps remain independent." :
+                "Packed PBR maps take precedence over scalar values when mapped rendering is enabled. The preview approximates scalar lighting.");
+            refreshing=false;
+            refreshPreview();
         }
         void chooseTexture(int index)
         {
@@ -179,7 +254,7 @@ namespace MotionForge::EditingUI
         }
         void load()
         {
-            const QString path=QFileDialog::getOpenFileName(this,"Open MotionForge material",{},"MotionForge material (*.mfmatreial)");
+            const QString path=QFileDialog::getOpenFileName(this,"Open MotionForge material",{},"MotionForge material (*.mfmatreial *.mfmaterial)");
             if(path.isEmpty())return;
             QFile file(path); Material loaded;
             if(file.size()>MaxMaterialBytes || !file.open(QIODevice::ReadOnly) ||
@@ -189,7 +264,7 @@ namespace MotionForge::EditingUI
             for(size_t i=0;i<3;++i)
                 if(!texturesEnabled || !loaded.maps[i].changed) loaded.maps[i]=value.maps[i];
             if(!colorEnabled)loaded.color=value.color;
-            value=std::move(loaded);refresh();
+            value=std::move(loaded);presets->setCurrentIndex(0);refresh();
         }
         void save()
         {
@@ -201,9 +276,9 @@ namespace MotionForge::EditingUI
                        "Some assigned textures exceed the portable material limits or cannot be decoded. Save scalar values and available textures anyway?")!=QMessageBox::Yes)return;
                     break;
                 }
-            QString path=QFileDialog::getSaveFileName(this,"Save MotionForge material","Material.mfmatreial","MotionForge material (*.mfmatreial)");
+            QString path=QFileDialog::getSaveFileName(this,"Save MotionForge material","Material.mfmatreial","MotionForge material (*.mfmatreial *.mfmaterial)");
             if(path.isEmpty())return;
-            if(!path.endsWith(".mfmatreial",Qt::CaseInsensitive)) path+=".mfmatreial";
+            if(!path.endsWith(".mfmatreial",Qt::CaseInsensitive) && !path.endsWith(".mfmaterial",Qt::CaseInsensitive)) path+=".mfmatreial";
             const auto data=QJsonDocument(materialJson(value)).toJson(QJsonDocument::Compact);
             QSaveFile file(path);
             if(data.size()>MaxMaterialBytes || !file.open(QIODevice::WriteOnly) || file.write(data)!=data.size() || !file.commit())
@@ -214,33 +289,58 @@ namespace MotionForge::EditingUI
             QDialog(parent),value(std::move(state)),initial(value),texturesEnabled(textures),colorEnabled(color)
         {
             styleDialog(*this);
-            setStyleSheet(styleSheet()+"QDialog#mfEditingDialog QScrollArea,QWidget#mfMaterialBody{background:#17191e;border:none;}");setWindowTitle("Material Studio");resize(660,600);setMinimumSize(420,420);
+            setWindowTitle("Material Studio");resize(790,680);setMinimumSize(500,420);
             auto* layout=new QVBoxLayout(this);layout->setContentsMargins(18,16,18,16);layout->setSpacing(10);
             auto* top=new QHBoxLayout;top->addWidget(label("Material Studio",this,"title"));top->addStretch();
             auto* open=new QPushButton("Open…",this);auto* exportButton=new QPushButton("Save .mfmatreial…",this);
+            open->setProperty("mfIcon","folder-open");exportButton->setProperty("mfIcon","save");
             top->addWidget(open);top->addWidget(exportButton);layout->addLayout(top);
             connect(open,&QPushButton::clicked,this,[this]{load();});connect(exportButton,&QPushButton::clicked,this,[this]{save();});
             auto* settings=new QWidget;settings->setObjectName("mfMaterialBody");auto* body=new QVBoxLayout(settings);body->setContentsMargins(4,4,4,4);body->setSpacing(12);
-            auto* presets=new QComboBox(settings);presets->addItems({"Custom","Matte","Glass","Metal","Ceramic","Plastic","Emissive","Fabric","Rubber"});
-            body->addWidget(presets);
+            presets=new QComboBox(settings);presets->addItems({"Custom","Matte","Glass","Metal","Ceramic","Plastic","Emissive","Fabric","Rubber"});
+            auto* previewCard=new QFrame(settings);previewCard->setObjectName("surfaceCard");
+            auto* previewRow=new QHBoxLayout(previewCard);previewRow->setContentsMargins(12,12,12,12);previewRow->setSpacing(16);
+            preview=new QLabel(previewCard);preview->setAlignment(Qt::AlignCenter);preview->setMinimumSize(176,176);
+            previewRow->addWidget(preview,0,Qt::AlignTop);
+            auto* previewInfo=new QVBoxLayout;previewInfo->addWidget(label("Material preview",previewCard,"sectionTitle"));
+            previewInfo->addWidget(label("Approximate sphere shading",previewCard,"secondary"));
+            previewInfo->addWidget(label("Preset",previewCard));previewInfo->addWidget(presets);previewInfo->addStretch();
+            previewRow->addLayout(previewInfo,1);body->addWidget(previewCard);
             auto* panel=new QFrame(settings);panel->setObjectName("surface");auto* grid=new QGridLayout(panel);
             const std::array<const char*,4> names{"Opacity","Roughness","Metallic","Emission"};
             for(size_t i=0;i<4;++i)
             {
                 auto* field=new QDoubleSpinBox(panel);controls[i]=field;field->setDecimals(i==3?3:1);
                 field->setRange(0,i==3?10000:100);field->setSingleStep(i==3?.1:1);if(i!=3)field->setSuffix(" %");
-                grid->addWidget(label(names[i],panel),int(i),0);grid->addWidget(field,int(i),1);
+                grid->addWidget(label(names[i],panel),int(i),0);
+                if(i<3)
+                {
+                    auto* slider=new QSlider(Qt::Horizontal,panel);sliders[i]=slider;
+                    slider->setRange(0,1000);slider->setAccessibleName(QString::fromLatin1(names[i]));
+                    grid->addWidget(slider,int(i),1);grid->addWidget(field,int(i),2);
+                    connect(slider,&QSlider::valueChanged,this,[this,i,field](int v){if(!refreshing)field->setValue(v/10.);});
+                    connect(field,qOverload<double>(&QDoubleSpinBox::valueChanged),this,[this,i,slider](double v){
+                        QSignalBlocker block(slider);slider->setValue(int(std::round(v*10)));markCustom();
+                    });
+                }
+                else
+                {
+                    grid->addWidget(field,int(i),1,1,2);
+                    connect(field,qOverload<double>(&QDoubleSpinBox::valueChanged),this,[this](double){markCustom();});
+                }
             }
-            colorButton=new QPushButton(panel);colorButton->setEnabled(colorEnabled);grid->addWidget(label("Base color",panel),4,0);grid->addWidget(colorButton,4,1);
-            connect(colorButton,&QPushButton::clicked,this,[this]{const QColor color=QColorDialog::getColor(materialColor(value.color),this);if(color.isValid()){pull();value.color=materialColorValue(color);refresh();}});
+            colorButton=new QPushButton(panel);colorButton->setEnabled(colorEnabled);grid->addWidget(label("Base color",panel),4,0);grid->addWidget(colorButton,4,1,1,2);
+            connect(colorButton,&QPushButton::clicked,this,[this]{const QColor color=QColorDialog::getColor(materialColor(value.color),this);if(color.isValid()){pull();value.color=materialColorValue(color);markCustom();refresh();}});
             formatBox=new QComboBox(panel);formatBox->addItems({"No packed PBR","SEUS","LabPBR"});formatBox->setEnabled(texturesEnabled);
-            grid->addWidget(label("Packed map format",panel),5,0);grid->addWidget(formatBox,5,1);body->addWidget(panel);
+            grid->addWidget(label("Packed map format",panel),5,0);grid->addWidget(formatBox,5,1,1,2);grid->setColumnStretch(1,1);body->addWidget(panel);
+            connect(formatBox,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){markCustom();});
             auto* mapsPanel=new QFrame(settings);mapsPanel->setObjectName("surface");auto* mapsLayout=new QGridLayout(mapsPanel);
             for(size_t i=0;i<3;++i)
             {
                 thumbnails[i]=new QLabel(mapsPanel);thumbnails[i]->setFixedSize(44,44);thumbnails[i]->setAlignment(Qt::AlignCenter);
                 auto* title=label(channels[i],mapsPanel);statuses[i]=label("",mapsPanel,"secondary");
                 auto* choose=new QPushButton("Choose…",mapsPanel);auto* reset=new QPushButton("Default",mapsPanel);
+                choose->setProperty("mfIcon","folder-open");reset->setProperty("mfIcon","rotate-ccw");
                 choose->setEnabled(texturesEnabled);reset->setEnabled(texturesEnabled);
                 auto* details=new QVBoxLayout;details->addWidget(title);details->addWidget(statuses[i]);
                 mapsLayout->addWidget(thumbnails[i],int(i),0);mapsLayout->addLayout(details,int(i),1);
@@ -260,8 +360,9 @@ namespace MotionForge::EditingUI
             });
             auto* buttons=new QHBoxLayout;auto* reset=new QPushButton("Reset changes",this);
             auto* cancel=new QPushButton("Cancel",this);auto* apply=new QPushButton("Apply material",this);apply->setObjectName("primary");
+            reset->setProperty("mfIcon","rotate-ccw");cancel->setProperty("mfIcon","x");apply->setProperty("mfIcon","check");
             buttons->addWidget(reset);buttons->addStretch();buttons->addWidget(cancel);buttons->addWidget(apply);layout->addLayout(buttons);
-            connect(reset,&QPushButton::clicked,this,[this,presets]{value=initial;presets->setCurrentIndex(0);refresh();});
+            connect(reset,&QPushButton::clicked,this,[this]{value=initial;presets->setCurrentIndex(0);refresh();});
             connect(cancel,&QPushButton::clicked,this,&QDialog::reject);connect(apply,&QPushButton::clicked,this,[this]{pull();accept();});refresh();
         }
         Material materialResult() const
@@ -273,3 +374,4 @@ namespace MotionForge::EditingUI
         }
     };
 }
+

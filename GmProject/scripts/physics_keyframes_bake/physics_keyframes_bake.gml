@@ -1,5 +1,5 @@
 /// @desc Merge sampled physics positions with original keys, retaining fractional and out-of-range keys
-function physics_keyframes_bake(before, positions, offset, start, frames)
+function physics_keyframes_bake(before, positions, offset, start, frames, additive = false)
 {
 	var oldentries, entries, cursor;
 	oldentries = before[2]
@@ -13,7 +13,7 @@ function physics_keyframes_bake(before, positions, offset, start, frames)
 		{
 			var oldrecord = oldentries[cursor];
 			if (oldrecord[0] >= start)
-				oldrecord = physics_bake_record(oldrecord[0], start, positions, offset, oldrecord[1])
+				oldrecord = physics_bake_record(oldrecord[0], start, positions, offset, oldrecord[1], additive)
 			if (oldrecord = null)
 				return null
 			array_add(entries, oldrecord)
@@ -26,7 +26,7 @@ function physics_keyframes_bake(before, positions, offset, start, frames)
 			selected = oldentries[cursor][1]
 			cursor++
 		}
-		var record = physics_bake_record(time, start, positions, offset, selected);
+		var record = physics_bake_record(time, start, positions, offset, selected, additive);
 		if (record = null)
 			return null
 		array_add(entries, record)
@@ -38,3 +38,4 @@ function physics_keyframes_bake(before, positions, offset, start, frames)
 	}
 	return [ true, before[1], entries ]
 }
+

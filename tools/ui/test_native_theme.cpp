@@ -33,7 +33,7 @@ int main()
 			assert(style.contains("background: " + theme.accent.name()));
 			assert(style.contains("color: " + theme.text.name()));
 			assert(style.contains("selection-color: " + theme.accentText.name()));
-			assert(style.contains("font-size: " + QString::number(int(std::round(22 * scale))) + "px"));
+			assert(style.contains("font-size: " + QString::number(int(std::round(24 * scale))) + "px"));
 			assert(style.contains("QProgressBar::chunk"));
 			assert(style.contains("QPushButton:disabled"));
 			assert(style.contains("QPushButton:focus"));
@@ -43,3 +43,4 @@ int main()
 	}
 	std::cout << "PASS: " << scenarios << " light/dark/fractional-scale native styles and opacity/color adaptation\n";
 }
+

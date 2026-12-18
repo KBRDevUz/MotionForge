@@ -50,7 +50,7 @@ DisableWelcomePage=no
 DisableProgramGroupPage=yes
 DirExistsWarning=no
 #if Ver >= EncodeVer(6,6,0)
-WizardStyle=modern dark
+WizardStyle=modern dynamic windows11 excludelightbuttons
 #else
 WizardStyle=modern
 #endif
@@ -282,9 +282,9 @@ begin
     WizardForm.WelcomeLabel1.Caption := 'Update MotionForge';
   end else
     WizardForm.WelcomeLabel1.Caption := 'Install MotionForge';
-  WizardForm.WelcomeLabel2.Caption := 'Install or update MotionForge in its existing folder. Windows 10/11 x64 and at least 4 GB of RAM are required.' + #13#10#13#10 +
-    'Setup updates application files and preserves existing Data, Projects, Packs, Skins, Particles, Schematics and recovery. Close MotionForge before continuing.' + #13#10#13#10 +
-    'Optional Open with entries do not change existing default apps.';
+  WizardForm.WelcomeLabel2.Caption := 'Windows 10/11 x64; 4 GB RAM or more.' + #13#10#13#10 +
+    'Your projects, recovery and custom assets stay in place. Close MotionForge before continuing.' + #13#10#13#10 +
+    'Optional file associations preserve your existing default apps.';
 end;
 
 // Presentation only: preserve page navigation, system checks and install actions
@@ -309,3 +309,4 @@ begin
   UninstallProgressForm.PageNameLabel.Caption := 'Removing MotionForge';
   UninstallProgressForm.PageDescriptionLabel.Caption := 'Removing installed program files. Your project and data folders are retained.';
 end;
+

@@ -34,7 +34,7 @@ function action_tl_rotpoint_custom(enabled)
 		
 		with (obj_timeline)
 		{
-			if (!selected)
+			if (!selected || lock || !value_type[e_value_type.ROT_POINT])
 				continue
 			
 			with (hobj)
@@ -47,3 +47,4 @@ function action_tl_rotpoint_custom(enabled)
 	
 	tl_update_matrix()
 }
+

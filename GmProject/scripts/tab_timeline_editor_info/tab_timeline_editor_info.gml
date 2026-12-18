@@ -56,9 +56,19 @@ function tab_timeline_editor_info()
 		tab_next()
 	}
 	
-	// Rotation point (Advanced mode only)
-	if (tl_edit.value_type[e_value_type.ROT_POINT] && setting_advanced_mode)
+	// Rotation point is available in basic and advanced modes
+	if (tl_edit.value_type[e_value_type.ROT_POINT])
 	{
+		tab_control(36)
+		if (draw_button_label("timeline_editor/rot_point/center", dx, dy, (dw - 4) / 2))
+			action_tl_rotpoint_all(point3D(0), 1)
+		if (draw_button_label("timeline_editor/rot_point/base", dx + (dw + 4) / 2, dy, (dw - 4) / 2))
+			action_tl_rotpoint_all(point3D(0), 2)
+		tab_next()
+		tab_control(34)
+		if (draw_button_label("timeline_editor/rot_point/reset", dx, dy, dw))
+			action_tl_rotpoint_all(point3D(0), 3)
+		tab_next()
 		tab_control_switch()
 		draw_switch("timeline_editor/rot_point/custom", dx, dy, tl_edit.rot_point_custom, action_tl_rotpoint_custom)
 		tab_next()
@@ -94,3 +104,4 @@ function tab_timeline_editor_info()
 	tab_timeline_editor_physics()
 
 }
+

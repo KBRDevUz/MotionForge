@@ -16,6 +16,7 @@
 #include <QObject>
 #include <QUuid>
 #include <functional>
+#include <memory>
 
 namespace MotionForge::AI {
 struct Provider {
@@ -63,7 +64,7 @@ inline QString addCustomProvider(QString name) {
 inline void eraseCustomProvider(const QString& id) {
     if(!id.startsWith("custom-")||!providers().contains(id))return;
     auto prefs=preferences();
-    for(const auto& group:{"customProviders/","endpoints/","catalog/","models/","favorites/","configured/","lastSync/"})prefs.remove(QString(group)+id);
+    for(const auto& group:{"customProviders/","endpoints/","catalog/","catalogMeta/","models/","favorites/","configured/","lastSync/"})prefs.remove(QString(group)+id);
     if(prefs.value("provider").toString()==id)prefs.remove("provider");
     providerRegistry().remove(id);
 }
@@ -84,6 +85,28 @@ inline QUrl apiUrl(const QString& base,const QString& path) {
 }
 inline QString modelFor(const QString& p) { return preferences().value("models/"+p).toString(); }
 inline QStringList cachedModels(const QString& p) { return preferences().value("catalog/"+p).toStringList(); }
+inline QJsonObject cachedModelMetadata(const QString& p) {
+    return QJsonDocument::fromJson(preferences().value("catalogMeta/"+p).toByteArray()).object();
+}
+inline bool freeModel(const QString& p,const QString& id) {
+    if(p=="aihorde") return true;
+    if(providers().value(p).category=="Local") {
+        const auto host=QUrl(endpointFor(p)).host();
+        return host=="localhost"||host=="127.0.0.1"||host=="::1";
+    }
+    return (p=="openrouter"&&(id.endsWith(":free")||id=="openrouter/free"))||
+           (p=="kilo"&&(id.endsWith(":free")||id=="kilo-auto/free"));
+}
+inline bool supportsThinking(const QString& p,const QString& id) {
+    // Only enable an advertised capability when our request route supports it.
+    if(p!="openrouter") return false;
+    const auto params=cachedModelMetadata(p).value(id).toArray();
+    return params.contains(QJsonValue("reasoning"))||params.contains(QJsonValue("reasoning_effort"));
+}
+inline void saveCatalog(const QString& p,const QStringList& ids,const QJsonObject& metadata) {
+    auto prefs=preferences();prefs.setValue("catalog/"+p,ids);
+    prefs.setValue("catalogMeta/"+p,QJsonDocument(metadata).toJson(QJsonDocument::Compact));
+}
 inline QStringList favorites(const QString& p) { return preferences().value("favorites/"+p).toStringList(); }
 inline void toggleFavorite(const QString& p,const QString& model) {
     if(model.isEmpty()) return;
@@ -124,37 +147,98 @@ inline QStringList parseModelList(const QString& provider,const QByteArray& byte
         }
         if(id.isEmpty()||id.size()>256||seen.contains(id)) continue;
         seen.insert(id); result.append(id);
-        if(result.size()>=5000) break;
+        
     }
     result.sort(Qt::CaseInsensitive); return result;
 }
-// Network callbacks are owned by the receiver. No secret or remote endpoint is sent to the MotionForge gateway.
-inline void discoverModels(QNetworkAccessManager& network,QObject* receiver,const QString& provider,
-                           const QString& base,const QString& key,
-                           std::function<void(QStringList,QString)> completed) {
-    auto url=apiUrl(base,"/models");
-    if(provider=="gemini"&&!url.isEmpty()){QUrlQuery q;q.addQueryItem("pageSize","1000");url.setQuery(q);}
-    if(url.isEmpty()) { completed({}, "Use HTTPS or a loopback HTTP API base URL."); return; }
-    auto req=authorizedRequest(url,provider,key);
-    req.setRawHeader("Accept","application/json");
-    auto* reply=network.get(req);
-    auto* timer=new QTimer(reply);
-    timer->setSingleShot(true); timer->start(20000);
-    QObject::connect(timer,&QTimer::timeout,reply,&QNetworkReply::abort);
-    QObject::connect(reply,&QNetworkReply::downloadProgress,reply,[reply](qint64 received,qint64 total){
-        if(received>4*1024*1024||total>4*1024*1024) reply->abort();
-    });
-    QObject::connect(reply,&QNetworkReply::finished,receiver,[reply,provider,completed]{
-        const int code=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const auto data=reply->readAll();
-        if(reply->error()!=QNetworkReply::NoError || code!=200 || data.size()>4*1024*1024) {
-            const QString reason=code==401||code==403?"Invalid API key or access denied.":code==429?"Rate limited. Try again later.":code>=500?"Provider unavailable.":code==0?"Network error or timeout.":"Unexpected provider response.";
-            completed({},QString("%1 (HTTP %2)").arg(reason).arg(code));
-        } else {
-            const auto list=parseModelList(provider,data);
-            completed(list,list.isEmpty()?QString("Server returned no compatible chat models."):QString());
+// Bounded pagination on the same trusted endpoint only; never forward credentials
+// to URLs returned by a remote provider.
+struct CatalogFetch : QObject {
+    QNetworkAccessManager& network;
+    QString provider,key;
+    QUrl base;
+    QStringList ids;
+    QSet<QString> seen,tokens;
+    QJsonObject metadata;
+    int pages=0;
+    std::function<void(QStringList,QString,QJsonObject)> completed;
+    CatalogFetch(QNetworkAccessManager& n,QObject* owner,const QString& p,const QString& k,
+                 const QUrl& url,std::function<void(QStringList,QString,QJsonObject)> cb)
+        :QObject(owner),network(n),provider(p),key(k),base(url),completed(std::move(cb)) {}
+    void finish(const QString& error) {
+        ids.sort(Qt::CaseInsensitive);
+        auto callback=std::move(completed);
+        deleteLater();
+        callback(error.isEmpty()?ids:QStringList{},error,error.isEmpty()?metadata:QJsonObject{});
+    }
+    void page(const QString& token=QString()) {
+        if(++pages>32 || (!token.isEmpty()&&tokens.contains(token))) {
+            finish("Provider catalog pagination did not complete.");return;
         }
-        reply->deleteLater();
-    });
+        if(!token.isEmpty())tokens.insert(token);
+        auto url=base;
+        QUrlQuery query;
+        if(provider=="gemini") {
+            query.addQueryItem("pageSize","1000");
+            if(!token.isEmpty())query.addQueryItem("pageToken",token);
+        } else if(!token.isEmpty())query.addQueryItem("after",token);
+        if(!query.isEmpty())url.setQuery(query);
+        auto req=authorizedRequest(url,provider,key);
+        req.setRawHeader("Accept","application/json");
+        auto* reply=network.get(req);
+        auto* timer=new QTimer(reply);
+        timer->setSingleShot(true);timer->start(20000);
+        QObject::connect(timer,&QTimer::timeout,reply,&QNetworkReply::abort);
+        QObject::connect(reply,&QNetworkReply::downloadProgress,reply,[reply](qint64 received,qint64 total){
+            if(received>8*1024*1024||total>8*1024*1024)reply->abort();
+        });
+        QObject::connect(reply,&QNetworkReply::finished,this,[this,reply]{
+            const int code=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const auto data=reply->readAll();const auto err=reply->error();reply->deleteLater();
+            if(err!=QNetworkReply::NoError||code!=200||data.size()>8*1024*1024) {
+                const QString reason=code==401||code==403?"Invalid API key or access denied.":code==429?"Rate limited. Try again later.":code>=500?"Provider unavailable.":code==0?"Network error or timeout.":"Unexpected provider response.";
+                finish(QString("%1 (HTTP %2)").arg(reason).arg(code));return;
+            }
+            const auto doc=QJsonDocument::fromJson(data);
+            if(!doc.isObject()){finish("Invalid provider catalog.");return;}
+            const auto root=doc.object();
+            const auto entries=root.value(provider=="gemini"?"models":"data");
+            if(!entries.isArray()){finish("Provider did not return a model list.");return;}
+            for(const auto& id:parseModelList(provider,data))if(!seen.contains(id)&&
+                !(provider=="kilo"&&key.isEmpty()&&!freeModel(provider,id))){
+                seen.insert(id);ids.append(id);
+            }
+            // Retain the provider's advertised request capabilities; no guessed
+            // capabilities or hardcoded cloud model identifiers.
+            if(provider=="openrouter")for(const auto& entry:entries.toArray()){
+                const auto obj=entry.toObject();const auto id=obj.value("id").toString();
+                if(seen.contains(id))metadata.insert(id,obj.value("supported_parameters").toArray());
+            }
+            if(ids.size()>20000){finish("Provider catalog exceeds 20000 chat models.");return;}
+            QString next;
+            if(provider=="gemini")next=root.value("nextPageToken").toString();
+            else if(root.value("has_more").toBool()) {
+                next=root.value("last_id").toString();
+                if(next.isEmpty()&&!entries.toArray().isEmpty())next=entries.toArray().last().toObject().value("id").toString();
+                if(next.isEmpty()){finish("Provider returned an incomplete catalog.");return;}
+            }
+            if(!next.isEmpty()){
+                if(next.size()>4096){finish("Invalid catalog continuation token.");return;}
+                page(next);return;
+            }
+            finish(ids.isEmpty()?QString("Server returned no compatible chat models."):QString());
+        });
+    }
+};
+inline void discoverModelCatalog(QNetworkAccessManager& network,QObject* receiver,const QString& provider,
+                                 const QString& base,const QString& key,
+                                 std::function<void(QStringList,QString,QJsonObject)> completed) {
+    const auto url=apiUrl(base,"/models");
+    if(url.isEmpty()){completed({},"Use HTTPS or a loopback HTTP API base URL.",{});return;}
+    (new CatalogFetch(network,receiver,provider,key,url,std::move(completed)))->page();
+}
+inline void discoverModels(QNetworkAccessManager& network,QObject* receiver,const QString& provider,
+                           const QString& base,const QString& key,std::function<void(QStringList,QString)> completed) {
+    discoverModelCatalog(network,receiver,provider,base,key,[completed](QStringList ids,QString error,QJsonObject){completed(ids,error);});
 }
 }

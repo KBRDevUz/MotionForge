@@ -120,6 +120,9 @@ namespace MotionForge::Prisma
         {
             QString projectDir,bundleRoot,output,prefix,sourceName,sourceDisplayName;
             AudioResolver audioResolver;
+            TextureResolver textureResolver;
+            QHash<QString,QString> textureRelinks;
+            QSet<QString> missingTextureRefs;
             QHash<QString,QString> soundResourceIds,audioChoices;
             QStringList embeddedAudio;
             bool audioScanned=false;
@@ -259,10 +262,24 @@ namespace MotionForge::Prisma
             Texture texture(const std::string& relative,bool optional=false)
             {
                 if(relative.empty()) return optional?Texture{}:white;
-                const QString path=resolve(relative);
+                QString path=resolve(relative);
+                if(path.isEmpty() && textureResolver)
+                {
+                    const auto ref=text(relative);
+                    if(!textureRelinks.contains(ref))
+                    {
+                        const QFileInfo candidate(textureResolver(ref));
+                        const auto canonical=candidate.isFile()?candidate.canonicalFilePath():QString();
+                        textureRelinks.insert(ref,canonical);
+                    }
+                    path=textureRelinks.value(ref);
+                    if(!path.isEmpty())warn("relinked_texture",ref+" -> "+QFileInfo(path).fileName());
+                }
                 if(path.isEmpty())
                 {
-                    ++missing;warn("missing_texture",text(relative));return optional?Texture{}:white;
+                    const auto ref=text(relative);
+                    if(!missingTextureRefs.contains(ref)){++missing;missingTextureRefs.insert(ref);}
+                    warn("missing_texture",ref);return optional?Texture{}:white;
                 }
                 preserve(path,"asset");
                 if(textures.contains(path)) return textures.value(path);
@@ -613,13 +630,13 @@ namespace MotionForge::Prisma
                 QJsonObject frames;
                 if(animatedTargets.count({material,target}) && lastFrame>0)
                 {
-                    geometryRequire(keyframes+static_cast<std::size_t>(lastFrame)+1<=MaxKeys,"Destination keyframe budget exceeded");
                     QJsonObject previous=values(0),current=previous;
                     for(int frame=0;frame<=lastFrame;++frame)
                     {
                         const QJsonObject next=frame<lastFrame?values((frame+1)/fps):current;
                         if(frame==0 || frame==lastFrame || current!=previous || current!=next)
                         {
+                            geometryRequire(keyframes<MaxKeys,"Destination keyframe budget exceeded");
                             auto key=current;key.insert("TRANSITION","linear");
                             frames.insert(QString::number(frame),key);++keyframes;
                         }
@@ -702,7 +719,6 @@ namespace MotionForge::Prisma
                     if(group.second.empty()) continue;
                     const auto matid=group.first>=0 && group.first<ids.size()?idValue(ids[group.first]):std::string();
                     const auto mat=material(matid);
-                    const double dimension=std::max(mat.texture.width,mat.texture.height);
                     QJsonArray vertices,weights,normals;
                     Vec3 lo{1e30,1e30,1e30},hi{-1e30,-1e30,-1e30};
                     for(std::size_t triangle=0;triangle<group.second.size();triangle+=3)
@@ -711,7 +727,7 @@ namespace MotionForge::Prisma
                             const auto& corner=group.second[triangle+offset];
                             const auto p=nativePosition({corner.x,corner.y,corner.z});
                             for(unsigned axis=0;axis<3;++axis) {lo[axis]=std::min(lo[axis],p[axis]);hi[axis]=std::max(hi[axis],p[axis]);}
-                            vertices.append(QJsonArray{p[0],p[1],p[2],corner.u*mat.texture.width/dimension,(1-corner.v)*mat.texture.height/dimension});
+                            vertices.append(QJsonArray{p[0],p[1],p[2],corner.u,1-corner.v});
                             normals.append(QJsonArray{corner.normal[0],corner.normal[2],corner.normal[1]});
                             if(skin)
                             {
@@ -726,7 +742,7 @@ namespace MotionForge::Prisma
                     geometryRequire(triangles<=MaxTriangles,"Converted scene exceeds triangle budget");
                     QJsonObject shape{{"type","motionforge_mesh"},{"description","Prisma mesh "+text(source->id)+" / "+QString::number(group.first)},
                         {"from",array(lo)},{"to",array(hi)},{"uv",QJsonArray{0,0}},{"texture",mat.texture.name},
-                        {"texture_size",QJsonArray{mat.texture.width,mat.texture.height}},{"color_blend",scene?QString("#ffffff"):materialValues(mat,0).value("RGB_MUL").toString()},
+                        {"texture_size",QJsonArray{mat.texture.width,mat.texture.height}},{"uv_normalized",true},{"color_blend",scene?QString("#ffffff"):materialValues(mat,0).value("RGB_MUL").toString()},
                         {"color_alpha",scene?1.:materialValues(mat,0).value("ALPHA").toDouble()},{"use_model_color",scene},{"bend",false},{"vertices",vertices},{"normals",normals}};
                     if(!mat.normal.name.isEmpty()) shape.insert("texture_normal",mat.normal.name);
                     if(skin) shape.insert("skin",QJsonObject{{"bones",boneNames},{"bind_matrices",bindMatrices},{"weights",weights}});
@@ -1000,11 +1016,12 @@ namespace MotionForge::Prisma
                     const auto width=std::clamp(number(document.projectSettings,"width",1280),1.,16384.);
                     const auto height=std::clamp(number(document.projectSettings,"height",720),1.,16384.);
                     QJsonObject project{{"name",sourceName},{"tempo",fps},
-                        {"video_width",width},{"video_height",height},{"video_keep_aspect_ratio",true}};
+                        {"video_width",width},{"video_height",height},{"video_keep_aspect_ratio",true},
+                        {"timeline",QJsonObject{{"region_start",0},{"region_end",lastFrame}}}};
                     if (!preferredCamera.isEmpty()) project.insert("view_main_camera",preferredCamera);
                     writeJson(result,QJsonObject{{"format",36},{"created_with","MotionForge Prisma3D importer"},{"project",project},{"resources",resourceList},
                         {"templates",templates},{"timelines",timelineList},
-                        {"prisma_import",QJsonObject{{"schema",2},{"sourceName",sourceName},{"sourceFps",animation.fps},{"destinationFps",fps},{"sourceDuration",duration},
+                        {"prisma_import",QJsonObject{{"schema",2},{"sourceName",sourceName},{"sourceFps",animation.fps},{"destinationFps",fps},{"sourceDuration",duration},{"destinationEndFrame",lastFrame},
                             {"report","motionforge-conversion-report.json"},{"metadata","motionforge-source-metadata.json"}}}});
                 }
                 QJsonArray trailing;
@@ -1015,7 +1032,7 @@ namespace MotionForge::Prisma
                     {"conversionPrepared",true},{"sceneImported",false},{"document",QFileInfo(result).fileName()},
                     {"nodes",static_cast<double>(nodes.size())},{"triangles",static_cast<double>(triangles)},{"skinnedMeshNodes",static_cast<double>(skinned)},
                     {"runtimeSkinNodes",static_cast<double>(skinApplied)},{"hiddenNodes",static_cast<double>(hidden)},
-                    {"missingAssets",static_cast<double>(missing)},{"proceduralPlanes",static_cast<double>(primitiveCount)},
+                    {"missingAssets",static_cast<double>(missing)},{"missingTextureReferences",QJsonArray::fromStringList(missingTextureRefs.values())},{"proceduralPlanes",static_cast<double>(primitiveCount)},
                     {"rejectedFaces",static_cast<double>(rejectedFaces)},{"degenerateFaces",static_cast<double>(degenerateFaces)},
                     {"sourceKeys",static_cast<double>(sourceKeys)},{"destinationKeyframes",static_cast<double>(keyframes)},
                     {"sourceAnimationChannels",static_cast<double>(sourceChannels)},{"emptyAnimationChannels",static_cast<double>(emptyChannels)},
@@ -1033,8 +1050,9 @@ namespace MotionForge::Prisma
     {
         Builder builder;builder.output=output;builder.load(input,0);return builder.finish();
     }
-    QString prepareScene(const QString& input,const QString& output,double targetFps,const AudioResolver& resolver,const QString& displayName)
+    QString prepareScene(const QString& input,const QString& output,double targetFps,const AudioResolver& resolver,const QString& displayName,const TextureResolver& textureResolver)
     {
-        Builder builder;builder.output=output;builder.scene=true;builder.audioResolver=resolver;builder.sourceDisplayName=displayName;builder.load(input,targetFps);return builder.finish();
+        Builder builder;builder.output=output;builder.scene=true;builder.audioResolver=resolver;builder.textureResolver=textureResolver;builder.sourceDisplayName=displayName;builder.load(input,targetFps);return builder.finish();
     }
 }
+

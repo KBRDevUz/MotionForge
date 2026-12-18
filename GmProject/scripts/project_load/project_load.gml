@@ -50,7 +50,7 @@ function project_load(fn = "")
 	var sourcefn, imported, importtempo;
 	sourcefn = fn
 	importtempo = project_tempo
-	fn = asset_prepare_import(fn)
+	fn = asset_prepare_import(fn, true)
 	if (fn = "")
 		return false
 	imported = (fn != sourcefn || string_lower(filename_ext(fn)) = ".miobject")
@@ -155,7 +155,7 @@ function project_load(fn = "")
 		}
 		else if (project_name = "")
 			project_name = name
-		if (imported && ext = ".miobject")
+		if (imported && ext = ".miobject" && !ds_map_valid(rootmap[?"prisma_import"]))
 			project_tempo = importtempo
 		project_load_render(rootmap[?"render"])
 		project_load_environment(envmap)
@@ -231,3 +231,4 @@ function project_load(fn = "")
 	
 	return true
 }
+
