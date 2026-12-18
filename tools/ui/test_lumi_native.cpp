@@ -222,6 +222,9 @@ int main(int argc,char** argv) {
         settingsSearch->clear();app.processEvents();clickItem(categoryList,categoryList->item(0));
         auto* providerList=settings.findChild<QListWidget*>("lumiProviderList");assert(providerList&&providerList->isVisible());
         clickItem(providerList,providerList->currentItem());
+        auto* providerForm=settings.findChild<QFormLayout*>("providerSettingsForm");assert(providerForm);
+        assert(providerForm->rowWrapPolicy()==(width<650?QFormLayout::WrapAllRows:QFormLayout::WrapLongRows));
+        auto* endpointControl=settings.findChild<QLineEdit*>("providerEndpoint");assert(endpointControl&&endpointControl->isVisible()&&endpointControl->width()>160);
         if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".settings-"+QString::number(width)+".png"));
     }
     settings.close();

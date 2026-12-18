@@ -62,7 +62,7 @@ function tab_timeline_editor_physics()
         if (mode = 1)
         {
             tab_control(24)
-            draw_label("Wind acceleration", dx, dy + 12, fa_left, fa_middle, c_text_main, 1, font_subheading)
+            draw_label(text_get("physics/wind/title"), dx, dy + 12, fa_left, fa_middle, c_text_main, 1, font_subheading)
             tab_next()
             var windaxes = [ "X", setting_z_is_up ? "Y" : "Z", setting_z_is_up ? "Z" : "Y" ];
             for (var i = 15; i <= 17; i++)
@@ -77,9 +77,9 @@ function tab_timeline_editor_physics()
         if (tl_edit.physics_link != "" && mode = 1)
         {
             tab_control(24)
-            draw_label("Chain constraint", dx, dy + 12, fa_left, fa_middle, c_text_main, 1, font_subheading)
+            draw_label(text_get("physics/constraint/title"), dx, dy + 12, fa_left, fa_middle, c_text_main, 1, font_subheading)
             tab_next()
-            var jointlabels = [ "Stiffness", "Damping" ];
+            var jointlabels = [ text_get("physics/constraint/12"), text_get("physics/constraint/13") ];
             for (var i = 12; i <= 13; i++)
             {
                 tab_control_dragger()
@@ -89,7 +89,7 @@ function tab_timeline_editor_physics()
                 tab_next()
             }
             tab_control(36)
-            if (draw_button_label("physics/constraint/collision", dx, dy, dw, null, tl_edit.physics_settings[14] ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, tl_edit.physics_settings[14] ? "Linked collision on" : "Linked collision off"))
+            if (draw_button_label("physics/constraint/collision", dx, dy, dw, null, tl_edit.physics_settings[14] ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, text_get(tl_edit.physics_settings[14] ? "physics/constraint/collision_on" : "physics/constraint/collision_off")))
             {
                 axis_edit = 14
                 action_tl_physics_value(!tl_edit.physics_settings[14])

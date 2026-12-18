@@ -222,6 +222,7 @@ class SettingsDialog : public QDialog {
     QPushButton *categoryToggle=nullptr,*providerBack=nullptr;
     QWidget *providerSidebar=nullptr,*providerDetail=nullptr;
     QLabel* settingsIntro=nullptr;
+    QFormLayout *providerForm=nullptr,*requestForm=nullptr;
     bool compactSettings=false,navOpen=false,providerDetailOpen=false;
     void refreshCategoryIcons(){
         if(!settingsNav)return;
@@ -236,6 +237,8 @@ class SettingsDialog : public QDialog {
         settingsNav->setMaximumWidth(narrow?16777215:184);settingsNav->setVisible(!narrow||navOpen);settingsPages->setVisible(!narrow||!navOpen);
         categoryToggle->setVisible(narrow);categoryToggle->setText(navOpen?"Back":"Categories");
         if(settingsIntro)settingsIntro->setVisible(!narrow);
+        if(providerForm)providerForm->setRowWrapPolicy(narrow?QFormLayout::WrapAllRows:QFormLayout::WrapLongRows);
+        if(requestForm)requestForm->setRowWrapPolicy(width()<440?QFormLayout::WrapAllRows:QFormLayout::WrapLongRows);
         providerSidebar->setVisible(!narrow||!providerDetailOpen);providerDetail->setVisible(!narrow||providerDetailOpen);
         if(providerBack)providerBack->setVisible(narrow);
         if(save)save->setVisible(settingsPages->currentIndex()==0&&(!narrow||(!navOpen&&providerDetailOpen)));
@@ -266,7 +269,7 @@ class SettingsDialog : public QDialog {
         ++generation; debounce.stop(); active=p;
         const auto item=providers().value(p);
         const QSignalBlocker keyBlock(key),baseBlock(endpoint);
-        key->setText(apiKey(p)); endpoint->setText(endpointFor(p)); endpoint->setEnabled(item.configurable);
+        key->setText(apiKey(p)); endpoint->setText(endpointFor(p)); endpoint->setCursorPosition(0); endpoint->setEnabled(item.configurable);
         verifiedKey=key->text();verifiedBase=endpoint->text();verifiedModels=cachedModels(p);verifiedMetadata=cachedModelMetadata(p);
         fillModels(model,p,modelFor(p),verifiedModels);
         description->setText(item.name+" · "+item.category+"\n"+(p=="openrouter"?
@@ -286,7 +289,7 @@ public:
         auto* title=heading("Lumi settings",this);title->setWordWrap(true);layout->addWidget(title);
         settingsIntro=note("Connect providers and manage Lumi request preferences.",this);layout->addWidget(settingsIntro);
         auto* categoryHeader=new QHBoxLayout;layout->addLayout(categoryHeader);
-        auto* categorySearch=new QLineEdit(this);categorySearch->setPlaceholderText("Search settings…");categorySearch->setObjectName("settingsSearch");categoryHeader->addWidget(categorySearch,1);
+        auto* categorySearch=new QLineEdit(this);categorySearch->setPlaceholderText("Search…");categorySearch->setObjectName("settingsSearch");categoryHeader->addWidget(categorySearch,1);
         categoryToggle=new QPushButton("Categories",this);categoryHeader->addWidget(categoryToggle);categoryToggle->hide();
         connect(categoryToggle,&QPushButton::clicked,this,[this]{navOpen=!navOpen;adaptSettings();});
         auto* shell=new QHBoxLayout;shell->setSpacing(16);layout->addLayout(shell,1);
@@ -314,8 +317,8 @@ public:
         connect(providerBack,&QPushButton::clicked,this,[this]{providerDetailOpen=false;adaptSettings();});
         detailScroll->setWidget(detail);split->addWidget(detailScroll);split->setStretchFactor(1,1);
         description=note("",detail); description->setObjectName("statusPanel"); formWrap->addWidget(description);
-        auto* form=new QFormLayout;form->setRowWrapPolicy(QFormLayout::WrapLongRows);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);formWrap->addLayout(form);
-        endpoint=new QLineEdit(detail); endpoint->setPlaceholderText("https://host/v1 or http://127.0.0.1:port/v1"); endpoint->setMaxLength(1024);
+        auto* form=new QFormLayout;providerForm=form;form->setObjectName("providerSettingsForm");form->setRowWrapPolicy(QFormLayout::WrapLongRows);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);formWrap->addLayout(form);
+        endpoint=new QLineEdit(detail); endpoint->setObjectName("providerEndpoint"); endpoint->setPlaceholderText("https://host/v1 or http://127.0.0.1:port/v1"); endpoint->setMaxLength(1024);endpoint->setCursorPosition(0);
         form->addRow("API base URL",endpoint);
         auto* secret=new QHBoxLayout; key=new QLineEdit(detail); key->setEchoMode(QLineEdit::Password); key->setMaxLength(1024); secret->addWidget(key,1);
         auto* show=new QPushButton("Show",detail); show->setCheckable(true); secret->addWidget(show); form->addRow("API key",secret);
@@ -332,7 +335,7 @@ public:
         auto* policyPage=scrollPage("lumiRequestsPage");
         auto* policyLayout=new QVBoxLayout(policyPage);policyLayout->setContentsMargins(16,16,16,16);
         policyLayout->addWidget(heading("Request defaults",policyPage));
-        auto* policyForm=new QFormLayout;policyForm->setRowWrapPolicy(QFormLayout::WrapLongRows);policyLayout->addLayout(policyForm);
+        auto* policyForm=new QFormLayout;requestForm=policyForm;policyForm->setRowWrapPolicy(QFormLayout::WrapLongRows);policyLayout->addLayout(policyForm);
         auto* timeout=new QSpinBox(policyPage);timeout->setRange(15,300);timeout->setSuffix(" s");
         timeout->setValue(preferences().value("request/timeout",110).toInt());policyForm->addRow("Request timeout",timeout);
         auto* remembered=new QSpinBox(policyPage);remembered->setRange(0,12);

@@ -120,6 +120,7 @@ namespace MotionForge::Ui
             "QHeaderView::section { background: " + panel + "; color: " + muted + "; border: 0; padding: " + px(8) + "; }"
             "QToolButton { background: " + panel + "; color: " + text + "; padding: " + px(6) + "; border-radius: " + px(6) + "; }"
             "QToolButton:hover, QToolButton:checked { background: " + hover + "; }"
+            "QDialog#lumiSettings QLabel, QDialog#lumiSettings QLineEdit, QDialog#lumiSettings QCheckBox, QDialog#lumiSettings QComboBox, QDialog#lumiSettings QSpinBox, QDialog#lumiSettings QListWidget, QDialog#lumiSettings QPushButton { font-size: " + px(14) + "; }"
             "QDialog#lumiSettings QLabel#dialogTitle { font-size: " + px(20) + "; font-weight: 600; }"
             "QLabel#lumiBrand { font-size: " + px(14) + "; font-weight: 600; }"
             "QWidget#lumiWorkspace QLabel#dialogSubtitle { font-size: " + px(12) + "; }"
