@@ -45,7 +45,11 @@ int main(int argc,char** argv) {
             if(request.startsWith("POST /v1/chat/completions")) {
                 ++posts;lastPost=QJsonDocument::fromJson(request.mid(split+4,length)).object();
                 const QString content=QString("## Fixture answer\n\n**Native response**\n\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Inspect scene"}]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```";
-                const QJsonObject delta{{"content",content}};
+                const auto messages=lastPost.value("messages").toArray();
+                const bool raw=messages.last().toObject().value("content").toString().contains("Raw UI fixture");
+                const QString rawContent=QString("Scene sharing is off.\n")+
+                    R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"notice","title":"Private scene","text":"No edits can be performed."}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})";
+                const QJsonObject delta{{"content",raw?rawContent:content}};
                 const QJsonArray choices{QJsonObject{{"delta",delta}}};
                 const QByteArray data=QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact);
                 // Real SSE may split JSON over multiple data lines and use CRLF.
@@ -99,12 +103,31 @@ int main(int argc,char** argv) {
     assert(!decodeLumiResponse(QString("```lumi-ui\n")+QString(70000,'x')+"\n```").warning.isEmpty());
     const auto badTable=decodeLumiResponse(QString("Answer\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"table","columns":["A"],"rows":[["A","B"]]}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})"+"\n```");
     assert(!badTable.warning.isEmpty()&&badTable.edits.isEmpty());
+    // The screenshot case: prose followed by a plain JSON Lumi envelope.
+    const QString rawEnvelope=R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"markdown","text":"# No edits\nScene sharing is off."}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})";
+    for(const auto& response:{QString("Scene is private.\n")+rawEnvelope,
+                             QString("Scene is private.\r\n```json\r\n")+rawEnvelope+"\r\n```"}){
+        const auto parsed=decodeLumiResponse(response);
+        assert(parsed.warning.isEmpty()&&parsed.markdown=="Scene is private."&&parsed.blocks.size()==1&&parsed.edits.isEmpty());
+        assert(!visibleLumiStream(response).contains("lumi.ui"));
+    }
+    const QString ordinaryJson=QString("```json\n")+R"({"example":42})"+"\n```";
+    assert(decodeLumiResponse(ordinaryJson).markdown==ordinaryJson&&visibleLumiStream(ordinaryJson)==ordinaryJson);
+    const QString example=QString("````text\n```lumi-ui\n")+rawEnvelope+"\n```\n````";
+    assert(decodeLumiResponse(example).markdown==example);
+    const auto malformed=decodeLumiResponse(QString("Text\n")+rawEnvelope.left(rawEnvelope.size()-3));
+    assert(malformed.markdown=="Text"&&!malformed.warning.isEmpty()&&malformed.edits.isEmpty());
     SafeTranscript markdown;markdown.markdown("# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**bold**");
     assert(markdown.toPlainText().contains("Heading")&&markdown.toPlainText().contains("bold"));
     ConversationView conversation(nullptr);conversation.resize(360,600);conversation.show();
     conversation.start("You","<script>literal</script>",false);conversation.start("Lumi Agentic","",true);
     conversation.append("**Reply**");conversation.finish("**Reply**");conversation.card("Review","No changes made.");
     assert(conversation.findChildren<QTextBrowser*>().size()>=3);
+    conversation.restore({"### Lumi Agentic\nScene is private.\n"+rawEnvelope});
+    assert(conversation.findMessage("Scene sharing is off."));
+    assert(!conversation.findMessage("\"protocol\""));
+    assert(conversation.findChildren<QFrame*>("lumiResponseCard").size()==1);
+    assert(conversation.findChildren<QPushButton*>("lumiProposalApply").isEmpty());
     conversation.clear();
     for(int i=0;i<80;++i){conversation.start("Lumi Agentic",QString("Message %1").arg(i),true);conversation.finish("**Reply**");}
     app.processEvents();assert(conversation.findChildren<QTextBrowser*>().size()<=49);conversation.clear();
@@ -178,6 +201,16 @@ int main(int argc,char** argv) {
     submit("Stale proposal");buttons=panel.findChildren<QPushButton*>("lumiProposalApply");assert(buttons.back()->isVisible());
     panel.updateSnapshot(R"({"context":{"epoch":1,"project":"Native fixture","frame":1,"tempo":24,"editable":true},"tracks":[{"id":"one","name":"Steve","kind":"model","effect":"none","properties":{"position.x":0}}]})");
     assert(!buttons.back()->isVisible()&&panel.takeResult().isEmpty());
+    submit("Raw UI fixture");
+    const auto answers=panel.findChildren<QFrame*>("lumiAssistantMessage");
+    assert(!answers.isEmpty());
+    auto* last=answers.back();
+    const auto uiCards=last->findChildren<QFrame*>("lumiResponseCard");
+    assert(uiCards.size()==1&&last->findChildren<QPushButton*>("lumiProposalApply").isEmpty());
+    bool noticeRendered=false;
+    for(auto* label:uiCards.front()->findChildren<QLabel*>())noticeRendered|=label->text()=="No edits can be performed.";
+    assert(noticeRendered&&panel.takeResult().isEmpty());
+    assert(last->findChild<QTextBrowser*>("lumiMessageBody")->toPlainText()=="Scene sharing is off.");
     selector->setCurrentIndex(-1);assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");
@@ -259,5 +292,3 @@ int main(int argc,char** argv) {
     }
     return 0;
 }
-
-

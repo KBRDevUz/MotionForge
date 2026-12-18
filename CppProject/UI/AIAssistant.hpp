@@ -524,13 +524,7 @@ class ConversationView : public QScrollArea {
     void flush() {
         if(!body)return;
         const bool followBottom=followLatest;
-        // Suppress wire JSON while it is still arriving. A partial fence is
-        // harmless text and a final envelope is decoded only after completion.
-        const int fence=streamed.indexOf("\n```lumi-ui");
-        const int oldFence=streamed.indexOf("\n```mf-ui");
-        int cut=fence<0?oldFence:oldFence<0?fence:std::min(fence,oldFence);
-        if(streamed.startsWith("```lumi-ui")||streamed.startsWith("```mf-ui"))cut=0;
-        body->markdown(cut<0?streamed:streamed.left(cut));follow(followBottom);
+        body->markdown(visibleLumiStream(streamed));follow(followBottom);
     }
 public:
     std::function<void(const QString&)> suggestion,editMessage;
@@ -648,13 +642,49 @@ public:
         editor->setFixedHeight(std::clamp(36+editor->blockCount()*editor->fontMetrics().lineSpacing(),64,240));
         layout->addWidget(editor);static_cast<QVBoxLayout*>(current->layout())->addWidget(frame);
     }
+    void renderUiBlocks(const LumiResponse& response) {
+        if(!response.warning.isEmpty()){card("Structured UI",response.warning);return;}
+        for(const auto& item:response.blocks) {
+            const auto block=item.toObject();const auto kind=block.value("type").toString();
+            const auto title=block.value("title").toString().left(120);
+            QString content=block.value("content").toString(block.value("text").toString()).left(12000);
+            if(kind=="markdown"){card(title,content,true);continue;}
+            if(kind=="code_block"){code(title.isEmpty()?QString("Code · "+block.value("language").toString().left(32)):title,content);continue;}
+            if(kind=="text"||kind=="heading"||kind=="summary"||kind=="scene_summary"||kind=="notice"||kind=="alert"||kind=="badge"||kind=="card"||kind=="error_details"){
+                card(title.isEmpty()?kind:title,content);continue;
+            }
+            if(kind=="list"||kind=="checklist"){
+                QStringList lines;const auto values=block.value("items").toArray();
+                for(int i=0;i<values.size()&&i<30;++i){const auto v=values[i];lines.append("• "+(v.isString()?v.toString():v.toObject().value("label").toString()).left(300));}
+                card(title.isEmpty()?"Suggested checklist":title,lines.join("\n"));continue;
+            }
+            if(kind=="table"||kind=="comparison"){
+                const auto rows=block.value("rows").toArray();QList<QStringList> values;QStringList columns;
+                const auto headers=block.value("columns").toArray();
+                for(int i=0;i<headers.size()&&i<8;++i)columns.append(headers[i].toString().left(120));
+                for(int i=0;i<rows.size()&&i<30;++i){
+                    QStringList cells;const auto row=rows[i].toArray();
+                    for(int col=0;col<row.size()&&col<8;++col){const auto value=row[col];cells.append(value.isDouble()?QString::number(value.toDouble(),'g',10):value.toString().left(200));}
+                    if(headers.isEmpty())while(columns.size()<cells.size())columns.append(QString::number(columns.size()+1));
+                    values.append(cells);
+                }
+                table(title.isEmpty()?"Details":title,columns,values);continue;
+            }
+            // Only application-validated proposals receive real review controls.
+            // Model-declared actions, previews and progress are never treated as fact.
+            if(kind=="approval_request"||kind=="keyframe_preview")continue;
+            card("Unsupported component",kind.left(80)+(content.isEmpty()?QString():"\n"+content));
+        }
+    }
     void restore(const QStringList& messages) {
         clear();
         for(const auto& entry:messages){
             const bool assistant=entry.startsWith("### Lumi Agentic\n");
             const int split=entry.indexOf('\n');const auto message=split>=0?entry.mid(split+1):entry;
-            start(assistant?"Lumi Agentic":"You",assistant?decodeLumiResponse(message).markdown:message,assistant);
-            if(assistant)finish(decodeLumiResponse(message).markdown);
+            if(assistant){
+                const auto response=decodeLumiResponse(message);
+                start("Lumi Agentic",response.markdown,true);finish(response.markdown);renderUiBlocks(response);
+            }else start("You",message,false);
         }
     }
 protected:
@@ -1078,39 +1108,8 @@ class ChatPanel : public QWidget {
     void insertCard(const QString& title,const QString& body) {transcript->card(title,body);}
     void parseUiProtocol() {
         const auto response=decodeLumiResponse(answer);
-        if(!response.warning.isEmpty()){transcript->card("Structured UI",response.warning);proposals=QJsonArray();return;}
-        for(const auto& item:response.blocks) {
-            const auto block=item.toObject();const auto kind=block.value("type").toString();
-            const auto title=block.value("title").toString().left(120);
-            QString content=block.value("content").toString(block.value("text").toString()).left(12000);
-            if(kind=="markdown"){transcript->card(title,content,true);continue;}
-            if(kind=="code_block"){transcript->code(title.isEmpty()?QString("Code · "+block.value("language").toString().left(32)):title,content);continue;}
-            if(kind=="text"||kind=="heading"||kind=="summary"||kind=="scene_summary"||kind=="notice"||kind=="alert"||kind=="badge"||kind=="card"||kind=="error_details"){
-                transcript->card(title.isEmpty()?kind:title,content);continue;
-            }
-            if(kind=="list"||kind=="checklist"){
-                QStringList lines;const auto values=block.value("items").toArray();
-                for(int i=0;i<values.size()&&i<30;++i){const auto v=values[i];lines.append("• "+(v.isString()?v.toString():v.toObject().value("label").toString()).left(300));}
-                transcript->card(title.isEmpty()?"Suggested checklist":title,lines.join("\n"));continue;
-            }
-            if(kind=="table"||kind=="comparison"){
-                const auto rows=block.value("rows").toArray();QList<QStringList> values;QStringList columns;
-                const auto headers=block.value("columns").toArray();
-                for(int i=0;i<headers.size()&&i<8;++i)columns.append(headers[i].toString().left(120));
-                for(int i=0;i<rows.size()&&i<30;++i){
-                    QStringList cells;const auto row=rows[i].toArray();
-                    for(int col=0;col<row.size()&&col<8;++col){const auto value=row[col];cells.append(value.isDouble()?QString::number(value.toDouble(),'g',10):value.toString().left(200));}
-                    if(headers.isEmpty())while(columns.size()<cells.size())columns.append(QString::number(columns.size()+1));
-                    values.append(cells);
-                }
-                transcript->table(title.isEmpty()?"Details":title,columns,values);continue;
-            }
-            // Only application-validated proposals receive real review controls.
-            // Model-declared actions, previews and progress are never treated as fact.
-            if(kind=="approval_request"||kind=="keyframe_preview")continue;
-            transcript->card("Unsupported component",kind.left(80)+(content.isEmpty()?QString():"\n"+content));
-        }
-        if(direct)proposals=response.edits;
+        transcript->renderUiBlocks(response);
+        if(direct&&response.warning.isEmpty())proposals=response.edits;
     }
     void request() {
         if(reply) return;
@@ -1308,5 +1307,3 @@ protected:
     }
 };
 }
-
-
