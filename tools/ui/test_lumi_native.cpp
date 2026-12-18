@@ -195,6 +195,18 @@ int main(int argc,char** argv) {
     assert(cachedModels(first).isEmpty()&&providers().size()==15);
     SettingsDialog settings;
     assert(settings.findChild<QListWidget*>("lumiProviderList")->count()==15);
+    settings.setStyleSheet(MotionForge::Ui::DialogStyleSheet(theme));settings.setPalette(palette);settings.show();
+    for(const int width:{280,440,640,920}){
+        settings.resize(width,700);for(int i=0;i<5;++i)app.processEvents();
+        assert(settings.width()==width);
+        const auto screenshot=qEnvironmentVariable("MF_LUMI_SCREENSHOT");
+        if(!screenshot.isEmpty())assert(settings.grab().save(screenshot+".settings-"+QString::number(width)+".png"));
+        auto* settingsSearch=settings.findChild<QLineEdit*>("settingsSearch");assert(settingsSearch);
+        settingsSearch->setText("privacy");app.processEvents();
+        auto* categoryList=settings.findChild<QListWidget*>("settingsCategoryList");assert(categoryList&&categoryList->currentItem()->text()=="Privacy");
+        settingsSearch->clear();categoryList->setCurrentRow(0);
+    }
+    settings.close();
     return 0;
 }
 

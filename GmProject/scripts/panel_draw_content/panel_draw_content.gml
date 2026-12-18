@@ -44,7 +44,12 @@ function panel_draw_content()
 	dw_start = dw
 	dh_start = dh
 	
-	if (!tab.script)
+	if (window_state = "home_settings" && tab = settings)
+    {
+        home_settings_content()
+        maxh = max(0, dy - dy_start)
+    }
+    else if (!tab.script)
 	{
 		var columns, cat, catamount, c;
 		catamount = 0
@@ -159,3 +164,4 @@ function panel_draw_inspector_summary(catamount)
     }
     tab_next()
 }
+

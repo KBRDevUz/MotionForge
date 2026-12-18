@@ -464,6 +464,13 @@ int main(int argc,char** argv)
     const auto missingSource=directory.filePath("missing-source.proj");
     const A missingMaterials{A{"matA","Missing",A{prop("texture","absent.png")}},A{"matB","Other",A{}}};
     write(missingSource,document(A{A{1280,720,30,0,530},nodes,missingMaterials,A{mesh()}}));
+    const auto unresolvedOutput=directory.filePath("unresolved-output");
+    prepareScene(missingSource,unresolvedOutput,0);
+    const auto unresolvedReport=json(QDir(unresolvedOutput).filePath("motionforge-conversion-report.json"));
+    const auto issues=unresolvedReport.value("textureIssues").toArray();
+    assert(issues.size()==1&&issues[0].toObject().value("materialId")=="matA");
+    assert(issues[0].toObject().value("reference")=="absent.png"&&issues[0].toObject().value("reason")=="missing_from_source_assets");
+    assert(!issues[0].toObject().value("originalImported").toBool(true));
     const auto missingOutput=directory.filePath("missing-output");
     int relinkCalls=0;
     const auto relinkPath=directory.filePath("relink-image.png");
@@ -627,4 +634,5 @@ int main(int argc,char** argv)
     testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testAuthoredCameraOrder(directory);testEndpointFrames(directory);testAudioAssociation(directory);
     std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }
+
 

@@ -1062,6 +1062,11 @@ function app_startup_interface_tabs()
 	}
 	
 	// Settings
+    home_settings_index = 0
+    home_settings_page = 0
+    home_settings_nav = true
+    home_settings_query = ""
+    home_settings_searchbox = new_textbox(true, 0, "")
 	settings = new_tab(setting_settings_location, false)
 	with (settings)
 	{
@@ -1100,3 +1105,4 @@ function app_startup_interface_tabs()
 		}
 	}
 }
+
