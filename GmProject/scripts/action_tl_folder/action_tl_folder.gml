@@ -151,7 +151,7 @@ function action_rigid_bone_capture()
 
 function action_rigid_bone_restore()
 {
-    if (!rigid_bone_editable() || array_length(tl_edit.rig_rest_pose) != 9)
+    if (!rigid_bone_pose_editable() || array_length(tl_edit.rig_rest_pose) != 9)
         return 0
     var pose = array_copy_1d(tl_edit.rig_rest_pose);
     var channels = [e_value.POS_X, e_value.POS_Y, e_value.POS_Z,
@@ -165,6 +165,61 @@ function action_rigid_bone_restore()
     tl_value_set_done()
 }
 
+// Pose operations apply at the playhead, never to unrelated selected keyframes.
+function rigid_bone_pose_editable()
+{
+    if (!rigid_bone_editable())
+        return false
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+        if (project_timeline_list[|i].keyframe_select != null)
+            return false
+    return true
+}
+
+function action_rigid_bone_mirror_x()
+{
+    if (!rigid_bone_pose_editable())
+        return 0
+    action_tl_play_break()
+    var pose = rigid_bone_pose(tl_edit);
+    for (var i = 0; i < 9; i++)
+        if (!is_real(pose[i]) || !(abs(pose[i]) <= 16000000))
+            return 0
+    // R' = reflection * R * reflection. Reflect local translation X and
+    // negate rotations around Y and Z; keep rotation X and all scale axes.
+    tl_value_set_start(action_rigid_bone_mirror_x, false)
+    tl_value_set(e_value.POS_X, -pose[0], false)
+    tl_value_set(e_value.ROT_Y, -pose[4], false)
+    tl_value_set(e_value.ROT_Z, -pose[5], false)
+    tl_value_set_done()
+}
+
+// Limit recursive native duplication to a pure, bounded bone hierarchy.
+// Reject malformed trees, attached meshes, other scene objects and locks.
+function rigid_bone_branch_copyable(root)
+{
+    var pending = [root];
+    for (var i = 0; i < array_length(pending); i++)
+    {
+        var joint = pending[i];
+        if (!instance_exists(joint) || !joint.rig_bone || joint.lock)
+            return false
+        if (array_length(pending) + ds_list_size(joint.tree_list) > 256)
+            return false
+        for (var j = 0; j < ds_list_size(joint.tree_list); j++)
+        {
+            var child = joint.tree_list[|j];
+            if (!instance_exists(child) || child.parent != joint)
+                return false
+            for (var k = 0; k < array_length(pending); k++)
+                if (pending[k] == child)
+                    return false
+            array_add(pending, child)
+        }
+    }
+    return true
+}
+
 function action_rigid_bone_delete_leaf()
 {
     if (!rigid_bone_editable() || ds_list_size(tl_edit.tree_list) != 0)
@@ -175,9 +230,9 @@ function action_rigid_bone_delete_leaf()
     action_tl_remove()
 }
 
-function action_rigid_bone_duplicate_leaf()
+function action_rigid_bone_duplicate_branch()
 {
-    if (!rigid_bone_editable() || ds_list_size(tl_edit.tree_list) != 0)
+    if (!rigid_bone_editable() || !rigid_bone_branch_copyable(tl_edit))
         return 0
     list_item_value = null
     action_tl_duplicate()
