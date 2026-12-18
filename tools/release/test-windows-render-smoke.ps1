@@ -22,7 +22,33 @@ foreach ($api in @('DirectX','OpenGL')) {
     $status = 'failed'
     $reason = ''
     $evidence = @()
+    $mesaFiles = @()
+    $mesaTemp = $null
+    $oldGallium = $env:GALLIUM_DRIVER
+    $oldQtOpenGL = $env:QT_OPENGL
     try {
+        # Hosted CI has no hardware OpenGL ICD. Deploy a pinned Mesa runtime only
+        # beside the internal QA executable, never into the shipping package.
+        if ($api -eq 'OpenGL' -and $env:GITHUB_ACTIONS -eq 'true') {
+            $mesaVersion = '23.3.5'
+            $mesaTemp = Join-Path $env:RUNNER_TEMP ('mf-mesa-' + [Guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $mesaTemp | Out-Null
+            $archive = Join-Path $mesaTemp 'mesa.7z'
+            $url = "https://github.com/pal1000/mesa-dist-win/releases/download/$mesaVersion/mesa3d-$mesaVersion-release-msvc.7z"
+            Invoke-WebRequest -Uri $url -OutFile $archive
+            & "$env:ProgramFiles\7-Zip\7z.exe" x $archive "-o$mesaTemp" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Mesa extraction failed' }
+            foreach ($dll in @('opengl32.dll','libglapi.dll','libgallium_wgl.dll')) {
+                $source = Join-Path $mesaTemp "x64\$dll"
+                $target = Join-Path (Split-Path -Parent $exe) $dll
+                if (Test-Path -LiteralPath $target) { throw "Refusing to overwrite $target" }
+                Copy-Item -LiteralPath $source -Destination $target
+                $mesaFiles += $target
+            }
+            $env:GALLIUM_DRIVER = 'llvmpipe'
+            $env:QT_OPENGL = 'desktop'
+            Write-Host "OpenGL smoke uses Mesa $mesaVersion llvmpipe (software, not physical GPU)"
+        }
         $proc = Start-Process -FilePath $exe -WorkingDirectory $build -ArgumentList $renderArgs -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         if (!$proc.WaitForExit(600000)) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
@@ -65,6 +91,10 @@ foreach ($api in @('DirectX','OpenGL')) {
         $reason=$_.Exception.Message
         Write-Warning "$api rendering smoke failed: $reason"
     } finally {
+        foreach ($dll in $mesaFiles) { Remove-Item -LiteralPath $dll -Force }
+        if ($mesaTemp) { Remove-Item -LiteralPath $mesaTemp -Recurse -Force }
+        $env:GALLIUM_DRIVER = $oldGallium
+        $env:QT_OPENGL = $oldQtOpenGL
         # Collect failure logs even if no PNGs were created. This is an
         # isolated GitHub runner; never include user projects or credentials.
         foreach ($logPath in @((Join-Path $build 'Data\log.txt'),(Join-Path $build 'Data\log.previous.txt'))) {
