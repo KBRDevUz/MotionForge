@@ -39,6 +39,9 @@ def weather_checks():
         travel = age/fall*distance
         if travel >= roof: travel = max(0,roof-.08)
         assert travel <= roof
+    weather = script("weather_state")
+    assert "cam_from[Z]" not in weather[weather.index("function weather_render_prepare"):weather.index("function weather_render_precipitation")]
+    assert "var lanes = [1,3,7]" in weather
     raycast = source("CppProject/Render/Raycast.cpp")
     assert "ray.cullBackfaces = !weather" in raycast
     assert "!weather && tl->type == e_tl_type_MODEL_PART && tl->lock" in raycast
@@ -95,8 +98,14 @@ def editor_checks():
     for action in ("action_cinematic_command_palette","action_cinematic_layout","action_cinematic_cycle","action_cinematic_missing_assets","action_res_replace(fn)"):
         assert action in commands,action
     bridge=json.loads(source("CppGen/gml.json"))["functions"]
-    for key in ("motionforge_command_palette","motionforge_weather_hit","motionforge_missing_asset"):
+    for key in ("motionforge_command_palette","motionforge_weather_hit","motionforge_missing_asset","motionforge_animation_library"):
         assert key in bridge,key
+    files=source("CppProject/Gml/FileFunc.cpp")
+    for token in ("AnimationLibrary.ini","QFileDialog::getOpenFileNames","user.removeAll","keyframes","QSignalBlocker"):
+        assert token in files
+    for token in ("action_cinematic_insert_clip","action_cinematic_workspace","action_toolbar_build_mode","bench_tab_select(e_bench_tab.SOUND)","tab_show(renderer_settings,true)"):
+        assert token in commands
+    assert "ai_scene_has_keys(root,start,stop)" in commands
     archive=source("CppProject/Prisma/PrismaArchive.cpp")
     assert "Template archive import cancelled." in archive and "Cannot preserve template attribution" in archive
     print("Editor: command palette, native resource relink, audio selection and archive-picker source contracts passed")

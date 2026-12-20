@@ -169,14 +169,16 @@ function weather_render_prepare()
     var cell = 48, extent = 5, baseX = floor(cam_from[X] / cell), baseY = floor(cam_from[Y] / cell);
     var snow = weather_mode_contains(app.env_weather,"snow") || weather_mode_contains(app.env_weather,"blizzard");
     var rain = weather_rain_mode(app.env_weather), hail = weather_mode_contains(app.env_weather,"hail");
-    var density = 1 + app.env_weather_density, intensity = app.env_weather_intensity;
+    var lanes = [1,3,7];
+    var density = lanes[clamp(round(app.env_weather_density),0,2)], intensity = app.env_weather_intensity;
     var speed = app.env_weather_speed, size = app.env_weather_size;
-    var top = max(192, cam_from[Z] + 160);
-    // Scene bounds include high structures. Spawn above those roofs so the
-    // particle ray starts outside and never leaks through ceilings.
+    // Keep the vertical emission domain independent of the camera. A dolly
+    // or crane must not reset the particle cycle or move their spawn plane.
+    // Snap the bounds with a substantial margin to avoid following small
+    // movements of actors. Very tall moving geometry can expand the domain.
     var bounds = render_world_get_bounds();
-    top = max(top, bounds[1][Z] + 48)
-    var low = app.env_ground_show ? weather_ground_height() : cam_from[Z] - 160;
+    var top = max(256, ceil((bounds[1][Z]+96)/128)*128);
+    var low = app.env_ground_show ? weather_ground_height() : min(-192,floor((bounds[0][Z]-96)/128)*128);
     var span = max(48, top - low);
     var wind = app.env_wind && app.setting_wind_enable ? min(64, app.env_wind_directional_strength * 6) : 0;
     var wx = lengthdir_x(wind, app.env_wind_direction), wy = lengthdir_y(wind, app.env_wind_direction);
@@ -191,7 +193,7 @@ function weather_render_prepare()
             continue
         for (var lane = 0; lane < density; lane++)
         {
-            var cx = baseX+x, cy = baseY+y, index = lane + family*4;
+            var cx = baseX+x, cy = baseY+y, index = lane + family*16;
             if (weather_cell_random(seed,cx,cy,index,0,1) >= intensity)
                 continue
             var rate = (family == 1 ? 24 : (family == 2 ? 100 : 150)) * speed;

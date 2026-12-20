@@ -228,7 +228,8 @@ function action_cinematic_command_palette()
     var selected = tl_edit != null && instance_exists(tl_edit) && !tl_edit.lock;
     var walkfile = cinematic_cycle_path("walk"), runfile = cinematic_cycle_path("run");
     var walking = walkfile != "", running = runfile != "";
-    var cmd = motionforge_command_palette(selected,walking,running);
+    var camera = selected && tl_edit.type == e_tl_type.CAMERA;
+    var cmd = motionforge_command_palette(selected,walking,running,camera);
     switch (cmd)
     {
         case "save": action_toolbar_save(); break
@@ -254,6 +255,26 @@ function action_cinematic_command_palette()
                     show_message(rig)
             }
             break
+        case "world":
+            if (!place_build)
+                action_toolbar_build_mode()
+            break
+        case "audio":
+            action_cinematic_workspace("audio")
+            bench_show_ani_type = "show"
+            bench_open = true
+            bench_tab_select(e_bench_tab.SOUND)
+            break
+        case "render": tab_show(renderer_settings,true); break
+        case "asset-workspace": action_cinematic_workspace("asset"); break
+        case "audio-workspace": action_cinematic_workspace("audio"); break
+        case "camera":
+            if (camera)
+            {
+                action_cinematic_layout(false)
+                tab_show(frame_editor,true)
+            }
+            break
         case "timeline": tab_show(timeline,true); break
         case "lumi": action_motionforge_ai_chat(); break
         case "export-image": action_toolbar_export_image(); break
@@ -261,9 +282,9 @@ function action_cinematic_command_palette()
         case "animation":
             if (selected)
             {
-                var fn = file_dialog_open("Animation clips (*.miframes)|*.miframes", "", "", "Import animation clip");
+                var fn = motionforge_animation_library(load_assets_startup_dir + mc_loops_directory);
                 if (fn != "")
-                    action_tl_keyframes_load(fn)
+                    action_cinematic_insert_clip(fn)
             }
             break
         case "walk":
@@ -275,6 +296,57 @@ function action_cinematic_command_palette()
                 action_cinematic_cycle(runfile)
             break
     }
+}
+
+// Keep normal integer snapping for interactive insertions. Check the
+// affected tracks before passing the original clip to the history action.
+function action_cinematic_insert_clip(fn)
+{
+    if (tl_edit == null || !instance_exists(tl_edit) || tl_edit.lock)
+        return 0
+    var data = json_load(fn);
+    if (!ds_map_valid(data))
+        return 0
+    var model = value_get_real(data[?"is_model"],false);
+    var tempo = value_get_real(data[?"tempo"],project_tempo);
+    var duration = max(0,value_get_real(data[?"length"],0));
+    var keys = data[?"keyframes"];
+    if (ds_list_valid(keys))
+        for (var i = 0; i < ds_list_size(keys); i++)
+        {
+            var key = keys[|i];
+            if (ds_map_valid(key))
+                duration = max(duration,value_get_real(key[?"position"],0))
+        }
+    ds_map_destroy(data)
+    if (tempo <= 0)
+        return 0
+    var root = model && tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+    var start = max(0,round(timeline_marker)), stop = start+ceil(duration*project_tempo/tempo);
+    if (root.lock || ai_scene_has_keys(root,start,stop))
+    {
+        show_message("Choose an empty timeline interval to insert the clip.")
+        return 0
+    }
+    if (model && !ds_list_valid(root.part_list))
+    {
+        show_message("Select a compatible model rig for this animation clip.")
+        return 0
+    }
+    if (model)
+        for (var i = 0; i < ds_list_size(root.part_list); i++)
+        {
+            var part = root.part_list[|i];
+            if (part.lock || ai_scene_has_keys(part,start,stop))
+            {
+                show_message("The selected model contains occupied or locked animation tracks. No changes were made.")
+                return 0
+            }
+        }
+    var before = timeline_insert_pos;
+    timeline_insert_pos = start
+    action_tl_keyframes_load(fn)
+    timeline_insert_pos = before
 }
 
 // One-click in-place native locomotion clips, without requiring two root
@@ -341,6 +413,22 @@ function action_cinematic_layout(lighting)
     }
     else if (tl_edit != null)
         tab_show(frame_editor,true)
+    settings_save()
+    view_changed()
+}
+
+// Asset and audio presets keep the native property/resource tree, timeline
+// and normal sound authoring/undo controls. No secondary editor state.
+function action_cinematic_workspace(kind)
+{
+    var audio = kind == "audio";
+    panel_map[?"left"].size = clamp(floor(window_width * (audio ? 0.19 : 0.28)),200,460)
+    panel_map[?"right"].size = clamp(floor(window_width * 0.23),200,480)
+    panel_map[?"bottom"].size = clamp(floor(window_height * (audio ? 0.45 : 0.27)),90,520)
+    tab_show(properties,true)
+    tab_show(timeline,true)
+    if (!audio)
+        properties.resources.show = true
     settings_save()
     view_changed()
 }

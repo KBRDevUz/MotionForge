@@ -29,6 +29,8 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QSettings>
+#include <QSignalBlocker>
 #include <QCoreApplication>
 #include <QFileDialog>
 #include <QInputDialog>
@@ -587,7 +589,7 @@ namespace CppProject
         return hit.found?hit.distance:-1;
     }
 
-    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run)
+    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera)
     {
         if(App->headless)return "";
         QDialog dialog;dialog.setWindowTitle("MotionForge Command Palette");
@@ -611,9 +613,15 @@ namespace CppProject
             {"missing-assets","Missing Assets Manager","relink texture model audio file asset"},
             {"character","Character Studio — facial rigs and ears","face model lapis masculine feminine cat ear character"},
             {"timeline","Show timeline","animation workspace"},{"lumi","Open Lumi Agentic","ai chat"},
+            {"world","World Studio — build and place blocks","world scenery terrain structures"},
+            {"audio","Audio Studio — sound and music library","audio sound music track"},
+            {"render","Render Studio — renderer settings","render lighting shadows resolution quality"},
+            {"asset-workspace","Asset workspace layout","library resources assets"},
+            {"audio-workspace","Audio workspace layout","audio timeline editing"},
             {"export-image","Export image","render studio png"},{"export-movie","Export movie","render studio audio video mp4"}
         };
-        if(selected)commands.append({"animation","Import animation clip","animation library miframes"});
+        if(selected)commands.append({"animation","Animation Library — browse and insert clips","animation library miframes"});
+        if(camera)commands.append({"camera","Cinematic Director — camera shot controls","dolly orbit crane lens path camera"});
         if(walk)commands.append({"walk","Insert walk cycle at playhead","animation auto walk"});
         if(run)commands.append({"run","Insert run cycle at playhead","animation auto run"});
         QString result;
@@ -621,7 +629,11 @@ namespace CppProject
             list->clear();
             const auto search=query->text().trimmed();
             for(const auto& cmd:commands){
-                if(!search.isEmpty()&&!(cmd.label+" "+cmd.keywords).contains(search,Qt::CaseInsensitive))continue;
+                const QString haystack=cmd.label+" "+cmd.keywords;
+                bool matches=true;
+                for(const auto& term:search.split(QLatin1Char(' '),QString::SkipEmptyParts))
+                    if(!haystack.contains(term,Qt::CaseInsensitive)){matches=false;break;}
+                if(!matches)continue;
                 auto* item=new QListWidgetItem(cmd.label,list);item->setData(Qt::UserRole,cmd.id);
             }
             if(list->count())list->setCurrentRow(0);
@@ -635,6 +647,104 @@ namespace CppProject
         refresh();query->setFocus();
         if(!App->ExecDialog(&dialog))return "";
         return result;
+    }
+
+    // Store references instead of copying clips: model/resource-relative links
+    // retain their original directory. Removing a library entry never deletes
+    // a user file. The native editor reads the returned original .miframes.
+    StringType motionforge_animation_library(StringType builtinDirectory)
+    {
+        if(App->headless)return "";
+        const auto root=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if(root.isEmpty()||!QDir().mkpath(root)){
+            QMessageBox::warning(nullptr,"Animation Library","Cannot create the local animation library directory.");
+            return "";
+        }
+        QSettings settings(QDir(root).filePath("AnimationLibrary.ini"),QSettings::IniFormat);
+        const QString key="References";
+        QStringList user=settings.value(key).toStringList();
+        QDialog dialog;dialog.setWindowTitle("MotionForge Animation Library");dialog.resize(720,470);
+        auto* layout=new QVBoxLayout(&dialog);
+        auto* caption=new QLabel("Choose a compatible animation clip. It will be inserted on the selected track at the playhead.",&dialog);
+        caption->setWordWrap(true);layout->addWidget(caption);
+        auto* query=new QLineEdit(&dialog);query->setPlaceholderText("Search animation clips…");layout->addWidget(query);
+        auto* list=new QListWidget(&dialog);list->setAccessibleName("Animation clips");layout->addWidget(list,1);
+        auto* details=new QLabel(&dialog);details->setWordWrap(true);layout->addWidget(details);
+        auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,&dialog);
+        auto* add=buttons->addButton("Add clips…",QDialogButtonBox::ActionRole);
+        auto* remove=buttons->addButton("Remove reference",QDialogButtonBox::ActionRole);
+        auto* insert=buttons->addButton("Insert clip",QDialogButtonBox::AcceptRole);
+        layout->addWidget(buttons);
+        QStringList builtin;
+        QDirIterator it(builtinDirectory.QStr(),{"*.miframes"},QDir::Files|QDir::NoSymLinks,QDirIterator::Subdirectories);
+        while(it.hasNext()&&builtin.size()<2000)builtin.append(QFileInfo(it.next()).absoluteFilePath());
+        builtin.sort(Qt::CaseInsensitive);
+        // Validate the same JSON header and keyframe array required by the
+        // project loader. Avoid presenting unsupported files as valid clips.
+        const auto readClip=[](const QString& path)->QJsonObject{
+            QFileInfo info(path);
+            if(!info.isFile()||info.size()<=0||info.size()>32LL*1024*1024)return {};
+            QFile file(path);if(!file.open(QIODevice::ReadOnly))return {};
+            QJsonParseError error;
+            const auto doc=QJsonDocument::fromJson(file.readAll(),&error);
+            if(error.error!=QJsonParseError::NoError||!doc.isObject())return {};
+            const auto o=doc.object();
+            if(!o.value("format").isDouble()||!o.value("keyframes").isArray()||
+               o.value("keyframes").toArray().isEmpty()||o.value("tempo").toDouble(1)<=0||
+               o.value("length").toDouble()<0)return {};
+            for(const auto& keyframe:o.value("keyframes").toArray()){
+                const auto frame=keyframe.toObject().value("position");
+                if(!frame.isDouble()||frame.toDouble()<0||frame.toDouble()>10000000)return {};
+            }
+            return o;
+        };
+        QString result;
+        const auto updateDetails=[&]{
+            auto* item=list->currentItem();
+            const QString path=item?item->data(Qt::UserRole).toString():QString();
+            const auto clip=path.isEmpty()?QJsonObject():readClip(path);
+            insert->setEnabled(!clip.isEmpty());
+            remove->setEnabled(item&&user.contains(path));
+            details->setText(!item?"Select a clip.":clip.isEmpty()?
+                QString("Unavailable or invalid clip: %1").arg(path):
+                QString("%1  •  %2 keyframes  •  %3 timeline units  •  %4").arg(QFileInfo(path).fileName())
+                    .arg(clip.value("keyframes").toArray().size()).arg(clip.value("length").toDouble())
+                    .arg((clip.value("is_model").toBool()||clip.value("is_model").toInt()!=0)?"Model parts":"Single track"));
+        };
+        const auto refresh=[&]{
+            const QSignalBlocker blocker(list);
+            list->clear();
+            QStringList paths=builtin;for(const auto& p:user)if(!paths.contains(p))paths.append(p);
+            for(const auto& p:paths){
+                const QString name=QFileInfo(p).completeBaseName();
+                if(!name.contains(query->text(),Qt::CaseInsensitive)&&!p.contains(query->text(),Qt::CaseInsensitive))continue;
+                auto* item=new QListWidgetItem(name+(user.contains(p)?"   · My clip":"   · Built-in"),list);
+                item->setData(Qt::UserRole,p);item->setToolTip(p);
+            }
+            if(list->count())list->setCurrentRow(0);
+            updateDetails();
+        };
+        QObject::connect(list,&QListWidget::currentItemChanged,&dialog,[&](QListWidgetItem*,QListWidgetItem*){updateDetails();});
+        QObject::connect(query,&QLineEdit::textChanged,&dialog,[&](const QString&){refresh();});
+        QObject::connect(add,&QPushButton::clicked,&dialog,[&]{
+            const auto paths=QFileDialog::getOpenFileNames(&dialog,"Add animation clips",QString(),"Animation clips (*.miframes)");
+            QStringList invalid;
+            for(const auto& p:paths){
+                if(readClip(p).isEmpty()){invalid.append(QFileInfo(p).fileName());continue;}
+                const QString absolute=QFileInfo(p).absoluteFilePath();
+                if(!user.contains(absolute)&&user.size()<2000)user.append(absolute);
+            }
+            settings.setValue(key,user);settings.sync();refresh();
+            if(!invalid.isEmpty())QMessageBox::warning(&dialog,"Invalid animation clips",invalid.join("\n"));
+        });
+        QObject::connect(remove,&QPushButton::clicked,&dialog,[&]{
+            if(auto* item=list->currentItem()){user.removeAll(item->data(Qt::UserRole).toString());settings.setValue(key,user);settings.sync();refresh();}
+        });
+        QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        const auto choose=[&]{if(insert->isEnabled()&&list->currentItem()){result=list->currentItem()->data(Qt::UserRole).toString();dialog.accept();}};
+        QObject::connect(insert,&QPushButton::clicked,&dialog,choose);
+        QObject::connect(list,&QListWidget::itemActivated,&dialog,[&](QListWidgetItem*){choose();});
+        refresh();return App->ExecDialog(&dialog)?result:QString();
     }
 
     StringType motionforge_mine_archive(StringType filename)

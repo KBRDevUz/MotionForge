@@ -28,3 +28,19 @@ For native edits, enumerate available track IDs and properties from the editor s
 - Prisma3D: [native import/conversion](PRISMA3D.md).
 - Blockbench: [rig and animation import](BLOCKBENCH.md).
 - Reuse supplied [character presets](CHARACTER_RIGS.md).
+
+
+### Desktop workflow shortcuts (Cinematic workspace)
+Open the native Command Palette using Ctrl+Shift+P. Its animation library lists installed and
+registered .miframes clips, showing the key count and length. Register personal clips with the
+native file picker. The library stores references in the user's AppData; it does not delete
+or move original files. Select an appropriate model or track and place the integer playhead
+in an empty interval before inserting. The model-track and occupied-interval check prevents
+accidental overwriting; verify rig part names and the result in the editor. Walk and run use
+matching native model clips where available, not guessed foot trajectories.
+
+The palette also opens the native scene-build mode, sound library, renderer, and camera
+inspector. The camera inspector includes the existing editable shot presets and lens/target
+controls. Audio and asset workspace layouts resize the normal panels; they do not create
+a separate scene or alternate state. These are integrated entry points, not replacements
+for the underlying native tools or evidence of a completed standalone studio.
