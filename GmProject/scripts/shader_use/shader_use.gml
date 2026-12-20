@@ -61,6 +61,7 @@ function shader_use()
 	{
 		var fogdensity, foghaze, fogdistance, fogsize, fogheight, windpower;
 		fogdensity = (render_mode = e_render_mode.COLOR || render_mode = e_render_mode.SCENE_TEST || render_mode = e_render_mode.AUXILIARY || render_mode = e_render_mode.HIGH_FOG) ? 0.5 : 1
+		if (app.env_fog_physical) fogdensity = 1;
 		foghaze = 0
 		if (render_weather_enabled && render_background && app.env_fog_show)
 		{
@@ -73,7 +74,7 @@ function shader_use()
 		fogdistance = max(1, app.env_fog_distance * (1 - 0.38 * foghaze))
 		fogsize = max(1, app.env_fog_size * (1 - 0.25 * foghaze))
 		fogheight = app.env_fog_height + block_size * 3 * foghaze
-		render_set_uniform_int(e_uniform.FOG_SHOW, bool_to_float(app.env_fog_show))
+		render_set_uniform_int(e_uniform.FOG_SHOW, fog_shader_mode(app.env_fog_show))
 		render_set_uniform_int(e_uniform.FOG_PASS, render_mode = e_render_mode.COLOR && (render_fog_combined || !render_auxiliary))
 		render_set_uniform(e_uniform.FOG_DENSITY, fogdensity * (1 + 1.4 * foghaze))
 		render_set_uniform_color(e_uniform.FOG_COLOR, app.env_fog_object_color_final, 1)
@@ -138,4 +139,10 @@ function shader_use()
 	// Init script
 	if (script > -1)
 		script_execute(script)
+}
+
+// 0 disabled, 1 legacy transition, 2 height-dependent Beer–Lambert extinction.
+function fog_shader_mode(enabled)
+{
+    return enabled ? (app.env_fog_physical ? 2 : 1) : 0
 }

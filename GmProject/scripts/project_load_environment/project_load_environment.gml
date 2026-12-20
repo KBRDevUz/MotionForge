@@ -164,6 +164,7 @@ function project_load_environment(map)
 	}
 	
 	env_fog_show = value_get_real(map[?"fog_show"], env_fog_show)
+	env_fog_physical = value_get_real(map[?"fog_physical"], false) != 0
 	env_fog_sky = value_get_real(map[?"fog_sky"], env_fog_sky)
 	env_fog_color_custom = value_get_real(map[?"fog_color_custom"], env_fog_color_custom)
 	env_fog_color = value_get_color(map[?"fog_color"], env_fog_color)

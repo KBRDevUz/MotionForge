@@ -69,3 +69,28 @@ assert.match(read("view_update_gizmos"),/view_control_move_pivot\(view\)/);
 assert.doesNotMatch(read("tab_timeline_header"),/action_tl_edit_curve/);
 assert.match(read("tab_timeline_header"),/action_tl_frame_transition\("bezier"\)/);
 console.log("Native shape thumbnail, rotation-point tool and original curve routing source contracts passed.");
+
+// Run the exact GLSL extinction math against numerical integration, not a second substitute implementation.
+const fogSource=fs.readFileSync(path.join(root,"GmProject/shaders/common_effect/common_effect.fsh"),"utf8");
+const fogContext=vm.createContext({min:Math.min,max:Math.max,exp:Math.exp,clamp});
+for(const name of ["mfFogMeanDensity","mfFogExtinction"]){
+ let i=fogSource.indexOf("float "+name+"(");assert(i>=0);
+ let j=fogSource.indexOf("{",i)+1,depth=1;
+ while(depth&&j<fogSource.length){if(fogSource[j]==="{")depth++;if(fogSource[j]==="}")depth--;j++;}
+ let code=fogSource.slice(i,j).replace(/^float /,"function ").replace(/float (\w+)(?=[,)])/g,"$1").replace(/float (\w+) =/g,"let $1 =");
+ vm.runInContext(code,fogContext);
+}
+let fogCases=0;
+for(const falloff of [10,80,1000])for(const z0 of [-1000,-50,0,50,120,1000])for(const z1 of [-1000,-50,0,50,120,1000]){
+ const mean=fogContext.mfFogMeanDensity(z0,z1,falloff);
+ let expected=0;for(let i=0;i<10000;i++)expected+=Math.exp(-Math.max(0,z0+(z1-z0)*(i+.5)/10000)/falloff)/10000;
+ assert(Math.abs(mean-expected)<1e-5);assert(mean>=0&&mean<=1);
+ assert(Math.abs(mean-fogContext.mfFogMeanDensity(z1,z0,falloff))<1e-10);
+ let prior=0;for(const d of [0,1,10,100,1000,10000]){
+  const v=fogContext.mfFogExtinction(d,mean,1000,1);assert(v>=prior&&v<=1);prior=v;fogCases++;
+ }
+}
+assert(Math.abs(fogContext.mfFogExtinction(1000,1,1000,1)-.98)<1e-6);
+for(const file of ["project_save_environment","project_load_environment","project_reset_environment"])assert(read(file).includes("fog_physical"));
+for(const file of ["render_world_ground","render_world_tl","render_world_tl_reset","shader_use","render_world_sky_clouds"])assert(read(file).includes("fog_shader_mode("));
+console.log(fogCases+" atmospheric extinction cases against analytic/numerical integration; native mode and persistence source wiring passed.");

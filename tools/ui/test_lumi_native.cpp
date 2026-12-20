@@ -2,6 +2,7 @@
 #include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -108,7 +109,12 @@ int main(int argc,char** argv) {
     conversation.clear();
     for(int i=0;i<80;++i){conversation.start("Lumi Agentic",QString("Message %1").arg(i),true);conversation.finish("**Reply**");}
     app.processEvents();assert(conversation.findChildren<QTextBrowser*>().size()<=49);conversation.clear();
-    const QString snapshot=R"({"context":{"epoch":1,"project":"Native fixture","frame":0,"tempo":24,"editable":true},"tracks":[{"id":"one","name":"Steve","kind":"model","effect":"none","properties":{"position.x":0}}]})";
+    const QString snapshot=R"({"context":{"epoch":1,"project":"Native fixture","frame":0,"tempo":24,"editable":true},"tracks":[{"id":"one","name":"Steve","kind":"model","modelRoot":"one","effect":"none","properties":{"position.x":0}},{"id":"arm","name":"Steve arm","kind":"model-part","modelRoot":"one","selected":false,"properties":{"position.x":1}},{"id":"unrelated","name":"Other scene track","kind":"model","modelRoot":"unrelated","selected":false,"properties":{"position.x":2}}]})";
+    const auto modelScene=QJsonDocument::fromJson(R"([{"id":"root","modelRoot":"root","selected":true},{"id":"child","modelRoot":"root","parentId":"root","selected":false},{"id":"other","modelRoot":"other","selected":false}])").array();
+    const auto group=expandSceneMentions(modelScene,QStringList{"root"});
+    assert(group.size()==2&&group[1].toObject().value("selected").toBool()==false);
+    assert(expandSceneMentions(modelScene,QStringList{"child"}).size()==1);
+    assert(sceneMentionsPresent(group,QStringList{"root"})&&!sceneMentionsPresent(group,QStringList{"other"}));
     ChatPanel panel(snapshot,nullptr,false);
     assert(panel.findChild<QTextBrowser*>()!=nullptr);
     auto* selector=panel.findChild<QComboBox*>("lumiUnifiedModel");
@@ -137,7 +143,18 @@ int main(int argc,char** argv) {
     auto* search=panel.findChild<QLineEdit*>("lumiCatalogSearch");auto* results=panel.findChild<QListView*>("lumiCatalogResults");
     assert(search&&results);search->setText("Loopback two");app.processEvents();assert(results->model()->rowCount()==1);
     static_cast<CatalogComboBox*>(selector)->hidePopup();app.processEvents();
+    composer->clear();composer->setFocus();
+    QKeyEvent mentionKey(QEvent::KeyPress,Qt::Key_At,Qt::NoModifier,"@");
+    QApplication::sendEvent(composer,&mentionKey);app.processEvents();
+    auto* mentionList=panel.findChild<QListWidget*>("lumiSceneMentions");assert(mentionList&&mentionList->count()==3);
+    mentionList->setCurrentRow(0);
+    auto* mentionDialog=qobject_cast<QDialog*>(mentionList->window());assert(mentionDialog);
+    auto* mentionButtons=mentionDialog->findChild<QDialogButtonBox*>();assert(mentionButtons);
+    mentionButtons->button(QDialogButtonBox::Ok)->click();app.processEvents();
     submit("Propose an edit");
+    const auto sentInstruction=lastPost.value("messages").toArray()[0].toObject().value("content").toString();
+    assert(sentInstruction.contains("Steve arm")&&!sentInstruction.contains("Other scene track"));
+
     apply=panel.findChild<QPushButton*>("lumiProposalApply");reject=panel.findChild<QPushButton*>("lumiProposalReject");
     if(!(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible()))qWarning()<<posts<<apply.data()<<reject.data()<<panel.findChild<QLabel*>("lumiRequestStatus")->text();
     assert(posts==1&&apply&&reject&&apply->isVisible()&&reject->isVisible());

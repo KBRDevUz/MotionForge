@@ -681,6 +681,24 @@ protected:
         QPlainTextEdit::keyPressEvent(e);
     }
 };
+// Model attachments include their authored part hierarchy, without granting edit authority.
+inline QJsonArray expandSceneMentions(const QJsonArray& scene,const QStringList& ids) {
+    QJsonArray result;
+    for(const auto& item:scene){
+        const auto t=item.toObject();
+        const auto id=t.value("id").toString(),root=t.value("modelRoot").toString();
+        if(ids.contains(id)||(!root.isEmpty()&&ids.contains(root)))result.append(t);
+    }
+    return result;
+}
+inline bool sceneMentionsPresent(const QJsonArray& scene,const QStringList& ids) {
+    for(const auto& id:ids){
+        bool exists=false;for(const auto& item:scene)if(item.toObject().value("id").toString()==id){exists=true;break;}
+        if(!exists)return false;
+    }
+    return true;
+}
+
 class ChatPanel : public QWidget {
     QNetworkAccessManager network, catalogNetwork;
     int catalogGeneration=0;
@@ -721,12 +739,12 @@ class ChatPanel : public QWidget {
         }
         if(scene.isEmpty()){status->setText("There are no attachable scene tracks.");return;}
         auto* dialog=new QDialog(this);mentionPicker=dialog;
-        dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle("Attach scene track");
+        dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle("Attach scene track or model");
         dialog->setMinimumWidth(240);dialog->resize(360,360);
         auto* layout=new QVBoxLayout(dialog);
         auto* search=new QLineEdit(dialog);search->setPlaceholderText("Search tracks and models");layout->addWidget(search);
         auto* list=new QListWidget(dialog);list->setObjectName("lumiSceneMentions");layout->addWidget(list,1);
-        auto* hint=note("Unselected tracks are read-only. Select them in the editor before asking Lumi to edit.",dialog);layout->addWidget(hint);
+        auto* hint=note("Model attachments include their parts. Unselected or locked tracks are read-only.",dialog);layout->addWidget(hint);
         auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,dialog);layout->addWidget(buttons);
         const auto refresh=[this,list,search,buttons]{
             list->clear();
@@ -815,16 +833,13 @@ class ChatPanel : public QWidget {
         workspace->setCurrentIndex(0);if(!historySearch->text().isEmpty())transcript->findMessage(historySearch->text());
     }
     QString targetLabel(const QJsonObject& track) const {
-        return track.value("name").toString()+" · "+track.value("kind").toString();
+        return track.value("name").toString()+" · "+(track.value("kind").toString()=="model"?QString("Model and parts"):track.value("kind").toString());
     }
     QJsonArray filteredScene() const {
+        if(!mentions.isEmpty())return expandSceneMentions(scene,mentions);
         QJsonArray result;
         for(const auto& item:scene) {
             const auto t=item.toObject();
-            if(!mentions.isEmpty()){
-                if(mentions.contains(t.value("id").toString()))result.append(t);
-                continue;
-            }
             if(!selectedTrack(t))continue;
             if(!target->currentData().toString().isEmpty()&&t.value("id").toString()!=target->currentData().toString())continue;
             if(!effect->currentData().toString().isEmpty()&&t.value("effect").toString()!=effect->currentData().toString())continue;
@@ -1192,11 +1207,11 @@ class ChatPanel : public QWidget {
         if(!shareScene&&!mentions.isEmpty()){status->setText("Remove scene attachments or enable scene sharing.");return;}
         editsPermitted=shareScene&&prefs.value("permissions/proposeEdits",true).toBool();
         sentTracks=shareScene?filteredScene():QJsonArray();
-        if(!mentions.isEmpty()&&sentTracks.size()!=mentions.size()){status->setText("An attached track no longer exists. Remove the missing attachment.");return;}
+        if(!sceneMentionsPresent(sentTracks,mentions)){status->setText("An attached track no longer exists. Remove the missing attachment.");return;}
         bool hasEditable=false;for(const auto& track:sentTracks)if(selectedTrack(track.toObject())){hasEditable=true;break;}
         editsPermitted=editsPermitted&&hasEditable;
         if(shareScene&&!scene.isEmpty()&&sentTracks.isEmpty()&&(!target->currentData().toString().isEmpty()||!effect->currentData().toString().isEmpty())){status->setText("The model/effect filters do not match any selected track.");return;}
-        if(sentTracks.size()>std::clamp(prefs.value("request/trackLimit",128).toInt(),1,256)){status->setText("Too many selected tracks. Narrow the scene scope or change the request limit in Settings.");return;}
+        if(sentTracks.size()>std::min(providers().value(p).gateway?64:256,std::clamp(prefs.value("request/trackLimit",128).toInt(),1,256))){status->setText("Too many context tracks for this provider. Narrow the attachment/selection scope.");return;}
         QJsonObject requestContext;
         if(shareScene){
             requestContext=context;

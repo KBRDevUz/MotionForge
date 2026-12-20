@@ -87,6 +87,7 @@ function project_save_environment()
 		}
 		
 		json_save_var_bool("fog_show", env_fog_show)
+		json_save_var_bool("fog_physical", env_fog_physical)
 		json_save_var_bool("fog_sky", env_fog_sky)
 		json_save_var_bool("fog_color_custom", env_fog_color_custom)
 		json_save_var_color("fog_color", env_fog_color)

@@ -40,3 +40,7 @@ assert(native.includes("cachedModels(p).contains(selectedModel)")&&native.includ
 assert(registry.includes("addCustomProvider")&&registry.includes("eraseCustomProvider")&&registry.includes("lastSync/"));
 console.log("Unified selector, verified model routing, debounce and custom profile contracts passed.");
 
+
+assert(native.includes("expandSceneMentions(scene,mentions)")&&native.includes("sceneMentionsPresent(sentTracks,mentions)"));
+assert(gml.includes("json_string_encode(modelroot)")&&gml.includes("json_string_encode(parentid)")&&gml.includes("var canedit = tl.selected && !tl.lock"));
+console.log("Explicit track/model-group attachment and read-only authority contracts passed.");

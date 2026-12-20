@@ -47,7 +47,7 @@ function render_world_ground()
 	render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 1)
 	render_set_uniform_int(e_uniform.GLOW, 0)
 	render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
-	render_set_uniform_int(e_uniform.FOG_SHOW, app.env_fog_show)
+	render_set_uniform_int(e_uniform.FOG_SHOW, fog_shader_mode(app.env_fog_show))
 	render_set_uniform_int(e_uniform.IS_WATER, waterreflections)
 	render_set_uniform_int(e_uniform.MATERIAL_FORMAT, hasmat ? materialres.material_format : e_material.FORMAT_NONE)
 

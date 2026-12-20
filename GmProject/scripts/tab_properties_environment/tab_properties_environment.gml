@@ -579,6 +579,14 @@ function tab_properties_environment()
 	if (env_fog_show && collapse_map[?"environment/fog"])
 	{
 		tab_collapse_start()
+        tab_control_button_label()
+        if (draw_button_label("environment/fog/physical", dx, dy, dw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 8,
+            env_fog_physical ? "Atmospheric fog · on" : "Atmospheric fog · off"))
+            action_env_fog_physical(!env_fog_physical)
+        if (app_mouse_box(dx, dy, dw, 24))
+            tip_set("Distance = visibility; size = vertical density falloff. Legacy fog is kept when off.", dx, dy, dw, 24)
+        tab_next()
+
 		
 		// Sky fog
 		tab_control_switch()
@@ -686,4 +694,11 @@ function draw_environment_number(name, icon, value, mul, minval, maxval, def, sn
 	else
 		draw_dragger(name, dx, dy + 22, dw, value, mul, minval, maxval, def, snapval, tbx, script, 0, false)
 	tab_next()
+}
+
+function action_env_fog_physical(enabled)
+{
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_fog_physical, env_fog_physical, enabled, false)
+    env_fog_physical = enabled
 }

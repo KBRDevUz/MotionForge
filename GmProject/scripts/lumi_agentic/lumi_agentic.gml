@@ -348,6 +348,9 @@ function ai_scene_kind(tl)
     if (tl.type == e_tl_type.CAMERA_EFFECT) return "camera-effect";
     if (tl.type == e_tl_type.ENVIRONMENT) return "environment";
     if (tl.value_type[e_value_type.LIGHT]) return "light";
+    if (tl.type == e_tl_type.MODEL || tl.type == e_tl_type.CHARACTER) return "model";
+    if (tl.type == e_tl_type.MODEL_PART) return "model-part";
+    if (tl.type == e_tl_type.AUDIO_TRACK) return "audio";
     return "model/track";
 }
 
@@ -521,7 +524,7 @@ function ai_panel_tick()
     for (var i = 0; i < ds_list_size(project_timeline_list); i++)
     {
         var tl = project_timeline_list[|i];
-        if (tl.lock || (pass == 0 && !tl.selected) || (pass == 1 && tl.selected)) continue;
+        if ((pass == 0 && !tl.selected) || (pass == 1 && tl.selected)) continue;
         if (count >= 256) break;
         var identity = save_id_get(tl), properties = "";
         if (!is_string(identity) || identity == "") continue;
@@ -532,12 +535,22 @@ function ai_panel_tick()
             if (properties != "") properties += ",";
             properties += "\"" + props[c] + "\":" + string(tl.value[field[0]]);
         }
-        if (properties == "") continue;
+        // A locked or non-editable track may be attached for context, not edited.
+        var canedit = tl.selected && !tl.lock && properties != "";
+        var modelroot = "", parentid = "";
+        if (tl.part_of != null && instance_exists(tl.part_of))
+            modelroot = save_id_get(tl.part_of);
+        else if (tl.type == e_tl_type.MODEL || tl.type == e_tl_type.CHARACTER)
+            modelroot = identity;
+        if (tl.parent != null && tl.parent != app && instance_exists(tl.parent))
+            parentid = save_id_get(tl.parent);
+        if (!is_string(modelroot)) modelroot = "";
+        if (!is_string(parentid)) parentid = "";
         if (count > 0) snapshot += ",";
         count++;
-        if (tl.selected) array_add(selected,identity);
+        if (canedit) array_add(selected,identity);
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
-            "\",\"selected\":" + (tl.selected ? "true" : "false") + ",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
+            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
     var renderer = "quick";
