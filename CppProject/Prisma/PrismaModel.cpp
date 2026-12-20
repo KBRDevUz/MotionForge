@@ -859,16 +859,22 @@ namespace MotionForge::Prisma
                         ++cameras;
                         const auto& p=camera->second;
                         const bool orthographic=truth(property(p,"orthographic"));
+                        // Preserve the source camera's framing even when this scene is inserted
+                        // into a MotionForge project with a different output aspect ratio.
+                        const auto sourceWidth=number(document.projectSettings,"width",1280);
+                        const auto sourceHeight=number(document.projectSettings,"height",720);
+                        const auto width=std::round(std::clamp(sourceWidth,1.,16384.));
+                        const auto height=std::round(std::clamp(sourceHeight,1.,16384.));
                         if(orthographic) warn("orthographic_camera","Orthographic source metadata retained; projection support is required in the editor");
                         QJsonObject child{{"id",timelineIds.at(node.id)+"_camera"},{"name",text(node.name)+" / camera"},{"type","camera"},
                             {"parent",timelineIds.at(node.id)},{"has_temp",false},
                             {"prisma_camera",QJsonObject{{"orthographic",orthographic},{"orthographicSize",number(p,"orthographicSize",5)},
-                                {"sourceOutputWidth",number(document.projectSettings,"width",1280)},
-                                {"sourceOutputHeight",number(document.projectSettings,"height",720)},
+                                {"sourceOutputWidth",sourceWidth},
+                                {"sourceOutputHeight",sourceHeight},
                                 {"backgroundRaw",text(property(p,"background"))}}}};
                         appendTimeline(child,node.id,[&](double t){return QJsonObject{{"CAM_FOV",nativeLimit(scalar(node.id,"camera","fieldOfView",t,number(p,"fieldOfView",60)),1.,170.,node.id,"fieldOfView")},
-                            {"CAM_SIZE_USE_PROJECT",true},{"CAM_WIDTH",number(document.projectSettings,"width",1280)},
-                            {"CAM_HEIGHT",number(document.projectSettings,"height",720)}};});
+                            {"CAM_SIZE_USE_PROJECT",false},{"CAM_WIDTH",width},
+                            {"CAM_HEIGHT",height}};});
                     }
                     const auto light=node.componentProperties.find("PLight");
                     if(light!=node.componentProperties.end())
@@ -1026,8 +1032,8 @@ namespace MotionForge::Prisma
                         preferredCamera=timelineIds.at(id)+"_camera";
                         break;
                     }
-                    const auto width=std::clamp(number(document.projectSettings,"width",1280),1.,16384.);
-                    const auto height=std::clamp(number(document.projectSettings,"height",720),1.,16384.);
+                    const auto width=std::round(std::clamp(number(document.projectSettings,"width",1280),1.,16384.));
+                    const auto height=std::round(std::clamp(number(document.projectSettings,"height",720),1.,16384.));
                     QJsonObject project{{"name",sourceName},{"tempo",fps},
                         {"video_width",width},{"video_height",height},{"video_keep_aspect_ratio",true},
                         {"timeline",QJsonObject{{"region_start",0},{"region_end",lastFrame}}}};
