@@ -7,6 +7,7 @@ assert(native.includes("class ChatPanel : public QWidget")&&!native.includes("cl
 assert(host.includes("addDockWidget(Qt::RightDockWidgetArea")&&host.includes("Qt::Key_L")&&!host.includes("AI::ChatDialog"));
 assert(window.includes("d3dWidget->winId()")&&window.includes("PrepareRender()"));
 assert(native.includes("filteredScene()")&&native.includes("proposalAllowed")&&native.includes("sentSnapshot!=snapshotText"));
+assert(native.includes("visibleLumiStream(streamed)")&&native.includes("renderUiBlocks(response)"));
 assert(native.includes("MarkdownNoHTML")&&native.includes("loadResource(int,const QUrl&)")&&native.includes("parseUiProtocol")&&native.includes("insertCard"));
 for(const p of ["ollama","lmstudio","llamacpp","aihorde","kilo","grexlabs","jarvisclaw","custom"])assert(registry.includes('"'+p+'"'));
 assert(registry.includes("ManualRedirectPolicy")&&registry.includes("parseModelList")&&registry.includes("discoverModels"));

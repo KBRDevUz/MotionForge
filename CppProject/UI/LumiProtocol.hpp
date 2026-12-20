@@ -52,19 +52,69 @@ inline bool validUiBlock(const QJsonObject& block){
     if(kind=="code_block"&&!block.value("content").isString()&&!block.value("text").isString())return false;
     return true;
 }
+// Providers sometimes send the wire envelope as raw JSON or use a normal
+// JSON fence. Only the exact Lumi signature opts these forms into rendering;
+// unlike the explicit protocol fence, they can never propose scene edits.
+struct LumiWireRegion {
+    int start=-1,payload=-1,end=-1,after=-1;
+    QString kind;
+};
+inline bool startsLumiJson(const QString& answer,int from,bool partial) {
+    static const QRegularExpression space(QStringLiteral("\\s+"));
+    const QString signature=QStringLiteral("{\"protocol\":\"lumi.ui\"");
+    const QString sample=answer.mid(from,512);
+    static const QRegularExpression header(QStringLiteral("^\\s*\\{\\s*\"protocol\"\\s*:\\s*\"lumi\\.ui\""));
+    if(header.match(sample).hasMatch())return true;
+    if(!partial)return false;
+    QString beginning=sample;
+    beginning.remove(space);
+    return !beginning.isEmpty()&&signature.startsWith(beginning);
+}
+inline LumiWireRegion lumiWireRegion(const QString& answer,bool streaming=false) {
+    static const QRegularExpression fence(QStringLiteral("^ {0,3}(`{3,}|~{3,})(.*)$"));
+    LumiWireRegion wire;
+    QString delimiter;
+    for(int start=0;start<answer.size();){
+        const int newline=answer.indexOf('\n',start);
+        const int end=newline<0?answer.size():newline;
+        const int next=newline<0?end:end+1;
+        QString line=answer.mid(start,end-start);
+        if(line.endsWith('\r'))line.chop(1);
+        const auto match=fence.match(line);
+        if(!delimiter.isEmpty()){
+            if(match.hasMatch()&&match.captured(1).front()==delimiter.front()&&
+               match.capturedLength(1)>=delimiter.size()&&match.captured(2).trimmed().isEmpty()){
+                if(wire.start>=0){wire.end=start;wire.after=next;return wire;}
+                delimiter.clear();
+            }
+        }else if(match.hasMatch()){
+            delimiter=match.captured(1);
+            const auto language=match.captured(2).trimmed().toLower();
+            if(language=="lumi-ui"||language=="mf-ui")
+                wire={start,next,-1,-1,language};
+            else if((language.isEmpty()||language=="json")&&startsLumiJson(answer,next,streaming))
+                wire={start,next,-1,-1,QStringLiteral("presentation")};
+        }else if(line.indexOf('{')>=0&&line.indexOf('{')<=3&&line.trimmed().startsWith('{')&&
+                 startsLumiJson(answer,start,streaming)){
+            return {start,start,answer.size(),answer.size(),QStringLiteral("presentation")};
+        }
+        start=next;
+    }
+    return wire;
+}
+inline QString visibleLumiStream(const QString& answer) {
+    const auto wire=lumiWireRegion(answer,true);
+    return wire.start<0?answer:answer.left(wire.start);
+}
 inline LumiResponse decodeLumiResponse(const QString& answer) {
     LumiResponse result;result.markdown=answer;
-    // Only a final fenced protocol envelope is interpreted. No HTML, scripts,
-    // arbitrary action URLs, or commands can be executed by this parser.
-    const QRegularExpression opening(QStringLiteral("(?:^|\\n)```(lumi-ui|mf-ui)[ \\t]*\\r?\\n"));
-    auto matches=opening.globalMatch(answer);
-    QRegularExpressionMatch marker;
-    while(matches.hasNext())marker=matches.next();
-    if(!marker.hasMatch())return result;
-    const int begin=marker.capturedEnd();
-    const int end=answer.indexOf(QStringLiteral("\n```"),begin);
-    result.markdown=answer.left(marker.capturedStart()).trimmed();
-    if(end<0 || !answer.mid(end+4).trimmed().isEmpty() || end-begin>65536) {
+    // Only a final bounded wire envelope is interpreted. Other language
+    // fences and ordinary JSON remain normal, copyable Markdown.
+    const auto wire=lumiWireRegion(answer);
+    if(wire.start<0)return result;
+    const int begin=wire.payload,end=wire.end;
+    result.markdown=answer.left(wire.start).trimmed();
+    if(end<0||!answer.mid(wire.after).trimmed().isEmpty()||end-begin>65536) {
         result.warning="Structured response is incomplete or exceeds its limit.";return result;
     }
     QJsonParseError parseError;
@@ -73,8 +123,8 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
         result.warning="Invalid structured response. No UI actions were accepted.";return result;
     }
     const auto object=document.object();
-    const bool legacy=marker.captured(1)=="mf-ui"&&object.value("version").toInt()==1;
-    const bool current=marker.captured(1)=="lumi-ui"&&object.value("protocol").toString()=="lumi.ui"&&object.value("version").toString()=="1.0";
+    const bool legacy=wire.kind=="mf-ui"&&object.value("version").toInt()==1;
+    const bool current=(wire.kind=="lumi-ui"||wire.kind=="presentation")&&object.value("protocol").toString()=="lumi.ui"&&object.value("version").toString()=="1.0";
     int count=0;
     if((!legacy&&!current)||!object.value("blocks").isArray()||object.value("blocks").toArray().size()>32||
        !boundedUiValue(object,0,count)|| (object.contains("edits")&&(!object.value("edits").isArray()||object.value("edits").toArray().size()>64))){
@@ -85,8 +135,8 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
             result.warning="Invalid component record. No UI actions were accepted.";return result;
         }
     }
-    result.blocks=object.value("blocks").toArray();result.edits=object.value("edits").toArray();
+    result.blocks=object.value("blocks").toArray();
+    if(wire.kind!="presentation")result.edits=object.value("edits").toArray();
     return result;
 }
 }
-

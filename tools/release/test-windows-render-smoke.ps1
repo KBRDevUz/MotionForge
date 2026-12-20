@@ -26,10 +26,15 @@ foreach ($api in @('DirectX','OpenGL')) {
     $mesaTemp = $null
     $oldGallium = $env:GALLIUM_DRIVER
     $oldQtOpenGL = $env:QT_OPENGL
+    $oldQtOpenGLDll = $env:QT_OPENGL_DLL
+    $oldMesaVersionOverride = $env:MESA_GL_VERSION_OVERRIDE
+    $oldLibglAlwaysSoftware = $env:LIBGL_ALWAYS_SOFTWARE
+    $oldQtLoggingRules = $env:QT_LOGGING_RULES
+    $useHostedMesa = $api -eq 'OpenGL' -and $env:GITHUB_ACTIONS -eq 'true'
     try {
         # Hosted CI has no hardware OpenGL ICD. Deploy a pinned Mesa runtime only
         # beside the internal QA executable, never into the shipping package.
-        if ($api -eq 'OpenGL' -and $env:GITHUB_ACTIONS -eq 'true') {
+        if ($useHostedMesa) {
             $mesaVersion = '23.3.5'
             $mesaTemp = Join-Path $env:RUNNER_TEMP ('mf-mesa-' + [Guid]::NewGuid().ToString('N'))
             New-Item -ItemType Directory -Path $mesaTemp | Out-Null
@@ -40,14 +45,23 @@ foreach ($api in @('DirectX','OpenGL')) {
             if ($LASTEXITCODE -ne 0) { throw 'Mesa extraction failed' }
             foreach ($dll in @('opengl32.dll','libglapi.dll','libgallium_wgl.dll')) {
                 $source = Join-Path $mesaTemp "x64\$dll"
-                $target = Join-Path (Split-Path -Parent $exe) $dll
+                $localName = if ($dll -eq 'opengl32.dll') { 'opengl32sw.dll' } else { $dll }
+                $target = Join-Path (Split-Path -Parent $exe) $localName
                 if (Test-Path -LiteralPath $target) { throw "Refusing to overwrite $target" }
                 Copy-Item -LiteralPath $source -Destination $target
                 $mesaFiles += $target
             }
+            # By default Qt's WGL loader explicitly loads the system OpenGL DLL.
+            # Set its explicit library override to the QA-local software driver.
+            # The distinct basename also lets Qt use the driver's WGL pixel-format
+            # entry points instead of the system opengl32/GDI fallback.
+            $env:QT_OPENGL_DLL = Join-Path (Split-Path -Parent $exe) 'opengl32sw.dll'
             $env:GALLIUM_DRIVER = 'llvmpipe'
+            $env:LIBGL_ALWAYS_SOFTWARE = '1'
+            Remove-Item Env:MESA_GL_VERSION_OVERRIDE -ErrorAction SilentlyContinue
             $env:QT_OPENGL = 'desktop'
-            Write-Host "OpenGL smoke uses Mesa $mesaVersion llvmpipe (software, not physical GPU)"
+            $env:QT_LOGGING_RULES = 'qt.qpa.gl=true'
+            Write-Host "OpenGL smoke uses Mesa $mesaVersion llvmpipe (software, not physical GPU); explicit Qt software DLL selected"
         }
         $proc = Start-Process -FilePath $exe -WorkingDirectory $build -ArgumentList $renderArgs -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         if (!$proc.WaitForExit(600000)) {
@@ -86,6 +100,19 @@ foreach ($api in @('DirectX','OpenGL')) {
                 $idx++
             } finally { $bmp.Dispose() }
         }
+        if ($useHostedMesa) {
+            $nativeLogPath = Join-Path $build 'Data\log.txt'
+            if (!(Test-Path -LiteralPath $nativeLogPath)) { throw 'OpenGL native diagnostic log absent' }
+            if ((Get-Item -LiteralPath $nativeLogPath).LastWriteTimeUtc -lt $start) { throw 'OpenGL diagnostics are stale' }
+            $nativeLogText = Get-Content -LiteralPath $nativeLogPath -Raw
+            if ($nativeLogText -notmatch 'GL_RENDERER:\s*llvmpipe') {
+                throw 'OpenGL context did not confirm the expected Mesa llvmpipe renderer'
+            }
+            if ($nativeLogText -notmatch 'OpenGL version:\s*(\d+)\.(\d+)' -or
+                [version]::new([int]$Matches[1], [int]$Matches[2]) -lt [version]'4.3') {
+                throw 'Hosted OpenGL context did not meet the requested 4.3 minimum'
+            }
+        }
         $status='passed'
     } catch {
         $reason=$_.Exception.Message
@@ -95,6 +122,10 @@ foreach ($api in @('DirectX','OpenGL')) {
         if ($mesaTemp) { Remove-Item -LiteralPath $mesaTemp -Recurse -Force }
         $env:GALLIUM_DRIVER = $oldGallium
         $env:QT_OPENGL = $oldQtOpenGL
+        $env:QT_OPENGL_DLL = $oldQtOpenGLDll
+        $env:MESA_GL_VERSION_OVERRIDE = $oldMesaVersionOverride
+        $env:LIBGL_ALWAYS_SOFTWARE = $oldLibglAlwaysSoftware
+        $env:QT_LOGGING_RULES = $oldQtLoggingRules
         # Collect failure logs even if no PNGs were created. This is an
         # isolated GitHub runner; never include user projects or credentials.
         foreach ($logPath in @((Join-Path $build 'Data\log.txt'),(Join-Path $build 'Data\log.previous.txt'))) {
