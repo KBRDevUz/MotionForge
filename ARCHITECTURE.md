@@ -1,6 +1,6 @@
 # Architecture
 
-> **Current SDK 6.0.0 source (16 Dec 2026):** [Plugin platform architecture and source map](docs/sdk-platform-v6.md) supersedes older extension and weather descriptions below. SDK 6 provides a bounded C ABI worker, dependency resolution and two provider services; the native scene, timeline and renderer are still host-owned. Dynamic Weather is historical and retired from the active 1.0 preparation runtime. The rest of this document preserves the earlier source audit.
+> Alpha 16 focuses on native scene, editor, renderer and import workflows. Historical descriptions below do not imply current runtime support.
 
 
 ## Scope and source basis
@@ -337,3 +337,4 @@ These follow directly from the translation, resource, packaging and platform mec
 
 [windows-guard-job]: https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114/job/152219466096
 [windows-guard-artifact]: https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114/artifacts/16838490141
+

@@ -6,17 +6,6 @@ function project_load_project(map)
 	project_name = value_get_string(map[?"name"], project_name)
 	project_author = value_get_string(map[?"author"], project_author)
 	project_description = value_get_string(map[?"description"], project_description)
-    if (is_cpp())
-    {
-        if (!motionforge_plugin_project_load(value_get_string(map[?"motionforge_plugins"],"")))
-            toast_new(e_toast.WARNING,"Unknown project plugin profile preserved. Open Project Plugins to inspect.")
-        else
-        {
-            var pluginstatus = motionforge_plugin_project_status()
-            if (pluginstatus != "")
-                toast_new(e_toast.WARNING,pluginstatus)
-        }
-    }
 	project_video_width = value_get_real(map[?"video_width"], project_video_width)
 	project_video_height = value_get_real(map[?"video_height"], project_video_height)
 	// Older templates can contain zero or missing dimensions; never divide by zero.

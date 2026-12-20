@@ -2,17 +2,17 @@ name: MotionForge Lumi Agentic Windows build (no release)
 # Owner-requested build of the preview branch, no tag or GitHub Release.
 on:
   push:
-    branches: [feature/studio-ai-home-portal, feature/lumi-agentic-native-refactor, feature/template-lumi-polish]
+    branches: [feature/studio-ai-home-portal, feature/lumi-agentic-native-refactor, feature/template-lumi-polish, feature/lumi-catalog-prisma-fidelity]
 
 permissions:
   contents: read
 
 jobs:
-  sdk-preflight:
-    name: SDK 6 source and contract gate
+  source-preflight:
+    name: Source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor' || github.ref == 'refs/heads/feature/template-lumi-polish') &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor' || github.ref == 'refs/heads/feature/template-lumi-polish' || github.ref == 'refs/heads/feature/lumi-catalog-prisma-fidelity') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -22,13 +22,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify SDK CLI, native package format and editor contracts
+      - name: Verify editor source and native components
         shell: bash
         run: |
           set -euo pipefail
           node --version
-          MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
-          node tools/systems/test_plugin_sdk_plan.js
           node tools/ui/test_reui_deep.js
           node tools/ui/test_editing_studio.js
           node tools/ui/test_workbench_studio.js
@@ -36,14 +34,6 @@ jobs:
           node tools/ui/test_lumi_agentic.js
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
           "$RUNNER_TEMP/particle-qt-keyword"
-          for suite in kernel contract runtime native; do
-            g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/systems/test_plugin_${suite}.cpp" -o "$RUNNER_TEMP/sdk-${suite}"
-            if [ "$suite" = native ]; then
-              "$RUNNER_TEMP/sdk-${suite}" "$RUNNER_TEMP/sdk-fixture.mfplugin"
-            else
-              "$RUNNER_TEMP/sdk-${suite}"
-            fi
-          done
 
       - name: Verify bounded OBJ and GLB parser
         shell: bash
@@ -86,7 +76,7 @@ jobs:
           retention-days: 7
 
   build:
-    needs: sdk-preflight
+    needs: source-preflight
     # Run the inexpensive preflight on the latest revision while an earlier
     # Windows build completes. Serialize the expensive Qt/Windows compilation.
     concurrency:
@@ -95,7 +85,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor' || github.ref == 'refs/heads/feature/template-lumi-polish') &&
+      (github.ref == 'refs/heads/feature/studio-ai-home-portal' || github.ref == 'refs/heads/feature/lumi-agentic-native-refactor' || github.ref == 'refs/heads/feature/template-lumi-polish' || github.ref == 'refs/heads/feature/lumi-catalog-prisma-fidelity') &&
       startsWith(github.event.head_commit.message, 'Build Lumi Agentic preview')
     name: Build and verify Windows x64
     runs-on: windows-2022
@@ -240,3 +230,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+

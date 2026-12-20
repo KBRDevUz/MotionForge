@@ -1,6 +1,6 @@
 # MotionForge roadmap
 
-> **SDK 6.0.0 update:** Kernel, native isolated DLL/EXE actions, signed packages, dependency resolution and two limited providers are in current source; see [implementation and remaining gates](docs/sdk-platform-v6.md). Earlier phases below are historical roadmap context, not current implementation status. Full renderer, timeline and workspace replacement, migrations, events and total conversion remain planned.
+> Alpha 16 focuses on native scene, editor, renderer and import workflows. Historical descriptions below do not imply current runtime support.
 
 
 This is a **proposed development direction**, prepared from the audited native architecture and the project owner's stated goals. It is not a release schedule, a funded commitment or a list of existing features. No application changes are authorized or implemented by this document. Current capabilities and evidence levels belong in [FEATURES.md](FEATURES.md).
@@ -14,7 +14,7 @@ This is a **proposed development direction**, prepared from the audited native a
 | 0. Provenance and validation | A documented, reproducible and legally reviewed release candidate | New features cannot resolve missing distribution permissions or unverified runtime behavior | Resolved license/asset findings, exact dependency/build records, native build evidence and a real-project test matrix |
 | 1. Stabilize current integrations | Predictable imports, animation, weather, physics and cameras | Existing systems provide the highest-value compatibility work | Round-trip save/reopen, undo/redo and reference-frame checks for the supported subsets |
 | 2. Improve creation workflows | Better scene/model/timeline/material editing in the existing editor | Reduces friction without assuming another application's full feature set | Editing operations integrated with native history, selection, resource lifetime and serialization |
-| 3. Extend architecture carefully | Documented extension and asset-management interfaces | A plugin label is not a substitute for a stable API and compatibility policy | Versioned extension contracts, limits, failure isolation, permissions and migration tests |
+| 3. Native asset compatibility | Data-only resource and model imports | Versioned format support and clear errors | Geometry, animation, resource and project round trips |
 | 4. Broaden rendering and interoperability | More validated output quality and import/export options | Depends on trustworthy scene evaluation and resource handling | Measured performance, reference images, documented format subsets and licensing clearance |
 | 5. Explore AI-assisted creation | Optional assistance for user-directed creative tasks | Depends on stable editor commands and explicit data handling | Opt-in behavior, previewable edits, undo, provider/data disclosures and tested failure handling |
 
@@ -80,13 +80,9 @@ Native experimental FK/IK, weight painting math, shader material definitions and
 
 These are proposed workflow improvements. The presence of an importer does not mean its source application's full modeling, UV, rigging or material editor has been implemented.
 
-## Phase 3 — Design extensions before promising plugins
+## Phase 3 — Native asset compatibility
 
-A future plugin or extension system needs a deliberate boundary around editor commands, scene data, import/export providers and UI contributions. The current Qt plugin/dependency mechanisms are not evidence of an end-user MotionForge extension API.
-
-Define an API version policy, resource ownership, thread rules, undo transactions, compatibility checks, failure handling and filesystem/network permissions before loading untrusted extensions. Decide whether extensions are data-driven, translated scripts, native modules or isolated processes. The choice should follow measured needs and maintenance constraints, rather than assuming a runtime scripting engine is already present.
-
-A minimal first acceptance target is one documented sample extension that can be enabled, disabled, upgraded and removed without corrupting a project or leaving unmanaged resources. Security and license review are part of that proposed feature's implementation criteria.
+Improve safe, data-only resource pack and model import, including namespaced assets and explicit unsupported-format reports.
 
 ## Phase 4 — Rendering, performance and export
 
@@ -107,3 +103,4 @@ Any implemented tool should show what it intends to change, operate through nati
 Maintain one evidence-backed status for each feature: supported behavior, partial implementation, import-only support, planned work or **UNVERIFIED**. Link completed claims to implementation, tests and any required runtime evidence. Update [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), the relevant workflow guide and [LICENSE_AUDIT.md](LICENSE_AUDIT.md) together when a feature changes their conclusions.
 
 The project creator/maintainer sets priorities and accepts changes; contributors and AI-assisted tools can help implement and review them. This roadmap neither reattributes upstream work nor establishes a promise that every proposal will ship.
+

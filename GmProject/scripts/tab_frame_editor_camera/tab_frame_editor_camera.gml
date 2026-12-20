@@ -1,6 +1,5 @@
 function tab_frame_editor_camera()
 {
-    plugin_sdk_button("camera");
 	// FOV
 	tab_control_dragger()
 	draw_dragger("frame_editor/camera/fov", dx, dy, dragger_width, tl_edit.value[e_value.CAM_FOV], 1, 1, 170, 45, 0, tab.camera.tbx_fov, action_tl_frame_cam_fov)

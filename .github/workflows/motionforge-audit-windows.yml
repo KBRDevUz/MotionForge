@@ -2,7 +2,7 @@ name: MotionForge Windows audit build (no release)
 # This workflow produces CI test artifacts only, never a tag or release.
 on:
   push:
-    branches: [feature/full-audit-lumi-rig-hardening]
+    branches: [feature/full-audit-lumi-rig-hardening, feature/lumi-catalog-prisma-fidelity]
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,7 @@ jobs:
     # Restrict the build-only verification to the audit branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening' &&
+      (github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening' || github.ref == 'refs/heads/feature/lumi-catalog-prisma-fidelity') &&
       startsWith(github.event.head_commit.message, 'Audit Windows verification')
     name: Build Windows x64 audit candidate (no release)
     runs-on: windows-2022

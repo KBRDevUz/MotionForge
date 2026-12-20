@@ -8,8 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/release/motionforge-installer.iss"
 PRESERVED = {"Data", "Projects", "Skins", "Packs", "Particles", "Schematics"}
 EXTENSIONS = {"miproject", "mproj", "miobject", "mani", "mimodel", "bbmodel", "obj", "glb", "prisma", "proj", "pobject", "pclip"}
-# Native plugin data and CLI management requests are accepted explicitly via --open.
-# They are deliberately not registered as Windows file associations by Setup.
+# Obsolete package formats must never be registered as Windows file associations.
 NATIVE_ONLY_EXTENSIONS = {"mfplugin", "mfsettings", "mfrequest"}
 
 
@@ -61,6 +60,7 @@ class InstallerContract(unittest.TestCase):
         self.assertEqual(setup["UsePreviousAppDir"], "yes")
         self.assertEqual(setup["AppId"], "{code:GetInstallId}")
         self.assertNotIn("UninstallDelete", self.sections)
+        self.assertEqual(self.sections["InstallDelete"], [r'Type: files; Name: "{app}\MotionForgePluginHost.exe"'])
         code = "\n".join(self.sections["Code"])
         self.assertIn("PrepareToInstall", code)
         self.assertIn("not ValidDestination(WizardDirValue)", code)
@@ -132,7 +132,7 @@ class InstallerContract(unittest.TestCase):
     def test_shell_formats_match_native_parser(self):
         parser = (ROOT / "CppProject/Launch/OpenRequest.hpp").read_text(encoding="utf-8")
         block = re.search(r"supported = \{(.*?)\};", parser, re.S)[1]
-        self.assertEqual(set(re.findall(r'"([a-z]+)"', block)), EXTENSIONS | NATIVE_ONLY_EXTENSIONS)
+        self.assertEqual(set(re.findall(r'"([a-z]+)"', block)), EXTENSIONS)
         self.assertTrue(EXTENSIONS.isdisjoint(NATIVE_ONLY_EXTENSIONS))
         smoke = (ROOT / "tools/release/verify-installer.ps1").read_text(encoding="utf-8")
         for extension in NATIVE_ONLY_EXTENSIONS:
@@ -177,4 +177,5 @@ class InstallerContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

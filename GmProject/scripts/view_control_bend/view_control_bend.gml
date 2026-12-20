@@ -4,7 +4,7 @@ function view_control_bend(view)
 	part = tl_edit.model_part
 	if (part = null || (tl_edit.value[e_value.IK_TARGET] != null && tl_edit.value[e_value.IK_BLEND] > 0))
 		return 0
-	len = max(.001, point3D_distance(cam_from, tl_edit.world_pos)) * view_3d_control_size * view_control_ratio * 0.4
+	len = max(.001, point3D_distance(cam_from, tl_edit.world_pos)) * view_3d_control_size * view_control_ratio * 0.4 * setting_bend_gizmo_size
 	
 	for (var i = X; i <= Z; i++)
 	{

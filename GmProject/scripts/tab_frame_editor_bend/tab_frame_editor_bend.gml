@@ -3,6 +3,19 @@ function tab_frame_editor_bend()
 	if (tl_edit.model_part = null || tl_edit.model_part.bend_part = null || !tl_edit.value_type[e_value_type.TRANSFORM_BEND])
 		return 0
 	
+	tab_control(26)
+	draw_label_value(dx, dy, dw, 24, "Bend handle size", string(round(setting_bend_gizmo_size * 100)) + "%")
+	tab_next()
+	tab_control(32)
+	var width = floor((dw - 8) / 3);
+	if (draw_button_label("bend/size/down", dx, dy, width, null, e_button.NORMAL, null, e_anchor.LEFT, setting_bend_gizmo_size <= .5, 4, "−"))
+		action_bend_gizmo_size(-.25, true)
+	if (draw_button_label("bend/size/reset", dx + width + 4, dy, width, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 4, "100%"))
+		action_bend_gizmo_size(1, false)
+	if (draw_button_label("bend/size/up", dx + 2 * (width + 4), dy, width, icons.PLUS, e_button.NORMAL, null, e_anchor.LEFT, setting_bend_gizmo_size >= 2, 4, "+"))
+		action_bend_gizmo_size(.25, true)
+	tab_next()
+
 	context_menu_group_temp = e_context_group.BEND
 	tab_frame_editor_buttons("frame_editor/bend")
 	
@@ -82,4 +95,11 @@ function tab_frame_editor_bend()
 	}
 	
 	context_menu_group_temp = null
+}
+
+function action_bend_gizmo_size(value, add)
+{
+	setting_bend_gizmo_size = clamp(setting_bend_gizmo_size * add + value, .5, 2)
+	settings_save()
+	view_changed()
 }

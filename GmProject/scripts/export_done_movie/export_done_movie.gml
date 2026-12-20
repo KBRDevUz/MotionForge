@@ -1,6 +1,5 @@
 function export_done_movie(success = true)
 {
-	if (is_cpp()) motionforge_plugin_render_end()
     render_free()
 	
 	if (exportmovie_format != "png")

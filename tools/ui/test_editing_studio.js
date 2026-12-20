@@ -47,7 +47,7 @@ for(const w of [120,150,180,192,240,320,480,640,800,1024,1920])for(const h of [4
 vm.runInContext(extract("material_preset_values",read("tab_frame_editor_material")),context);
 const presets=context.material_preset_values();assert.equal(presets.length,6);assert(presets.every(p=>p.length===4&&p.every(x=>x>=0&&x<=1)));assert(presets[1][0]<1&&presets[1][1]<.1);
 const material=extract("action_material_preset",read("tab_frame_editor_material"));assert.match(material,/tl_value_set_start/);assert.match(material,/tl_value_set_done/);assert.doesNotMatch(material,/TEXTURE_OBJ|TEXTURE_MATERIAL_OBJ|TEXTURE_NORMAL_OBJ/);
-const curve=extract("action_tl_edit_curve",read("tab_frame_editor_keyframe"));assert.match(curve,/if \(result = ""\) return 0/);assert.match(curve,/tl_value_set\(e_value.TRANSITION, "bezier"/);assert.equal((curve.match(/tl_value_set_start\(/g)||[]).length,1);assert.equal((curve.match(/tl_value_set_done\(/g)||[]).length,1);
+const curve=read("tab_frame_editor_keyframe");assert.doesNotMatch(curve,/action_tl_edit_curve|motionforge_curve_editor/);assert.match(curve,/draw_bezier_graph/);assert.match(curve,/compactcurve/);assert.doesNotMatch(curve,/TRANSITION\] = "bezier" && setting_advanced_mode/);
 assert.match(read("tl_update_values"),/ease_bezier_curve/);
 for(const file of ["project_load_template","project_save_template"])for(const field of ["mf_profile","mf_profile_ratio"])assert(read(file).includes(field),file);
 assert.match(read("temp_copy"),/to\.shape_profile_ratio = shape_profile_ratio/);

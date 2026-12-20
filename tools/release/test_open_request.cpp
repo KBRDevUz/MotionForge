@@ -38,6 +38,8 @@ int main(int argc, char** argv)
         check(startupFile({"app", "--open", directory.path()}).isEmpty(), "A directory was accepted as a document");
         check(startupFile({"app", "--open", file("generic.zip")}).isEmpty(), "Generic ZIP was registered as a shell document");
         check(startupFile({"app", "--open", file("generic.json")}).isEmpty(), "Generic JSON was registered as a shell document");
+        for(const auto suffix: {"mfplugin","mfsettings","mfrequest"})
+            check(startupFile({"app","--open",file(QString("retired.")+suffix)}).isEmpty(), "Retired package accepted");
         check(startupFile({"app", "--gfx", "opengl", "--open", unicode}) == unicode, "Existing graphics options broke file opening");
         std::cout << "PASS startup --open: supported extensions, Unicode/spaces, option boundaries, missing and unsupported inputs\n";
         return 0;
@@ -48,3 +50,5 @@ int main(int argc, char** argv)
         return 1;
     }
 }
+
+SRC_END_1; git add tools/release/test_open_request.cpp; git -c user.name=Codex -c user.email=codex@local commit -qm baseline-open-request

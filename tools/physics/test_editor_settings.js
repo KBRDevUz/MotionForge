@@ -56,27 +56,8 @@ assert.match(request,/settings\[15\], settings\[16\], settings\[17\]/);
 assert.match(request,/settings\[12\][\s\S]*settings\[13\][\s\S]*settings\[14\]/);
 assert.match(action,/history_save_var_start\(action_tl_physics_value/);
 assert.match(action,/index > 17/);
-// Execute the actual SDK profile mutation and both history directions.
-const sdkSource=read('plugin_sdk');
-const start=sdkSource.indexOf('function action_plugin_sdk_physics(');
-assert.ok(start>=0);
-let end=sdkSource.indexOf('{',start)+1, depth=1;
-for(;depth&&end<sdkSource.length;++end){if(sdkSource[end]==='{')depth++;else if(sdkSource[end]==='}')depth--;}
-state.history_undo=false;state.history_redo=false;state.history_data=null;
-const timeline={physics_settings:Array.from(state.physics_settings)};
-timeline.physics_settings[11]=23;
-Object.assign(state,{
-  history_set:()=>state.history_data={},save_id_get:()=>1,save_id_find:()=>timeline,
-  array_copy_1d:a=>Array.from(a),instance_exists:o=>!!o,app_update_tl_edit:()=>{},project_update_counts:()=>{}
-});
-vm.runInContext(sdkSource.slice(start,end),state);
-const old=timeline.physics_settings.slice();
-state.action_plugin_sdk_physics(timeline,[1,1,8,0.6,0.5,0.05,0,0,0,1,120]);
-assert.equal(timeline.physics_settings[2],8);
-assert.deepEqual(timeline.physics_settings.slice(11),old.slice(11));
-state.history_undo=true;state.action_plugin_sdk_physics();
-assert.deepEqual(timeline.physics_settings,old);
-state.history_undo=false;state.history_redo=true;state.action_plugin_sdk_physics();
-assert.equal(timeline.physics_settings[2],8);
-assert.deepEqual(timeline.physics_settings.slice(11),old.slice(11));
-console.log('PASS: editor physics settings old/new persistence, limits, bake and SDK6 profile Undo/Redo preservation');
+// The removed runtime no longer mutates physics; native inspector still binds
+// each field to the actual undoable editor command checked above.
+assert.match(action,/history_undo \|\| history_redo/);
+assert.match(action,/history_save_var\(other.id, other.physics_settings\[index\], changed\)/);
+console.log('PASS: editor physics settings old/new persistence, limits, bake and native history wiring');

@@ -2,14 +2,14 @@ name: MotionForge audit component regressions
 # Standalone regressions only. Does not build, tag, or publish MotionForge.
 on:
   push:
-    branches: [feature/full-audit-lumi-rig-hardening]
+    branches: [feature/full-audit-lumi-rig-hardening, feature/lumi-catalog-prisma-fidelity]
     paths-ignore: ['docs/**', 'FEATURE_AUDIT.md']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   focused:
-    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    if: github.repository == 'KBRDevUz/MotionForge' && (github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening' || github.ref == 'refs/heads/feature/lumi-catalog-prisma-fidelity')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -68,7 +68,7 @@ jobs:
 
 
   cppgen-translation:
-    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    if: github.repository == 'KBRDevUz/MotionForge' && (github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening' || github.ref == 'refs/heads/feature/lumi-catalog-prisma-fidelity')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -94,7 +94,7 @@ jobs:
 
 
   systems-native:
-    if: github.repository == 'KBRDevUz/MotionForge' && github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening'
+    if: github.repository == 'KBRDevUz/MotionForge' && (github.ref == 'refs/heads/feature/full-audit-lumi-rig-hardening' || github.ref == 'refs/heads/feature/lumi-catalog-prisma-fidelity')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -139,13 +139,6 @@ jobs:
           /tmp/motionforge-particle-test
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_resource_paths.cpp -o /tmp/motionforge-resource-paths
           /tmp/motionforge-resource-paths
-          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_plugin_catalog.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-plugin-test
-          /tmp/motionforge-plugin-test
-          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_plugin_workspace.cpp $(pkg-config --cflags --libs Qt5Core) -o /tmp/motionforge-workspace-test
-          /tmp/motionforge-workspace-test
-          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_plugin_contract.cpp -o /tmp/motionforge-sdk-contract
-          /tmp/motionforge-sdk-contract
-          node tools/systems/test_plugin_sdk_plan.js
           node tools/systems/test_audio_timing.js
       - name: Verify updater channels, archive integrity and user-data recovery
         if: success() || failure()

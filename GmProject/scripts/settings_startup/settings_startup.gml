@@ -144,7 +144,6 @@ function settings_startup()
 	
 	// Presentation only: never skip scene rendering or encoding
 	setting_export_preview = true
-	home_marketplace_page = 0
 	export_preview_visible = true
 	setting_export_movie_format = "mp4"
 	setting_export_movie_frame_rate = 30
@@ -179,6 +178,7 @@ function settings_startup()
 	setting_tool_move = true
 	setting_tool_rotate = true
 	setting_tool_bend = true
+	setting_bend_gizmo_size = 1
 	setting_tool_scale = false
 	setting_tool_transform = false
 	

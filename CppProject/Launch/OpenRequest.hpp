@@ -11,7 +11,7 @@ namespace MotionForge::Launch
     inline QString startupFile(const QStringList& arguments)
     {
         static const QSet<QString> supported = {"miproject", "mproj", "miobject", "mani", "mimodel",
-            "bbmodel", "obj", "glb", "prisma", "proj", "pobject", "pclip", "mfplugin", "mfsettings", "mfrequest"};
+            "bbmodel", "obj", "glb", "prisma", "proj", "pobject", "pclip"};
         QString filename;
         bool selected = false;
         for (int i = 1; i < arguments.size(); ++i)

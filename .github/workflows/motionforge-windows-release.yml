@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sdk-preflight:
-    name: SDK 6 source and contract gate
+  source-preflight:
+    name: Source and contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
       github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.15' &&
@@ -35,13 +35,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify SDK CLI, native package format and editor contracts
+      - name: Verify editor source and native components
         shell: bash
         run: |
           set -euo pipefail
           node --version
-          MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
-          node tools/systems/test_plugin_sdk_plan.js
           node tools/ui/test_reui_deep.js
           node tools/ui/test_editing_studio.js
           node tools/ui/test_workbench_studio.js
@@ -49,14 +47,6 @@ jobs:
           node tools/ui/test_lumi_agentic.js
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
           "$RUNNER_TEMP/particle-qt-keyword"
-          for suite in kernel contract runtime native; do
-            g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/systems/test_plugin_${suite}.cpp" -o "$RUNNER_TEMP/sdk-${suite}"
-            if [ "$suite" = native ]; then
-              "$RUNNER_TEMP/sdk-${suite}" "$RUNNER_TEMP/sdk-fixture.mfplugin"
-            else
-              "$RUNNER_TEMP/sdk-${suite}"
-            fi
-          done
 
       - name: Verify bounded OBJ and GLB parser
         shell: bash
@@ -82,11 +72,6 @@ jobs:
           "$RUNNER_TEMP/prisma-scene"
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-archive" $(pkg-config --libs --cflags Qt5Gui Qt5Core libzip)
           "$RUNNER_TEMP/prisma-archive"
-      - name: Verify live portal catalog contract (SDK 6 only)
-        shell: bash
-        run: |
-          g++ -std=c++17 -O2 -fPIC tools/systems/test_portal_catalog.cpp -o "$RUNNER_TEMP/portal-catalog" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
-          "$RUNNER_TEMP/portal-catalog"
       - name: Verify shape physics, JSON bridge and shared native theme
         shell: bash
         run: |
@@ -125,7 +110,7 @@ jobs:
           retention-days: 7
 
   build:
-    needs: sdk-preflight
+    needs: source-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
@@ -315,3 +300,4 @@ jobs:
           RELEASE_VERSION: ${{ needs.build.outputs.version }}
           MANUAL_PUBLISH: ${{ inputs.publish }}
         run: .\tools\release\publish-windows.ps1
+

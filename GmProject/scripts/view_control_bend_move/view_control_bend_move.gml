@@ -16,7 +16,7 @@ function view_control_bend_move(view)
 
 	// Keep the handle attached to the posed local endpoint
 	pos3d = point3D_mul_matrix(model_part_get_bend_end(part, bend), tl_edit.matrix_render)
-	radius = point3D_distance(cam_from, pos3d) * view_3d_control_size * view_control_ratio / 10
+	radius = point3D_distance(cam_from, pos3d) * view_3d_control_size * view_control_ratio / 10 * setting_bend_gizmo_size
 	moving = (window_busy = "render/control" && view_control_edit_view = view && view_control_edit = e_view_control.BEND_END_POS)
 	mat = view_control_get_matrix()
 	if (moving && view_control_matrix != null)

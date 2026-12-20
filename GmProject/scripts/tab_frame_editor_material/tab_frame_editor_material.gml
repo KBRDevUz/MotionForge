@@ -1,6 +1,5 @@
 function tab_frame_editor_material()
 {
-    plugin_sdk_button("material");
 	if (tl_edit.value_type[e_value_type.MATERIAL_SURFACE])
     {
         if (is_cpp())

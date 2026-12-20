@@ -1,11 +1,5 @@
 function export_start(state)
 {
-	if (is_cpp())
-    {
-        plugin_sdk_runtime_snapshot()
-        if (!motionforge_plugin_render_begin(!trial_version && !benchmark_mode && (state == "export_image" || (state == "export_movie" && exportmovie_format == "png"))))
-            return 0
-    }
     window_state = state
 	export_preview_visible = setting_export_preview
 	
