@@ -151,6 +151,10 @@ def test_source():
     assert "FrozenGlass.png" in script("tab_frame_editor_material")
     native=(ROOT/"CppProject/UI/MaterialStudio.hpp").read_text()
     assert 'Frozen glass overlay' in native and 'value.maps[0]={png,true,false,"FrozenGlass.png"}' in native
+    assert 'bench_settings.camera_effect_type != e_cam_fx.FROZEN_GLASS' in script('bench_draw_settings')
+    assert 'render_frost_sprite,0' in script('bench_draw_settings')
+    assert 'case "snow-wind"' in script('app_update_keyboard')
+    assert 'cinematic_open_frozen_glass' in script('app_update_keyboard')
     assert 'environment/snow.wind.direction' in script('lumi_agentic')
     assert 'camera-effect/frost.opacity' in script('lumi_agentic')
     print("Frozen Glass and snow wind: source, keyframe, cleanup and material wiring checked")

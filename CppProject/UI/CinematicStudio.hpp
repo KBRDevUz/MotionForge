@@ -244,6 +244,19 @@ namespace MotionForge::Ui
             actionArea();
             command("Apply atmosphere","save",[=]{send("atmosphere",{{"time",time->value()},{"sun",sun->value()},{"brightness",bright->value()},{"fog",fog->isChecked()},{"physical",physical->isChecked()},{"distance",distance->value()},{"size",size->value()}});});
             command("Weather controls","settings",[=]{send("weather");});
+            section("Snow wind");
+            formArea();
+            auto* snowMode=combo("Wind source",{"Scene wind","Custom wind","Calm"},qBound(0,env.value("snowMode").toInt(),2));
+            auto* snowDirection=number("Direction (degrees toward)",0,360,env.value("snowDirection").toDouble(),1);
+            auto* snowSpeed=number("Horizontal speed (units/s)",0,64,env.value("snowSpeed").toDouble(12),1);
+            const auto windControls=[=]{const bool custom=snowMode->currentIndex()==1;snowDirection->setEnabled(custom);snowSpeed->setEnabled(custom);};
+            connect(snowMode,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[=](int){windControls();});windControls();
+            hint(env.value("nativeWeather").toBool()&&env.value("snowActive").toBool()?
+                "Snow is active. 0° +X · 90° −Y · 180° −X · 270° +Y.":
+                "Enable Dynamic Weather and Snow or Blizzard in Weather controls to see the wind. 0° +X · 90° −Y · 180° −X · 270° +Y.");
+            actionArea();
+            command("Apply snow wind","save",[=]{send("snow-wind",{{"mode",snowMode->currentIndex()},{"direction",snowDirection->value()},{"speed",snowSpeed->value()}});});
+            command("Frozen Glass effect","plus",[=]{send("frozen-glass");});
             section("Scene lights");
             listing({"Name","Kind","Enabled","Locked"},{"name","kind","visible","locked"},data.value("lights").toArray());
             actionArea();

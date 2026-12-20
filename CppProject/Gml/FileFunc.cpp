@@ -671,6 +671,7 @@ namespace CppProject
             {"play","Play or pause timeline","animation preview playback"},{"marker","Add timeline marker","cinematic director scene shot"},
             {"settings","Open settings","workspace preferences"},{"properties","Show inspector and environment","lighting atmosphere weather smart inspector"},
             {"weather","Open Dynamic Weather / Environment","snow rain fog wind atmosphere"},
+            {"frozen-glass","Create Frozen Glass camera effect","frost frozen window ice crystal overlay camera weather"},
             {"animation-workspace","Animation workspace layout","timeline inspector layout"},
             {"lighting-workspace","Lighting workspace layout","render atmosphere layout"},
             {"missing-assets","Missing Assets Manager","relink texture model audio file asset"},

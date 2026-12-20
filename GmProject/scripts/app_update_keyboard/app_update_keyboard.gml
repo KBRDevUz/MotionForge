@@ -242,6 +242,7 @@ function action_cinematic_command_palette()
         case "settings": tab_show(settings,true); break
         case "properties": tab_show(properties,true); break
         case "weather": tab_show(properties,true); properties.environment.show = true; break
+        case "frozen-glass": cinematic_open_frozen_glass(); break
         case "lighting-workspace": action_cinematic_layout(true); break
         case "animation-workspace": action_cinematic_layout(false); break
         case "missing-assets": action_cinematic_missing_assets(); break
@@ -665,6 +666,17 @@ function action_cinematic_resolution(w = 1920,h = 1080)
     view_changed()
 }
 
+function cinematic_open_frozen_glass()
+{
+    var selectedcamera = tl_edit != null && tl_edit_amount = 1 && tl_edit.type = e_tl_type.CAMERA ? tl_edit : app;
+    bench_show_ani_type = "show"
+    bench_open = true
+    bench_tab_select(e_bench_tab.CAMERA_EFFECT)
+    action_bench_camera_effect(e_cam_fx.FROZEN_GLASS)
+    bench_settings.camera_effect_camera = selectedcamera
+    view_changed()
+}
+
 function cinematic_studio_snapshot(mode)
 {
     var out = "{\"frame\":" + string(max(0,round(timeline_marker))) + ",\"tempo\":" + string(project_tempo);
@@ -731,7 +743,7 @@ function cinematic_studio_snapshot(mode)
             rows = cinematic_json_add(rows,"{\"id\":"+cinematic_json_text(save_id)+",\"name\":"+cinematic_json_text(display_name)+",\"kind\":"+cinematic_json_text(type_name)+",\"visible\":"+cinematic_json_bool(!hide && value_inherit[e_value.VISIBLE])+",\"locked\":"+cinematic_json_bool(lock)+",\"keys\":"+string(ds_list_size(keyframe_list))+"}")
         }
         if (mode = "atmosphere")
-            out += ",\"lights\":"+rows+"],\"environment\":{\"time\":"+string(env_sky_time)+",\"sun\":"+string(env_sunlight_strength*100)+",\"brightness\":"+string(env_brightness*100)+",\"fog\":"+cinematic_json_bool(env_fog_show)+",\"physical\":"+cinematic_json_bool(env_fog_physical)+",\"distance\":"+string(env_fog_distance)+",\"size\":"+string(env_fog_size)+"}"
+            out += ",\"lights\":"+rows+"],\"environment\":{\"time\":"+string(env_sky_time)+",\"sun\":"+string(env_sunlight_strength*100)+",\"brightness\":"+string(env_brightness*100)+",\"fog\":"+cinematic_json_bool(env_fog_show)+",\"physical\":"+cinematic_json_bool(env_fog_physical)+",\"distance\":"+string(env_fog_distance)+",\"size\":"+string(env_fog_size)+",\"nativeWeather\":"+cinematic_json_bool(env_weather_native)+",\"snowMode\":"+string(env_snow_wind_mode)+",\"snowDirection\":"+string(env_snow_wind_direction)+",\"snowSpeed\":"+string(env_snow_wind_speed)+",\"snowActive\":"+cinematic_json_bool(weather_mode_contains(env_weather,"snow") || weather_mode_contains(env_weather,"blizzard"))+"}"
         else
             out += ",\"tracks\":"+rows+"]"
     }
@@ -952,6 +964,26 @@ function action_cinematic_studio(mode = "director")
                     view_changed()
                 }
                 break
+            case "snow-wind":
+                if (timeline_environment != null && timeline_environment.lock)
+                    show_message("Unlock the Environment track before editing snow wind.")
+                else
+                {
+                    var modeval = clamp(round(value_get_real(row[?"mode"],env_snow_wind_mode)),0,2);
+                    var directionval = mod_fix(weather_number(value_get_real(row[?"direction"],env_snow_wind_direction),0,-360000,360000),360);
+                    var speedval = weather_number(value_get_real(row[?"speed"],env_snow_wind_speed),12,0,64);
+                    if (modeval != env_snow_wind_mode)
+                        action_env_snow_wind_mode(modeval)
+                    if (directionval != env_snow_wind_direction)
+                        action_env_snow_wind_direction(directionval,false)
+                    if (speedval != env_snow_wind_speed)
+                        action_env_snow_wind_speed(speedval,false)
+                    app_update_animate()
+                    view_changed()
+                    keep = true
+                }
+                break
+            case "frozen-glass": cinematic_open_frozen_glass(); break
             case "weather": tab_show(properties,true); properties.environment.show = true; break
             case "render-settings": tab_show(renderer_settings,true); break
             case "render-configure":

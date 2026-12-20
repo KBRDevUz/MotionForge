@@ -99,3 +99,5 @@ Mode is 0/1/2; direction is 0 to less than 360, speed 0–64, opacity 0–1,
 opening 1–2. The normal permission/review gate remains in effect. Never
 promise a visually accepted render until the actual native editor and movie
 output have been inspected.
+
+Quick access: Ctrl+Shift+P → Create Frozen Glass camera effect opens the native effect creation panel with the effect selected (and a selected camera bound). Cinematic Workspace → Atmosphere also displays snow wind mode, angle and speed, and opens Frozen Glass. Applying wind respects Environment track locks and uses the normal editor mutation/history actions.

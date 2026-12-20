@@ -44,7 +44,11 @@ function bench_draw_settings(bx, by, bw, minhei, maxhei)
 			case e_bench_tab.WORLD:				subimg = e_bench_example.WORLD; break
 			case e_bench_tab.CAMERA:			subimg = e_bench_example.CAMERA; break
 			case e_bench_tab.AUDIO_TRACK:		subimg = e_bench_example.AUDIO_TRACK; break
-			case e_bench_tab.CAMERA_EFFECT:		subimg = e_bench_example.CAMERA_EFFECT + (bench_settings.camera_effect_show ? 1 + bench_settings.camera_effect_type : 0); break
+			case e_bench_tab.CAMERA_EFFECT:
+				// Frozen Glass has a real texture preview, not an index into
+				// the older example sprite (which ends at VHS).
+				subimg = e_bench_example.CAMERA_EFFECT + (bench_settings.camera_effect_show && bench_settings.camera_effect_type != e_cam_fx.FROZEN_GLASS ? 1 + bench_settings.camera_effect_type : 0)
+				break
 			case e_bench_tab.LIGHT_SOURCE:		subimg = (bench_settings.light_type = e_tl_type.POINT_LIGHT) ? e_bench_example.POINT_LIGHT : e_bench_example.SPOT_LIGHT; break
 			case e_bench_tab.PATH:				subimg = e_bench_example.PATH; break
 			case e_bench_tab.ENVIRONMENT:		subimg = e_bench_example.ENVIRONMENT; break
@@ -58,7 +62,14 @@ function bench_draw_settings(bx, by, bw, minhei, maxhei)
 		}
 		else
 			draw_sprite(spr_bench_example, subimg, floor(dx + (dw - sprwid) / 2), dy)
-		
+
+		if (bench_tab = e_bench_tab.CAMERA_EFFECT && bench_settings.camera_effect_show && bench_settings.camera_effect_type = e_cam_fx.FROZEN_GLASS && render_frozen_glass_prepare())
+		{
+			var frostwid = min(sprwid,dw), frosthei = sprite_get_height(spr_bench_example);
+			if (frostwid > 0 && frosthei > 0)
+				draw_sprite_ext(render_frost_sprite,0,floor(dx+(dw-frostwid)/2),dy,frostwid/max(1,sprite_get_width(render_frost_sprite)),frosthei/max(1,sprite_get_height(render_frost_sprite)),0,c_white,1)
+		}
+
 		dy += bench_header_height + 16
 	}
 
