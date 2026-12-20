@@ -155,6 +155,7 @@ function render_start(target, camera, owner, wid = null, hei = null)
 	render_camera_ca = false
 	render_camera_distort = false
 	render_camera_vhs = false
+	render_camera_frost = false
 		
 	render_camera_lens_dirt = false
 	render_camera_lens_dirt_bloom = false
@@ -185,6 +186,7 @@ function render_start(target, camera, owner, wid = null, hei = null)
 			render_camera_ca = render_camera_effect_enabled[e_cam_fx.CA]
 			render_camera_distort = render_camera_effect_enabled[e_cam_fx.DISTORT]
 			render_camera_vhs = render_camera_effect_enabled[e_cam_fx.VHS]
+			render_camera_frost = render_camera_effect_enabled[e_cam_fx.FROZEN_GLASS] && render_camera_effects[e_value.CAM_FX_FROST_OPACITY] > 0
 		
 			render_camera_lens_dirt = (
 				render_camera_effect_enabled[e_cam_fx.LENS_DIRT] &&
@@ -215,7 +217,9 @@ function render_start(target, camera, owner, wid = null, hei = null)
 	render_surface_pool_set(owner, render_width, render_height)
 
 	render_ratio = render_width / render_height
-	render_overlay = (render_camera_colors || render_watermark)
+	if (render_camera_frost)
+		render_camera_frost = render_frozen_glass_prepare()
+	render_overlay = (render_camera_colors || render_camera_frost || render_watermark)
 	
 	// Effects must be in the order they're done in rendering
 	render_fx_refresh()

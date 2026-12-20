@@ -69,3 +69,33 @@ they do not maintain a separate project database.
 Verify the native Windows editor and final rendered frames before claiming a completed
 template. Component tests verify generation/geometry and source integration, not
 Windows visual acceptance.
+
+
+### Snow direction and frozen windows
+In Environment → Dynamic Weather → Snow/Blizzard, choose Scene, Custom or Calm
+snow wind. Custom is independent of the general scene-wind enable switch: use
+the compass-axis quick choices or enter an angle (0° +X, 90° -Y, 180° -X,
+270° +Y), plus horizontal scene units per second and the existing gust control.
+Mode, angle and speed are native Environment keyframe channels. The drift
+distance is bounded by the weather range, with upstream emission padding;
+extreme gusts/tall domains may reach that limit. Actual swept mesh collision
+still uses the slanted fall path. Seek and render a roof/overhang test.
+
+In Create → Camera Effects → Frozen Glass, edit opacity, clear opening and
+tint. For shot-specific ice, parent the effect to the active camera. Use
+the native keyframe editor to animate opacity from 0 to 1 or back to 0.
+The original owner-supplied texture is bundled as lossless decoded RGBA PNG
+with a transparent center; no black fill or synthetic substitute. This is a
+2D overlay, not actual volumetric freezing. Material Studio → Frozen glass
+overlay applies the same image to a textured surface. Place that surface
+just in front of a separate glass pane and align its UVs. The preset resets
+packed/normal maps to defaults and uses scalar roughness.
+
+Lumi may edit eligible selected Environment channels
+`environment/snow.wind.mode`, `environment/snow.wind.direction`,
+`environment/snow.wind.speed`, and selected Frozen Glass camera-effect
+channels `camera-effect/frost.opacity` and `camera-effect/frost.opening`.
+Mode is 0/1/2; direction is 0 to less than 360, speed 0–64, opacity 0–1,
+opening 1–2. The normal permission/review gate remains in effect. Never
+promise a visually accepted render until the actual native editor and movie
+output have been inspected.

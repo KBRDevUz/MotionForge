@@ -227,7 +227,7 @@ namespace CppProject
     static std::unique_ptr<QTemporaryDir> materialStudioStage;
     StringType motionforge_material_studio(RealType alpha, RealType roughness, RealType metallic,
         RealType emission, RealType color, RealType mapFormat, StringType baseMap, StringType packedMap,
-        StringType normalMap, BoolType texturesEnabled, BoolType colorEnabled)
+        StringType normalMap, BoolType texturesEnabled, BoolType colorEnabled, StringType frostPath)
     {
         if (App->headless) return "";
         materialStudioStage.reset();
@@ -250,7 +250,7 @@ namespace CppProject
                     material.maps[i].png=readMaterialImage(paths[i]);
                     material.maps[i].name=QFileInfo(paths[i]).fileName();
                 }
-        MaterialStudio dialog(std::move(material),texturesEnabled,colorEnabled);
+        MaterialStudio dialog(std::move(material),texturesEnabled,colorEnabled,frostPath.QStr());
         if(App->ExecDialog(&dialog)!=QDialog::Accepted)return "";
         const auto result=dialog.materialResult();
         QJsonObject output{{"alpha",result.alpha},{"roughness",result.roughness},

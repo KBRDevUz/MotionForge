@@ -441,6 +441,12 @@ function enums()
 		CAM_TRACK_DISTANCE,
 		CAM_TRACK_HEIGHT,
 		CAM_TRACK_LOCAL,
+		ENV_SNOW_WIND_MODE,
+		ENV_SNOW_WIND_DIRECTION,
+		ENV_SNOW_WIND_SPEED,
+		CAM_FX_FROST_OPACITY,
+		CAM_FX_FROST_OPENING,
+		CAM_FX_FROST_TINT,
 		amount
 	} // Update app_startup_lists() when adding values
 
@@ -598,6 +604,7 @@ function enums()
 		 LIGHT_MANAGEMENT,
 		 COLOR_CORRECTION,
 		 VHS,
+		 FROZEN_GLASS,
 		 amount
 	}
 

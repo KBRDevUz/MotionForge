@@ -306,6 +306,65 @@ function action_env_weather_settle(val,add = false)
     view_changed()
 }
 
+// Independent snow-only wind. These channels are sampled by Environment
+// keyframes, including backwards seeks and the final renderer.
+function action_env_snow_wind_mode(mode)
+{
+    mode = round(weather_number(mode,0,0,2))
+    if (!history_undo && !history_redo)
+    {
+        if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+        {
+            tl_value_set_start(action_env_snow_wind_mode,false)
+            tl_value_set(e_value.ENV_SNOW_WIND_MODE,mode,false)
+            tl_value_set_done()
+            return 0
+        }
+        history_set_var(action_env_snow_wind_mode,env_snow_wind_mode,mode,false)
+    }
+    env_snow_wind_mode = mode
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_snow_wind_direction(value,add = false)
+{
+    var next = mod_fix(weather_number(env_snow_wind_direction*add+value,0,-360000,360000),360);
+    if (!history_undo && !history_redo)
+    {
+        if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+        {
+            tl_value_set_start(action_env_snow_wind_direction,true)
+            tl_value_set(e_value.ENV_SNOW_WIND_DIRECTION,next,false)
+            tl_value_set_done()
+            return 0
+        }
+        history_set_var(action_env_snow_wind_direction,env_snow_wind_direction,next,true)
+    }
+    env_snow_wind_direction = next
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_snow_wind_speed(value,add = false)
+{
+    var next = weather_number(env_snow_wind_speed*add+value,12,0,64);
+    if (!history_undo && !history_redo)
+    {
+        if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+        {
+            tl_value_set_start(action_env_snow_wind_speed,true)
+            tl_value_set(e_value.ENV_SNOW_WIND_SPEED,next,false)
+            tl_value_set_done()
+            return 0
+        }
+        history_set_var(action_env_snow_wind_speed,env_snow_wind_speed,next,true)
+    }
+    env_snow_wind_speed = next
+    render_samples = -1
+    view_changed()
+}
+
 function action_env_weather_roof_snow(enabled)
 {
     if (!history_undo && !history_redo)

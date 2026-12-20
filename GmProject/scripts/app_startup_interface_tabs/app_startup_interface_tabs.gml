@@ -860,6 +860,10 @@ function app_startup_interface_tabs()
 			tbx_grain_saturation.suffix = "%"
 			tbx_grain_size = new_textbox_integer()
 			
+			tbx_frost_opacity = new_textbox_integer()
+			tbx_frost_opacity.suffix = "%"
+			tbx_frost_opening = new_textbox_integer()
+			tbx_frost_opening.suffix = "%"
 			tbx_vhs_distortion = new_textbox_ninteger()
 			tbx_vhs_distortion.suffix = "%"
 			tbx_vhs_noise = new_textbox_ninteger()

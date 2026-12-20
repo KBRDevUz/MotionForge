@@ -73,7 +73,7 @@ function project_load_timeline(map)
 		}
 		
 		else if (type = e_tl_type.CAMERA_EFFECT)
-			camera_effect_type = value_get_real(map[?"camera_effect_type"], e_cam_fx.FADE)
+			camera_effect_type = clamp(round(value_get_real(map[?"camera_effect_type"], e_cam_fx.FADE)),0,e_cam_fx.amount-1)
 		
 		part_of = value_get_save_id(map[?"part_of"], part_of)
 		

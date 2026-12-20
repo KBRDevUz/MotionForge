@@ -336,6 +336,7 @@ function ai_scene_properties()
         "light/strength","light/range","light/size","light/fade","light/specular","light/spot.cone","light/spot.sharpness","environment/sky.time","environment/sky.rotation","environment/sun.strength","environment/sun.specular",
         "environment/cloud.speed","environment/brightness","environment/fog.distance","environment/fog.size","environment/fog.height",
         "environment/wind.speed","environment/wind.strength","environment/wind.direction","environment/texture.animation_speed",
+        "environment/snow.wind.mode","environment/snow.wind.direction","environment/snow.wind.speed",
         "camera-effect/amount","camera-effect/depth","camera-effect/range","camera-effect/fade","camera-effect/blur","camera-effect/ratio",
         "camera-effect/intensity","camera-effect/radius","camera-effect/threshold","camera-effect/transition",
         "camera-effect/strength","camera-effect/saturation","camera-effect/size","camera-effect/softness",
@@ -343,7 +344,8 @@ function ai_scene_properties()
         "camera-effect/speed.x","camera-effect/speed.y","camera-effect/speed.z",
         "camera-effect/exposure","camera-effect/gamma","camera-effect/brightness","camera-effect/contrast","camera-effect/vibrance",
         "camera-effect/power","camera-effect/blur.amount","camera-effect/red.offset","camera-effect/green.offset","camera-effect/blue.offset",
-        "camera-effect/zoom","camera-effect/distortion","camera-effect/noise","camera-effect/scanlines","camera-effect/chroma.shift"
+        "camera-effect/zoom","camera-effect/distortion","camera-effect/noise","camera-effect/scanlines","camera-effect/chroma.shift",
+        "camera-effect/frost.opacity","camera-effect/frost.opening"
     ];
 }
 
@@ -357,6 +359,7 @@ function ai_scene_effect(tl)
         case e_cam_fx.CA: return "chromatic-aberration";
         case e_cam_fx.DISTORT: return "lens-distortion";
         case e_cam_fx.VHS: return "vhs";
+        case e_cam_fx.FROZEN_GLASS: return "frozen-glass";
     }
     return ai_scene_mapped_effect(tl);
 }
@@ -390,6 +393,15 @@ function ai_scene_channel(tl, prop, readonly = false)
             case "tracking.elevation": return [e_value.CAM_TRACK_ELEVATION,0];
         }
     }
+    if (category == "environment" && tl.type == e_tl_type.ENVIRONMENT)
+    {
+        switch(channel)
+        {
+            case "snow.wind.mode": return [e_value.ENV_SNOW_WIND_MODE,0];
+            case "snow.wind.direction": return [e_value.ENV_SNOW_WIND_DIRECTION,0];
+            case "snow.wind.speed": return [e_value.ENV_SNOW_WIND_SPEED,0];
+        }
+    }
     if (category == "camera-effect" && tl.type == e_tl_type.CAMERA_EFFECT)
     {
         switch (ai_scene_effect(tl))
@@ -416,6 +428,13 @@ function ai_scene_channel(tl, prop, readonly = false)
                 {
                     case "zoom": return [e_value.CAM_FX_DISTORT_ZOOM_AMOUNT,0];
                     case "amount": return [e_value.CAM_FX_DISTORT_AMOUNT,0];
+                }
+                break;
+            case "frozen-glass":
+                switch(channel)
+                {
+                    case "frost.opacity": return [e_value.CAM_FX_FROST_OPACITY,0];
+                    case "frost.opening": return [e_value.CAM_FX_FROST_OPENING,0];
                 }
                 break;
             case "vhs":
@@ -470,6 +489,11 @@ function ai_scene_bounded(prop,val)
         case "camera-effect/distortion": case "camera-effect/noise": case "camera-effect/scanlines":
             return abs(val)<=1;
         case "camera-effect/chroma.shift": return abs(val)<=3;
+        case "environment/snow.wind.mode": return val>=0 && val<=2 && val==round(val);
+        case "environment/snow.wind.direction": return val>=0 && val<360;
+        case "environment/snow.wind.speed": return val>=0 && val<=64;
+        case "camera-effect/frost.opacity": return val>=0 && val<=1;
+        case "camera-effect/frost.opening": return val>=1 && val<=2;
     }
     return true;
 }
@@ -629,7 +653,8 @@ function ai_panel_tick()
         ",\"width\":" + string(project_video_width) + ",\"height\":" + string(project_video_height) +
         ",\"renderer\":\"" + renderer + "\",\"durationFrames\":" + string(timeline_length) +
         ",\"directorRange\":" + ai_scene_director_range(marker) + ",\"nativeWeather\":" + cinematic_json_bool(env_weather_native) +
-        ",\"weatherMode\":" + cinematic_json_text(env_weather) + ",\"weatherIntensity\":" + string(env_weather_intensity) + "}";
+        ",\"weatherMode\":" + cinematic_json_text(env_weather) + ",\"weatherIntensity\":" + string(env_weather_intensity) +
+        ",\"snowWind\":{\"mode\":"+string(env_snow_wind_mode)+",\"direction\":"+string(env_snow_wind_direction)+",\"speed\":"+string(env_snow_wind_speed)+"}}";
     var response = motionforge_ai_panel_poll("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
     if (response == "") return 0;
     if (!editable || epoch != lumi_project_epoch || marker != timeline_marker || window_state != "")

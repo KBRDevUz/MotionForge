@@ -580,7 +580,21 @@ function tab_frame_editor_camera_effect_type(fxtype)
 			break
 		}
 		
-		// VHS
+		// Frozen glass
+		case e_cam_fx.FROZEN_GLASS:
+		{
+			tab_control_meter()
+			draw_meter("frame_editor/camera_effect/frozen_glass/opacity",dx,dy,dw,round(tl_edit.value[e_value.CAM_FX_FROST_OPACITY]*100),0,100,100,1,tab.camera_effects.tbx_frost_opacity,action_tl_frame_frost_opacity)
+			tab_next()
+			tab_control_meter()
+			draw_meter("frame_editor/camera_effect/frozen_glass/opening",dx,dy,dw,round(tl_edit.value[e_value.CAM_FX_FROST_OPENING]*100),100,200,100,1,tab.camera_effects.tbx_frost_opening,action_tl_frame_frost_opening)
+			tab_next()
+			tab_control_color()
+			draw_button_color("frame_editor/camera_effect/frozen_glass/tint",dx,dy,dw,tl_edit.value[e_value.CAM_FX_FROST_TINT],c_white,false,action_tl_frame_frost_tint)
+			tab_next()
+			break
+		}
+
 		case e_cam_fx.VHS:
 		{
 			tab_control_switch()
@@ -617,6 +631,27 @@ function tab_frame_editor_camera_effect_type(fxtype)
 	context_menu_group_temp = null
 }
 
+function action_tl_frame_frost_opacity(value,add)
+{
+    tl_value_set_start(action_tl_frame_frost_opacity,true)
+    tl_value_set(e_value.CAM_FX_FROST_OPACITY,value/100,add)
+    tl_value_set_done()
+}
+
+function action_tl_frame_frost_opening(value,add)
+{
+    tl_value_set_start(action_tl_frame_frost_opening,true)
+    tl_value_set(e_value.CAM_FX_FROST_OPENING,value/100,add)
+    tl_value_set_done()
+}
+
+function action_tl_frame_frost_tint(color)
+{
+    tl_value_set_start(action_tl_frame_frost_tint,true)
+    tl_value_set(e_value.CAM_FX_FROST_TINT,color,false)
+    tl_value_set_done()
+}
+
 function camera_effect_profiles(kind)
 {
     switch (kind)
@@ -629,6 +664,8 @@ function camera_effect_profiles(kind)
             ["Dramatic edges",[[e_value.CAM_FX_VIGNETTE_STRENGTH,.6],[e_value.CAM_FX_VIGNETTE_RADIUS,.65],[e_value.CAM_FX_VIGNETTE_SOFTNESS,.5]]]];
         case e_cam_fx.COLOR_CORRECTION: return [["Muted cinema",[[e_value.CAM_FX_CONTRAST,.15],[e_value.CAM_FX_BRIGHTNESS,-.03],[e_value.CAM_FX_SATURATION,.7],[e_value.CAM_FX_VIBRANCE,.1]]],
             ["Monochrome",[[e_value.CAM_FX_CONTRAST,.2],[e_value.CAM_FX_SATURATION,0],[e_value.CAM_FX_VIBRANCE,0]]]];
+        case e_cam_fx.FROZEN_GLASS: return [["Light frost",[[e_value.CAM_FX_FROST_OPACITY,.45],[e_value.CAM_FX_FROST_OPENING,1.18]]],
+            ["Frozen window",[[e_value.CAM_FX_FROST_OPACITY,1],[e_value.CAM_FX_FROST_OPENING,1]]]];
         case e_cam_fx.VHS: return [["Subtle analog",[[e_value.CAM_FX_VHS_DISTORTION,.08],[e_value.CAM_FX_VHS_NOISE,.1],[e_value.CAM_FX_VHS_SCANLINES,.18],[e_value.CAM_FX_VHS_CHROMA_SHIFT,.08]]],
             ["Retro tape",[[e_value.CAM_FX_VHS_DISTORTION,.45],[e_value.CAM_FX_VHS_NOISE,.3],[e_value.CAM_FX_VHS_SCANLINES,.55],[e_value.CAM_FX_VHS_CHROMA_SHIFT,.4]]]];
         case e_cam_fx.DISTORT: return [["Wide lens",[[e_value.CAM_FX_DISTORT_ZOOM_AMOUNT,1.08],[e_value.CAM_FX_DISTORT_AMOUNT,.1]]],

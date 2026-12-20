@@ -126,6 +126,8 @@ function tl_update_values_batch(transitions = false)
 		tl_update_values_ease(e_value.ENV_WEATHER_SNOW_RATE, true)
 		tl_update_values_ease(e_value.ENV_WEATHER_SNOW_START, true)
 		tl_update_values_ease(e_value.ENV_WEATHER_TEMPERATURE, true)
+		for (var vid = e_value.ENV_SNOW_WIND_MODE; vid <= e_value.ENV_SNOW_WIND_SPEED; vid++)
+			tl_update_values_ease(vid, true)
 	}
 
 	// Texture

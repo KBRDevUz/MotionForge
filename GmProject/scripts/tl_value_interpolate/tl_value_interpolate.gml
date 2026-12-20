@@ -11,11 +11,13 @@ function tl_value_interpolate(valueid, p, valuestart, valueend)
 {
 	switch (valueid)
 	{
+		case e_value.ENV_SNOW_WIND_DIRECTION:
 		case e_value.CAM_TRACK_AZIMUTH: return camera_cinematic_angle(valuestart, valueend, p)
 		case e_value.CAM_TRACK_ENABLED:
 		case e_value.CAM_TRACK_LOCAL:
 		case e_value.ENV_WEATHER_MODE:
 		case e_value.ENV_WEATHER_DENSITY:
+		case e_value.ENV_SNOW_WIND_MODE:
 		case e_value.ENV_WEATHER_SEED:
 		case e_value.CAM_FX_SHAKE_SEED: return valuestart // Keyframe selection, not eased progress, switches discrete values
 		case e_value.RGB_ADD:
@@ -30,6 +32,7 @@ function tl_value_interpolate(valueid, p, valuestart, valueend)
 		case e_value.LIGHT_COLOR:
 		case e_value.CAM_FX_BLOOM_BLEND:
 		case e_value.CAM_FX_COLOR_BURN:
+		case e_value.CAM_FX_FROST_TINT:
 		case e_value.CAM_FX_VIGNETTE_COLOR:
 		case e_value.ENV_SKY_COLOR:
 		case e_value.ENV_SKY_CLOUDS_COLOR:

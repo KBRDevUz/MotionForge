@@ -176,6 +176,7 @@ namespace MotionForge::EditingUI
     {
         Material value,initial;
         bool texturesEnabled,colorEnabled;
+        QString frozenGlassPath;
         std::array<QDoubleSpinBox*,4> controls{};
         std::array<QSlider*,3> sliders{};
         QLabel* preview=nullptr;
@@ -203,7 +204,23 @@ namespace MotionForge::EditingUI
                 previewTexture=QImage::fromData(cachedPng,"PNG");
                 if(!previewTexture.isNull())previewTexture=previewTexture.scaled(256,256,Qt::KeepAspectRatio,Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
             }
-            preview->setPixmap(QPixmap::fromImage(materialPreview(value,previewTexture)));
+            // A transparent-centered border is best inspected as a flat swatch,
+            // not wrapped around the middle of a preview sphere.
+            if(!previewTexture.isNull() && previewTexture.pixelColor(previewTexture.width()/2,previewTexture.height()/2).alpha()==0
+                && (previewTexture.pixelColor(0,0).alpha()>0||previewTexture.pixelColor(previewTexture.width()-1,0).alpha()>0)){
+                const QImage tex=previewTexture.scaled(176,176,Qt::KeepAspectRatio,Qt::FastTransformation);
+                QImage flat(176,176,QImage::Format_RGB32);
+                const QColor tint=materialColor(value.color);
+                const int ox=(176-tex.width())/2,oy=(176-tex.height())/2;
+                for(int y=0;y<176;++y)for(int x=0;x<176;++x){
+                    const int checker=(((x/12)+(y/12))%2)*23+37;
+                    const QColor pixel=tex.valid(x-ox,y-oy)?tex.pixelColor(x-ox,y-oy):QColor(0,0,0,0);
+                    const double a=std::clamp(value.alpha*pixel.alphaF(),0.,1.);
+                    auto blend=[&](int src,int mul){return int(std::clamp(src*(mul/255.)*a+checker*(1-a),0.,255.));};
+                    flat.setPixel(x,y,qRgb(blend(pixel.red(),tint.red()),blend(pixel.green(),tint.green()),blend(pixel.blue(),tint.blue())));
+                }
+                preview->setPixmap(QPixmap::fromImage(flat));
+            }else preview->setPixmap(QPixmap::fromImage(materialPreview(value,previewTexture)));
         }
         void markCustom()
         {
@@ -285,8 +302,8 @@ namespace MotionForge::EditingUI
                 QMessageBox::warning(this,"Material not saved","Could not write the material file.");
         }
     public:
-        MaterialStudio(Material state,bool textures,bool color,QWidget* parent=nullptr):
-            QDialog(parent),value(std::move(state)),initial(value),texturesEnabled(textures),colorEnabled(color)
+        MaterialStudio(Material state,bool textures,bool color,QString frostPath,QWidget* parent=nullptr):
+            QDialog(parent),value(std::move(state)),initial(value),texturesEnabled(textures),colorEnabled(color),frozenGlassPath(std::move(frostPath))
         {
             styleDialog(*this);
             setWindowTitle("Material Studio");resize(790,680);setMinimumSize(500,420);
@@ -298,6 +315,7 @@ namespace MotionForge::EditingUI
             connect(open,&QPushButton::clicked,this,[this]{load();});connect(exportButton,&QPushButton::clicked,this,[this]{save();});
             auto* settings=new QWidget;settings->setObjectName("mfMaterialBody");auto* body=new QVBoxLayout(settings);body->setContentsMargins(4,4,4,4);body->setSpacing(12);
             presets=new QComboBox(settings);presets->addItems({"Custom","Matte","Glass","Metal","Ceramic","Plastic","Emissive","Fabric","Rubber"});
+            if(texturesEnabled)presets->addItem("Frozen glass overlay");
             auto* previewCard=new QFrame(settings);previewCard->setObjectName("surfaceCard");
             auto* previewRow=new QHBoxLayout(previewCard);previewRow->setContentsMargins(12,12,12,12);previewRow->setSpacing(16);
             preview=new QLabel(previewCard);preview->setAlignment(Qt::AlignCenter);preview->setMinimumSize(176,176);
@@ -354,6 +372,24 @@ namespace MotionForge::EditingUI
             layout->addWidget(scroll,1);
             connect(presets,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int index){
                 if(index<=0)return;pull();
+                if(index==9){
+                    const auto png=readMaterialImage(frozenGlassPath);
+                    if(png.isEmpty()){
+                        QMessageBox::warning(this,"Frozen glass","The bundled frost texture is missing or unreadable. No material changes were applied.");
+                        QSignalBlocker block(presets);presets->setCurrentIndex(0);return;
+                    }
+                    value.alpha=1;value.roughness=.72;value.metallic=0;value.emission=0;value.format=0;
+                    if(colorEnabled)value.color=0xffffff;
+                    value.maps[0]={png,true,false,"FrozenGlass.png"};
+                    // An explicit overlay preset uses its alpha texture and scalar
+                    // material values, not an unrelated previous packed/normal map.
+                    value.maps[1]={QByteArray(),true,true,QString()};
+                    value.maps[2]={QByteArray(),true,true,QString()};
+                    refresh();
+                    summary->setText("Apply to an overlay surface just in front of your glass pane. The crystal texture has a transparent center; normal and packed maps are reset.");
+                    return;
+                }
+                if(index>8)return;
                 const double settings[8][4]={{1,.86,0,0},{.26,.06,0,0},{1,.16,.95,0},{1,.24,0,0},
                     {1,.36,0,0},{1,.48,0,1},{1,.95,0,0},{1,.72,0,0}};
                 const auto* p=settings[index-1];value.alpha=p[0];value.roughness=p[1];value.metallic=p[2];value.emission=p[3];refresh();

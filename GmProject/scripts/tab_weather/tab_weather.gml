@@ -67,6 +67,32 @@ function tab_weather()
 		}
 	}
 
+	if (weather_mode_contains(env_weather,"snow") || weather_mode_contains(env_weather,"blizzard"))
+	{
+		tab_control_togglebutton()
+		togglebutton_add("environment/snow_wind/scene",null,0,env_snow_wind_mode = 0,action_env_snow_wind_mode)
+		togglebutton_add("environment/snow_wind/custom",null,1,env_snow_wind_mode = 1,action_env_snow_wind_mode)
+		togglebutton_add("environment/snow_wind/calm",null,2,env_snow_wind_mode = 2,action_env_snow_wind_mode)
+		draw_togglebutton("environment/snow_wind",dx,dy,true,true,"environment/snow_wind_tip")
+		tab_next()
+		if (env_snow_wind_mode = 1)
+		{
+			tab_control_togglebutton()
+			togglebutton_add("environment/snow_wind/x_positive",null,0,env_snow_wind_direction = 0,action_env_snow_wind_direction)
+			togglebutton_add("environment/snow_wind/y_negative",null,90,env_snow_wind_direction = 90,action_env_snow_wind_direction)
+			togglebutton_add("environment/snow_wind/x_negative",null,180,env_snow_wind_direction = 180,action_env_snow_wind_direction)
+			togglebutton_add("environment/snow_wind/y_positive",null,270,env_snow_wind_direction = 270,action_env_snow_wind_direction)
+			draw_togglebutton("environment/snow_wind_direction",dx,dy)
+			tab_next()
+			tab_control_dragger()
+			draw_dragger("environment/snow_wind_direction",dx,dy,dragger_width,env_snow_wind_direction,.5,0,360,0,1,tab.environment.tbx_snow_wind_direction,action_env_snow_wind_direction)
+			tab_next()
+			tab_control_dragger()
+			draw_dragger("environment/snow_wind_speed",dx,dy,dragger_width,env_snow_wind_speed,.1,0,64,12,.1,tab.environment.tbx_snow_wind_speed,action_env_snow_wind_speed)
+			tab_next()
+		}
+	}
+
 	if (weather_mode_contains(env_weather, "storm"))
 	{
 		tab_control_dragger()
@@ -88,8 +114,9 @@ function tab_weather()
 	draw_togglebutton("environment/weather_roof_snow", dx, dy)
 	tab_next()
 
-	// Cover remains editable in clear weather, allowing thawing and drying keyframes
-	if (env_ground_show)
+	// Cover remains editable even without the default ground plane: scenery
+	// roofs and imported mesh surfaces can still accumulate snow.
+	if (env_ground_show || env_weather_roof_snow)
 	{
 		tab_control_dragger()
 		draw_dragger("environment/weather_snow", dx, dy, dragger_width, env_weather_snow * 100, 0.1, 0, 100, 0, 1, tab.environment.tbx_weather_snow, action_env_weather_snow, null, true, false, "environment/weather_surface_tip")
@@ -105,6 +132,9 @@ function tab_weather()
 			tab_next()
 		}
 
+	}
+	if (env_ground_show)
+	{
 		tab_control_dragger()
 		draw_dragger("environment/weather_wetness", dx, dy, dragger_width, env_weather_wetness * 100, 0.1, 0, 100, 0, 1, tab.environment.tbx_weather_wetness, action_env_weather_wetness, null, true, false, "environment/weather_surface_tip")
 		tab_next()

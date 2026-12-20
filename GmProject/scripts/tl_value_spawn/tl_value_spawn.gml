@@ -38,6 +38,9 @@ function tl_value_spawn()
 			value[v] = tl_value_default(v)
 		value[e_value.ENV_WEATHER_SNOW_RATE] = tl_value_default(e_value.ENV_WEATHER_SNOW_RATE)
 		value[e_value.ENV_WEATHER_SNOW_START] = tl_value_default(e_value.ENV_WEATHER_SNOW_START)
+		value[e_value.ENV_WEATHER_TEMPERATURE] = tl_value_default(e_value.ENV_WEATHER_TEMPERATURE)
+		for (var v = e_value.ENV_SNOW_WIND_MODE; v <= e_value.ENV_SNOW_WIND_SPEED; v++)
+			value[v] = tl_value_default(v)
 	}
 	
 	// Disable SSAO on particles by default

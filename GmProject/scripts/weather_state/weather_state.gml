@@ -96,6 +96,9 @@ function weather_project_reset()
 	env_weather_brightness = 1
 	env_weather_size = 1
 	env_weather_area = 5
+	env_snow_wind_mode = 0
+	env_snow_wind_direction = 0
+	env_snow_wind_speed = 12
 	env_weather_settle = 1.8
 	env_weather_roof_snow = true
 	env_weather_density = 1
@@ -126,6 +129,9 @@ function weather_apply_environment(envobj)
 	env_weather_snow_rate = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW_RATE], 0, 0, 1)
 	env_weather_snow_start = weather_number(envobj.value[e_value.ENV_WEATHER_SNOW_START], 0, 0, 3600)
 	env_weather_temperature = weather_number(envobj.value[e_value.ENV_WEATHER_TEMPERATURE], 20, -50, 50)
+	env_snow_wind_mode = round(weather_number(envobj.value[e_value.ENV_SNOW_WIND_MODE],0,0,2))
+	env_snow_wind_direction = mod_fix(weather_number(envobj.value[e_value.ENV_SNOW_WIND_DIRECTION],0,-360000,360000),360)
+	env_snow_wind_speed = weather_number(envobj.value[e_value.ENV_SNOW_WIND_SPEED],12,0,64)
 }
 
 // The native weather mesh is regenerated from absolute timeline time once
@@ -183,17 +189,37 @@ function weather_render_prepare()
     var top = max(256, ceil((bounds[1][Z]+96)/128)*128);
     var low = app.env_ground_show ? weather_ground_height() : min(-192,floor((bounds[0][Z]-96)/128)*128);
     var span = max(48, top - low);
-    var wind = app.env_wind && app.setting_wind_enable ? min(64, app.env_wind_directional_strength * 6) : 0;
-    var wx = lengthdir_x(wind, app.env_wind_direction), wy = lengthdir_y(wind, app.env_wind_direction);
+    var wind = app.env_wind && app.setting_wind_enable ? clamp(app.env_wind_directional_strength * 6,0,64) : 0;
     var variants = [rain, snow, hail];
+    // Bound total drift to the simulation field, then include the upstream
+    // birth cells. Without this padding fast sideways snow leaves empty bands.
+    var maxdrift = cell*(extent+2);
     var emitted = 0;
     vbuffer_start()
-    for (var x = -extent; x <= extent; x++)
-    for (var y = -extent; y <= extent; y++)
     for (var family = 0; family < 3; family++)
     {
         if (!variants[family])
             continue
+        var windspeed = wind, heading = app.env_wind_direction;
+        if (family == 1)
+        {
+            if (app.env_snow_wind_mode == 1)
+            {
+                windspeed = app.env_snow_wind_speed
+                heading = app.env_snow_wind_direction
+            }
+            else if (app.env_snow_wind_mode == 2)
+                windspeed = 0
+        }
+        var wx = lengthdir_x(windspeed,heading), wy = lengthdir_y(windspeed,heading);
+        var ux = lengthdir_x(1,heading), uy = lengthdir_y(1,heading);
+        // Conservative upper bound includes the per-cell rate and gust
+        // ranges. Only extend in the upstream direction.
+        var maxfall = span / max(1,(family == 1 ? 24 : (family == 2 ? 100 : 150))*speed*.75);
+        var reach = min(maxdrift,windspeed*maxfall*1.5*(1+app.env_weather_gust));
+        var padx = ceil(abs(ux)*reach/cell), pady = ceil(abs(uy)*reach/cell);
+        for (var x = -extent-(wx > 0 ? padx : 0); x <= extent+(wx < 0 ? padx : 0); x++)
+        for (var y = -extent-(wy > 0 ? pady : 0); y <= extent+(wy < 0 ? pady : 0); y++)
         for (var lane = 0; lane < density; lane++)
         {
             var cx = baseX+x, cy = baseY+y, index = lane + family*16;
@@ -211,7 +237,15 @@ function weather_render_prepare()
             var drift = 0.5 + weather_cell_random(seed,cx,cy,index,cycle,6);
             var origin = vec3(px,py,top);
             var gust = weather_wind_strength(seconds-age, app.env_wind_speed, app.env_weather_gust, seed+index);
-            var delta = vec3(wx*fall*drift*gust,wy*fall*drift*gust,-span);
+            var lateral = min(maxdrift,windspeed*fall*drift*gust);
+            var delta = vec3(ux*lateral,uy*lateral,-span);
+            // Reject trajectories whose entire fall/settle path is outside
+            // the current field before doing the expensive real scene raycast.
+            var edge = cell*(extent+1), phase = min(1,age/fall);
+            var endx = px+delta[X]*phase, endy = py+delta[Y]*phase;
+            if (min(px,endx) > (baseX+1)*cell+edge || max(px,endx) < baseX*cell-edge ||
+                min(py,endy) > (baseY+1)*cell+edge || max(py,endy) < baseY*cell-edge)
+                continue
             var distance = vec3_length(delta), direction = vec3_normalize(delta);
             var radius = size*(family == 1 ? 0.38 : (family == 2 ? 0.32 : 0.12)) * (0.65 + weather_cell_random(seed,cx,cy,index,cycle,7));
             var hit = is_cpp() ? motionforge_weather_hit(render_world_bounds_owner,origin[X],origin[Y],origin[Z],direction[X],direction[Y],direction[Z],distance,radius) : -1;
@@ -225,6 +259,9 @@ function weather_render_prepare()
                 travel = max(0,contact-0.08)
             }
             var pos = vec3_add(origin,vec3_mul(direction,travel));
+            if (pos[X] > (baseX+1)*cell+edge || pos[X] < baseX*cell-edge ||
+                pos[Y] > (baseY+1)*cell+edge || pos[Y] < baseY*cell-edge)
+                continue
             var height = family == 0 ? radius*12 : radius*2;
             if (travel >= contact-0.081 && family == 1)
                 height = radius*0.4
@@ -625,6 +662,10 @@ function weather_interface_startup()
 	tbx_weather_brightness.suffix = "%"
 	tbx_weather_size = new_textbox_decimals()
 	tbx_weather_area = new_textbox_integer()
+	tbx_snow_wind_direction = new_textbox_decimals()
+	tbx_snow_wind_direction.suffix = "°"
+	tbx_snow_wind_speed = new_textbox_decimals()
+	tbx_snow_wind_speed.suffix = " u/s"
 	tbx_weather_settle = new_textbox_decimals()
 	tbx_weather_settle.suffix = " s"
 	tbx_weather_size.suffix = "%"

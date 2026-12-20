@@ -17,6 +17,7 @@ jobs:
       - name: Source and numerical checks (not native render validation)
         run: |
           python3 tools/systems/test_cinematic_update.py
+          python3 tools/systems/test_frozen_weather.py
           node tools/ui/test_lumi_agentic.js
           node tools/ui/test_editing_studio.js
       - name: Native terrain and weather geometry components

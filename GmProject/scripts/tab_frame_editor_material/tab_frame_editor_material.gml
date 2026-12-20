@@ -190,7 +190,7 @@ function action_material_studio()
         tl_edit.value[e_value.METALLIC], tl_edit.value[e_value.EMISSIVE], tl_edit.value[e_value.RGB_MUL], format,
         maps ? material_studio_texture_path(e_value.TEXTURE_OBJ) : "",
         maps ? material_studio_texture_path(e_value.TEXTURE_MATERIAL_OBJ) : "",
-        maps ? material_studio_texture_path(e_value.TEXTURE_NORMAL_OBJ) : "", maps, colors);
+        maps ? material_studio_texture_path(e_value.TEXTURE_NORMAL_OBJ) : "", maps, colors, data_directory + "Render/FrozenGlass.png");
     if (data = "") return 0;
     var fields = json_decode(data);
     if (!ds_map_valid(fields))
