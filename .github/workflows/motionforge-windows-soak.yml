@@ -1,0 +1,55 @@
+name: MotionForge 72-hour native Windows soak (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      executable:
+        description: Absolute path to the prebuilt Windows x64 MotionForge QA executable on the dedicated runner
+        required: true
+        type: string
+      executable_sha256:
+        description: SHA-256 of the exact executable under test
+        required: true
+        type: string
+      fixture:
+        description: Absolute path to the non-private native project fixture on the runner
+        required: true
+        type: string
+      working_directory:
+        description: Optional native working directory (where the Data folder is located)
+        required: false
+        type: string
+      end_frame:
+        description: Last frame to render on each iteration (fixture must include this frame)
+        default: '30'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: motionforge-72-hour-soak
+  cancel-in-progress: false
+jobs:
+  soak:
+    runs-on: [self-hosted, Windows, X64, motionforge-soak]
+    timeout-minutes: 4440
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run exact 72-hour repeated native rendering workload
+        shell: pwsh
+        env:
+          SOAK_EXE: ${{ inputs.executable }}
+          SOAK_HASH: ${{ inputs.executable_sha256 }}
+          SOAK_FIXTURE: ${{ inputs.fixture }}
+          SOAK_WORK: ${{ inputs.working_directory }}
+          SOAK_LAST_FRAME: ${{ inputs.end_frame }}
+        run: |
+          ./tools/release/test-windows-soak.ps1 -Executable $env:SOAK_EXE -ExpectedSha256 $env:SOAK_HASH -Fixture $env:SOAK_FIXTURE -WorkingDirectory $env:SOAK_WORK -EndFrame ([int]$env:SOAK_LAST_FRAME) -OutputDirectory (Join-Path $env:RUNNER_TEMP "mf-soak-${{ github.run_id }}-${{ github.run_attempt }}")
+      - name: Retain metrics and representative renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: motionforge-72h-soak-${{ github.run_id }}
+          path: ${{ runner.temp }}/mf-soak-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
