@@ -1,13 +1,5 @@
 function tab_properties_library_particles()
 {
-    if (is_cpp())
-    {
-        tab_control_button_label()
-        if (draw_button_label("home/extensions", dx, dy, dw, null, e_button.NORMAL))
-            plugin_sdk_particle_extensions()
-        tab_next()
-    }
-
 	// Advanced mode only
 	if (!setting_advanced_mode)
 		return 0

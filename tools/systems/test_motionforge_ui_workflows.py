@@ -54,7 +54,9 @@ assert 'export_preview_visible' in preview
 assert 'render_weather_enabled = false' in read("GmProject/scripts/render_start/render_start.gml")
 assert 'render_weather()' not in read("GmProject/scripts/render_world/render_world.gml")
 assert 'tab_weather()' not in read("GmProject/scripts/tab_properties_environment/tab_properties_environment.gml")
-assert 'motionforge_particle_preset()' in toolbar
+assert 'motionforge_particle_preset()' not in toolbar
+assert 'case e_bench_tab.PARTICLE_SPAWNER:  type = e_temp_type.PARTICLE_SPAWNER' in read('GmProject/scripts/bench_tab_select/bench_tab_select.gml')
+assert 'action_motionforge_ai_chat()' in toolbar
 assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
 for control in (camera, rotate):
     assert 'if (!window_has_focus())' in control
@@ -130,13 +132,13 @@ print("PASS: updater public asset fallback wiring")
 import re
 home = read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
 names = re.search(r'var names = \[(.*?)\];', home).group(1)
-assert len(re.findall(r'"[^"]+"', names)) == 25
+assert len(re.findall(r'"[^"]+"', names)) == 23
 order = re.search(r'var order = \[(.*?)\];', home).group(1)
-assert sorted(map(int,order.split(","))) == list(range(25))
+assert sorted(map(int,order.split(","))) == list(range(23))
 assert 'motionforge_ai_settings_page' in home and 'motionforge_ai_settings_page(IntType page)' in filefunc
-for label in ('settings/animation_reset','settings/rig_reset','settings/physics_reset','settings/materials_reset','settings/sdk6_profiles'):
+for label in ('settings/animation_reset','settings/rig_reset','settings/physics_reset','settings/materials_reset'):
     assert label in home
 assert 'setting_physics_bake_frames = clamp' in read("GmProject/scripts/settings_load/settings_load.gml")
 assert 'json_save_var("physics_bake_frames", setting_physics_bake_frames)' in read("GmProject/scripts/settings_save/settings_save.gml")
 assert 'physics_timeline_init(false)' in read("GmProject/scripts/physics_timeline_load/physics_timeline_load.gml")
-print("PASS: 25 visible settings destinations, native page routing and physics preference persistence wiring")
+print("PASS: 23 visible settings destinations, native page routing and physics preference persistence wiring")

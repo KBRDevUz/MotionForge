@@ -38,6 +38,8 @@ int main(int argc, char** argv)
         check(startupFile({"app", "--open", directory.path()}).isEmpty(), "A directory was accepted as a document");
         check(startupFile({"app", "--open", file("generic.zip")}).isEmpty(), "Generic ZIP was registered as a shell document");
         check(startupFile({"app", "--open", file("generic.json")}).isEmpty(), "Generic JSON was registered as a shell document");
+        for(const auto suffix: {"mfplugin","mfsettings","mfrequest"})
+            check(startupFile({"app","--open",file(QString("retired.")+suffix)}).isEmpty(), "Retired package accepted");
         check(startupFile({"app", "--gfx", "opengl", "--open", unicode}) == unicode, "Existing graphics options broke file opening");
         std::cout << "PASS startup --open: supported extensions, Unicode/spaces, option boundaries, missing and unsupported inputs\n";
         return 0;

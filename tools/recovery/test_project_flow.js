@@ -125,7 +125,6 @@ function scenario(options = {}) {
     log: () => {}, debug_timer_start: () => {}, debug_timer_stop: () => {},
     show_message_ext: () => { record('confirm'); return answers.length ? answers.shift() : 1; },
     motionforge_confirm_changes: () => { record('confirm'); return answers.length ? answers.shift() : 1; },
-    plugin_sdk_sync_ui: () => record('plugin-sdk-sync'),
     motionforge_ai_panel_active: () => false,
     motionforge_forwarded_file: () => '',
     question: message => { record('question', message); return confirmations.length ? confirmations.shift() : true; },

@@ -91,6 +91,10 @@ function weather_number(val, fallback, low, high)
 function weather_project_reset()
 {
 	env_weather = "clear"
+	env_weather_native = false
+	env_weather_speed = 1
+	env_weather_brightness = 1
+	env_weather_size = 1
 	env_weather_density = 1
 	env_weather_intensity = 1
 	env_weather_gust = 0
@@ -121,11 +125,132 @@ function weather_apply_environment(envobj)
 	env_weather_temperature = weather_number(envobj.value[e_value.ENV_WEATHER_TEMPERATURE], 20, -50, 50)
 }
 
-// Legacy render lifecycle entry points; the retired weather particle engine
-// never allocates types, emitters or geometry. Old weather values remain loadable.
-function weather_render_startup() { return 0; }
-function weather_render_clear_frame() { return 0; }
-function weather_render_free() { return 0; }
+// The native weather mesh is regenerated from absolute timeline time once
+// per render owner, after the scene's real meshes have been recorded.
+function weather_render_startup() { render_weather_vbuffer = null; }
+function weather_render_clear_frame()
+{
+    if (render_weather_vbuffer != null)
+        vbuffer_destroy(render_weather_vbuffer)
+    render_weather_vbuffer = null
+    render_weather_key = ""
+}
+function weather_render_free() { weather_render_clear_frame(); }
+
+// Nonlinear integer mixing. Unlike a linear hash of sequential IDs this
+// produces independent phase, offsets, lifetime and spread for each cell.
+function weather_cell_random(seed, cx, cy, lane, epoch, channel)
+{
+    var n = mod_fix(seed + cx * 73856093 + cy * 19349663 + lane * 83492791 + epoch * 104729 + channel * 49999, 16777213);
+    n = mod_fix(n * n + 104729, 16777213)
+    n = mod_fix(n * n + 130363, 16777213)
+    return n / 16777213
+}
+
+function weather_flake_quad(px, py, pz, radius, height, angle)
+{
+    var dx = cos(angle) * radius, dy = sin(angle) * radius;
+    vbuffer_add_triangle_real(px-dx,py-dy,pz, px+dx,py+dy,pz, px+dx,py+dy,pz+height, 0,0,1,0,1,1)
+    vbuffer_add_triangle_real(px-dx,py-dy,pz, px+dx,py+dy,pz+height, px-dx,py-dy,pz+height, 0,0,1,1,0,1)
+}
+
+// Fixed world cells instead of a camera-attached repeated grid. Each flake
+// has an independent birth phase and randomized origin on each cycle.
+// The full wind-slanted fall is intersected against the scene mesh before
+// drawing; settled snow is held at the first hit, never below the roof.
+function weather_render_prepare()
+{
+    if (render_weather_key != "")
+        return 0
+    render_weather_key = "ready"
+    if (!render_weather_enabled || !render_particles || !weather_has_precipitation(app.env_weather))
+        return 0
+    var seconds = weather_seconds(), seed = app.env_weather_seed;
+    var cell = 48, extent = 5, baseX = floor(cam_from[X] / cell), baseY = floor(cam_from[Y] / cell);
+    var snow = weather_mode_contains(app.env_weather,"snow") || weather_mode_contains(app.env_weather,"blizzard");
+    var rain = weather_rain_mode(app.env_weather), hail = weather_mode_contains(app.env_weather,"hail");
+    var density = 1 + app.env_weather_density, intensity = app.env_weather_intensity;
+    var speed = app.env_weather_speed, size = app.env_weather_size;
+    var top = max(192, cam_from[Z] + 160);
+    // Scene bounds include high structures. Spawn above those roofs so the
+    // particle ray starts outside and never leaks through ceilings.
+    var bounds = render_world_get_bounds();
+    top = max(top, bounds[1][Z] + 48)
+    var low = app.env_ground_show ? weather_ground_height() : cam_from[Z] - 160;
+    var span = max(48, top - low);
+    var wind = app.env_wind && app.setting_wind_enable ? min(64, app.env_wind_directional_strength * 6) : 0;
+    var wx = lengthdir_x(wind, app.env_wind_direction), wy = lengthdir_y(wind, app.env_wind_direction);
+    var variants = [rain, snow, hail];
+    var emitted = 0;
+    vbuffer_start()
+    for (var x = -extent; x <= extent; x++)
+    for (var y = -extent; y <= extent; y++)
+    for (var family = 0; family < 3; family++)
+    {
+        if (!variants[family])
+            continue
+        for (var lane = 0; lane < density; lane++)
+        {
+            var cx = baseX+x, cy = baseY+y, index = lane + family*4;
+            if (weather_cell_random(seed,cx,cy,index,0,1) >= intensity)
+                continue
+            var rate = (family == 1 ? 24 : (family == 2 ? 100 : 150)) * speed;
+            rate *= 0.75 + weather_cell_random(seed,cx,cy,index,0,2)*0.5
+            var fall = span / max(1,rate);
+            var linger = family == 1 ? 1.8 : 0.06;
+            var period = fall + linger;
+            var clock = seconds + weather_cell_random(seed,cx,cy,index,0,3)*period;
+            var cycle = floor(clock/period), age = mod_fix(clock,period);
+            var px = (cx + weather_cell_random(seed,cx,cy,index,cycle,4))*cell;
+            var py = (cy + weather_cell_random(seed,cx,cy,index,cycle,5))*cell;
+            var drift = 0.5 + weather_cell_random(seed,cx,cy,index,cycle,6);
+            var origin = vec3(px,py,top);
+            var gust = weather_wind_strength(seconds-age, app.env_wind_speed, app.env_weather_gust, seed+index);
+            var delta = vec3(wx*fall*drift*gust,wy*fall*drift*gust,-span);
+            var distance = vec3_length(delta), direction = vec3_normalize(delta);
+            var hit = is_cpp() ? motionforge_weather_hit(render_world_bounds_owner,origin[X],origin[Y],origin[Z],direction[X],direction[Y],direction[Z],distance) : -1;
+            var impacted = hit >= 0 || app.env_ground_show;
+            var contact = hit >= 0 ? min(distance,hit) : distance;
+            var travel = age/fall*distance;
+            if (travel >= contact)
+            {
+                if (!impacted || age - contact/distance*fall > linger)
+                    continue
+                travel = max(0,contact-0.08)
+            }
+            var pos = vec3_add(origin,vec3_mul(direction,travel));
+            var radius = size*(family == 1 ? 0.38 : (family == 2 ? 0.32 : 0.12)) * (0.65 + weather_cell_random(seed,cx,cy,index,cycle,7));
+            var height = family == 0 ? radius*12 : radius*2;
+            if (travel >= contact-0.081 && family == 1)
+                height = radius*0.4
+            var angle = 2*pi*weather_cell_random(seed,cx,cy,index,cycle,8);
+            weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,angle)
+            weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,angle+pi/2)
+            emitted++
+        }
+    }
+    var mesh = vbuffer_done();
+    if (emitted > 0)
+        render_weather_vbuffer = mesh
+    else
+        vbuffer_destroy(mesh)
+}
+
+function weather_render_precipitation()
+{
+    if (render_weather_vbuffer == null)
+        return 0
+    render_world_tl_reset()
+    render_set_culling(false)
+    render_set_texture(null, spr_shape)
+    render_set_texture(null, 0, e_texture_channel.MATERIAL)
+    render_set_texture(null, 0, e_texture_channel.NORMAL)
+    var lum = clamp(app.env_weather_brightness,0,1);
+    render_set_uniform_color(e_uniform.BLEND_COLOR,make_color_rgb(round(255*lum),round(255*lum),round(255*lum)),1)
+    render_set_uniform(e_uniform.EMISSIVE,max(0,app.env_weather_brightness-1))
+    vbuffer_render(render_weather_vbuffer)
+    render_world_tl_reset()
+}
 
 // Integer products stay below 2^53, without consuming the application's random stream
 function weather_hash(seed)
@@ -396,7 +521,7 @@ function weather_lightning_at_frame()
 // Called after the normal environment colors are recalculated; never writes saved source colors
 function weather_update_lighting()
 {
-    return 0 // Retained for legacy load/save compatibility; never alters current lighting.
+	if (!env_weather_native) return 0
 	var clouds = weather_cloud_amount(env_weather, env_weather_intensity);
 	if (clouds > 0)
 	{
@@ -460,6 +585,12 @@ function weather_interface_startup()
 	tbx_weather_snow_rate.suffix = "% / min"
 	tbx_weather_snow_start = new_textbox_decimals()
 	tbx_weather_snow_start.suffix = " s"
+	tbx_weather_speed = new_textbox_decimals()
+	tbx_weather_speed.suffix = "%"
+	tbx_weather_brightness = new_textbox_decimals()
+	tbx_weather_brightness.suffix = "%"
+	tbx_weather_size = new_textbox_decimals()
+	tbx_weather_size.suffix = "%"
 	tbx_weather_temperature = new_textbox_decimals()
 	tbx_weather_temperature.suffix = " °C"
 }

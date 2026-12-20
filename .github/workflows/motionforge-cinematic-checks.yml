@@ -1,0 +1,27 @@
+name: MotionForge cinematic component checks (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cinematic-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Source and numerical checks (not native render validation)
+        run: |
+          python3 tools/systems/test_cinematic_update.py
+          node tools/ui/test_lumi_agentic.js
+          node tools/ui/test_editing_studio.js
+      - name: Native archive component regression
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qtbase5-dev libzip-dev
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-archive" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
+          "$RUNNER_TEMP/mf-archive"

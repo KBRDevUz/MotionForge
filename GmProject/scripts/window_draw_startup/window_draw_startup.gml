@@ -1,10 +1,5 @@
 function window_draw_startup()
 {
-    if (window_state == "home_marketplace" || window_state == "home_extensions")
-    {
-        home_draw_marketplace()
-        return
-    }
     if (window_state = "home_settings")
     {
         home_draw_settings()
@@ -36,11 +31,7 @@ function window_draw_startup()
         draw_label(version_get(), 20, 57, fa_left, fa_middle, c_text_secondary, 1, font_value)
         draw_button_label("home/title", 12, 89, side - 24, icons.ARROW_LEFT, e_button.FILLED)
         if (draw_button_label("toolbar/edit/preferences", 12, 131, side - 24, icons.SETTINGS, e_button.NO_FILL)) window_state = "home_settings";
-        if (draw_button_label("home/marketplace", 12, 173, side - 24, icons.ASSET_LIST, e_button.NO_FILL)) { window_state = "home_marketplace"; home_marketplace_page = 0; motionforge_marketplace_refresh(); }
-        if (is_cpp() && draw_button_label("home/extensions", 12, 215, side - 24, icons.WAND, e_button.NO_FILL)) { window_state = "home_extensions"; home_marketplace_page = 0; motionforge_marketplace_refresh(); }
-        if (is_cpp() && isproject && draw_button_label("home/project_plugins", 12, 257, side - 24, icons.ASSET, e_button.NO_FILL)) plugin_sdk_manage_project();
-        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", 12, 299, side - 24, icons.SETTINGS, e_button.NO_FILL)) plugin_sdk_ui_tools();
-        var bottom = max(341, window_height - 138);
+        var bottom = max(180, window_height - 138);
         if (draw_button_label("settings/updates", 12, bottom, side - 24, icons.REFRESH, e_button.NO_FILL)) motionforge_updates_open(!project_changed);
         if (draw_button_label("toolbar/help/about", 12, bottom + 42, side - 24, icons.INFO, e_button.NO_FILL)) popup_show(popup_about);
         if (draw_button_label("home/license", 12, bottom + 84, side - 24, icons.SHIELD, e_button.NO_FILL)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
@@ -52,15 +43,10 @@ function window_draw_startup()
         draw_label(version_get(), window_width - inset, 24, fa_right, fa_middle, c_text_secondary, 1, font_value)
         var smallw = floor((mainw - 16) / 3);
         if (draw_button_label("toolbar/edit/preferences", mainx, 48, smallw, icons.SETTINGS)) window_state = "home_settings";
-        if (draw_button_label("home/marketplace", mainx + smallw + 8, 48, smallw, icons.ASSET_LIST)) { window_state = "home_marketplace"; home_marketplace_page = 0; motionforge_marketplace_refresh(); }
-        if (draw_button_label("settings/updates", mainx + 2 * (smallw + 8), 48, smallw, icons.REFRESH)) motionforge_updates_open(!project_changed);
-        if (is_cpp() && draw_button_label("home/extensions", mainx, 88, smallw, icons.WAND)) { window_state = "home_extensions"; home_marketplace_page = 0; motionforge_marketplace_refresh(); }
-        if (draw_button_label("toolbar/help/about", mainx + smallw + 8, 88, smallw, icons.INFO)) popup_show(popup_about);
-        if (draw_button_label("home/license", mainx + 2 * (smallw + 8), 88, smallw, icons.SHIELD)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
+        if (draw_button_label("settings/updates", mainx + smallw + 8, 48, smallw, icons.REFRESH)) motionforge_updates_open(!project_changed);
+        if (draw_button_label("toolbar/help/about", mainx + 2 * (smallw + 8), 48, smallw, icons.INFO)) popup_show(popup_about);
+        if (draw_button_label("home/license", mainx, 88, smallw, icons.SHIELD)) open_url("https://github.com/KBRDevUz/MotionForge/blob/main/LICENSE_AUDIT.md");
         dy = 130
-        if (is_cpp() && isproject && draw_button_label("home/project_plugins", mainx, dy, smallw, icons.ASSET)) plugin_sdk_manage_project();
-        if (is_cpp() && motionforge_plugin_ui_has_tools() && draw_button_label("home/plugin_tools", mainx + smallw + 8, dy, smallw, icons.SETTINGS)) plugin_sdk_ui_tools();
-        if (isproject || (is_cpp() && motionforge_plugin_ui_has_tools())) dy += 40;
     }
 
     draw_label(text_get("home/title"), mainx, dy + 16, fa_left, fa_middle, c_text_main, 1, font_heading_big)
@@ -168,83 +154,6 @@ function startup_open_source(kind)
 
 
 // Full Home workspace; package details and actions no longer require a modal.
-function home_draw_marketplace()
-{
-    draw_clear_alpha(c_level_middle, 1)
-    content_x = 0
-    content_y = 0
-    content_width = window_width
-    content_height = window_height
-    content_mouseon = app_mouse_box(0, 0, window_width, window_height) && !popup_mouseon && !toast_mouseon && !context_menu_mouseon
-    var extensions = window_state == "home_extensions";
-    var margin = window_width >= 800 ? 28 : 12;
-    var mainw = max(1, window_width - margin * 2);
-    var xx = margin;
-    draw_box(0, 0, window_width, 64, false, c_level_top, 1)
-    if (draw_button_label("home/market/back", xx, 14, min(108, mainw), icons.ARROW_LEFT, e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Home"))
-        window_state = "startup";
-    if (mainw >= 250)
-        draw_label(extensions ? "Extensions" : "Marketplace", window_width / 2, 31, fa_center, fa_middle, c_text_main, 1, font_heading_big)
-    var bw = max(1, floor((mainw - 12) / 3));
-    if (draw_button_label("home/market/browse", xx, 80, bw, null, extensions ? e_button.NORMAL : e_button.FILLED, null, e_anchor.LEFT, false, 6, "Browse plugins"))
-    { window_state = "home_marketplace"; home_marketplace_page = 0; motionforge_marketplace_refresh(); }
-    if (draw_button_label("home/market/installed", xx + bw + 6, 80, bw, null, extensions ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Installed"))
-    { window_state = "home_extensions"; home_marketplace_page = 0; motionforge_marketplace_refresh(); }
-    if (draw_button_label("home/market/local", xx + (bw+6)*2, 80, bw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Install package"))
-    { motionforge_marketplace_action("local", ""); plugin_sdk_sync_ui(); }
-    if (draw_button_label("home/market/refresh", xx, 120, bw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Refresh"))
-        motionforge_marketplace_refresh();
-    if (draw_button_label("home/market/publish", xx + bw + 6, 120, bw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Publish plugin"))
-        open_url("https://s270.surkhandc2.uz/publish");
-    if (draw_button_label("home/market/appearance", xx + (bw+6)*2, 120, bw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 6, "Appearance tools"))
-    { window_state = "startup"; plugin_sdk_open("ui"); }
-    draw_set_font(font_value)
-    draw_label(string_limit(motionforge_marketplace_status(), mainw), xx, 164, fa_left, fa_middle, c_text_secondary, 1, font_value)
-    var rows = [];
-    for (var i = 0; i < motionforge_marketplace_count(); i++)
-        if (!extensions || motionforge_marketplace_field(i,"installed") == "yes") array_push(rows,i);
-    var columns = mainw >= 720 ? 2 : 1;
-    var cell = max(1, floor((mainw - (columns-1)*12)/columns));
-    var height = 126;
-    var visible = max(columns, floor(max(0, window_height - 222) / height) * columns);
-    var pages = max(1, ceil(array_length(rows)/visible));
-    home_marketplace_page = clamp(home_marketplace_page,0,pages-1);
-    clip_begin(xx, 180, mainw, max(1, window_height - 230))
-    if (array_length(rows) == 0)
-        draw_label("No packages to display. Refresh or install a local package.", xx, 200, fa_left, fa_middle, c_text_secondary, 1, font_value)
-    for (var j = 0; j < visible; j++)
-    {
-        var at = home_marketplace_page * visible + j;
-        if (at >= array_length(rows)) break;
-        var entry = rows[at], bx = xx + (j mod columns)*(cell+12), by = 184 + floor(j/columns)*height;
-        var ident = motionforge_marketplace_field(entry,"id");
-        var installed = motionforge_marketplace_field(entry,"installed") == "yes";
-        var active = motionforge_marketplace_field(entry,"enabled") == "yes";
-        var update = motionforge_marketplace_field(entry,"update") == "yes";
-        draw_control_surface(bx,by,cell,height-8,c_level_top,c_border,a_border,1,8)
-        draw_set_font(font_heading)
-        draw_label(string_limit(motionforge_marketplace_field(entry,"name"),cell-20),bx+10,by+15,fa_left,fa_middle,c_text_main,1,font_heading)
-        draw_set_font(font_caption)
-        draw_label(string_limit(motionforge_marketplace_field(entry,"author")+" · "+motionforge_marketplace_field(entry,"version"),cell-20),bx+10,by+35,fa_left,fa_middle,c_text_secondary,1,font_caption)
-        draw_label(string_limit(motionforge_marketplace_field(entry,"description"),cell-20),bx+10,by+57,fa_left,fa_middle,c_text_secondary,1,font_caption)
-        var actionw = max(1, floor((cell-28)/2));
-        if (draw_button_label("home/market/action/"+ident,bx+10,by+76,actionw,null,e_button.FILLED,null,e_anchor.LEFT,false,4,installed && !update ? (active?"Disable":"Enable") : (update?"Update":"Install")))
-        {
-            motionforge_marketplace_action(installed && !update ? "enable" : "install", ident);
-            plugin_sdk_sync_ui();
-        }
-        if (installed && draw_button_label("home/market/remove/"+ident,bx+16+actionw,by+76,actionw,null,e_button.NORMAL,null,e_anchor.LEFT,false,4,"Uninstall"))
-        { motionforge_marketplace_action("uninstall",ident); plugin_sdk_sync_ui(); }
-    }
-    clip_end()
-    if (draw_button_label("home/market/previous",xx,max(0,window_height-42),min(100,bw),null,e_button.NORMAL,null,e_anchor.LEFT,home_marketplace_page==0,4,"Previous"))
-        home_marketplace_page--;
-    if (draw_button_label("home/market/next",xx+mainw-min(100,bw),max(0,window_height-42),min(100,bw),null,e_button.NORMAL,null,e_anchor.LEFT,home_marketplace_page>=pages-1,4,"Next"))
-        home_marketplace_page++;
-    draw_label(string(home_marketplace_page+1)+" / "+string(pages),window_width/2,max(0,window_height-25),fa_center,fa_middle,c_text_secondary,1,font_value)
-}
-
-
 // Home settings are a full-screen workspace; the editor's existing per-panel
 // controls are retained, not duplicated in a parallel settings store.
 function action_home_settings_search(query)
@@ -257,9 +166,9 @@ function action_home_settings_search(query)
 function home_draw_settings()
 {
     draw_clear_alpha(c_level_middle, 1)
-    var names = ["General", "Appearance", "Workspace", "Editor", "Viewport", "Timeline", "Rendering", "Audio", "Import / Export", "Keyboard shortcuts", "Lumi Agentic", "Recovery", "Updates", "Performance", "Storage", "Advanced", "Animation", "Rigging", "Physics", "Materials", "Providers", "Plugins", "SDK6", "Privacy", "Diagnostics"];
-    var keys = ["mode spawn camera", "theme accent language scale fullscreen", "home layout shortcut guides", "place tools axis", "camera fov overlays grid mouse", "frame marker ghost snap", "watermark render preview", "audio scrub", "minecraft assets scenery", "keys shortcuts controls", "provider model reasoning privacy diagnostics", "backup restore autosave", "version channel", "shading antialias motion", "project folder", "unlimited program mode", "frame snap select keyframe", "skeleton bone joint overlay", "simulation bake frames defaults", "material preview shading lighting", "connect models provider API", "install enable manage", "SDK6 contribution project UI profile", "sharing permissions AI credentials", "provider discovery connection build"];
-    var glyphs = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.VIEW_GRID, icons.WAND, icons.VIEW_LIST, icons.KEYBOARD_SMALL, icons.BRUSH_SMALL, icons.SETTINGS_SMALL, icons.ASSET_IMPORT, icons.KEYBOARD_SMALL, icons.WAND, icons.FOLDER_RECENTS, icons.REFRESH, icons.SETTINGS_SMALL, icons.FOLDER, icons.SHIELD, icons.KEYBOARD_SMALL, icons.JOINT_SMALL, icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.WAND, icons.ASSET, icons.SHIELD, icons.SHIELD, icons.INFO];
+    var names = ["General", "Appearance", "Workspace", "Editor", "Viewport", "Timeline", "Rendering", "Audio", "Import / Export", "Keyboard shortcuts", "Lumi Agentic", "Recovery", "Updates", "Performance", "Storage", "Advanced", "Animation", "Rigging", "Physics", "Materials", "Providers", "Privacy", "Diagnostics"];
+    var keys = ["mode spawn camera", "theme accent language scale fullscreen", "home layout shortcut guides", "place tools axis", "camera fov overlays grid mouse", "frame marker ghost snap", "watermark render preview", "audio scrub", "minecraft assets scenery", "keys shortcuts controls", "provider model reasoning privacy diagnostics", "backup restore autosave", "version channel", "shading antialias motion", "project folder", "unlimited program mode", "frame snap select keyframe", "skeleton bone joint overlay", "simulation bake frames defaults", "material preview shading lighting", "connect models provider API", "sharing permissions AI credentials", "provider discovery connection build"];
+    var glyphs = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.VIEW_GRID, icons.WAND, icons.VIEW_LIST, icons.KEYBOARD_SMALL, icons.BRUSH_SMALL, icons.SETTINGS_SMALL, icons.ASSET_IMPORT, icons.KEYBOARD_SMALL, icons.WAND, icons.FOLDER_RECENTS, icons.REFRESH, icons.SETTINGS_SMALL, icons.FOLDER, icons.SHIELD, icons.KEYBOARD_SMALL, icons.JOINT_SMALL, icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.WAND, icons.SHIELD, icons.INFO];
     var wide = window_width >= 700;
     var side = wide ? 226 : window_width;
     var showmenu = wide || home_settings_nav;
@@ -290,7 +199,7 @@ function home_draw_settings()
         draw_box(side - 1, 60, 1, content_height, false, c_border, a_border)
         draw_textfield("settings/search", 12, 74, side - 24, 30, home_settings_searchbox, action_home_settings_search, "Search settings", "none")
         var matches = [];
-        var order = [0, 1, 2, 3, 4, 5, 16, 17, 18, 19, 6, 7, 8, 9, 10, 20, 21, 22, 13, 14, 11, 12, 23, 15, 24];
+        var order = [0, 1, 2, 3, 4, 5, 16, 17, 18, 19, 6, 7, 8, 9, 10, 20, 13, 14, 11, 12, 21, 15, 22];
         for (var i = 0; i < array_length(order); i++)
         {
             var entry = order[i];
@@ -347,11 +256,11 @@ function home_settings_content()
         tab_settings_program()
     else if (section = 9)
         tab_settings_controls()
-    else if (section = 10 || section = 20 || section = 23 || section = 24)
+    else if (section = 10 || section = 20 || section = 21 || section = 22)
     {
         tab_control(38)
-        if (is_cpp() && draw_button_label("settings/ai/open", dx, dy, dw, icons.WAND, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Open " + (section = 10 ? "Lumi request settings" : (section = 20 ? "provider connections" : (section = 23 ? "privacy settings" : "provider diagnostics")))))
-            motionforge_ai_settings_page(section = 10 ? 1 : (section = 20 ? 0 : (section = 23 ? 2 : 3)))
+        if (is_cpp() && draw_button_label("settings/ai/open", dx, dy, dw, icons.WAND, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Open " + (section = 10 ? "Lumi request settings" : (section = 20 ? "provider connections" : (section = 21 ? "privacy settings" : "provider diagnostics")))))
+            motionforge_ai_settings_page(section = 10 ? 1 : (section = 20 ? 0 : (section = 21 ? 2 : 3)))
         tab_next()
     }
     else if (section = 16)
@@ -426,40 +335,6 @@ function home_settings_content()
             settings_save()
         }
         tab_next()
-    }
-    else if (section = 21 || section = 22)
-    {
-        if (is_cpp())
-        {
-            if (section = 22)
-            {
-                tab_control(28)
-                draw_label_value(dx, dy, dw, 24, "Plugin SDK", "6")
-                tab_next()
-            }
-            tab_control(38)
-            if (draw_button_label("home/extensions", dx, dy, dw, icons.ASSET, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Manage installed plugins"))
-            {
-                window_state = "home_extensions"
-                home_marketplace_page = 0
-                motionforge_marketplace_refresh()
-            }
-            tab_next()
-            if (project_name != "" || project_changed)
-            {
-                tab_control(36)
-                if (draw_button_label("home/project_plugins", dx, dy, dw, icons.ASSET, e_button.NORMAL))
-                    plugin_sdk_manage_project()
-                tab_next()
-            }
-            if (section = 22)
-            {
-                tab_control(36)
-                if (draw_button_label("settings/sdk6_profiles", dx, dy, dw, icons.SETTINGS, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "SDK6 workspace profiles"))
-                    plugin_sdk_open("ui")
-                tab_next()
-            }
-        }
     }
     else
         tab_settings_interface()

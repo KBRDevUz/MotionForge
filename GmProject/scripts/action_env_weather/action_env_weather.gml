@@ -233,3 +233,51 @@ function action_env_weather_temperature(value, add = false)
 	render_samples = -1
 	view_changed()
 }
+
+// Project-level weather renderer controls; modes and intensity retain their
+// existing animatable Environment channels.
+function action_env_weather_native(enabled)
+{
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_native,env_weather_native,enabled,false)
+    env_weather_native = enabled
+    app_update_animate()
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_speed(val, add = false)
+{
+    var nextval = weather_number(env_weather_speed*add + val/100,1,0.1,4);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_speed,env_weather_speed,nextval,true)
+    else
+        nextval = weather_number(val,1,0.1,4)
+    env_weather_speed = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_brightness(val, add = false)
+{
+    var nextval = weather_number(env_weather_brightness*add + val/100,1,0,2);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_brightness,env_weather_brightness,nextval,true)
+    else
+        nextval = weather_number(val,1,0,2)
+    env_weather_brightness = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_size(val, add = false)
+{
+    var nextval = weather_number(env_weather_size*add + val/100,1,0.1,4);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_size,env_weather_size,nextval,true)
+    else
+        nextval = weather_number(val,1,0.1,4)
+    env_weather_size = nextval
+    render_samples = -1
+    view_changed()
+}

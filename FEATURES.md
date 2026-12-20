@@ -1,6 +1,6 @@
 # MotionForge feature inventory
 
-> **Current platform status:** [SDK 6.0.0 feature and provider matrix](docs/sdk-platform-v6.md). The weather sections below describe historical Alpha.6 release behavior; current 1.0 preparation source retires Dynamic Weather and integrates independent native Particle Studio. Installed release behavior depends on the exact build commit. GPU/viewport/timeline replacement is not implemented.
+> Alpha 16 focuses on native scene, editor, renderer and import workflows. Historical descriptions below do not imply current runtime support.
 
 
 **Audit date: 15 December 2026.** This inventory describes capabilities established by the repository's source code, their practical limits, and the evidence still needed before claiming application-level reliability. A feature's presence in source is separate from a successful Windows build, interactive editor test, or matching rendered output.
@@ -387,3 +387,4 @@ Those are provenance clues, not a conclusion about original authorship, independ
 [prisma-reader-commit]: https://github.com/KBRDevUz/MotionForge/commit/93eb303705d3ae94f488cdf369b873bd1a0b550d
 [prisma-scene-commit]: https://github.com/KBRDevUz/MotionForge/commit/7504ce5a87032cbd35d12f9afc70b989259f269c
 [prisma-fix-commit]: https://github.com/KBRDevUz/MotionForge/commit/2a6f46778934cfe8d14d3bbb8a1744f5f72726bc
+

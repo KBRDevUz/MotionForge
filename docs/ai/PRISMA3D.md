@@ -1,0 +1,9 @@
+# Prisma3D authoring and conversion instructions
+
+Use Prisma3D's actual supported .prisma/.proj/.pobject/.pclip archive/document format from a known version or legitimate exporter. Do not rename arbitrary JSON or invent an undocumented binary encoding. Read a real sample and the implementation in CppProject/Prisma (PrismaDocument, PrismaModel, PrismaAnimation, PrismaArchive). If writing native Prisma is unavailable, author a native MotionForge project instead and disclose the change.
+
+- Inventory the project document, meshes, materials, embedded/external textures, video, audio and relative paths. Preserve originals and ZIP entries. Use collision-safe, relative paths; do not copy unknown executables.
+- Retain scene hierarchy and local transforms, quaternion rotations (including sign continuity), axes/handedness conversions, mesh winding, normals, and UV orientation. Do not use per-frame Euler conversion that introduces discontinuity.
+- Carry animation clips, start/end frames, FPS and interpolation across the conversion. Convert time using source duration and destination tempo; check complete first-to-last range, not just early frames. Respect parent transforms and camera forward/up conventions. Camera FOV, position, look direction, near/far and active-shot timing must be visually checked.
+- Resolve each material texture independently: embedded image, exact relative reference, then unambiguous explicit relink. Preserve alpha and material color. Record exact missing reference and leave an honest unresolved asset; never generate a fake original or overwrite healthy textures.
+- Import into MotionForge and Save As native project. Check transforms at known source frames, reference screenshots at beginning/middle/end, audio, camera transitions and final render. Report source/converted limitations and missing assets by filename. A parser test is not a visual equivalence test.

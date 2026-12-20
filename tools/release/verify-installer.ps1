@@ -154,7 +154,10 @@ try {
         $ownedHashes[$installed] = (Get-FileHash -LiteralPath $file.FullName).Hash
         Add-Content -LiteralPath $installed -Value 'Runtime-owned payload must be replaced'
     }
+    # Simulate the retired application-owned file installed by an older release.
+    Set-Content -LiteralPath (Join-Path $target 'MotionForgePluginHost.exe') -Value 'retired fixture' -Encoding utf8NoBOM
     $code = Invoke-Program $Installer @('/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target", '/TASKS=nativefiles,prismafiles,blockbenchfiles,meshfiles', "/LOG=$installLog")
+    if (Test-Path -LiteralPath (Join-Path $target 'MotionForgePluginHost.exe')) { throw 'Upgrade retained retired plugin host' }
     if ($code -ne 0 -or (Get-FileHash -LiteralPath $runtime).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Payload 'MotionForge.exe')).Hash) { throw 'In-place upgrade did not replace runtime' }
     foreach ($path in $ownedHashes.Keys) {
         if ((Get-FileHash -LiteralPath $path).Hash -ne $ownedHashes[$path]) { throw "Upgrade did not refresh runtime-owned Data: $path" }
@@ -210,3 +213,4 @@ finally {
         Write-Warning "Installer test failed; retained its isolated folder for diagnosis: $testRoot"
     }
 }
+

@@ -120,7 +120,7 @@ function settings_save()
 		
 		json_save_var("language_filename", json_string_encode(setting_language_filename))
 		
-		json_save_var("theme", plugin_sdk_ui_base_name())
+		json_save_var("theme", setting_theme.name)
 		json_save_var("accent", setting_accent)
 		json_save_var_color("accent_custom", setting_accent_custom)
 		
@@ -221,6 +221,7 @@ function settings_save()
 		json_save_var("transform_space", transform_space)
 		
 		json_save_var_bool("rig_overlay", setting_rig_overlay)
+		json_save_var("bend_gizmo_size", setting_bend_gizmo_size)
 		json_save_var("physics_bake_frames", setting_physics_bake_frames)
 		json_save_var_bool("overlay_view_controls", setting_overlay_view_controls)
 		json_save_var_bool("overlay_view_shapes", setting_overlay_view_shapes)

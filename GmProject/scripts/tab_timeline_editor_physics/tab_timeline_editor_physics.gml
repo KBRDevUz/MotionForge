@@ -3,7 +3,6 @@ function tab_timeline_editor_physics()
 	if (!physics_timeline_eligible(tl_edit) && tl_edit.physics_settings[0] = 0)
 		return 0
 
-    plugin_sdk_button("physics");
 	var mode = tl_edit.physics_settings[0];
 	tab_control(28)
 	draw_label_value(dx, dy, dw, ui_small_height, text_get("physics/title"), text_get("physics/mode_" + string(mode)))

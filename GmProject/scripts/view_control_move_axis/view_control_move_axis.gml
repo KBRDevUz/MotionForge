@@ -6,7 +6,7 @@
 /// @arg end
 /// @arg [fade]
 
-function view_control_move_axis(view, control, vid, color, start3d, end3d, fade = true)
+function view_control_move_axis(view, control, vid, color, start3d, end3d, fade = true, pivot = false)
 {
 	var center3d, center2d, start2d, end2d, alpha;
 	center3d = tl_edit.world_pos
@@ -57,10 +57,14 @@ function view_control_move_axis(view, control, vid, color, start3d, end3d, fade 
 			view_control_edit = control
 			view_control_edit_view = view
 			
-			if (vid <= Z)
+			if (pivot)
+                view_control_flip = false
+            else if (vid <= Z)
 				view_control_flip = view_control_move_flip_axis[vid]
 			
-			if (control = e_view_control.ROT_DISTANCE)
+			if (pivot)
+                view_control_value = array_copy_1d(tl_edit.rot_point)
+            else if (control = e_view_control.ROT_DISTANCE)
 				view_control_value = tl_edit.value[e_value.CAM_ROTATE_DISTANCE]
 			else
 				with (tl_edit)
@@ -73,7 +77,7 @@ function view_control_move_axis(view, control, vid, color, start3d, end3d, fade 
 		}
 		
 		// Right click
-		if (mouse_right_pressed && keyboard_check(vk_shift))
+		if (!pivot && mouse_right_pressed && keyboard_check(vk_shift))
 		{
 			if (control = e_view_control.ROT_DISTANCE)
 			{

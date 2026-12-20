@@ -170,7 +170,7 @@ function render_world_tl()
 		render_set_uniform(e_uniform.WIND_TERRAIN, shader_uniform_wind_terrain)
 	}
 	
-	var renderfog = (app.env_fog_show && fog);
+	var renderfog = fog_shader_mode(app.env_fog_show && fog);
 	if (renderfog != shader_uniform_fog)
 	{
 		shader_uniform_fog = renderfog

@@ -1,0 +1,10 @@
+# MotionForge / Mine-imator authoring instructions
+
+Author editable native .miproject (scene), .miobject (object with resources and tracks), .mimodel (geometry) or .miframes (animation clip). Read an actual saved scene from the installed target app and the source functions `project_save_timeline`, `project_load_timeline`, `project_save_template`, `project_load_template`, `project_save_objects` before writing. Do not assume schema version number or use field names from a different fork. In particular, existing files with formats 33, 35 and 36 use native resource, template and timeline lists. The loader's schema is authoritative.
+
+1. Read actual stock model/template identifiers and names; use Slim Player for slim skins. Native position is X/Y horizontal, Z vertical; Minecraft blocks are 16 scene units. Use native geometry, exact part names, texture UVs and original skin.
+2. Use unique stable IDs for resource/template/timeline records, valid `temp`, `parent`, `part_of` and parts references; root objects must use the correct root sentinel. Never flatten a rig or substitute blank IDs.
+3. Use native transforms in channel fields (e.g. POS_X/Y/Z, ROT_X/Y/Z, scale); validate supported channels in the current format. Keyframe maps use numeric position strings. Default and per-key values must agree; define starting frames, interpolation and camera cuts. Fractional native keyframe positions must persist after load.
+4. Build scenery from verified native block names and block states, not arbitrary ID guesses. Model texture resources must exist and be relative to the native file; preserve image orientation, alpha and atlas mapping. Keep native text as a text timeline and real installed/packaged font reference, not a texture rectangle.
+5. Choose original face/ear rigs from the catalog; preserve .miobject, .mimodel and matching PNGs and attach to the correct head without deleting hidden controls.
+6. For a .miframes animation clip, use target-specific model part names and correct tempo. Test actual pose, camera, timeline, audio and final render after import/reopen. Export a portable bundle with every referenced resource.

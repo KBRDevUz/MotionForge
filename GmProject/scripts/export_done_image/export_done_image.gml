@@ -1,6 +1,5 @@
 function export_done_image(success = true)
 {
-	if (is_cpp()) motionforge_plugin_render_end()
     render_free()
 	
 	surface_free(export_surface)

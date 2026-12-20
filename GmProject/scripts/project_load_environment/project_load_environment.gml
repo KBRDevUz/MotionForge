@@ -6,6 +6,10 @@ function project_load_environment(map)
 	env_loaded = true
 	env_dimension = value_get_string(map[?"dimension"], "overworld")
 	env_weather = weather_mode(value_get_string(map[?"motionforge_weather"], "clear"))
+	env_weather_native = value_get_real(map[?"motionforge_weather_native"], false)
+	env_weather_speed = weather_number(value_get_real(map[?"motionforge_weather_speed"],1),1,0.1,4)
+	env_weather_brightness = weather_number(value_get_real(map[?"motionforge_weather_brightness"],1),1,0,2)
+	env_weather_size = weather_number(value_get_real(map[?"motionforge_weather_size"],1),1,0.1,4)
 	env_weather_density = round(weather_number(value_get_real(map[?"motionforge_weather_density"], 1), 1, 0, 2))
 	env_weather_intensity = weather_number(value_get_real(map[?"motionforge_weather_intensity"], 1), 1, 0, 1)
 	env_weather_gust = weather_number(value_get_real(map[?"motionforge_weather_gust"], 0), 0, 0, 3)
@@ -164,6 +168,7 @@ function project_load_environment(map)
 	}
 	
 	env_fog_show = value_get_real(map[?"fog_show"], env_fog_show)
+	env_fog_physical = value_get_real(map[?"fog_physical"], false) != 0
 	env_fog_sky = value_get_real(map[?"fog_sky"], env_fog_sky)
 	env_fog_color_custom = value_get_real(map[?"fog_color_custom"], env_fog_color_custom)
 	env_fog_color = value_get_color(map[?"fog_color"], env_fog_color)

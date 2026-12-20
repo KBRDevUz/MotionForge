@@ -28,6 +28,13 @@ function app_update_keyboard()
 	// Block editor shortcuts while keeping popup textboxes and draggers active
 	var blocked = (popup_current != null && popup_current.block);
 
+	// Searchable native command palette. Ignore shortcuts while typing or a modal owns focus.
+	if (is_cpp() && !blocked && popup_current = null && window_state = "" && window_busy = "" && !textbox_isediting &&
+		keyboard_check(vk_control) && keyboard_check(vk_shift) && keyboard_check_pressed(ord("P")))
+	{
+		action_cinematic_command_palette()
+		return 0
+	}
 	// Build shortcuts
 	if (!blocked && app_update_keyboard_build())
 		return 0
@@ -210,4 +217,168 @@ function app_update_keyboard()
 		dragger_multiplier = 1
 		dragger_snap = false
 	}
+}
+
+// Reuse the normal action handlers, including the existing native file pickers,
+// history implementation, render controls and native animation clip library.
+function action_cinematic_command_palette()
+{
+    if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null)
+        return 0
+    var selected = tl_edit != null && instance_exists(tl_edit) && !tl_edit.lock;
+    var walkfile = cinematic_cycle_path("walk"), runfile = cinematic_cycle_path("run");
+    var walking = walkfile != "", running = runfile != "";
+    var cmd = motionforge_command_palette(selected,walking,running);
+    switch (cmd)
+    {
+        case "save": action_toolbar_save(); break
+        case "save-as": action_toolbar_save_as(); break
+        case "import": action_toolbar_import_asset(); break
+        case "undo": action_toolbar_undo(); break
+        case "redo": action_toolbar_redo(); break
+        case "play": action_tl_play(); break
+        case "marker": action_tl_marker_new(); break
+        case "settings": tab_show(settings,true); break
+        case "properties": tab_show(properties,true); break
+        case "weather": tab_show(properties,true); properties.environment.show = true; break
+        case "lighting-workspace": action_cinematic_layout(true); break
+        case "animation-workspace": action_cinematic_layout(false); break
+        case "missing-assets": action_cinematic_missing_assets(); break
+        case "character":
+            var rig = motionforge_character_preset();
+            if (rig != "" && rig != "Template archive import cancelled.")
+            {
+                if (file_exists_lib(rig))
+                    asset_load(rig)
+                else
+                    show_message(rig)
+            }
+            break
+        case "timeline": tab_show(timeline,true); break
+        case "lumi": action_motionforge_ai_chat(); break
+        case "export-image": action_toolbar_export_image(); break
+        case "export-movie": action_toolbar_export_movie(); break
+        case "animation":
+            if (selected)
+            {
+                var fn = file_dialog_open("Animation clips (*.miframes)|*.miframes", "", "", "Import animation clip");
+                if (fn != "")
+                    action_tl_keyframes_load(fn)
+            }
+            break
+        case "walk":
+            if (walking)
+                action_cinematic_cycle(walkfile)
+            break
+        case "run":
+            if (running)
+                action_cinematic_cycle(runfile)
+            break
+    }
+}
+
+// One-click in-place native locomotion clips, without requiring two root
+// keyframes. The existing walk/run interval-fill tools remain unchanged.
+function cinematic_cycle_path(kind)
+{
+    if (tl_edit == null || !instance_exists(tl_edit) || tl_edit.lock)
+        return ""
+    var root = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+    if (root.type != e_tl_type.CHARACTER || root.lock || root.temp == null || root.temp.model_file == null)
+        return ""
+    var base = load_assets_startup_dir + mc_loops_directory;
+    var fn = base + root.temp.model_file.name + "_" + kind + ".miframes";
+    if (!file_exists_lib(fn))
+        fn = base + root.temp.model_name + "_" + kind + ".miframes"
+    return file_exists_lib(fn) ? fn : ""
+}
+
+function action_cinematic_cycle(fn)
+{
+    var root = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+    var clip = json_load(fn);
+    if (!ds_map_valid(clip))
+        return 0
+    var duration = value_get_real(clip[?"length"],0), tempo = value_get_real(clip[?"tempo"],project_tempo);
+    ds_map_destroy(clip)
+    if (duration <= 0 || tempo <= 0)
+        return 0
+    var start = max(0,round(timeline_marker)), stop = start + ceil(duration*project_tempo/tempo);
+    if (ai_scene_has_keys(root,start,stop))
+    {
+        show_message("Choose an empty timeline interval for the locomotion clip.")
+        return 0
+    }
+    for (var p = 0; p < ds_list_size(root.part_list); p++)
+    {
+        var part = root.part_list[|p];
+        if (part.lock || ai_scene_has_keys(part,start,stop))
+        {
+            show_message("The rig has locked parts or existing animation in this interval. No keys were changed.")
+            return 0
+        }
+    }
+    with (root)
+        tl_select_single()
+    var before = timeline_insert_pos;
+    timeline_insert_pos = start
+    action_tl_keyframes_load(fn)
+    timeline_insert_pos = before
+}
+
+// Named workspace presets use the existing native docking sizes and persistence.
+function action_cinematic_layout(lighting)
+{
+    panel_map[?"left"].size = clamp(floor(window_width*(lighting ? 0.19 : 0.21)),200,340)
+    panel_map[?"right"].size = clamp(floor(window_width*(lighting ? 0.32 : 0.22)),200,540)
+    panel_map[?"bottom"].size = clamp(floor(window_height*(lighting ? 0.24 : 0.38)),90,480)
+    tab_show(timeline,true)
+    tab_show(properties,true)
+    if (lighting)
+    {
+        properties.environment.show = true
+        tab_show(renderer_settings,true)
+    }
+    else if (tl_edit != null)
+        tab_show(frame_editor,true)
+    settings_save()
+    view_changed()
+}
+
+// List only real unresolved project file references. Do not select by display
+// name (several rigs may have identical texture names). Keep native browsing
+// and the ordinary resource replacement action.
+function action_cinematic_missing_assets()
+{
+    if (project_folder = "")
+        return 0
+    var rows = "[", count = 0;
+    with (obj_resource)
+    {
+        if (id = mc_res || filename = "" || type = e_res_type.FROM_WORLD || type = e_res_type.PACK_UNZIPPED)
+            continue
+        if (file_exists_lib(app.project_folder + "/" + filename))
+            continue
+        if (count >= 512)
+            break
+        if (count > 0)
+            rows += ","
+        count++
+        rows += "{\"id\":\"" + json_string_encode(save_id_get(id)) + "\",\"path\":\"" + json_string_encode(filename) + "\"}"
+    }
+    rows += "]"
+    var chosen = motionforge_missing_asset(rows);
+    if (chosen = "")
+        return 0
+    var resource = save_id_find(chosen);
+    if (resource == null || !instance_exists(resource))
+        return 0
+    var fn = "";
+    with (resource)
+        fn = res_load_browse()
+    if (fn != "")
+    {
+        res_edit = resource
+        action_res_replace(fn)
+    }
 }

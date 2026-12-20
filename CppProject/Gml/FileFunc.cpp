@@ -2,6 +2,7 @@
 
 #include "Asset/TextFile.hpp"
 #include "Asset/Shader.hpp"
+#include "Render/Raycast.hpp"
 #include "AppHandler.hpp"
 #include "AppWindow.hpp"
 #include "../UI/NativeDialogTheme.hpp"
@@ -17,6 +18,7 @@
 #include "../UI/EditingDialogs.hpp"
 #include "../UI/AIAssistant.hpp"
 #include "../Import/VexelCompatibility.hpp"
+#include "../Import/MinecraftPack.hpp"
 #include "../UI/MaterialStudio.hpp"
 #include <QMessageBox>
 
@@ -33,6 +35,13 @@
 #include <QHash>
 #include <QDialogButtonBox>
 #include <QComboBox>
+#include <QListWidget>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QJsonDocument>
+#include <QCryptographicHash>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QVBoxLayout>
 #include <QLabel>
 #include <memory>
@@ -42,6 +51,16 @@
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
+    StringType motionforge_resource_pack_prepare(StringType filename,StringType directory)
+    {
+        try {
+            const auto prepared=MotionForge::MinecraftPack::normalize(filename.QStr(),directory.QStr());
+            if(prepared.bedrock&&!App->headless)
+                QMessageBox::information(nullptr,"Bedrock resource pack","Compatible block and item textures imported. Bedrock geometry, animation, behavior and UI definitions are not converted by this adapter.");
+            return prepared.path;
+        }catch(const std::exception& e){return QString("Resource pack import failed: ")+QString::fromUtf8(e.what());}
+    }
+
 
     void motionforge_ai_settings()
     {
@@ -157,6 +176,13 @@ namespace CppProject
                         for(IntType key:App->keyWinStateMap.keys())App->keyWinStateMap[key]={};
                     }
                 });
+                QObject::connect(dock,&QDockWidget::visibilityChanged,dock,[](bool visible){
+                    if(!visible) QTimer::singleShot(0,lumiDock.data(),[]{
+                        if(lumiEditor&&lumiDock&&!lumiDock->isVisible()&&App->mainWindow&&
+                            App->mainWindow->isActiveWindow()&&!QApplication::activeModalWidget())
+                            App->mainWindow->RestoreEditorFocus();
+                    });
+                });
                 // Qt panel is laid out beside the renderer, not over the swapchain.
                 lumiPanel->openSettings=[] {
                     if(!lumiDock||!lumiPanel)return;
@@ -182,13 +208,6 @@ namespace CppProject
         QTimer::singleShot(0,lumiDock.data(),[]{lumiApplyTheme();});
         return lumiPanel->takeResult();
     }
-
-	StringType motionforge_curve_editor(RealType x1, RealType y1, RealType x2, RealType y2)
-	{
-		if (App->headless) return "";
-		MotionForge::EditingUI::CurveDialog dialog({double(x1),double(y1),double(x2),double(y2)});
-		return App->ExecDialog(&dialog) == QDialog::Accepted ? dialog.resultText() : QString();
-	}
 
 	RealType motionforge_confirm_dialog(StringType title, StringType message, StringType save, StringType discard, StringType cancel)
 	{
@@ -490,9 +509,149 @@ namespace CppProject
         return MotionForge::Import::validateVexelFile(filename.QStr());
     }
 
+    StringType motionforge_character_preset()
+    {
+        if(App->headless)return "";
+        struct Preset {QString label,file,sha,entry;};
+        const QList<Preset> presets={
+            {"Face Model · Feminine face","Face Model.zip","bd035b084aa712d340b18e7efbd32fccb4a9f32726c397da6f817849eb19102d","Face Model/FaceModel V1.miobject"},
+            {"LapisFR v2 · Feminine","LapisFR.v2.0.0.zip","c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd","LapisFR v2.0.0/FEMININE/!!! IMPORT !!!.miobject"},
+            {"LapisFR v2 · Masculine","LapisFR.v2.0.0.zip","c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd","LapisFR v2.0.0/MASCULINE/!!! IMPORT !!!.miobject"},
+            {"Cat ears · Head accessory","Cat ears.zip","a4a2efdc134aba1ca097c874676051a43786e6bd1ce39bd87a1e3b18aeb42f69","Cat ears/Cat Ears.miobject"}
+        };
+        const QDir root(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("CharacterPresets"));
+        const auto valid=[](const QString& path,const QString& sha){
+            QFile f(path);if(!f.open(QIODevice::ReadOnly)||f.size()>16*1024*1024)return false;
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            return hash.addData(&f)&&QString::fromLatin1(hash.result().toHex())==sha;
+        };
+        QStringList choices;
+        for(const auto& preset:presets)choices.append(preset.label+(valid(root.filePath(preset.file),preset.sha)?" · Installed":" · Locate original ZIP"));
+        QInputDialog dialog;dialog.setWindowTitle("Character Studio");
+        dialog.setLabelText("Choose an original rig. LapisFR credits: Jossamations / realCUYT. Original ZIPs stay in your local library.");
+        dialog.setComboBoxItems(choices);dialog.setComboBoxEditable(false);dialog.setTextValue(choices.first());
+        if(!App->ExecDialog(&dialog))return "";
+        const int index=choices.indexOf(dialog.textValue());if(index<0)return "";
+        const auto preset=presets[index];const auto target=root.filePath(preset.file);
+        if(!valid(target,preset.sha)){
+            QFileDialog browser;
+            browser.setWindowTitle("Locate original "+preset.file);
+            browser.setFileMode(QFileDialog::ExistingFile);
+            browser.setNameFilter("Character rig archive (*.zip)");
+            if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())return "";
+            const auto input=browser.selectedFiles().first();
+            if(!valid(input,preset.sha))return "This is not the verified original "+preset.file+". Use regular Import Asset for a different version.";
+            if(!QDir().mkpath(root.path()))return "Cannot create local character library.";
+            QFile src(input);QSaveFile out(target);
+            if(!src.open(QIODevice::ReadOnly)||!out.open(QIODevice::WriteOnly))return "Cannot install the local character preset.";
+            const auto bytes=src.readAll();
+            if(out.write(bytes)!=bytes.size()||!out.commit()||!valid(target,preset.sha))return "Cannot verify installed character preset.";
+        }
+        return MotionForge::Prisma::extractMineArchive(target,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
+            return choices.contains(preset.entry)?preset.entry:QString();
+        });
+    }
+
+    StringType motionforge_missing_asset(StringType json)
+    {
+        if(App->headless)return "";
+        const auto entries=QJsonDocument::fromJson(json.QStr().toUtf8()).array();
+        QDialog dialog;dialog.setWindowTitle("Missing Assets Manager");dialog.resize(620,390);
+        auto* layout=new QVBoxLayout(&dialog);
+        auto* label=new QLabel(entries.isEmpty()?"No unresolved project file references found.":"Select a missing resource to locate its original file.",&dialog);
+        label->setWordWrap(true);layout->addWidget(label);
+        auto* search=new QLineEdit(&dialog);search->setPlaceholderText("Find original path…");layout->addWidget(search);
+        auto* list=new QListWidget(&dialog);layout->addWidget(list,1);
+        for(const auto& value:entries){
+            const auto entry=value.toObject();auto* item=new QListWidgetItem(entry.value("path").toString(),list);
+            item->setData(Qt::UserRole,entry.value("id").toString());item->setToolTip(item->text());
+        }
+        auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,&dialog);
+        auto* relink=buttons->addButton("Relink selected",QDialogButtonBox::AcceptRole);relink->setEnabled(false);layout->addWidget(buttons);
+        QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+        QObject::connect(list,&QListWidget::currentItemChanged,&dialog,[=](QListWidgetItem* current,QListWidgetItem*){relink->setEnabled(current&&!current->isHidden());});
+        QObject::connect(search,&QLineEdit::textChanged,&dialog,[=](const QString& filter){
+            for(int i=0;i<list->count();++i){auto* item=list->item(i);item->setHidden(!item->text().contains(filter,Qt::CaseInsensitive));}
+            auto* current=list->currentItem();relink->setEnabled(current&&!current->isHidden());
+        });
+        if(list->count())list->setCurrentRow(0);
+        return App->ExecDialog(&dialog)&&list->currentItem()&&!list->currentItem()->isHidden()?list->currentItem()->data(Qt::UserRole).toString():QString();
+    }
+
+    RealType motionforge_weather_hit(IntType view, RealType x, RealType y, RealType z,
+        RealType dx, RealType dy, RealType dz, RealType distance)
+    {
+        if(!App->worldRaycast)return -1;
+        const auto hit=App->worldRaycast->Cast(view,VecType(x,y,z),VecType(dx,dy,dz),distance,false,false,true);
+        return hit.found?hit.distance:-1;
+    }
+
+    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run)
+    {
+        if(App->headless)return "";
+        QDialog dialog;dialog.setWindowTitle("MotionForge Command Palette");
+        dialog.resize(550,390);
+        auto* layout=new QVBoxLayout(&dialog);
+        auto* query=new QLineEdit(&dialog);
+        query->setPlaceholderText("Search actions, animation, lighting, assets…");
+        query->setAccessibleName("Search commands");
+        layout->addWidget(query);
+        auto* list=new QListWidget(&dialog);list->setAccessibleName("Available commands");layout->addWidget(list,1);
+        struct Command{QString id,label,keywords;};
+        QList<Command> commands={
+            {"save","Save project","file project save"},{"save-as","Save project as","file copy"},
+            {"import","Import asset / character rig","asset manager zip model texture face"},
+            {"undo","Undo last change","edit history"},{"redo","Redo last change","edit history"},
+            {"play","Play or pause timeline","animation preview playback"},{"marker","Add timeline marker","cinematic director scene shot"},
+            {"settings","Open settings","workspace preferences"},{"properties","Show inspector and environment","lighting atmosphere weather smart inspector"},
+            {"weather","Open Dynamic Weather / Environment","snow rain fog wind atmosphere"},
+            {"animation-workspace","Animation workspace layout","timeline inspector layout"},
+            {"lighting-workspace","Lighting workspace layout","render atmosphere layout"},
+            {"missing-assets","Missing Assets Manager","relink texture model audio file asset"},
+            {"character","Character Studio — facial rigs and ears","face model lapis masculine feminine cat ear character"},
+            {"timeline","Show timeline","animation workspace"},{"lumi","Open Lumi Agentic","ai chat"},
+            {"export-image","Export image","render studio png"},{"export-movie","Export movie","render studio audio video mp4"}
+        };
+        if(selected)commands.append({"animation","Import animation clip","animation library miframes"});
+        if(walk)commands.append({"walk","Insert walk cycle at playhead","animation auto walk"});
+        if(run)commands.append({"run","Insert run cycle at playhead","animation auto run"});
+        QString result;
+        const auto refresh=[&]{
+            list->clear();
+            const auto search=query->text().trimmed();
+            for(const auto& cmd:commands){
+                if(!search.isEmpty()&&!(cmd.label+" "+cmd.keywords).contains(search,Qt::CaseInsensitive))continue;
+                auto* item=new QListWidgetItem(cmd.label,list);item->setData(Qt::UserRole,cmd.id);
+            }
+            if(list->count())list->setCurrentRow(0);
+        };
+        const auto choose=[&]{
+            if(auto* item=list->currentItem()){result=item->data(Qt::UserRole).toString();dialog.accept();}
+        };
+        QObject::connect(query,&QLineEdit::textChanged,&dialog,[&](const QString&){refresh();});
+        QObject::connect(query,&QLineEdit::returnPressed,&dialog,choose);
+        QObject::connect(list,&QListWidget::itemActivated,&dialog,[&](QListWidgetItem*){choose();});
+        refresh();query->setFocus();
+        if(!App->ExecDialog(&dialog))return "";
+        return result;
+    }
+
     StringType motionforge_mine_archive(StringType filename)
     {
-        return MotionForge::Prisma::extractMineArchive(filename.QStr(),motionforge_prisma_workspace_root().QStr());
+        MotionForge::Prisma::MineArchivePicker picker;
+        if (!App->headless) {
+            picker=[](const QStringList& choices)->QString{
+                QInputDialog dialog;
+                dialog.setWindowTitle("Choose template or character rig");
+                dialog.setLabelText("Select the original object/project to import. Associated textures and models stay together.");
+                dialog.setComboBoxItems(choices);
+                dialog.setComboBoxEditable(false);
+                dialog.setTextValue(choices.first());
+                return App->ExecDialog(&dialog) ? dialog.textValue() : QString();
+            };
+        }
+        return MotionForge::Prisma::extractMineArchive(filename.QStr(),motionforge_prisma_workspace_root().QStr(),picker);
     }
 
 

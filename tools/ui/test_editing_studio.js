@@ -47,7 +47,7 @@ for(const w of [120,150,180,192,240,320,480,640,800,1024,1920])for(const h of [4
 vm.runInContext(extract("material_preset_values",read("tab_frame_editor_material")),context);
 const presets=context.material_preset_values();assert.equal(presets.length,6);assert(presets.every(p=>p.length===4&&p.every(x=>x>=0&&x<=1)));assert(presets[1][0]<1&&presets[1][1]<.1);
 const material=extract("action_material_preset",read("tab_frame_editor_material"));assert.match(material,/tl_value_set_start/);assert.match(material,/tl_value_set_done/);assert.doesNotMatch(material,/TEXTURE_OBJ|TEXTURE_MATERIAL_OBJ|TEXTURE_NORMAL_OBJ/);
-const curve=extract("action_tl_edit_curve",read("tab_frame_editor_keyframe"));assert.match(curve,/if \(result = ""\) return 0/);assert.match(curve,/tl_value_set\(e_value.TRANSITION, "bezier"/);assert.equal((curve.match(/tl_value_set_start\(/g)||[]).length,1);assert.equal((curve.match(/tl_value_set_done\(/g)||[]).length,1);
+const curve=read("tab_frame_editor_keyframe");assert.doesNotMatch(curve,/action_tl_edit_curve|motionforge_curve_editor/);assert.match(curve,/draw_bezier_graph/);assert.match(curve,/compactcurve/);assert.doesNotMatch(curve,/TRANSITION\] = "bezier" && setting_advanced_mode/);
 assert.match(read("tl_update_values"),/ease_bezier_curve/);
 for(const file of ["project_load_template","project_save_template"])for(const field of ["mf_profile","mf_profile_ratio"])assert(read(file).includes(field),file);
 assert.match(read("temp_copy"),/to\.shape_profile_ratio = shape_profile_ratio/);
@@ -55,3 +55,42 @@ assert.doesNotMatch(read("draw_recent"),/project_load\(item.filename\)/);
 assert.equal((read("draw_recent").match(/action_toolbar_open\(item.filename\)/g)||[]).length,3);
 for(const file of ["action_toolbar_new","action_toolbar_open","action_setting_home_screen","app_event_game_end"])assert(read(file).includes("motionforge_confirm_changes"));
 console.log(`${cases} native parametric mesh variants, ${vertices} emitted vertices, ${grids} compact home grids; material, curve and persistence contracts passed.`);
+
+const shapePicker=read("bench_draw_settings_shape");
+for(const generator of ["cube","sphere","cone","cylinder","surface","profile"])assert(shapePicker.includes("vbuffer_create_"+generator+"("));
+assert.match(shapePicker,/surface_exists\(bench_settings.shape_thumbnail_surfaces\[i\]\)/);
+assert.match(shapePicker,/render_world_shape\(shape_base_template\(i\), vbuf/);
+assert.match(shapePicker,/vbuffer_destroy\(vbuf\)/);
+assert.match(read("sortlist_draw"),/draw_surface_ext\(thumbnails\[value\]/);
+const pivot=extract("view_control_move_pivot",read("view_control_move"));
+assert.match(pivot,/action_tl_rotpoint_all\(target, 0, view_control_history_started\)/);
+assert.doesNotMatch(pivot,/tl_value_set|action_tl_frame_pos/);
+assert.match(read("view_update_gizmos"),/view_control_move_pivot\(view\)/);
+assert.doesNotMatch(read("tab_timeline_header"),/action_tl_edit_curve/);
+assert.match(read("tab_timeline_header"),/action_tl_frame_transition\("bezier"\)/);
+console.log("Native shape thumbnail, rotation-point tool and original curve routing source contracts passed.");
+
+// Run the exact GLSL extinction math against numerical integration, not a second substitute implementation.
+const fogSource=fs.readFileSync(path.join(root,"GmProject/shaders/common_effect/common_effect.fsh"),"utf8");
+const fogContext=vm.createContext({min:Math.min,max:Math.max,exp:Math.exp,clamp});
+for(const name of ["mfFogMeanDensity","mfFogExtinction"]){
+ let i=fogSource.indexOf("float "+name+"(");assert(i>=0);
+ let j=fogSource.indexOf("{",i)+1,depth=1;
+ while(depth&&j<fogSource.length){if(fogSource[j]==="{")depth++;if(fogSource[j]==="}")depth--;j++;}
+ let code=fogSource.slice(i,j).replace(/^float /,"function ").replace(/float (\w+)(?=[,)])/g,"$1").replace(/float (\w+) =/g,"let $1 =");
+ vm.runInContext(code,fogContext);
+}
+let fogCases=0;
+for(const falloff of [10,80,1000])for(const z0 of [-1000,-50,0,50,120,1000])for(const z1 of [-1000,-50,0,50,120,1000]){
+ const mean=fogContext.mfFogMeanDensity(z0,z1,falloff);
+ let expected=0;for(let i=0;i<10000;i++)expected+=Math.exp(-Math.max(0,z0+(z1-z0)*(i+.5)/10000)/falloff)/10000;
+ assert(Math.abs(mean-expected)<1e-5);assert(mean>=0&&mean<=1);
+ assert(Math.abs(mean-fogContext.mfFogMeanDensity(z1,z0,falloff))<1e-10);
+ let prior=0;for(const d of [0,1,10,100,1000,10000]){
+  const v=fogContext.mfFogExtinction(d,mean,1000,1);assert(v>=prior&&v<=1);prior=v;fogCases++;
+ }
+}
+assert(Math.abs(fogContext.mfFogExtinction(1000,1,1000,1)-.98)<1e-6);
+for(const file of ["project_save_environment","project_load_environment","project_reset_environment"])assert(read(file).includes("fog_physical"));
+for(const file of ["render_world_ground","render_world_tl","render_world_tl_reset","shader_use","render_world_sky_clouds"])assert(read(file).includes("fog_shader_mode("));
+console.log(fogCases+" atmospheric extinction cases against analytic/numerical integration; native mode and persistence source wiring passed.");

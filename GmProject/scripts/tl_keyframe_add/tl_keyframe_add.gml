@@ -8,26 +8,17 @@ function tl_keyframe_add(pos, kf = null)
 
 	var i;
 
-	// Find index
+	// Preserve sorted real-valued keys. On a collision, advance by one
+	// normal editor frame, then continue past all intermediate subframes.
 	for (i = 0; i < ds_list_size(keyframe_list); i++)
 	{
-		if (keyframe_list[|i].position = pos) // Find next empty slot
-		{
-			while (i < ds_list_size(keyframe_list))
-			{
-				if (keyframe_list[|i].position != pos)
-					break
-				i++
-				pos++
-			}
-			
-			break
-		}
-		
-		if (keyframe_list[|i].position > pos)
+		var existing = keyframe_list[|i].position;
+		if (existing = pos)
+			pos++
+		else if (existing > pos)
 			break
 	}
-	
+
 	app.timeline_length = max(app.timeline_length, pos)
 	
 	// Set new keyframe

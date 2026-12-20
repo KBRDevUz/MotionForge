@@ -1,9 +1,9 @@
 {
   "$GMScript": "v1",
-  "%Name": "plugin_sdk",
+  "%Name": "lumi_agentic",
   "isCompatibility": false,
   "isDnD": false,
-  "name": "plugin_sdk",
+  "name": "lumi_agentic",
   "parent": {
     "name": "Actions",
     "path": "folders/Scripts/App/Actions.yy"
@@ -11,3 +11,4 @@
   "resourceType": "GMScript",
   "resourceVersion": "2.0"
 }
+

@@ -64,6 +64,8 @@ function asset_prepare_import(fn, openproject = false)
 	if (ext = ".zip" && is_cpp())
 	{
 		var templatepath = motionforge_mine_archive(fn);
+		if (templatepath = "Template archive import cancelled.")
+			return ""
 		if (templatepath != "")
 		{
 			if (!file_exists_lib(templatepath))

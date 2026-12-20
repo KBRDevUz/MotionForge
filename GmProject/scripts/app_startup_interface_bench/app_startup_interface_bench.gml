@@ -369,6 +369,7 @@ function app_startup_interface_bench()
 		camera_effect_list_advanced.height_items = ds_list_size(camera_effect_list_advanced.list)
 			
 		// Shape list
+		shape_thumbnail_surfaces = array_create(e_shape_type.amount, -1)
 		shape_list = new_obj(obj_sortlist)
 		shape_list.script = action_bench_shape_type
 		shape_list.script_select_click = action_bench_create

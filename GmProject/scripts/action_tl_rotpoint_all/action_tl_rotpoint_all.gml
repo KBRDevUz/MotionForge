@@ -1,4 +1,4 @@
-function action_tl_rotpoint_all(point, preset = 0)
+function action_tl_rotpoint_all(point, preset = 0, combine = false)
 {
 	if (history_undo || history_redo)
 	{
@@ -18,7 +18,7 @@ function action_tl_rotpoint_all(point, preset = 0)
 	}
 	else
 	{
-		var hobj = history_save_var_start(action_tl_rotpoint_all, false);
+		var hobj = history_save_var_start(action_tl_rotpoint_all, combine);
 		with (obj_timeline)
 		{
 			if (!selected || lock || !value_type[e_value_type.ROT_POINT])

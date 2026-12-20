@@ -468,3 +468,4 @@ namespace CppProject
 		return (!ZSTD_isError(result) && result == size);
 	}
 }
+

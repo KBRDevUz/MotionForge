@@ -33,13 +33,14 @@ function asset_load(fn = "")
 	if (fn = "")
 		return false
 	var ext = string_lower(filename_ext(fn));
+	if (ext = ".jar" || ext = ".mcpack")
+		return action_res_pack_load(fn, false)
 	if (ext = ".zip")
 	{
 		// Query resource packs without extracting them first
 		if (zip_is_resource_pack(fn))
 		{
-			action_res_pack_load(fn, false)
-			return true
+			return action_res_pack_load(fn, false)
 		}
 
 		// Unzip and look for valid files

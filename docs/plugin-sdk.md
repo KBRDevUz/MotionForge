@@ -1,3 +1,0 @@
-# MotionForge SDK 6 settings packages
-
-The only supported SDK is version 6. Signed compiled extensions use `.mfplugin`; static settings packs use `.mfsettings` with `schema: 6` and `api_version: 6`. Both packages must match the declared capabilities. Static settings can contain bounded particle presets and editor commands, but cannot execute code or register native tools. See [settings example](sdk/examples/basic-settings.mfsettings), [channel contract](sdk/channels.json) and [SDK 6 native platform](sdk-platform-v6.md). Rebuild old packages from source; existing project files and original installed package data are preserved.

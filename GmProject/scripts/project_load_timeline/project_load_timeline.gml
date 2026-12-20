@@ -346,7 +346,6 @@ function project_load_timeline(map)
 		if (ds_map_valid(kfmap))
 		{
 			var key = ds_map_find_first(kfmap);
-			keyframe_array = 0
 			while (!is_undefined(key))
 			{
 				var framemap = kfmap[?key];
@@ -387,15 +386,22 @@ function project_load_timeline(map)
 						value[e_value.TEXT_CUSTOM_OUTLINE] = true
 					}
 					
-					other.keyframe_array[position] = id
+					// Keyframe positions are real numbers. Array indexing silently merges subframes.
+					// Insert into the ordered list without allocating sparse arrays for long scenes.
+					var left = 0, right = ds_list_size(other.keyframe_list);
+					while (left < right)
+					{
+						var middle = floor((left + right) / 2);
+						if (other.keyframe_list[|middle].position < position)
+							left = middle + 1
+						else
+							right = middle
+					}
+					ds_list_insert(other.keyframe_list, left, id)
 				}
 				key = ds_map_find_next(kfmap, key)
 			}
 			
-			// Create list (in the same order as position)
-			for (var i = 0; i < array_length(keyframe_array); i++)
-				if (keyframe_array[i] > 0)
-					ds_list_add(keyframe_list, keyframe_array[i])
 		}
 		
 		// Convert sky and cloud defaults after legacy keyframes have inherited them

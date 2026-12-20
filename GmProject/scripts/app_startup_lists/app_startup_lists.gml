@@ -550,6 +550,10 @@ function app_startup_lists()
 	language_map = ds_map_create()
 	
 	language_load(language_file, language_english_map)
+	language_english_map[?"environment/weather_native"] = "Dynamic weather"
+	language_english_map[?"environment/weather_speed"] = "Fall speed"
+	language_english_map[?"environment/weather_brightness"] = "Particle brightness"
+	language_english_map[?"environment/weather_size"] = "Particle size"
 	ds_map_copy(language_map, language_english_map)
 	language_new(language_file)
 	

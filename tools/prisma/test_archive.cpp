@@ -242,6 +242,21 @@ int main(int argc,char** argv)
     assert(QFileInfo(QDir(QFileInfo(templateProject).absolutePath()).filePath(".motionforge-import-session")).isFile());
     archive(templateZip,{{"a.miproject",vexel},{"b.miproject",vexel}});
     assert(MotionForge::Prisma::extractMineArchive(templateZip,tmp.path()).startsWith("Template archive import blocked"));
+    archive(templateZip,{{"Rig/FEMININE/Import.miobject",vexel},{"Rig/MASCULINE/Import.miobject",vexel},
+                         {"Rig/FEMININE/Eyes.png","female fixture"},{"Rig/MASCULINE/Eyes.png","male fixture"},
+                         {"Rig/CREDITS.txt","fixture author"}});
+    const auto beforeChoice=QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs);
+    const auto cancelled=MotionForge::Prisma::extractMineArchive(templateZip,tmp.path(),[](const QStringList&){return QString();});
+    assert(cancelled=="Template archive import cancelled.");
+    assert(QDir(tmp.path()).entryList(QStringList{"prism-*"},QDir::Dirs)==beforeChoice);
+    const auto selected=MotionForge::Prisma::extractMineArchive(templateZip,tmp.path(),[](const QStringList& choices){
+        assert(choices.size()==2);return choices.last();
+    });
+    assert(QFileInfo(selected).isFile());
+    const QDir rigFolder(QFileInfo(selected).absolutePath());
+    QFile texture(rigFolder.filePath("Eyes.png"));assert(texture.open(QIODevice::ReadOnly)&&texture.readAll()=="male fixture");
+    assert(QFileInfo(rigFolder.filePath("CREDITS.txt")).isFile());
     std::cout<<"Prisma archive safety, rollback and conversion tests passed\n";
 }
+
 

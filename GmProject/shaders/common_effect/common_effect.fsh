@@ -217,9 +217,35 @@ uniform float uFogDistance; // static
 uniform float uFogSize; // static
 uniform float uFogHeight; // static
 
+// Analytic integral of a height-dependent density along the view ray.
+float mfFogMeanDensity(float z0, float z1, float falloff)
+{
+    float lo = min(z0, z1);
+    float hi = max(z0, z1);
+    float span = hi - lo;
+    if (span / falloff < 0.001)
+        return exp(-max(0.0, (lo + hi) * 0.5) / falloff);
+    float below = clamp(-lo, 0.0, span);
+    float aboveLo = max(0.0, lo);
+    float aboveHi = max(0.0, hi);
+    float integrated = below + falloff * (exp(-aboveLo / falloff) - exp(-aboveHi / falloff));
+    return clamp(integrated / span, 0.0, 1.0);
+}
+float mfFogExtinction(float rayLength, float meanDensity, float visibility, float density)
+{
+    // Koschmieder visibility: transmittance of 2% at visibility distance.
+    float opticalDepth = 3.912023 * max(0.0, rayLength) * meanDensity * max(0.0, density) / max(1.0, visibility);
+    return 1.0 - exp(-min(80.0, opticalDepth));
+}
+
 float getFogAtDensity(vec3 pos, vec3 camPos, float density)
 {
 	float fog;
+    if (uFogShow == 2)
+    {
+        float meanDensity = mfFogMeanDensity(camPos.z - uFogHeight, pos.z - uFogHeight, max(1.0, uFogSize));
+        return mfFogExtinction(distance(pos, camPos), meanDensity, uFogDistance, density);
+    }
 	if (uFogShow > 0)
 	{
 		float fogDepth = distance(pos, camPos);
@@ -241,3 +267,4 @@ float getFog(vec3 pos, vec3 camPos)
 
 #pragma shady: macro_end
 #endregion
+

@@ -52,6 +52,9 @@ function tab_weather()
 
 		if (weather_has_precipitation(env_weather))
 		{
+			draw_environment_number("environment/weather_speed", icons.CLOCK, env_weather_speed * 100, 0.1, 10, 400, 100, 1, tab.environment.tbx_weather_speed, action_env_weather_speed)
+			draw_environment_number("environment/weather_brightness", icons.TEXTURE, env_weather_brightness * 100, 0.1, 0, 200, 100, 1, tab.environment.tbx_weather_brightness, action_env_weather_brightness)
+			draw_environment_number("environment/weather_size", icons.TEXTURE, env_weather_size * 100, 0.1, 10, 400, 100, 1, tab.environment.tbx_weather_size, action_env_weather_size)
 			tab_control_dragger()
 			draw_dragger("environment/weather_gust", dx, dy, dragger_width, env_weather_gust * 100, 0.1, 0, 300, 0, 1, tab.environment.tbx_weather_gust, action_env_weather_gust, null, true, false, "environment/weather_gust_tip")
 			tab_next()

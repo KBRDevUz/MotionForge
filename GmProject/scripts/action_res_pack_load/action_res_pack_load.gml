@@ -11,6 +11,16 @@ function action_res_pack_load(fn, unpacked = true)
 	else
 	{
 		var res;
+        if (!history_redo && !unpacked && is_cpp())
+        {
+            var prepared = motionforge_resource_pack_prepare(fn, packs_directory_get());
+            if (!file_exists_lib(prepared))
+            {
+                show_message(prepared)
+                return false
+            }
+            fn = prepared
+        }
 		if (history_redo)
 		{
 			fn = history_data.filename
@@ -43,4 +53,5 @@ function action_res_pack_load(fn, unpacked = true)
 	}
 	
 	project_reset_loaded()
+	return true
 }

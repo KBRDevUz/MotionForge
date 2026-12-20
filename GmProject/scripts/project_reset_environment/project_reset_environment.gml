@@ -89,6 +89,7 @@ function project_reset_environment()
 	env_night_color = c_night
 	
 	env_fog_show = true
+	env_fog_physical = false
 	env_fog_sky = true
 	env_fog_color_custom = false
 	env_fog_color = c_sky_overworld

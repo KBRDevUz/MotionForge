@@ -103,6 +103,10 @@ Source: "{#PackageDir}\Data\Languages\english.milanguage"; DestDir: "{app}\Data\
 Source: "{#PackageDir}\Data\Libraries\*.dll"; DestDir: "{app}\Data\Libraries"; Flags: ignoreversion skipifsourcedoesntexist uninsneveruninstall
 Source: "{#HelperDir}\Uninstall.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+; Delete only the retired application-owned executable on verified in-place upgrade.
+[InstallDelete]
+Type: files; Name: "{app}\MotionForgePluginHost.exe"
+
 [Icons]
 Name: "{group}\MotionForge"; Filename: "{app}\MotionForge.exe"; WorkingDir: "{app}"
 Name: "{group}\Uninstall MotionForge"; Filename: "{app}\Uninstall.exe"; WorkingDir: "{app}"
@@ -309,4 +313,5 @@ begin
   UninstallProgressForm.PageNameLabel.Caption := 'Removing MotionForge';
   UninstallProgressForm.PageDescriptionLabel.Caption := 'Removing installed program files. Your project and data folders are retained.';
 end;
+
 

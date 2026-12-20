@@ -41,8 +41,11 @@ function render_world(mode)
 	render_world_tl_reset()
 	
 	// Record only scene color submissions for raycasting, including the transparent block list
-	if ((render_world_bounds_owner = app.view_main || render_world_bounds_owner = app.view_second) &&
-		(mode = e_render_mode.COLOR || mode = e_render_mode.COLOR_FOG || mode = e_render_mode.COLOR_FOG_LIGHTS))
+	var colorpass = (mode = e_render_mode.COLOR || mode = e_render_mode.COLOR_FOG || mode = e_render_mode.COLOR_FOG_LIGHTS);
+	var weatherpass = (render_weather_enabled && render_particles && weather_has_precipitation(app.env_weather) &&
+		(colorpass || mode = e_render_mode.G_BUFFERS || mode = e_render_mode.AUXILIARY || mode = e_render_mode.DEPTH || mode = e_render_mode.SCENE_TEST));
+	if (((render_world_bounds_owner = app.view_main || render_world_bounds_owner = app.view_second) && colorpass) ||
+		(weatherpass && render_weather_key = ""))
 		world_raycast_begin(render_world_bounds_owner)
 
 	// Placed parent
@@ -74,7 +77,11 @@ function render_world(mode)
 
 	// Prevent the last mesh's snow uniform from leaking into precipitation or overlays.
 	render_set_uniform(e_uniform.WEATHER_SNOW, 0)
-    // Effects are now authored as normal particle-spawner timelines.
+	if (weatherpass)
+	{
+		weather_render_prepare()
+		weather_render_precipitation()
+	}
 
 	render_world_blocks_transparent = null
 

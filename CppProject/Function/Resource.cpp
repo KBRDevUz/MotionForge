@@ -5,6 +5,7 @@
 #include "Asset/Object.hpp"
 #include "Asset/Sprite.hpp"
 #include "Render/TexturePage.hpp"
+#include "../Import/MinecraftPack.hpp"
 
 #include <QCryptographicHash>
 #include <QDirIterator>
@@ -528,6 +529,7 @@ namespace CppProject
 			return false;
 
 		BoolType found = zip_name_locate(archive, "pack.mcmeta", 0) >= 0;
+		if (!found) try { found = MotionForge::MinecraftPack::bedrockResource(archive); } catch (const std::exception&) {}
 		IntType entries = zip_get_num_entries(archive, 0);
 		for (IntType i = 0; !found && i < entries; i++)
 		{
@@ -578,3 +580,4 @@ namespace CppProject
 		return success;
 	}
 }
+

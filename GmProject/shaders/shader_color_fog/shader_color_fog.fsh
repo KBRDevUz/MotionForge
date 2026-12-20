@@ -52,3 +52,4 @@ void main()
 	
 	gl_FragData[1] = vec4(gl_FragData[0].rgb * uReplaceColor.rgb, gl_FragData[0].a);
 }
+

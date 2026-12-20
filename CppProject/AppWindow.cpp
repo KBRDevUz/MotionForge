@@ -14,6 +14,7 @@
 #include <QStyle>
 #include <QTimer>
 #include <QCursor>
+#include <QApplication>
 
 namespace CppProject
 {
@@ -429,15 +430,21 @@ namespace CppProject
 			lastText = QLineEdit::text();
 		});
 
-		QWidget::setFocus();
-		QWidget::hide();
+		// A hidden QWidget cannot accept keyboard focus. Keep this nonpainting
+		// input bridge focusable inside the render canvas.
+		setGeometry(0, 0, 1, 1);
+		setFocusPolicy(Qt::StrongFocus);
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		show();
+		parent->setFocusProxy(this);
 	}
 
 	void KeyChecker::focusOutEvent(QFocusEvent* e)
 	{
 		QLineEdit::focusOutEvent(e);
-		// Do not steal focus from editable native controls in the Lumi dock.
-		if (e->reason() == Qt::ActiveWindowFocusReason) QWidget::setFocus();
+		// Native dialogs and the chat own focus until the canvas is activated.
+		for (IntType key : App->keyStateMap.keys()) App->keyStateMap[key] = {};
+		for (IntType key : App->keyWinStateMap.keys()) App->keyWinStateMap[key] = {};
 	}
 
 	void KeyChecker::keyPressEvent(QKeyEvent* event)
@@ -471,6 +478,16 @@ namespace CppProject
 
 		// Propagate to application
 		event->ignore();
+	}
+
+	void AppWindow::RestoreEditorFocus()
+	{
+		if (closing || !editorKeys || QApplication::activeModalWidget()) return;
+		for (IntType key : App->keyStateMap.keys()) App->keyStateMap[key] = {};
+		for (IntType key : App->keyWinStateMap.keys()) App->keyWinStateMap[key] = {};
+		mouseDown.clear();
+		mouseUnlock = true;
+		editorKeys->setFocus(Qt::OtherFocusReason);
 	}
 
 	void AppWindow::mousePressEvent(QMouseEvent* event)
@@ -521,3 +538,4 @@ namespace CppProject
 			mouseWheel = 0;
 	}
 }
+

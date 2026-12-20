@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <memory>
+#include <algorithm>
 #include <cmath>
 
 #define ZIP_STATIC
@@ -295,7 +296,7 @@ namespace MotionForge::Prisma
             return QString("Prisma3D import blocked: ")+QString::fromUtf8(e.what())+"\nThe original file and current scene are unchanged.";
         }
     }
-    QString extractMineArchive(const QString& filename,const QString& parent)
+    QString extractMineArchive(const QString& filename,const QString& parent,const MineArchivePicker& picker)
     {
         try
         {
@@ -311,8 +312,18 @@ namespace MotionForge::Prisma
             }
             if(projects.empty()&&objects.empty())return {};
             const auto& candidates=projects.empty()?objects:projects;
-            require(candidates.size()==1,"Multiple project files in archive; extract and select the intended project");
-            const auto chosen=candidates.front();
+            auto chosen=candidates.front();
+            if(candidates.size()!=1){
+                require(bool(picker),"Multiple project files in archive; extract and select the intended project");
+                QStringList names;
+                for(const auto& candidate:candidates) names.append(candidate.name);
+                names.sort(Qt::CaseInsensitive);
+                const auto selected=picker(names);
+                if(selected.isEmpty())return "Template archive import cancelled.";
+                const auto match=std::find_if(candidates.begin(),candidates.end(),[&](const Entry& e){return e.name==selected;});
+                require(match!=candidates.end(),"Selected template is not in the archive");
+                chosen=*match;
+            }
             // Keep the selected project's complete directory tree, with its paths
             // intact, in an existing managed import workspace (never Downloads).
             const auto slash=chosen.name.lastIndexOf('/');
@@ -335,6 +346,22 @@ namespace MotionForge::Prisma
                 require(out.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot create template file");
                 transfer(z.get(),entry,&out);
                 require(out.flush(),"Cannot flush template file");
+            }
+            // Parent-level credits/license files often describe every variant.
+            // Preserve them without replacing a variant's own attribution.
+            for(const auto& entry:entries){
+                if(entry.directory||entry.name.startsWith(prefix)||entry.size>1024*1024)continue;
+                const auto leaf=QFileInfo(entry.name).fileName();
+                const auto parentPrefix=entry.name.left(entry.name.size()-leaf.size());
+                if(!prefix.startsWith(parentPrefix))continue;
+                const auto base=leaf.toLower();
+                if(!base.startsWith("credits")&&!base.startsWith("license")&&!base.startsWith("licence")&&!base.startsWith("readme"))continue;
+                const auto target=QDir(output.path()).filePath(leaf);
+                if(QFileInfo::exists(target))continue;
+                QFile out(target);
+                require(out.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot preserve template attribution");
+                transfer(z.get(),entry,&out);
+                require(out.flush(),"Cannot flush template attribution");
             }
             const auto project=QDir(output.path()).filePath(chosen.name.mid(prefix.size()));
             if(ext(project)=="miproject"||ext(project)=="miobject"){
@@ -439,4 +466,5 @@ namespace MotionForge::Prisma
         }
     }
 }
+
 

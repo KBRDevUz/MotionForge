@@ -180,3 +180,59 @@ function view_control_move(view)
 	if (moving && !mouse_left)
 		view_control_matrix = null
 }
+
+// Rotation-point editing uses the same local coordinate values as the inspector.
+// Never write position keys while this dedicated mode is active.
+function view_control_move_pivot(view)
+{
+    if (view_pivot_target != tl_edit || tl_edit_amount != 1 || tl_edit.lock || !tl_edit.rot_point_custom)
+        return 0
+    var len = max(0.01, point3D_distance(cam_from, tl_edit.world_pos) * view_3d_control_size * view_control_ratio);
+    var units = vec3(0);
+    for (var a = X; a <= Z; a++)
+    {
+        var axis = vec3(0);
+        axis[a] = 1
+        var basis = vec3_mul_matrix(axis, tl_edit.matrix_render);
+        units[a] = vec3_length(basis)
+        if (units[a] < .000001 || units[a] > 1000000)
+            continue
+        var direction = vec3_mul(basis, 1 / units[a]);
+        var start = point3D_add(tl_edit.world_pos, vec3_mul(direction, len / 7));
+        var end = point3D_add(tl_edit.world_pos, vec3_mul(direction, len));
+        var color = a = X ? c_control_red : (a = Y ? (setting_z_is_up ? c_control_green : c_control_blue) : (setting_z_is_up ? c_control_blue : c_control_green));
+        view_control_move_axis(view, e_view_control.POS_X + a, e_value.POS_X + a, color, start, end, true, true)
+    }
+    if (window_busy = "render/control" && view_control_edit_view = view && view_control_edit >= e_view_control.POS_X && view_control_edit <= e_view_control.POS_Z)
+    {
+        mouse_cursor = cr_handpoint
+        var a = view_control_edit - e_view_control.POS_X;
+        var veclen = vec2_length(view_control_vec);
+        if (!mouse_still && veclen > .000001 && units[a] >= .000001 && units[a] <= 1000000)
+        {
+            var mousevec = vec2(mouse_dx, mouse_dy);
+            if (vec2_length(mousevec) > 0)
+            {
+                view_control_move_distance += vec2_dot(mousevec, vec2_normalize(view_control_vec)) * len / veclen * dragger_multiplier / units[a]
+                var target = array_copy_1d(view_control_value);
+                target[a] = clamp(target[a] + view_control_move_distance, -1000000, 1000000)
+                if (dragger_snap)
+                    target[a] = snap(target[a], setting_snap_size_position)
+                if (abs(target[a] - tl_edit.rot_point[a]) > .000001)
+                {
+                    axis_edit = a
+                    action_tl_rotpoint_all(target, 0, view_control_history_started)
+                    view_control_history_started = true
+                }
+            }
+        }
+        if (!mouse_left)
+        {
+            window_busy = ""
+            view_control_edit = null
+            view_control_value = 0
+            view_control_move_distance = 0
+            view_control_history_started = false
+        }
+    }
+}

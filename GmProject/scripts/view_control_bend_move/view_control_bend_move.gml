@@ -5,7 +5,7 @@ function view_control_bend_move(view)
 	var part, moving, bend, pos3d, radius, mat;
 	part = tl_edit.model_part
 	if (part = null || !part.bend_end_valid ||
-		(!part.bend_axis[X] && !part.bend_axis[Y] && !part.bend_axis[Z]) || tl_edit.value[e_value.IK_TARGET] != null)
+		(!part.bend_axis[X] && !part.bend_axis[Y] && !part.bend_axis[Z]) || (tl_edit.value[e_value.IK_TARGET] != null && tl_edit.value[e_value.IK_BLEND] > 0))
 		return 0
 	
 	if (window_busy = "render/control" && view_control_edit != e_view_control.BEND_END_POS)
@@ -16,7 +16,7 @@ function view_control_bend_move(view)
 
 	// Keep the handle attached to the posed local endpoint
 	pos3d = point3D_mul_matrix(model_part_get_bend_end(part, bend), tl_edit.matrix_render)
-	radius = point3D_distance(cam_from, pos3d) * view_3d_control_size * view_control_ratio / 10
+	radius = point3D_distance(cam_from, pos3d) * view_3d_control_size * view_control_ratio / 10 * setting_bend_gizmo_size
 	moving = (window_busy = "render/control" && view_control_edit_view = view && view_control_edit = e_view_control.BEND_END_POS)
 	mat = view_control_get_matrix()
 	if (moving && view_control_matrix != null)
