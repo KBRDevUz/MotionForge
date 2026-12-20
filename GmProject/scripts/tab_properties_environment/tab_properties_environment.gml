@@ -1,33 +1,25 @@
 function tab_properties_environment()
 {
 	// Time/rotation
-	if (dw < 120)
+	// Both dials share a row whenever their complete hit targets fit.
+	if (content_width < 188)
 	{
 		tab_control_dragger()
 		draw_dragger_sky("environment/sky/time", dx, dy, env_sky_time, 45, action_env_sky_time, tab.environment.tbx_sky_time, true)
 		tab_next()
-		
 		tab_control_dragger()
 		draw_dragger_sky("environment/sky/rotation", dx, dy, env_sky_rotation, -45, action_env_sky_rotation, tab.environment.tbx_sky_rotation, false)
-		tab_next()
-	}
-	else if (dw < 248 || window_compact || panel_compact)
-	{
-		tab_control(120)
-		draw_wheel_sky("environment/sky/time", dx + floor(dw / 2), dy + 60, env_sky_time, 45, action_env_sky_time, tab.environment.tbx_sky_time, true)
-		tab_next()
-		tab_control(120)
-		draw_wheel_sky("environment/sky/rotation", dx + floor(dw / 2), dy + 60, env_sky_rotation, -45, action_env_sky_rotation, tab.environment.tbx_sky_rotation, false)
 		tab_next()
 	}
 	else
 	{
 		tab_control(120)
-		draw_wheel_sky("environment/sky/time", dx + floor(dw * 0.25), dy + 60, env_sky_time, 45, action_env_sky_time, tab.environment.tbx_sky_time, true)
-		draw_wheel_sky("environment/sky/rotation", dx + floor(dw * 0.75), dy + 60, env_sky_rotation, -45, action_env_sky_rotation, tab.environment.tbx_sky_rotation, false)
+		var radius = min(44, max(24, floor(dw / 4) - 16));
+		draw_wheel_sky("environment/sky/time", dx + floor(dw * 0.25), dy + 60, env_sky_time, 45, action_env_sky_time, tab.environment.tbx_sky_time, true, radius)
+		draw_wheel_sky("environment/sky/rotation", dx + floor(dw * 0.75), dy + 60, env_sky_rotation, -45, action_env_sky_rotation, tab.environment.tbx_sky_rotation, false, radius)
 		tab_next()
 	}
-	
+
 	// Dimension
 	tab_control_togglebutton()
 	togglebutton_add("environment/dimension/overworld", null, "overworld", env_dimension = "overworld", action_env_dimension)

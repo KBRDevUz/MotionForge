@@ -193,6 +193,13 @@ function tab_timeline_editor_rigging()
             view_changed()
         }
         tab_next()
+        var section = "rigging/rigid_parts";
+        var expanded = ds_map_exists(collapse_map, section) && collapse_map[?section];
+        tab_control(31)
+        if (draw_button_label(section, dx, dy, dw, icons.JOINT_SMALL, e_button.NORMAL, null, e_anchor.LEFT, false, 6, expanded ? "Hide bone list" : "Show bone list"))
+            collapse_map[?section] = !expanded
+        tab_next()
+        if (!expanded) return 0
         var shown = 0;
         for (var i = 0; i < ds_list_size(project_timeline_list) && shown < 1024; i++)
         {
@@ -246,9 +253,13 @@ function tab_timeline_editor_rigging()
         return 0
     }
     tab_next()
-    tab_control(24)
-    draw_label("Model parts: " + string(count), dx, dy + 12, fa_left, fa_middle, c_text_secondary, 1, font_label)
+    var section = "rigging/model_parts";
+    var expanded = ds_map_exists(collapse_map, section) && collapse_map[?section];
+    tab_control(31)
+    if (draw_button_label(section, dx, dy, dw, icons.JOINT_SMALL, e_button.NORMAL, null, e_anchor.LEFT, false, 6, (expanded ? "Hide model parts (" : "Show model parts (") + string(count) + ")"))
+        collapse_map[?section] = !expanded
     tab_next()
+    if (!expanded) return 0
     // The existing scrollable inspector handles all displayed rows.
     for (var i = 0; i < min(count, 1024); i++)
     {

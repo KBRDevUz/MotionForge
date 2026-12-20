@@ -5,7 +5,7 @@ function view_control_bend_move(view)
 	var part, moving, bend, pos3d, radius, mat;
 	part = tl_edit.model_part
 	if (part = null || !part.bend_end_valid ||
-		(!part.bend_axis[X] && !part.bend_axis[Y] && !part.bend_axis[Z]) || tl_edit.value[e_value.IK_TARGET] != null)
+		(!part.bend_axis[X] && !part.bend_axis[Y] && !part.bend_axis[Z]) || (tl_edit.value[e_value.IK_TARGET] != null && tl_edit.value[e_value.IK_BLEND] > 0))
 		return 0
 	
 	if (window_busy = "render/control" && view_control_edit != e_view_control.BEND_END_POS)

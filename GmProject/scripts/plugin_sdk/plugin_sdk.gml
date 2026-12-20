@@ -1057,7 +1057,7 @@ function ai_scene_kind(tl)
 
 function ai_scene_channel(tl, prop)
 {
-    if (!array_contains(ai_scene_properties(), prop) || tl == null || !instance_exists(tl) || tl.lock || !tl.selected)
+    if (!array_contains(ai_scene_properties(), prop) || tl == null || !instance_exists(tl) || tl.lock)
         return null;
     var sep = string_pos("/", prop);
     var category = string_copy(prop,1,sep-1);
@@ -1219,12 +1219,14 @@ function action_motionforge_ai_chat()
 function ai_panel_tick()
 {
     var epoch = sdk_project_epoch, marker = timeline_marker;
-    var selected = [], snapshot = "[", props = ai_scene_properties();
+    var selected = [], snapshot = "[", props = ai_scene_properties(), count = 0;
+    // Prioritize editable selections; offer remaining tracks as explicit read-only attachments.
+    for (var pass = 0; pass < 2 && count < 256; pass++)
     for (var i = 0; i < ds_list_size(project_timeline_list); i++)
     {
         var tl = project_timeline_list[|i];
-        if (!tl.selected || tl.lock) continue;
-        if (array_length(selected) >= 64) break;
+        if (tl.lock || (pass == 0 && !tl.selected) || (pass == 1 && tl.selected)) continue;
+        if (count >= 256) break;
         var identity = save_id_get(tl), properties = "";
         if (!is_string(identity) || identity == "") continue;
         for (var c = 0; c < array_length(props); c++)
@@ -1235,10 +1237,11 @@ function ai_panel_tick()
             properties += "\"" + props[c] + "\":" + string(tl.value[field[0]]);
         }
         if (properties == "") continue;
-        if (array_length(selected)>0) snapshot += ",";
-        array_add(selected,identity);
+        if (count > 0) snapshot += ",";
+        count++;
+        if (tl.selected) array_add(selected,identity);
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
-            "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
+            "\",\"selected\":" + (tl.selected ? "true" : "false") + ",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
     var renderer = "quick";

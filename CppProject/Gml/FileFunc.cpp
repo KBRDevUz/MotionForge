@@ -157,6 +157,13 @@ namespace CppProject
                         for(IntType key:App->keyWinStateMap.keys())App->keyWinStateMap[key]={};
                     }
                 });
+                QObject::connect(dock,&QDockWidget::visibilityChanged,dock,[](bool visible){
+                    if(!visible) QTimer::singleShot(0,lumiDock.data(),[]{
+                        if(lumiEditor&&lumiDock&&!lumiDock->isVisible()&&App->mainWindow&&
+                            App->mainWindow->isActiveWindow()&&!QApplication::activeModalWidget())
+                            App->mainWindow->RestoreEditorFocus();
+                    });
+                });
                 // Qt panel is laid out beside the renderer, not over the swapchain.
                 lumiPanel->openSettings=[] {
                     if(!lumiDock||!lumiPanel)return;
@@ -182,13 +189,6 @@ namespace CppProject
         QTimer::singleShot(0,lumiDock.data(),[]{lumiApplyTheme();});
         return lumiPanel->takeResult();
     }
-
-	StringType motionforge_curve_editor(RealType x1, RealType y1, RealType x2, RealType y2)
-	{
-		if (App->headless) return "";
-		MotionForge::EditingUI::CurveDialog dialog({double(x1),double(y1),double(x2),double(y2)});
-		return App->ExecDialog(&dialog) == QDialog::Accepted ? dialog.resultText() : QString();
-	}
 
 	RealType motionforge_confirm_dialog(StringType title, StringType message, StringType save, StringType discard, StringType cancel)
 	{

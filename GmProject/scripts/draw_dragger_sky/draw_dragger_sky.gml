@@ -10,7 +10,7 @@
 function draw_dragger_sky(name, xx, yy, value, def, script, tbx, time)
 {
 	var wid, hei, capwidth, caption, fieldx, dragmouseon, snapval;
-	wid = dragger_width
+	wid = min(dragger_width, max(24, floor(dw * .58)))
 	hei = ui_small_height
 	capwidth = dw - wid
 	snapval = 1
