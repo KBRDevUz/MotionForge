@@ -1,0 +1,32 @@
+---
+name: motionforge-mine-imator
+description: Create, modify, animate, diagnose and package native MotionForge/Mine-imator projects (.miproject, .miobject, .mimodel, .miframes). Use for cinematic films, rigs, Minecraft worlds, animation clips, materials, effects, cameras, lights, weather and Windows MotionForge rendering. Use this skill as the final scene-authoring workflow after importing Prisma3D or Blockbench.
+---
+
+# MotionForge — native Mine-imator-compatible authoring
+
+## Maqsad
+Asl MotionForge editorida ochiladigan, tahrirlanadigan va xavfsiz qayta saqlanadigan sahna yarating. Boshqa rendererda tayyorlangan rasm yoki video haqiqiy MotionForge sahnasi emas. **Final render faqat Windows'dagi MotionForge ilovasida.**
+
+## Ish jarayoni
+1. Brief: video davomiyligi, FPS, project tempo, aspect ratio, sahnalar, personajning original skini, ruxsatli assetlar va deliverable'ni aniqlang. Foydalanuvchi bermagan do'stlar, shaxsiy xotiralar yoki assetlarni o'ylab topmang.
+2. Native sahifa yoki mavjud loyiha nusxasidan boshlang. Target build'da ochilgan va Save As qilingan kichik namuna orqali haqiqiy schema va stock model nomlarini o'rganing. Format raqamini taxmin qilmang.
+3. [Native file contract](references/native-format.md) bo'yicha .miproject/.miobject/.mimodel/.miframes'ni yarating yoki tahrirlang. Stable ID, resource/template/timeline reference, parent, part_of, UV va keyframe'larni saqlang.
+4. [Rigging va animatsiya](references/rig-animation.md) bo'yicha skeleton/rest pose, pivot, IK/FK, bend, walk/run, yuz va secondary motion'ni sozlang. Faqat mavjud target rig va motionni ishlating; har bir mobga bir xil rig majburlamang.
+5. [Production va timing](../shared/references/production.md) bo'yicha storyboard, beat, tempo, timing, shot cut va audio'ni rejalashtiring.
+6. [Kamera va kadr](../shared/references/camera-effects.md), [yoritish/material/ob-havo](../shared/references/lighting-weather.md), [world va assetlar](../shared/references/world-assets.md) bo'yicha barchasini native editorda birlashtiring. Kamera, yorug'lik, weather va effects edit qilinadigan track sifatida qolishi kerak.
+7. [Windows render va acceptance](../shared/references/windows-render.md) va [diagnostika](../shared/references/troubleshooting.md) bo'yicha tekshiring. Native struktura validator'ni ishlating:
+
+   ```bash
+   python3 skills/shared/scripts/validate_native_project.py path/to/scene.miproject --portable
+   ```
+
+   Validator rendering, rig deformation yoki sahna ko'rinishini baholamaydi.
+8. Yangi papkaga Save As, qayta ochish, real viewport playback, birinchi/o'rta/oxirgi va har cut'dagi Windows render, qisqa audio/video test, so'ng butun film. Har bir testni dalil bilan belgilang; bajarilmagan testni PASS demang.
+
+## Agent uchun qat'iy cheklovlar
+- Native timeline tempo bo'yicha vaqtni aylantiring, output FPS bo'yicha emas. Lumi uchun 0.1 kadrli kalitlar faqat mavjud capability va review bilan; oddiy editor snap o'zgarmaydi.
+- Mutatsiyada stable ID va lock'larni hurmat qiling; undo yoki alohida Save As nusxasi bilan qaytarish mumkin bo'lsin. Noma'lum JSON maydonlari, transition, model nomlari va API/tool nomlarini uydirmang.
+- User taqdim etgan face/ear rigs uchun [Character Rig catalog](../../docs/ai/CHARACTER_RIGS.md) ni o'qing. Original ZIP, material, texture, hidden controllers va credits saqlansin.
+- Hech qanday SDK yoki plugin runtime talab qilmang. Native MotionForge boshqaruvlari va mavjud Lumi affordance'laridan foydalaning.
+- Hujjatdagi source/component dalillari Windows GPU, real provider yoki yakuniy vizual acceptance emas.

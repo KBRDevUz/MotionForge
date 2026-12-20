@@ -87,6 +87,14 @@ Agents must include `--agent <agent-name>` in benchmark invocations, such as `--
 
 ## Authoring cinematic templates and animation with an AI agent
 
+Use repository-local authoring skills as the required detailed workflow (not personal ChatGPT skill installation):
+
+- [MotionForge / Mine-imator native skill](skills/mine-imator/SKILL.md) — editable native projects, assets, rigging, keys, cinema and finishing.
+- [MotionForge Prisma3D skill](skills/prisma3d/SKILL.md) — source document/archive, conversion, animation, texture relinking and native finishing.
+- [MotionForge Blockbench skill](skills/blockbench/SKILL.md) — native-compatible models, rigs, numeric clips, import diagnostics and finishing.
+
+Load the matching SKILL.md and relevant linked references before creating or modifying templates. All three share production, cinematography, light/material/weather, terrain/asset, troubleshooting and Windows render procedures under `skills/shared/references/`. Run the read-only structural validator for generated native .miproject/.miobject files with Python 3.9+ (no external dependencies): `python3 skills/shared/scripts/validate_native_project.py <file> --portable`. This is not a renderer. **Final authoring/render acceptance and movie export are exclusively actual MotionForge on Windows**; if that environment is unavailable state NOT RUN and return editable source, not simulated or third-party render output.
+
 Read [AI template production guide](docs/ai/TEMPLATE_AUTHORING.md) before creating a scene. Use the format-specific instructions for [Mine-imator / MotionForge](docs/ai/MINE_IMATOR.md), [Prisma3D](docs/ai/PRISMA3D.md) and [Blockbench](docs/ai/BLOCKBENCH.md). Use the [Character Rig catalog](docs/ai/CHARACTER_RIGS.md) for owner-supplied facial and ear rigs. Do not recreate those models from scratch, retexture them without permission, or remove attribution. The original ZIP is the source of truth.
 
 - Prefer native editable objects and actual installed Minecraft block/model assets over hand-made stand-ins. Never invent block IDs or file paths.
@@ -95,3 +103,4 @@ Read [AI template production guide](docs/ai/TEMPLATE_AUTHORING.md) before creati
 - Use project-relative resources, preserve alpha and UVs, keep originals and credits, inspect missing references, and verify after reopening from a new folder.
 - Render and inspect real representative frames, then validate complete playback and final movie/audio on actual MotionForge. Structural checks are not visual acceptance.
 - Test locally before requesting a Windows build. CI, branch merge, release tags, account billing changes and destructive cleanup are separate decisions; never bypass an explicit owner gate.
+

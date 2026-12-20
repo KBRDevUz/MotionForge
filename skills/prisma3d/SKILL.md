@@ -1,0 +1,29 @@
+---
+name: motionforge-prisma3d
+description: Produce and import Prisma3D-compatible .prisma, .proj, .pobject and .pclip assets for MotionForge. Use for scene conversion, animation duration, quaternion/hierarchy, material and texture resolution, camera/light/audio mapping, missing asset recovery and finishing an imported cinematic in Windows MotionForge.
+---
+
+# MotionForge — Prisma3D authoring/import
+
+## Maqsad
+Prisma3D source hujjat yoki original archive'dan MotionForge ichida tahrirlanadigan native sahna oling. Source formatni taqlid qilib fayl kengaytmasini almashtirish taqiqlanadi. Final kamera, yorug'lik, world, effects, weather va video **faqat Windows MotionForge** ichida yakunlanadi.
+
+## Ish jarayoni
+1. Source extension, versiya va real parser orqali formatni aniqlang; original nusxaga tegmang. Source va output folderlar alohida bo'lsin. .pclip har doim mustaqil sahna emas — matching scene/rig kerak.
+2. [Prisma3D import contract](references/prisma-conversion.md) ni o'qing. Actual document, hierarchy, bind pose, curves, quaternion, camera, material, textures, audio, video va duration inventory tuzing. Noma'lum component'ni soxta qiymat bilan to'ldirmang.
+3. Native MotionForge import picker'dan foydalaning. Faqat extraction bo'lgan natijani editable scene deb hisoblamang. Source yaratish uchun haqiqiy format namunasini yoki qonuniy exporter'ni ishlating; format writer yo'q bo'lsa native MotionForge authoringga o'tib, foydalanuvchiga ochiq ayting.
+4. Conversion report'ni o'qing. Har bir missing texture reference, original path, resolver bosqichi, sabab, relink natijasi va unsupported animation channel'ni yozing. Sog'lom materialni boshqa assetning yo'qligi uchun almashtirmang.
+5. Imported native project'ni Save As qiling. Camera/light/transform/animation/UV parity'ni birinchi, o'rta, oxirgi kadr va cutlarda source reference bilan tekshiring. Quaternion sign continuity va child-parent transformni ayniqsa tekshiring.
+6. Filmning qolgan qismini [MotionForge native skill](../mine-imator/SKILL.md) bilan tugating:
+   - [Story, production, timing, audio](../shared/references/production.md)
+   - [Camera, cuts, effects](../shared/references/camera-effects.md)
+   - [Light, PBR, fog, snow va wind](../shared/references/lighting-weather.md)
+   - [Asset, world, resource packs](../shared/references/world-assets.md)
+   - [Windows-only native render va QC](../shared/references/windows-render.md)
+   - [Muammolarni aniqlash](../shared/references/troubleshooting.md)
+7. Native output uchun `python3 skills/shared/scripts/validate_native_project.py path/to/converted.miproject --portable` ni ishga tushiring. Bu faqat strukturaviy preflight, haqiqiy render emas.
+
+## Muhim chegaralar
+- Importer o'qiy oladigan animation curve, geometry, camera, light, audio va material kanalini actual report bilan tasdiqlang. Video assetlarni saqlash video-texture playback degani emas.
+- Original media yo'q bo'lsa exact missing reference saqlansin. Soxta original texture, fake render yoki foydalanuvchi tasdiqlamagan reenactment yaratilmang.
+- Render va release'ni chalkashtirmang. Windows app/asset mavjud bo'lmasa renderni NOT RUN deb belgilang.
