@@ -314,7 +314,7 @@ namespace MotionForge::EditingUI
             top->addWidget(open);top->addWidget(exportButton);layout->addLayout(top);
             connect(open,&QPushButton::clicked,this,[this]{load();});connect(exportButton,&QPushButton::clicked,this,[this]{save();});
             auto* settings=new QWidget;settings->setObjectName("mfMaterialBody");auto* body=new QVBoxLayout(settings);body->setContentsMargins(4,4,4,4);body->setSpacing(12);
-            presets=new QComboBox(settings);presets->addItems({"Custom","Matte","Glass","Metal","Ceramic","Plastic","Emissive","Fabric","Rubber"});
+            presets=new QComboBox(settings);presets->setObjectName("mfMaterialPreset");presets->addItems({"Custom","Matte","Glass","Metal","Ceramic","Plastic","Emissive","Fabric","Rubber"});
             if(texturesEnabled)presets->addItem("Frozen glass overlay");
             auto* previewCard=new QFrame(settings);previewCard->setObjectName("surfaceCard");
             auto* previewRow=new QHBoxLayout(previewCard);previewRow->setContentsMargins(12,12,12,12);previewRow->setSpacing(16);
