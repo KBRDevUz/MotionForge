@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.16.1 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.16.2 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.16.1
+      - release/motionforge-v0.1.0-alpha.16.2
   workflow_dispatch:
     inputs:
       publish:
@@ -21,11 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sdk-preflight:
-    name: SDK 6 source and contract gate
+  source-preflight:
+    name: Source and component contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16.1' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16.2' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -46,28 +46,31 @@ jobs:
             echo "::error file=$notes::Release notes are missing or empty."
             exit 1
           fi
-      - name: Verify SDK CLI, native package format and editor contracts
+      - name: Verify editor, native weather, terrain and animation contracts
         shell: bash
         run: |
           set -euo pipefail
           node --version
-          MF_TEST_ARCHIVE="$RUNNER_TEMP/sdk-fixture.mfplugin" node tools/mfplugin-cli/test.js
-          node tools/systems/test_plugin_sdk_plan.js
           node tools/ui/test_reui_deep.js
           node tools/ui/test_editing_studio.js
           node tools/ui/test_workbench_studio.js
           node tools/ui/test_camera_tracking.js
           node tools/ui/test_lumi_agentic.js
-          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-qt-keyword"
-          "$RUNNER_TEMP/particle-qt-keyword"
-          for suite in kernel contract runtime native; do
-            g++ -std=c++17 -Wall -Wextra -Werror -O2 "tools/systems/test_plugin_${suite}.cpp" -o "$RUNNER_TEMP/sdk-${suite}"
-            if [ "$suite" = native ]; then
-              "$RUNNER_TEMP/sdk-${suite}" "$RUNNER_TEMP/sdk-fixture.mfplugin"
-            else
-              "$RUNNER_TEMP/sdk-${suite}"
-            fi
-          done
+          node tools/rig/test_rigid_editor.js
+          node tools/physics/test_editor_settings.js
+          python3 tools/systems/test_cinematic_update.py
+          python3 tools/systems/test_frozen_weather.py
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-profile"
+          "$RUNNER_TEMP/particle-profile"
+          g++ -std=c++17 -O2 tools/systems/test_cinematic_terrain.cpp -lz -o "$RUNNER_TEMP/mf-terrain"
+          "$RUNNER_TEMP/mf-terrain" "$RUNNER_TEMP/mf-terrain.schem"
+          gzip -t "$RUNNER_TEMP/mf-terrain.schem"
+          g++ -std=c++17 -O2 tools/systems/test_cinematic_weather_geometry.cpp -o "$RUNNER_TEMP/mf-weather"
+          "$RUNNER_TEMP/mf-weather"
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_foundations.cpp -o "$RUNNER_TEMP/rig"
+          "$RUNNER_TEMP/rig"
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_audit_workload.cpp -o "$RUNNER_TEMP/rig-workload"
+          "$RUNNER_TEMP/rig-workload"
 
       - name: Verify bounded OBJ and GLB parser
         shell: bash
@@ -93,11 +96,17 @@ jobs:
           "$RUNNER_TEMP/prisma-scene"
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-archive" $(pkg-config --libs --cflags Qt5Gui Qt5Core libzip)
           "$RUNNER_TEMP/prisma-archive"
-      - name: Verify live portal catalog contract (SDK 6 only)
+      - name: Verify Minecraft asset-pack, Blockbench and rig JSON components
         shell: bash
         run: |
-          g++ -std=c++17 -O2 -fPIC tools/systems/test_portal_catalog.cpp -o "$RUNNER_TEMP/portal-catalog" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
-          "$RUNNER_TEMP/portal-catalog"
+          set -euo pipefail
+          g++ -std=c++17 -O2 -fPIC tools/systems/test_minecraft_pack.cpp -o "$RUNNER_TEMP/minecraft-pack" $(pkg-config --cflags --libs Qt5Core libzip)
+          "$RUNNER_TEMP/minecraft-pack"
+          g++ -std=c++17 -O2 -fPIC tools/blockbench/test_blockbench.cpp CppProject/Blockbench/BlockbenchModel.cpp -o "$RUNNER_TEMP/blockbench" $(pkg-config --cflags --libs Qt5Core Qt5Gui)
+          "$RUNNER_TEMP/blockbench"
+          g++ -std=c++17 -O2 -fPIC tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp -o "$RUNNER_TEMP/rig-json" $(pkg-config --cflags --libs Qt5Core)
+          "$RUNNER_TEMP/rig-json"
+
       - name: Verify shape physics, JSON bridge and shared native theme
         shell: bash
         run: |
@@ -136,11 +145,11 @@ jobs:
           retention-days: 7
 
   build:
-    needs: sdk-preflight
+    needs: source-preflight
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16.1' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16.2' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
