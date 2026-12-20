@@ -17,6 +17,7 @@
 #include "../UI/EditingDialogs.hpp"
 #include "../UI/AIAssistant.hpp"
 #include "../Import/VexelCompatibility.hpp"
+#include "../Import/MinecraftPack.hpp"
 #include "../UI/MaterialStudio.hpp"
 #include <QMessageBox>
 
@@ -42,6 +43,16 @@
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
+    StringType motionforge_resource_pack_prepare(StringType filename,StringType directory)
+    {
+        try {
+            const auto prepared=MotionForge::MinecraftPack::normalize(filename.QStr(),directory.QStr());
+            if(prepared.bedrock&&!App->headless)
+                QMessageBox::information(nullptr,"Bedrock resource pack","Compatible block and item textures imported. Bedrock geometry, animation, behavior and UI definitions are not converted by this adapter.");
+            return prepared.path;
+        }catch(const std::exception& e){return QString("Resource pack import failed: ")+QString::fromUtf8(e.what());}
+    }
+
 
     void motionforge_ai_settings()
     {

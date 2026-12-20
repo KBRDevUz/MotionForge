@@ -10,9 +10,10 @@ function action_setting_project_pack(pack)
 		
 		directory_create_lib(packs_directory_get())
 		
-		// Copy chosen zip to Packs/
+		// Copy chosen pack to Packs/
 		var packfn = packs_directory_get() + filename_name(fn);
-		file_copy_lib(fn, packfn)
+		if (fn != packfn)
+			file_copy_lib(fn, packfn)
 		
 		if (!file_exists_lib(packfn))
 			return 0

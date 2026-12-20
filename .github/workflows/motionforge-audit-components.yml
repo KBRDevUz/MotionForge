@@ -140,6 +140,11 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_resource_paths.cpp -o /tmp/motionforge-resource-paths
           /tmp/motionforge-resource-paths
           node tools/systems/test_audio_timing.js
+      - name: Verify Java mod archive and Bedrock texture pack imports
+        if: success() || failure()
+        run: |
+          g++ -std=c++17 -fPIC -Wall -Wextra -Werror tools/systems/test_minecraft_pack.cpp $(pkg-config --cflags --libs Qt5Core libzip) -o /tmp/motionforge-pack-test
+          /tmp/motionforge-pack-test
       - name: Verify updater channels, archive integrity and user-data recovery
         if: success() || failure()
         run: |
