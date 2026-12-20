@@ -5,7 +5,8 @@
 
 function sortlist_view(slist, value, center = true, items = null)
 {
-	var index, firstindex;
+	var index, firstindex, itemh;
+	itemh = sortlist_item_height(slist)
 	index = ds_list_find_index(slist.display_list, value)
 	if (index < 0)
 		return false
@@ -18,11 +19,11 @@ function sortlist_view(slist, value, center = true, items = null)
 		if (ds_list_size(slist.display_list) <= items)
 			return false
 
-		firstindex = floor(slist.scroll.value / app.ui_small_height)
+		firstindex = floor(slist.scroll.value / itemh)
 		if (index > firstindex + 1 && index < firstindex + items - 2)
 			return false
 
-		slist.scroll.value = max(0, index - floor(items / 2)) * app.ui_small_height
+		slist.scroll.value = max(0, index - floor(items / 2)) * itemh
 		slist.scroll.value_goal = slist.scroll.value
 		
 		return true
@@ -34,8 +35,8 @@ function sortlist_view(slist, value, center = true, items = null)
 
 	var itemtop, itembottom, itempadding, viewtop, scrollvalue;
 	itempadding = slist.header_show ? 3 : 5
-	itemtop = index * ui_small_height
-	itembottom = itemtop + ui_small_height + itempadding
+	itemtop = index * itemh
+	itembottom = itemtop + itemh + itempadding
 	
 	viewtop = slist.scroll.value_goal
 	if (itemtop < viewtop)
@@ -49,4 +50,9 @@ function sortlist_view(slist, value, center = true, items = null)
 	slist.scroll.value = clamp(slist.scroll.value, slist.scroll.value_goal - list_center_max, slist.scroll.value_goal + list_center_max)
 	
 	return true
+}
+
+function sortlist_item_height(slist)
+{
+    return slist.script = action_bench_shape_type ? max(40, ui_small_height) : ui_small_height
 }

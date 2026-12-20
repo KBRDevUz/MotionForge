@@ -162,6 +162,12 @@ function view_update_gizmos(view, cam)
 				{
 					view_control_ratio = 1//max(1, (100 / content_height) * 1.25)
 					
+                    // The local pivot tool is exclusive so it cannot accidentally write transform keys.
+                    if (view_pivot_target = tl_edit && tl_edit_amount = 1 && !tl_edit.lock && tl_edit.rot_point_custom)
+                        view_control_move_pivot(view)
+                    else
+                    {
+                        view_pivot_target = null
 					// Hide the other controls while freely rotating
 					if (window_busy != "render/control" || (view_control_edit != e_view_control.ROT_FREE && view_control_edit != e_view_control.ROT_VIEW && view_control_edit != e_view_control.ROT_ANGLE_FREE))
 					{
@@ -191,6 +197,7 @@ function view_update_gizmos(view, cam)
 					if (tl_edit.value_type[e_value_type.TRANSFORM_ROT] && (setting_tool_rotate || setting_tool_transform))
 						view_control_rotate_free(view)
 					
+                    }
 					if (window_busy = "render/control" && view_control_edit_view = view)
 						app_mouse_wrap(content_x, content_y, content_width, content_height)
 					

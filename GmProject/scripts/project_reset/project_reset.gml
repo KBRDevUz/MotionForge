@@ -14,6 +14,7 @@ function project_reset(preserve_workspace = "")
 	obj_edit = null
 	res_edit = null
 	tl_edit = null
+	view_pivot_target = null
 	tl_edit_amount = 0
 	render_preset_edit = null
 	

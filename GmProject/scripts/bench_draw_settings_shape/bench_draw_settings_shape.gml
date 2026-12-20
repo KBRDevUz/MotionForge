@@ -9,7 +9,10 @@ function bench_draw_settings_shape()
 	listh = bench_get_list_height()
 	
 	tab_control(listh)
-	sortlist_draw(bench_settings.shape_list, dx, dy, dw, tab_control_h, shape, false, text_get("bench/shape_type"))
+	// Generate only when the selector is actually visible; reuse the mesh previews.
+	if (dy + tab_control_h > content_y && dy < content_y + content_height)
+		bench_shape_thumbnails_require()
+	sortlist_draw(bench_settings.shape_list, dx, dy, dw, tab_control_h, shape, false, text_get("bench/shape_type"), null, bench_settings.shape_thumbnail_surfaces)
 	tab_next()
 
     if (shape >= e_shape_type.TORUS)
@@ -116,5 +119,81 @@ function action_bench_shape_ratio(value, add)
         shape_profile_ratio = next
         temp_update_shape()
         preview.update = true
+    }
+}
+
+// Render the actual native shape vbuffers, not icons or unrelated images.
+// The cache contains seven 64x64 color/depth surfaces and does not touch project objects.
+function bench_shape_thumbnails_require()
+{
+    for (var i = 0; i < e_shape_type.amount; i++)
+    {
+        if (surface_exists(bench_settings.shape_thumbnail_surfaces[i]))
+            continue
+        var surf = surface_create(64, 64);
+        if (!surface_exists(surf))
+            continue
+        var tex1 = point2D(0, 0), tex2 = point2D(1, 1), vbuf = null;
+        switch (i)
+        {
+            case e_shape_type.CUBE: vbuf = vbuffer_create_cube(8, tex1, tex2, 1, 1, false, false); break
+            case e_shape_type.CONE: vbuf = vbuffer_create_cone(8, tex1, tex2, 1, 1, 32, true, true, false, false); break
+            case e_shape_type.CYLINDER: vbuf = vbuffer_create_cylinder(8, tex1, tex2, 1, 1, 32, true, true, false, false); break
+            case e_shape_type.SPHERE: vbuf = vbuffer_create_sphere(8, tex1, tex2, 32, true, false); break
+            case e_shape_type.SURFACE: vbuf = vbuffer_create_surface(8, tex1, tex2, false); break
+            case e_shape_type.TORUS:
+            case e_shape_type.CAPSULE: vbuf = vbuffer_create_profile(i, 8, tex1, tex2, 32, true, false, .3); break
+        }
+        if (vbuf = null)
+        {
+            surface_free(surf)
+            continue
+        }
+        var oldworld = matrix_get(matrix_world), oldview = matrix_get(matrix_view), oldproj = matrix_get(matrix_projection);
+        var oldfrom = proj_from, oldcamfrom = cam_from, oldclip = shader_clip_active;
+        var oldalpha = draw_get_alpha(), oldcolor = draw_get_color();
+        var oldmode = render_mode, oldfast = render_fast_pass, olddepth = render_depth_pass;
+        if (is_cpp())
+            oldproj = matrix_multiply(oldproj, matrix_create(vec3(0), vec3(0), vec3(1, -1, 1)))
+        if (oldclip)
+            clip_end()
+        var from = vec3(40, -40, 36);
+        surface_set_target(surf)
+        {
+            draw_clear_alpha(c_black, 0)
+            gpu_set_zwriteenable(true)
+            gpu_set_ztestenable(true)
+            gpu_set_blendmode_ext_sepalpha(bm_src_alpha, bm_inv_src_alpha, bm_one, bm_inv_src_alpha)
+            matrix_set(matrix_world, MAT_IDENTITY)
+            matrix_set(matrix_view, matrix_create_lookat(from, vec3(0), vec3(0, 0, 1)))
+            var proj = matrix_create_ortho(-14, 14, 14, -14, 160, -160);
+            if (!is_cpp())
+                proj = matrix_multiply(proj, matrix_create(vec3(0), vec3(0), vec3(1, -1, 1)))
+            matrix_set(matrix_projection, proj)
+            proj_from = from
+            cam_from = from
+            render_depth_pass = false
+            render_preview_start()
+            render_world_shape(shape_base_template(i), vbuf, false, [spr_shape, 0, 0])
+            with (render_shader_obj)
+                shader_clear()
+        }
+        surface_reset_target()
+        vbuffer_destroy(vbuf)
+        matrix_set(matrix_world, oldworld)
+        matrix_set(matrix_view, oldview)
+        matrix_set(matrix_projection, oldproj)
+        proj_from = oldfrom
+        cam_from = oldcamfrom
+        render_mode = oldmode
+        render_fast_pass = oldfast
+        render_depth_pass = olddepth
+        gpu_set_ztestenable(false)
+        gpu_set_blendmode(bm_normal)
+        draw_set_alpha(oldalpha)
+        draw_set_color(oldcolor)
+        if (oldclip)
+            clip_begin()
+        bench_settings.shape_thumbnail_surfaces[@i] = surf
     }
 }

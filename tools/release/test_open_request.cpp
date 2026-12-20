@@ -50,5 +50,3 @@ int main(int argc, char** argv)
         return 1;
     }
 }
-
-SRC_END_1; git add tools/release/test_open_request.cpp; git -c user.name=Codex -c user.email=codex@local commit -qm baseline-open-request

@@ -14,6 +14,7 @@ function tl_deselect()
 	
 	tl_edit_amount--
 	tl_edit = null
+	view_pivot_target = null
 	
 	with (obj_timeline)
 	{

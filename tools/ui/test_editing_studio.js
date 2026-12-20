@@ -55,3 +55,17 @@ assert.doesNotMatch(read("draw_recent"),/project_load\(item.filename\)/);
 assert.equal((read("draw_recent").match(/action_toolbar_open\(item.filename\)/g)||[]).length,3);
 for(const file of ["action_toolbar_new","action_toolbar_open","action_setting_home_screen","app_event_game_end"])assert(read(file).includes("motionforge_confirm_changes"));
 console.log(`${cases} native parametric mesh variants, ${vertices} emitted vertices, ${grids} compact home grids; material, curve and persistence contracts passed.`);
+
+const shapePicker=read("bench_draw_settings_shape");
+for(const generator of ["cube","sphere","cone","cylinder","surface","profile"])assert(shapePicker.includes("vbuffer_create_"+generator+"("));
+assert.match(shapePicker,/surface_exists\(bench_settings.shape_thumbnail_surfaces\[i\]\)/);
+assert.match(shapePicker,/render_world_shape\(shape_base_template\(i\), vbuf/);
+assert.match(shapePicker,/vbuffer_destroy\(vbuf\)/);
+assert.match(read("sortlist_draw"),/draw_surface_ext\(thumbnails\[value\]/);
+const pivot=extract("view_control_move_pivot",read("view_control_move"));
+assert.match(pivot,/action_tl_rotpoint_all\(target, 0, view_control_history_started\)/);
+assert.doesNotMatch(pivot,/tl_value_set|action_tl_frame_pos/);
+assert.match(read("view_update_gizmos"),/view_control_move_pivot\(view\)/);
+assert.doesNotMatch(read("tab_timeline_header"),/action_tl_edit_curve/);
+assert.match(read("tab_timeline_header"),/action_tl_frame_transition\("bezier"\)/);
+console.log("Native shape thumbnail, rotation-point tool and original curve routing source contracts passed.");

@@ -62,6 +62,7 @@ function app_startup_interface_views()
 	
 	view_control_ratio = 1
 	view_control_edit = null
+	view_pivot_target = null
 	view_control_edit_view = null
 	view_control_vec = vec2(0, 0)
 	view_control_pos = vec2(0, 0)

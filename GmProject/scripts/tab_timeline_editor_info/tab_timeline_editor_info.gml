@@ -99,6 +99,14 @@ function tab_timeline_editor_info()
 			tab_next()
 			
 			context_menu_group_temp = null
+            if (tl_edit_amount = 1 && !tl_edit.lock && tl_edit.value_type[e_value_type.TRANSFORM_POS])
+            {
+                tab_control_button_label()
+                if (draw_button_label("timeline_editor/rot_point/move_gizmo", dx, dy, dw, null, e_button.NORMAL, null, e_anchor.LEFT, false, 8,
+                    view_pivot_target = tl_edit ? "Done editing rotation point" : "Move rotation point (local)"))
+                    view_pivot_target = view_pivot_target = tl_edit ? null : tl_edit
+                tab_next()
+            }
 		}
 	}
 	tab_timeline_editor_rigging()

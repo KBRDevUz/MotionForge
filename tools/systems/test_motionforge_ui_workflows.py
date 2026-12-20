@@ -54,7 +54,9 @@ assert 'export_preview_visible' in preview
 assert 'render_weather_enabled = false' in read("GmProject/scripts/render_start/render_start.gml")
 assert 'render_weather()' not in read("GmProject/scripts/render_world/render_world.gml")
 assert 'tab_weather()' not in read("GmProject/scripts/tab_properties_environment/tab_properties_environment.gml")
-assert 'motionforge_particle_preset()' in toolbar
+assert 'motionforge_particle_preset()' not in toolbar
+assert 'case e_bench_tab.PARTICLE_SPAWNER:  type = e_temp_type.PARTICLE_SPAWNER' in read('GmProject/scripts/bench_tab_select/bench_tab_select.gml')
+assert 'action_motionforge_ai_chat()' in toolbar
 assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
 for control in (camera, rotate):
     assert 'if (!window_has_focus())' in control
