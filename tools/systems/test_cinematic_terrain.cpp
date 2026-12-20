@@ -1,4 +1,14 @@
+// Compile the actual terrain header with the legacy Windows macros in scope.
+// windows.h defines near/far as empty tokens; plain Linux builds would miss this.
+#ifndef near
+#define near
+#endif
+#ifndef far
+#define far
+#endif
 #include "../../CppProject/Cinematic/Terrain.hpp"
+#undef near
+#undef far
 #include <cassert>
 #include <fstream>
 #include <iostream>

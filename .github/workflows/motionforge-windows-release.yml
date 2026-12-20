@@ -46,6 +46,14 @@ jobs:
             echo "::error file=$notes::Release notes are missing or empty."
             exit 1
           fi
+      - name: Reject obsolete native plugin runtime sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files -- CppProject/Plugins | grep -E '\.(cpp|hpp|c|h)$'; then
+            echo "::error::Obsolete SDK implementation still enters the recursive native CMake source list."
+            exit 1
+          fi
       - name: Verify editor, native weather, terrain and animation contracts
         shell: bash
         run: |

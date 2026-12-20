@@ -76,9 +76,9 @@ namespace MotionForge::Cinematic
                 int x=cx+2+int(Random(opt.seed,cx,cz,41)*5);
                 int z=cz+2+int(Random(opt.seed,cx,cz,42)*5);
                 if(x<3||z<3||x>=t.width-3||z>=t.length-3||Random(opt.seed,cx,cz,43)<.27)continue;
-                bool near=false;
-                for(const auto& p:trees)if((p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z)<49){near=true;break;}
-                if(near)continue;
+                bool tooCloseToExistingTree=false;
+                for(const auto& p:trees)if((p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z)<49){tooCloseToExistingTree=true;break;}
+                if(tooCloseToExistingTree)continue;
                 int base=surfaces[x+z*t.width]+1;
                 int trunk=5+int(Random(opt.seed,x,z,44)*4);
                 // Individual genuine log and leaf blocks, not a baked mesh.
