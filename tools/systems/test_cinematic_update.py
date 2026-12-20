@@ -94,6 +94,9 @@ def editor_checks():
     audio = script("action_toolbar_exportmovie_save")
     assert audio.index("with (obj_timeline)") < audio.index("movie_audio_file_add(snd.temp_file)")
     assert "Audio encoder rejected source" in audio and "Audio export blocked: source unavailable" in audio
+    assert audio.index("cinematic_export_audio_issue(plannedend") < audio.index("file_dialog_save_movie_mp4")
+    lumi=script("lumi_agentic")
+    assert "ai_scene_key_range(tl,marker)" in lumi and "ai_scene_director_range(marker)" in lumi
     commands=script("app_update_keyboard")
     for action in ("action_cinematic_command_palette","action_cinematic_layout","action_cinematic_cycle","action_cinematic_missing_assets","action_res_replace(fn)"):
         assert action in commands,action

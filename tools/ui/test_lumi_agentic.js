@@ -83,3 +83,6 @@ console.log("Explicit track/model-group attachment and read-only authority contr
     {assert(sandbox.ai_scene_bounded(prop,valid));assert(!sandbox.ai_scene_bounded(prop,invalid));}
   console.log("Lumi native light and IK channel routing, bounds, and locked read-only attachment fixture passed.");
 }
+
+// Timeline context is actual scene metadata, and the provider scope is unchanged.
+assert(native.includes("keyframeRange") && native.includes("directorRange") && native.includes("Character Studio"));

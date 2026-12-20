@@ -1,5 +1,36 @@
+function cinematic_export_audio_issue(lastframe, includehidden)
+{
+    with (obj_timeline)
+    {
+        if (type != e_tl_type.AUDIO_TRACK || (hide && !includehidden))
+            continue
+        for (var k = 0; k < ds_list_size(keyframe_list); k++)
+        {
+            var kf = keyframe_list[|k], snd = kf.value[e_value.SOUND_OBJ];
+            if (kf.position >= lastframe || kf.value[e_value.SOUND_VOLUME] <= 0 || kf.value[e_value.SOUND_PITCH] <= 0 || snd = null)
+                continue
+            // The end of a missing source is unknown; fail explicitly rather
+            // than silently omitting a potentially overlapping audible clip.
+            if (!snd.ready || snd.sound_samples <= 0)
+                return "Audio is unavailable: " + snd.filename + " (track " + display_name + ", frame " + string(kf.position) + ")"
+        }
+    }
+    return ""
+}
+
 function action_toolbar_exportmovie_save()
 {
+    var plannedend = timeline_region_end != null ? timeline_region_end : timeline_length;
+    if (popup_exportmovie.format != "png" && popup_exportmovie.include_audio)
+    {
+        var problem = cinematic_export_audio_issue(plannedend,popup_exportmovie.include_hidden);
+        if (problem != "")
+        {
+            log("Audio export preflight blocked",problem)
+            show_message(problem + "\nRestore the source in Asset Manager, mute the clip, or disable audio export.")
+            return 0
+        }
+    }
 	var fn;
 	switch (popup_exportmovie.format)
 	{

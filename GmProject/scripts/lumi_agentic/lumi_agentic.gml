@@ -541,6 +541,46 @@ function action_motionforge_ai_chat()
     motionforge_ai_chat("");
 }
 
+function ai_scene_key_range(tl, frame)
+{
+    var total = ds_list_size(tl.keyframe_list), left = 0, right = total;
+    while (left < right)
+    {
+        var mid = floor((left+right)/2);
+        if (tl.keyframe_list[|mid].position < frame)
+            left = mid + 1
+        else
+            right = mid
+    }
+    var previous = left > 0 ? string(tl.keyframe_list[|left-1].position) : "null";
+    var next = left < total ? string(tl.keyframe_list[|left].position) : "null";
+    var exact = left < total && tl.keyframe_list[|left].position = frame;
+    if (exact)
+    {
+        previous = string(frame)
+        next = left+1 < total ? string(tl.keyframe_list[|left+1].position) : "null"
+    }
+    return "{\"count\":"+string(total)+",\"previous\":"+previous+",\"next\":"+next+",\"atPlayhead\":"+cinematic_json_bool(exact)+"}"
+}
+
+function ai_scene_director_range(frame)
+{
+    var out = "null";
+    for (var i = ds_list_size(timeline_marker_list)-1; i >= 0; i--)
+    {
+        var mark = timeline_marker_list[|i];
+        if (mark.shot_length > 0 && mark.shot_camera_id != "" && frame >= mark.pos && frame < mark.pos+mark.shot_length)
+        {
+            var cam = save_id_find(mark.shot_camera_id);
+            if (cam != null && cam.object_index = obj_timeline && cam.type = e_tl_type.CAMERA)
+                out = "{\"start\":"+string(mark.pos)+",\"endExclusive\":"+string(mark.pos+mark.shot_length)+"}"
+            break
+        }
+    }
+    // Only numeric range metadata, never unselected camera names or IDs.
+    return out
+}
+
 function ai_panel_tick()
 {
     var epoch = lumi_project_epoch, marker = timeline_marker;
@@ -576,7 +616,7 @@ function ai_panel_tick()
         count++;
         if (canedit) array_add(selected,identity);
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
-            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"properties\":{" + properties + "}}";
+            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"keyframeRange\":" + ai_scene_key_range(tl,marker) + ",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
     var renderer = "quick";
@@ -587,7 +627,9 @@ function ai_panel_tick()
         "\",\"workspace\":\"Editor / Timeline\",\"project\":\"" + json_string_encode(string_copy(project_name,1,128)) +
         "\",\"epoch\":" + string(epoch) + ",\"frame\":" + string(marker) + ",\"tempo\":" + string(project_tempo) +
         ",\"width\":" + string(project_video_width) + ",\"height\":" + string(project_video_height) +
-        ",\"renderer\":\"" + renderer + "\"}";
+        ",\"renderer\":\"" + renderer + "\",\"durationFrames\":" + string(timeline_length) +
+        ",\"directorRange\":" + ai_scene_director_range(marker) + ",\"nativeWeather\":" + cinematic_json_bool(env_weather_native) +
+        ",\"weatherMode\":" + cinematic_json_text(env_weather) + ",\"weatherIntensity\":" + string(env_weather_intensity) + "}";
     var response = motionforge_ai_panel_poll("{\"context\":" + context + ",\"tracks\":" + snapshot + "}");
     if (response == "") return 0;
     if (!editable || epoch != lumi_project_epoch || marker != timeline_marker || window_state != "")
