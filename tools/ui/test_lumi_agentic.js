@@ -45,3 +45,41 @@ console.log("Unified selector, verified model routing, debounce and custom profi
 assert(native.includes("expandSceneMentions(scene,mentions)")&&native.includes("sceneMentionsPresent(sentTracks,mentions)"));
 assert(gml.includes("json_string_encode(modelroot)")&&gml.includes("json_string_encode(parentid)")&&gml.includes("var canedit = tl.selected && !tl.lock"));
 console.log("Explicit track/model-group attachment and read-only authority contracts passed.");
+
+// Execute the native GML numeric channel functions in an isolated JavaScript
+// fixture. This verifies routing and bounds; the engine integration is still
+// independently compiled by the GML translator and Windows build.
+{
+  const vm=require("vm");
+  const symbols=new Proxy({}, {get:(_,key)=>key});
+  const instance_exists=x=>x!==null&&x!==undefined;
+  const sandbox={e_value:symbols,e_value_type:symbols,e_tl_type:symbols,instance_exists,abs:Math.abs,
+    array_contains:(a,x)=>a.includes(x),string_pos:(a,b)=>b.indexOf(a)+1,string_copy:(s,i,l)=>s.slice(i-1,i-1+l),
+    string_length:s=>s.length};
+  const code=["ai_scene_mapped_channel","ai_scene_properties","ai_scene_channel","ai_scene_bounded"].map(name=>{
+    const start=gml.indexOf("function "+name+"("),end=gml.indexOf("\nfunction ",start+1);
+    assert(start>=0);return gml.slice(start,end<0?undefined:end);
+  }).join("\n");
+  sandbox.ai_scene_mapped_effect=()=>""; sandbox.ai_scene_effect=()=>"";
+  vm.createContext(sandbox);vm.runInContext(code,sandbox);
+  const track=(type,flags,properties={})=>({type,value_type:flags,value:properties,lock:false});
+  const light=track("POINT_LIGHT",{LIGHT:true});
+  assert.equal(sandbox.ai_scene_channel(light,"light/range")[0],"LIGHT_RANGE");
+  assert.equal(sandbox.ai_scene_channel(light,"light/spot.cone"),null);
+  light.value_type.SPOTLIGHT=true;
+  assert.equal(sandbox.ai_scene_channel(light,"light/spot.cone")[0],"LIGHT_SPOT_RADIUS");
+  light.lock=true;
+  assert.equal(sandbox.ai_scene_channel(light,"light/range"),null);
+  assert.equal(sandbox.ai_scene_channel(light,"light/range",true)[0],"LIGHT_RANGE");
+  const part=track("MODEL_PART",{TRANSFORM_BEND:true},{IK_TARGET:{},IK_TARGET_ANGLE:null});
+  part.model_part={ik_supported:true};
+  assert.equal(sandbox.ai_scene_channel(part,"rig/ik.blend")[0],"IK_BLEND");
+  assert.equal(sandbox.ai_scene_channel(part,"rig/ik.pole_offset"),null);
+  part.value.IK_TARGET_ANGLE={};
+  assert.equal(sandbox.ai_scene_channel(part,"rig/ik.pole_offset")[0],"IK_ANGLE_OFFSET");
+  part.model_part.ik_supported=false;
+  assert.equal(sandbox.ai_scene_channel(part,"rig/ik.blend"),null);
+  for(const [prop,valid,invalid] of [["rig/ik.blend",.5,1.01],["light/spot.cone",150,151],["light/range",50,0],["camera/fov",170,171],["timeline/bend.x",180,181]])
+    {assert(sandbox.ai_scene_bounded(prop,valid));assert(!sandbox.ai_scene_bounded(prop,invalid));}
+  console.log("Lumi native light and IK channel routing, bounds, and locked read-only attachment fixture passed.");
+}

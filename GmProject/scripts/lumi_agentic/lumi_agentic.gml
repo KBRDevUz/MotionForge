@@ -56,8 +56,26 @@ function ai_scene_mapped_channel(tl, category, effect, channel)
             if (!tl.value_type[e_value_type.LIGHT]) return null;
             switch (channel)
             {
-                case "strength": return tl.value_type[e_value_type.LIGHT] ? [e_value.LIGHT_STRENGTH, 0] : null;
+                case "strength": return [e_value.LIGHT_STRENGTH, 0];
+                case "range": return [e_value.LIGHT_RANGE, 0];
+                case "size": return [e_value.LIGHT_SIZE, 0];
+                case "fade": return [e_value.LIGHT_FADE_SIZE, 0];
+                case "specular": return [e_value.LIGHT_SPECULAR_STRENGTH, 0];
+                case "spot.cone": return tl.value_type[e_value_type.SPOTLIGHT] ? [e_value.LIGHT_SPOT_RADIUS, 0] : null;
+                case "spot.sharpness": return tl.value_type[e_value_type.SPOTLIGHT] ? [e_value.LIGHT_SPOT_SHARPNESS, 0] : null;
                 case "color": return tl.value_type[e_value_type.LIGHT] ? [e_value.LIGHT_COLOR, 0] : null;
+            }
+            break;
+        case "rig":
+            // Native two-segment IK is available only on authored bendable parts.
+            if (tl.type != e_tl_type.MODEL_PART || !tl.value_type[e_value_type.TRANSFORM_BEND] ||
+                tl.model_part == null || !tl.model_part.ik_supported || tl.value[e_value.IK_TARGET] == null ||
+                !instance_exists(tl.value[e_value.IK_TARGET])) return null;
+            switch (channel)
+            {
+                case "ik.blend": return [e_value.IK_BLEND, 0];
+                case "ik.pole_offset":
+                    return tl.value[e_value.IK_TARGET_ANGLE] != null && instance_exists(tl.value[e_value.IK_TARGET_ANGLE]) ? [e_value.IK_ANGLE_OFFSET, 0] : null;
             }
             break;
         case "environment":
@@ -313,8 +331,9 @@ function ai_scene_properties()
         "camera/position.x","camera/position.y","camera/position.z",
         "camera/rotation.x","camera/rotation.y","camera/rotation.z",
         "camera/fov","camera/lens.squeeze","camera/tracking.distance","camera/tracking.height","camera/tracking.azimuth","camera/tracking.elevation",
-        "material/opacity","material/mix.amount","material/metallic","material/roughness","material/emissive",
-        "light/strength","environment/sky.time","environment/sky.rotation","environment/sun.strength","environment/sun.specular",
+        "material/opacity","material/mix.amount","material/metallic","material/roughness","material/emissive","material/subsurface.radius",
+        "rig/ik.blend","rig/ik.pole_offset",
+        "light/strength","light/range","light/size","light/fade","light/specular","light/spot.cone","light/spot.sharpness","environment/sky.time","environment/sky.rotation","environment/sun.strength","environment/sun.specular",
         "environment/cloud.speed","environment/brightness","environment/fog.distance","environment/fog.size","environment/fog.height",
         "environment/wind.speed","environment/wind.strength","environment/wind.direction","environment/texture.animation_speed",
         "camera-effect/amount","camera-effect/depth","camera-effect/range","camera-effect/fade","camera-effect/blur","camera-effect/ratio",
@@ -354,9 +373,9 @@ function ai_scene_kind(tl)
     return "model/track";
 }
 
-function ai_scene_channel(tl, prop)
+function ai_scene_channel(tl, prop, readonly = false)
 {
-    if (!array_contains(ai_scene_properties(), prop) || tl == null || !instance_exists(tl) || tl.lock)
+    if (!array_contains(ai_scene_properties(), prop) || tl == null || !instance_exists(tl) || (tl.lock && !readonly))
         return null;
     var sep = string_pos("/", prop);
     var category = string_copy(prop,1,sep-1);
@@ -425,7 +444,13 @@ function ai_scene_bounded(prop,val)
     {
         case "timeline/scale.x": case "timeline/scale.y": case "timeline/scale.z":
             return val>=.0001 && val<=100;
-        case "camera/fov": return val>=1 && val<=179;
+        case "timeline/bend.x": case "timeline/bend.y": case "timeline/bend.z": return abs(val)<=180;
+        case "camera/fov": return val>=1 && val<=170;
+        case "rig/ik.blend": case "light/fade": case "light/spot.sharpness": return val>=0 && val<=1;
+        case "rig/ik.pole_offset": return abs(val)<=3600;
+        case "light/range": return val>=1.01 && val<=100000;
+        case "light/spot.cone": return val>=1 && val<=150;
+        case "light/size": case "light/specular": case "material/subsurface.radius": return val>=0 && val<=1000;
         case "camera/lens.squeeze": return val>=.25 && val<=4;
         case "material/opacity": case "material/mix.amount": case "material/metallic": case "material/roughness":
             return val>=0 && val<=1;
@@ -530,7 +555,7 @@ function ai_panel_tick()
         if (!is_string(identity) || identity == "") continue;
         for (var c = 0; c < array_length(props); c++)
         {
-            var field = ai_scene_channel(tl,props[c]);
+            var field = ai_scene_channel(tl,props[c],true);
             if (field == null || !is_real(tl.value[field[0]])) continue;
             if (properties != "") properties += ",";
             properties += "\"" + props[c] + "\":" + string(tl.value[field[0]]);
