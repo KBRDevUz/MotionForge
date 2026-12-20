@@ -554,6 +554,11 @@ function app_startup_lists()
 	language_english_map[?"environment/weather_speed"] = "Fall speed"
 	language_english_map[?"environment/weather_brightness"] = "Particle brightness"
 	language_english_map[?"environment/weather_size"] = "Particle size"
+	language_english_map[?"environment/weather_area"] = "Weather range"
+	language_english_map[?"environment/weather_settle"] = "Snow settling time"
+	language_english_map[?"environment/weather_roof_snow"] = "Surface cover"
+	language_english_map[?"environment/weather_roof_snow/off"] = "Ground only"
+	language_english_map[?"environment/weather_roof_snow/on"] = "Exposed surfaces"
 	ds_map_copy(language_map, language_english_map)
 	language_new(language_file)
 	

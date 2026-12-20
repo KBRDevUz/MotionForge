@@ -281,3 +281,36 @@ function action_env_weather_size(val, add = false)
     render_samples = -1
     view_changed()
 }
+
+function action_env_weather_area(val,add = false)
+{
+    var nextval = clamp(round(env_weather_area*add+val),3,7);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_area,env_weather_area,nextval,true)
+    else
+        nextval = clamp(round(val),3,7)
+    env_weather_area = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_settle(val,add = false)
+{
+    var nextval = weather_number(env_weather_settle*add+val,1.8,0,10);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_settle,env_weather_settle,nextval,true)
+    else
+        nextval = weather_number(val,1.8,0,10)
+    env_weather_settle = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_roof_snow(enabled)
+{
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_roof_snow,env_weather_roof_snow,enabled,false)
+    env_weather_roof_snow = enabled
+    render_samples = -1
+    view_changed()
+}

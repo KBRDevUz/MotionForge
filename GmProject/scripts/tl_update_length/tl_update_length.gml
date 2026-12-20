@@ -18,5 +18,10 @@ function tl_update_length()
 			len = max(len, keyframe_list[|ds_list_size(keyframe_list) - 1].position)
 	}
 	
+	// Explicit director shots contribute their duration to movie exports
+	with (obj_marker)
+		if (shot_length > 0 && shot_camera_id != "")
+			len = max(len,pos+shot_length)
+
 	app.timeline_length = len
 }

@@ -47,7 +47,7 @@ def weather_checks():
     assert "!weather && tl->type == e_tl_type_MODEL_PART && tl->lock" in raycast
     world = script("render_world")
     assert world.index("world_raycast_end()") < world.index("weather_render_prepare()")
-    for key in ("native","speed","brightness","size"):
+    for key in ("native","speed","brightness","size","area","settle","roof_snow"):
         field = "motionforge_weather_"+key
         assert field in script("project_load_environment") and field in script("project_save_environment")
     print(f"Weather: {len(ids)} deterministic numerical samples; source integration checks passed")
@@ -106,6 +106,20 @@ def editor_checks():
     for token in ("action_cinematic_insert_clip","action_cinematic_workspace","action_toolbar_build_mode","bench_tab_select(e_bench_tab.SOUND)","tab_show(renderer_settings,true)"):
         assert token in commands
     assert "ai_scene_has_keys(root,start,stop)" in commands
+    for key in ("motionforge_studio_panel","motionforge_studio_layout","motionforge_generate_terrain","motionforge_weather_surface"):
+        assert key in bridge and key in files
+    ui=source("CppProject/UI/CinematicStudio.hpp")
+    import re
+    actions=set(re.findall(r'send\("([a-z-]+)"',ui))
+    assert actions
+    for action in actions:
+        assert f'case "{action}":' in commands or action=="navigate",action
+    for field in ("motionforge_shot_camera","motionforge_shot_length"):
+        assert field in script("project_load_markers") and field in script("project_save_markers")
+    for token in ("action_cinematic_shot_edit","action_cinematic_audio_edit","action_cinematic_locomotion","action_tl_hide(tl)","action_tl_lock(tl)"):
+        assert token in commands
+    assert "cinematic_shot_camera" in script("app_update_animate")
+    assert "motionforge_weather_surface" in script("weather_state")
     archive=source("CppProject/Prisma/PrismaArchive.cpp")
     assert "Template archive import cancelled." in archive and "Cannot preserve template attribution" in archive
     print("Editor: command palette, native resource relink, audio selection and archive-picker source contracts passed")

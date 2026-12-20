@@ -20,6 +20,10 @@
 #include "../Import/VexelCompatibility.hpp"
 #include "../Import/MinecraftPack.hpp"
 #include "../UI/MaterialStudio.hpp"
+#include "../UI/CinematicStudio.hpp"
+#include "../Cinematic/Terrain.hpp"
+#include "../Cinematic/WeatherGeometry.hpp"
+#include <QUuid>
 #include <QMessageBox>
 
 #include <QDir>
@@ -582,11 +586,70 @@ namespace CppProject
     }
 
     RealType motionforge_weather_hit(IntType view, RealType x, RealType y, RealType z,
-        RealType dx, RealType dy, RealType dz, RealType distance)
+        RealType dx, RealType dy, RealType dz, RealType distance, RealType radius)
     {
-        if(!App->worldRaycast)return -1;
-        const auto hit=App->worldRaycast->Cast(view,VecType(x,y,z),VecType(dx,dy,dz),distance,false,false,true);
-        return hit.found?hit.distance:-1;
+        if(!App->worldRaycast||distance<=0)return -1;
+        const VecType direction(dx,dy,dz);
+        return MotionForge::Cinematic::SweptFootprint(x,y,std::max(0.0,double(radius)),distance,[&](double px,double py){
+            const auto hit=App->worldRaycast->Cast(view,VecType(px,py,z),direction,distance,false,false,true);
+            return hit.found?double(hit.distance):-1.0;
+        });
+    }
+
+    RealType motionforge_weather_surface(IntType view,RealType x,RealType y,RealType z,RealType radius,RealType span)
+    {
+        if(!App->worldRaycast)return MotionForge::Cinematic::NoSurface;
+        return MotionForge::Cinematic::ExposedSnowPatch(x,y,z,radius,span,[&](double px,double py){
+            const auto hit=App->worldRaycast->Cast(view,VecType(px,py,z),VecType(0,0,-1),span,false,false,true);
+            return hit.found?MotionForge::Cinematic::SurfaceContact{double(hit.distance),double(hit.normal.z)}:MotionForge::Cinematic::SurfaceContact{};
+        });
+    }
+
+    StringType motionforge_studio_panel(StringType mode,StringType snapshot)
+    {
+        if(App->headless||snapshot.QStr().size()>4*1024*1024)return "";
+        const auto doc=QJsonDocument::fromJson(snapshot.QStr().toUtf8());
+        if(!doc.isObject())return "";
+        const QStringList modes={"director","audio","assets","world","atmosphere","render","layout","inspect","locomotion"};
+        if(!modes.contains(mode.QStr()))return "";
+        MotionForge::Ui::CinematicStudio dialog(mode.QStr(),doc.object());
+        return App->ExecDialog(&dialog)?dialog.result():QString();
+    }
+
+    StringType motionforge_studio_layout(StringType json)
+    {
+        const QString root=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if(root.isEmpty()||!QDir().mkpath(root))return "";
+        QSettings settings(QDir(root).filePath("CinematicWorkspace.ini"),QSettings::IniFormat);
+        if(json.QStr().isEmpty())return settings.value("CustomLayout").toString();
+        const auto doc=QJsonDocument::fromJson(json.QStr().toUtf8());
+        if(!doc.isObject())return "";
+        const auto data=doc.object();
+        const auto valid=[&](const char* key,int low,int high){
+            auto v=data.value(QLatin1String(key));return v.isDouble()&&v.toDouble()>=low&&v.toDouble()<=high;
+        };
+        if(!valid("left",160,600)||!valid("right",160,650)||!valid("bottom",90,600)||!valid("focus",0,5))return "";
+        settings.setValue("CustomLayout",QString::fromUtf8(doc.toJson(QJsonDocument::Compact)));
+        settings.sync();
+        return settings.status()==QSettings::NoError?QString("saved"):QString();
+    }
+
+    StringType motionforge_generate_terrain(IntType width,IntType depth,IntType amplitude,IntType seed,IntType style)
+    {
+        try{
+            const auto terrain=MotionForge::Cinematic::GenerateTerrain({int(width),int(depth),int(amplitude),std::uint32_t(seed),MotionForge::Cinematic::WorldStyle(style)});
+            const auto bytes=MotionForge::Cinematic::Gzip(MotionForge::Cinematic::Schematic(terrain));
+            const auto appRoot=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+            if(appRoot.isEmpty())return "ERROR: Local application data directory unavailable.";
+            const auto root=QDir(appRoot).filePath("GeneratedWorlds");
+            if(!QDir().mkpath(root))return "ERROR: Cannot create generated worlds directory.";
+            // A unique original is retained for the normal import Undo/Redo path.
+            const auto path=QDir(root).filePath(QString("World-%1-%2.schem").arg(seed).arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+            QSaveFile file(path);
+            if(!file.open(QIODevice::WriteOnly)||file.write(reinterpret_cast<const char*>(bytes.data()),qint64(bytes.size()))!=qint64(bytes.size())||!file.commit())
+                return "ERROR: Cannot save generated schematic.";
+            return path;
+        }catch(const std::exception& e){return QString("ERROR: ")+QString::fromUtf8(e.what());}
     }
 
     StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera)
@@ -613,10 +676,17 @@ namespace CppProject
             {"missing-assets","Missing Assets Manager","relink texture model audio file asset"},
             {"character","Character Studio — facial rigs and ears","face model lapis masculine feminine cat ear character"},
             {"timeline","Show timeline","animation workspace"},{"lumi","Open Lumi Agentic","ai chat"},
-            {"world","World Studio — build and place blocks","world scenery terrain structures"},
-            {"audio","Audio Studio — sound and music library","audio sound music track"},
-            {"render","Render Studio — renderer settings","render lighting shadows resolution quality"},
+            {"world","World Studio — generate and import terrain","world scenery terrain structures forest snow"},
+            {"audio","Audio Studio — scene mixer","audio sound music track trim pitch volume"},
+            {"render","Render Studio — output and range","render lighting shadows resolution quality"},
             {"asset-workspace","Asset workspace layout","library resources assets"},
+            {"studios","Cinematic Workspace — all studios","workspace director audio world render"},
+            {"assets","Asset Manager — project inventory","asset textures missing relink"},
+            {"director","Cinematic Director — shot list and camera cuts","marker cinematography camera timeline"},
+            {"atmosphere","Atmosphere and Lighting Studio","sun fog light weather"},
+            {"layout","Workspace Layout — customize panels","dock workspace save restore"},
+            {"inspect","Smart Inspector — scene tracks","scene search properties"},
+            {"locomotion","Auto Walk / Run — root motion","walk run gait animate"},
             {"audio-workspace","Audio workspace layout","audio timeline editing"},
             {"export-image","Export image","render studio png"},{"export-movie","Export movie","render studio audio video mp4"}
         };

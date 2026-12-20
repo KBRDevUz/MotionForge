@@ -95,6 +95,9 @@ function weather_project_reset()
 	env_weather_speed = 1
 	env_weather_brightness = 1
 	env_weather_size = 1
+	env_weather_area = 5
+	env_weather_settle = 1.8
+	env_weather_roof_snow = true
 	env_weather_density = 1
 	env_weather_intensity = 1
 	env_weather_gust = 0
@@ -163,10 +166,10 @@ function weather_render_prepare()
     if (render_weather_key != "")
         return 0
     render_weather_key = "ready"
-    if (!render_weather_enabled || !render_particles || !weather_has_precipitation(app.env_weather))
+    if (!render_weather_enabled || !render_particles || (!weather_has_precipitation(app.env_weather) && !(app.env_weather_roof_snow && weather_ground_snow() > 0)))
         return 0
     var seconds = weather_seconds(), seed = app.env_weather_seed;
-    var cell = 48, extent = 5, baseX = floor(cam_from[X] / cell), baseY = floor(cam_from[Y] / cell);
+    var cell = 48, extent = clamp(round(app.env_weather_area),3,7), baseX = floor(cam_from[X] / cell), baseY = floor(cam_from[Y] / cell);
     var snow = weather_mode_contains(app.env_weather,"snow") || weather_mode_contains(app.env_weather,"blizzard");
     var rain = weather_rain_mode(app.env_weather), hail = weather_mode_contains(app.env_weather,"hail");
     var lanes = [1,3,7];
@@ -199,7 +202,7 @@ function weather_render_prepare()
             var rate = (family == 1 ? 24 : (family == 2 ? 100 : 150)) * speed;
             rate *= 0.75 + weather_cell_random(seed,cx,cy,index,0,2)*0.5
             var fall = span / max(1,rate);
-            var linger = family == 1 ? 1.8 : 0.06;
+            var linger = family == 1 ? app.env_weather_settle : 0.06;
             var period = fall + linger;
             var clock = seconds + weather_cell_random(seed,cx,cy,index,0,3)*period;
             var cycle = floor(clock/period), age = mod_fix(clock,period);
@@ -210,7 +213,8 @@ function weather_render_prepare()
             var gust = weather_wind_strength(seconds-age, app.env_wind_speed, app.env_weather_gust, seed+index);
             var delta = vec3(wx*fall*drift*gust,wy*fall*drift*gust,-span);
             var distance = vec3_length(delta), direction = vec3_normalize(delta);
-            var hit = is_cpp() ? motionforge_weather_hit(render_world_bounds_owner,origin[X],origin[Y],origin[Z],direction[X],direction[Y],direction[Z],distance) : -1;
+            var radius = size*(family == 1 ? 0.38 : (family == 2 ? 0.32 : 0.12)) * (0.65 + weather_cell_random(seed,cx,cy,index,cycle,7));
+            var hit = is_cpp() ? motionforge_weather_hit(render_world_bounds_owner,origin[X],origin[Y],origin[Z],direction[X],direction[Y],direction[Z],distance,radius) : -1;
             var impacted = hit >= 0 || app.env_ground_show;
             var contact = hit >= 0 ? min(distance,hit) : distance;
             var travel = age/fall*distance;
@@ -221,13 +225,41 @@ function weather_render_prepare()
                 travel = max(0,contact-0.08)
             }
             var pos = vec3_add(origin,vec3_mul(direction,travel));
-            var radius = size*(family == 1 ? 0.38 : (family == 2 ? 0.32 : 0.12)) * (0.65 + weather_cell_random(seed,cx,cy,index,cycle,7));
             var height = family == 0 ? radius*12 : radius*2;
             if (travel >= contact-0.081 && family == 1)
                 height = radius*0.4
             var angle = 2*pi*weather_cell_random(seed,cx,cy,index,cycle,8);
             weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,angle)
             weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,angle+pi/2)
+            emitted++
+        }
+    }
+    // Persistent visible cover is derived from the same climate calculation
+    // for forward playback, seeking, and final export. Probe only exposed
+    // flat surfaces: never apply snow indiscriminately inside a house.
+    var cover = app.env_weather_roof_snow ? weather_ground_snow() : 0;
+    if (is_cpp() && cover > 0.002)
+    {
+        var patchcell = 32, patchrange = min(5,ceil(extent*cell/patchcell));
+        var bx = floor(cam_from[X]/patchcell), by = floor(cam_from[Y]/patchcell);
+        for (var ix = -patchrange; ix <= patchrange; ix++)
+        for (var iy = -patchrange; iy <= patchrange; iy++)
+        for (var sub = 0; sub < 4; sub++)
+        {
+            var cx = bx+ix, cy = by+iy;
+            if (weather_cell_random(seed,cx,cy,sub,0,19) > cover)
+                continue
+            // Stable 16-unit regions, independent of particle birth and
+            // camera movement. Test each patch edge against real geometry.
+            var px = cx*patchcell + 8 + 16*(sub mod 2) + (weather_cell_random(seed,cx,cy,sub,0,20)-.5)*2;
+            var py = cy*patchcell + 8 + 16*(sub div 2) + (weather_cell_random(seed,cx,cy,sub,0,21)-.5)*2;
+            var radius = lerp(1.25,6.9,sqrt(cover));
+            var height = motionforge_weather_surface(render_world_bounds_owner,px,py,top,radius,span);
+            if (height < -999999999999)
+                continue
+            var cz = height + .08 + cover*.12;
+            vbuffer_add_triangle_real(px-radius,py-radius,cz,px+radius,py-radius,cz,px+radius,py+radius,cz,0,0,1,0,1,1)
+            vbuffer_add_triangle_real(px-radius,py-radius,cz,px+radius,py+radius,cz,px-radius,py+radius,cz,0,0,1,1,0,1)
             emitted++
         }
     }
@@ -565,7 +597,7 @@ function weather_ground_height()
 {
 	if (!render_weather_enabled || !render_background)
 		return 0
-	return block_size * 0.125 * weather_ground_snow()
+	return app.env_weather_roof_snow ? 0 : block_size * 0.125 * weather_ground_snow()
 }
 
 function weather_interface_startup()
@@ -592,6 +624,9 @@ function weather_interface_startup()
 	tbx_weather_brightness = new_textbox_decimals()
 	tbx_weather_brightness.suffix = "%"
 	tbx_weather_size = new_textbox_decimals()
+	tbx_weather_area = new_textbox_integer()
+	tbx_weather_settle = new_textbox_decimals()
+	tbx_weather_settle.suffix = " s"
 	tbx_weather_size.suffix = "%"
 	tbx_weather_temperature = new_textbox_decimals()
 	tbx_weather_temperature.suffix = " °C"

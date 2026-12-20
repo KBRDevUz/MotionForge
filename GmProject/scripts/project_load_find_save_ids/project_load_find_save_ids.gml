@@ -300,6 +300,8 @@ function project_load_find_save_ids(isproject = false)
 		markersort = true
 		if (!is_undefined(save_id_map[?load_id]))
 			save_id = save_id_map[?load_id]
+		if (shot_camera_id != "" && !is_undefined(save_id_map[?shot_camera_id]))
+			shot_camera_id = save_id_map[?shot_camera_id]
 		
 		ds_list_add(app.timeline_marker_list, id)
 	}

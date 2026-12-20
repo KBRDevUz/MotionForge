@@ -39,8 +39,33 @@ in an empty interval before inserting. The model-track and occupied-interval che
 accidental overwriting; verify rig part names and the result in the editor. Walk and run use
 matching native model clips where available, not guessed foot trajectories.
 
-The palette also opens the native scene-build mode, sound library, renderer, and camera
-inspector. The camera inspector includes the existing editable shot presets and lens/target
-controls. Audio and asset workspace layouts resize the normal panels; they do not create
-a separate scene or alternate state. These are integrated entry points, not replacements
-for the underlying native tools or evidence of a completed standalone studio.
+The palette opens Cinematic Director, Audio Studio, Asset Manager, World Studio,
+Atmosphere, Render Studio, Workspace Layout, Smart Inspector and Auto Walk / Run.
+These dialogs consume live scene snapshots and commit through native editor actions;
+they do not maintain a separate project database.
+
+- Director: use non-overlapping half-open shot intervals (start inclusive, end exclusive)
+  bound to actual camera IDs. Native marker JSON stores optional
+  `motionforge_shot_camera` and `motionforge_shot_length`. A missing/invalid camera
+  falls back to the native camera choice. Preserve camera IDs when copying projects.
+  Camera move presets reject occupied key intervals. A shot can set the native export range.
+- Audio Studio edits the actual clip keyframe volume, pitch, start offset and end
+  adjustment, in seconds where labelled. Keep the original sound reference intact and
+  use Asset Manager to relink unresolved assets. Native movie export mixes scene audio.
+- World Studio creates an editable Sponge v2 schematic using a seed, dimensions and
+  vanilla registry palette; it imports that through the normal scenery loader, rather
+  than generating a cosmetic image. Confirm the installed resource pack supports its
+  block states. Inspect normals, transparency and actual texture resolution.
+- Auto Walk / Run samples compatible native .miframes limb clips and authors root
+  displacement in the chosen heading. It refuses locked tracks and occupied intervals.
+  Inspect foot contact and terrain manually; this is not terrain-adaptive IK.
+- Weather: area is a bounded world-cell range, settling time is in seconds, and
+  exposed-surface cover samples real geometry, not object names. Select Ground only
+  for the legacy blanket cover mode. Render a house cutaway and roof overhang, test
+  forward and reverse seeking, and document any discrepancies.
+- Render Studio edits native resolution, output range, format and camera options;
+  it opens the real exporter, not an unattended batch queue.
+
+Verify the native Windows editor and final rendered frames before claiming a completed
+template. Component tests verify generation/geometry and source integration, not
+Windows visual acceptance.

@@ -19,6 +19,13 @@ jobs:
           python3 tools/systems/test_cinematic_update.py
           node tools/ui/test_lumi_agentic.js
           node tools/ui/test_editing_studio.js
+      - name: Native terrain and weather geometry components
+        run: |
+          g++ -std=c++17 -O2 tools/systems/test_cinematic_terrain.cpp -lz -o "$RUNNER_TEMP/mf-terrain"
+          "$RUNNER_TEMP/mf-terrain" "$RUNNER_TEMP/mf-terrain.schem"
+          gzip -t "$RUNNER_TEMP/mf-terrain.schem"
+          g++ -std=c++17 -O2 tools/systems/test_cinematic_weather_geometry.cpp -o "$RUNNER_TEMP/mf-weather"
+          "$RUNNER_TEMP/mf-weather"
       - name: Native archive component regression
         run: |
           sudo apt-get update -qq

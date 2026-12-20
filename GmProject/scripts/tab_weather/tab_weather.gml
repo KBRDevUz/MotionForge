@@ -55,6 +55,8 @@ function tab_weather()
 			draw_environment_number("environment/weather_speed", icons.CLOCK, env_weather_speed * 100, 0.1, 10, 400, 100, 1, tab.environment.tbx_weather_speed, action_env_weather_speed)
 			draw_environment_number("environment/weather_brightness", icons.TEXTURE, env_weather_brightness * 100, 0.1, 0, 200, 100, 1, tab.environment.tbx_weather_brightness, action_env_weather_brightness)
 			draw_environment_number("environment/weather_size", icons.TEXTURE, env_weather_size * 100, 0.1, 10, 400, 100, 1, tab.environment.tbx_weather_size, action_env_weather_size)
+			draw_environment_number("environment/weather_area", icons.TEXTURE, env_weather_area, 0.1, 3, 7, 5, 1, tab.environment.tbx_weather_area, action_env_weather_area)
+			draw_environment_number("environment/weather_settle", icons.CLOCK, env_weather_settle, 0.1, 0, 10, 1.8, 0.1, tab.environment.tbx_weather_settle, action_env_weather_settle)
 			tab_control_dragger()
 			draw_dragger("environment/weather_gust", dx, dy, dragger_width, env_weather_gust * 100, 0.1, 0, 300, 0, 1, tab.environment.tbx_weather_gust, action_env_weather_gust, null, true, false, "environment/weather_gust_tip")
 			tab_next()
@@ -78,6 +80,12 @@ function tab_weather()
 
 	tab_control_dragger()
 	draw_dragger("environment/weather_temperature", dx, dy, dragger_width, env_weather_temperature, 0.1, -50, 50, 20, 0.1, tab.environment.tbx_weather_temperature, action_env_weather_temperature, null, true, false, "environment/weather_temperature_tip")
+	tab_next()
+
+	tab_control_togglebutton()
+	togglebutton_add("environment/weather_roof_snow/off", null, false, !env_weather_roof_snow, action_env_weather_roof_snow)
+	togglebutton_add("environment/weather_roof_snow/on", null, true, env_weather_roof_snow, action_env_weather_roof_snow)
+	draw_togglebutton("environment/weather_roof_snow", dx, dy)
 	tab_next()
 
 	// Cover remains editable in clear weather, allowing thawing and drying keyframes

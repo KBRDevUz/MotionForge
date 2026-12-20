@@ -9,6 +9,8 @@ function action_tl_marker_delete()
 			name = history_data.marker_name
 			color = history_data.marker_color
 			pos = history_data.marker_pos
+			shot_camera_id = history_data.marker_shot_camera
+			shot_length = history_data.marker_shot_length
 		}
 		
 		ds_list_add(timeline_marker_list, marker)
@@ -28,6 +30,8 @@ function action_tl_marker_delete()
 				marker_name = marker.name
 				marker_color = marker.color
 				marker_pos = marker.pos
+				marker_shot_camera = marker.shot_camera_id
+				marker_shot_length = marker.shot_length
 			}
 		}
 		else

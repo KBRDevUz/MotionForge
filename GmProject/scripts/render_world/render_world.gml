@@ -42,7 +42,7 @@ function render_world(mode)
 	
 	// Record only scene color submissions for raycasting, including the transparent block list
 	var colorpass = (mode = e_render_mode.COLOR || mode = e_render_mode.COLOR_FOG || mode = e_render_mode.COLOR_FOG_LIGHTS);
-	var weatherpass = (render_weather_enabled && render_particles && weather_has_precipitation(app.env_weather) &&
+	var weatherpass = (render_weather_enabled && render_particles && (weather_has_precipitation(app.env_weather) || (app.env_weather_roof_snow && weather_ground_snow() > 0)) &&
 		(colorpass || mode = e_render_mode.G_BUFFERS || mode = e_render_mode.AUXILIARY || mode = e_render_mode.DEPTH || mode = e_render_mode.SCENE_TEST));
 	if (((render_world_bounds_owner = app.view_main || render_world_bounds_owner = app.view_second) && colorpass) ||
 		(weatherpass && render_weather_key = ""))
