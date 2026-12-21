@@ -35,7 +35,7 @@ inline TrackOptions readOptions(const QJsonObject& config,double fps,double unit
     const auto mode=config.value("mode").toString();
     Rig::check(mode=="chain"||mode=="hair"||mode=="cloth","Unknown secondary motion type");
     out.mode=mode=="cloth"?TrackMode::Cloth:mode=="hair"?TrackMode::Hair:TrackMode::Chain;
-    out.columns=integer(config,"columns",2,16);out.frames=integer(config,"frames",1,900);
+    out.columns=integer(config,"columns",1,16);out.frames=integer(config,"frames",1,900);
     out.stiffness=number(config,"stiffness",0,1);out.bending=number(config,"bend",0,1);
     out.settings.fps=fps;out.settings.gravity={0,0,-9.81*units*number(config,"gravity",0,5)};
     out.settings.wind=vector(config.value("wind"),100)*units;

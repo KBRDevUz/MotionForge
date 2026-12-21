@@ -12,6 +12,8 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSettings>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
@@ -26,10 +28,12 @@ class SecondaryMotionStudio final:public QDialog
     QDoubleSpinBox *gravity,*windX,*windY,*windZ,*damping,*stiffness,*bend,*thickness,*friction;
     QCheckBox *ground,*collision;
     QListWidget* tracks;
-    QLabel* state;
+    QLabel *state,*columnLabel;
+    bool loading=false;
     QPushButton* bake;
     QJsonObject resultObject;
     int count;
+    bool defaultGround;
     const int frameLimit;
     QDoubleSpinBox* decimal(QFormLayout* form,const QString& label,QWidget* parent,double min,double max,double initial,double step=.05)
     {
@@ -48,40 +52,72 @@ class SecondaryMotionStudio final:public QDialog
             {"iterations",iterations->value()},{"substeps",substeps->value()},
             {"ground",ground->isChecked()},{"collision",collision->isChecked()}};
     }
+    QString preferenceKey()const{return "SecondaryMotion/"+topology->currentData().toString();}
+    void rememberSettings(){
+        QSettings preferences;
+        preferences.setValue(preferenceKey(),QJsonDocument(settings()).toJson(QJsonDocument::Compact));
+    }
+    void loadSettings(bool reset=false){
+        loading=true;
+        const auto mode=topology->currentData().toString();
+        QSettings preferences;
+        if(reset)preferences.remove(preferenceKey());
+        const auto stored=QJsonDocument::fromJson(preferences.value(preferenceKey()).toByteArray()).object();
+        auto read=[&](const char* key,double fallback){const auto value=stored.value(key);return value.isDouble()&&std::isfinite(value.toDouble())?value.toDouble():fallback;};
+        const auto wind=stored.value("wind").toArray();
+        auto windValue=[&](int i){return i<wind.size()&&wind[i].isDouble()&&std::isfinite(wind[i].toDouble())?wind[i].toDouble():0.;};
+        const bool cloth=mode=="cloth",chain=mode=="chain";
+        columns->setRange(cloth?2:1,std::max(cloth?2:1,std::min(16,count/2)));
+        columns->setValue(static_cast<int>(std::clamp(read("columns",cloth?2:1),1.,16.)));
+        if(chain)columns->setValue(1);
+        frames->setValue(static_cast<int>(std::clamp(read("frames",std::min(frameLimit,90)),1.,900.)));
+        gravity->setValue(read("gravity",1));windX->setValue(windValue(0));windY->setValue(windValue(1));windZ->setValue(windValue(2));
+        stiffness->setValue(read("stiffness",.95));bend->setValue(read("bend",mode=="hair"?.45:cloth?.22:.12));
+        damping->setValue(read("damping",.025));thickness->setValue(read("thickness",.035));friction->setValue(read("friction",.15));
+        iterations->setValue(static_cast<int>(std::clamp(read("iterations",8),2.,20.)));
+        substeps->setValue(static_cast<int>(std::clamp(read("substeps",6),1.,16.)));
+        ground->setChecked(stored.value("ground").isBool()?stored.value("ground").toBool():defaultGround);
+        collision->setChecked(stored.value("collision").isBool()?stored.value("collision").toBool():true);
+        loading=false;refresh();
+    }
     void refresh(){
-        const bool cloth=topology->currentData().toString()=="cloth";
-        columns->setEnabled(cloth);
-        int fixed=cloth?columns->value():1;
-        const bool valid=count>=2&&(!cloth||(count%fixed==0&&count/fixed>=2));
+        if(loading)return;
+        const auto mode=topology->currentData().toString();
+        const bool cloth=mode=="cloth",hair=mode=="hair";
+        columns->setEnabled(cloth||hair);
+        columnLabel->setText(hair?"Hair strands":"Cloth columns");
+        const int fixed=(cloth||hair)?columns->value():1;
+        const bool valid=count>=2&&(!(cloth||hair)||(fixed>=1&&count%fixed==0&&count/fixed>=2));
         for(int i=0;i<count;++i){
             auto* item=tracks->item(i);
             item->setIcon(LineIcon(i<fixed?"check":"activity",palette().color(QPalette::Text),16));
             item->setText(item->data(Qt::UserRole).toString()+(i<fixed?" · Anchor":" · Simulated"));
         }
         state->setText(valid?QString("%1 pinned, %2 simulated · %3 frames. Existing anchors unchanged.")
-            .arg(fixed).arg(count-fixed).arg(frames->value()+1):"Cloth requires at least two rows and a column count that divides the selected tracks.");
+            .arg(fixed).arg(count-fixed).arg(frames->value()+1):"Choose a strand or column count that divides the selection into at least two rows.");
         bake->setEnabled(valid);
     }
 public:
     SecondaryMotionStudio(const QStringList& names,bool sceneGround,QWidget* parent=nullptr)
-        :QDialog(parent),count(names.size()),frameLimit(std::max(1,std::min(900,4096/std::max(2,count)-1)))
+        :QDialog(parent),count(names.size()),defaultGround(sceneGround),frameLimit(std::max(1,std::min(900,4096/std::max(2,count)-1)))
     {
         setWindowTitle("Secondary Motion · MotionForge");setMinimumSize(580,470);resize(790,630);
         auto* root=new QVBoxLayout(this);
         auto* heading=new QLabel("Secondary Motion",this);heading->setObjectName("dialogHeading");root->addWidget(heading);
-        auto* explanation=new QLabel("Bake a chain, hair strand or cloth grid from selected root object tracks. Track order defines the links; the first track or first cloth row stays animated.",this);
+        auto* explanation=new QLabel("Bake a chain, independent hair strands or a cloth grid from selected root tracks. Timeline order is row-major; the first track or first row stays animated.",this);
         explanation->setObjectName("dialogSubtitle");explanation->setWordWrap(true);root->addWidget(explanation);
         auto* body=new QHBoxLayout;root->addLayout(body,1);
         auto* left=new QVBoxLayout;body->addLayout(left,1);
         topology=new QComboBox(this);topology->setObjectName("secondaryTopology");
-        topology->addItem("Chain","chain");topology->addItem("Hair strand","hair");topology->addItem("Cloth grid","cloth");left->addWidget(topology);
+        topology->addItem("Chain","chain");topology->addItem("Hair strands","hair");topology->addItem("Cloth grid","cloth");left->addWidget(topology);
         tracks=new QListWidget(this);tracks->setObjectName("secondaryTracks");tracks->setAccessibleName("Ordered scene tracks");
         for(const auto& name:names){auto* item=new QListWidgetItem(name.left(256),tracks);item->setData(Qt::UserRole,name.left(256));}
         left->addWidget(tracks,1);
         auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);body->addWidget(scroll,2);
         auto* settingsPage=new QWidget(scroll);auto* form=new QFormLayout(settingsPage);
         form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);form->setRowWrapPolicy(QFormLayout::WrapLongRows);scroll->setWidget(settingsPage);
-        columns=integral(form,"Cloth columns",settingsPage,2,std::max(2,std::min(16,count/2)),2);
+        columnLabel=new QLabel("Cloth columns",settingsPage);
+        columns=new QSpinBox(settingsPage);columns->setRange(1,std::max(2,std::min(16,count/2)));form->addRow(columnLabel,columns);
         frames=integral(form,"Bake frames",settingsPage,1,frameLimit,std::min(frameLimit,90));
         columns->setObjectName("secondaryColumns");frames->setObjectName("secondaryFrames");
         gravity=decimal(form,"Gravity scale",settingsPage,0,5,1);
@@ -99,17 +135,15 @@ public:
         substeps=integral(form,"Simulation substeps",settingsPage,1,16,6);
         state=new QLabel(this);state->setWordWrap(true);state->setObjectName("secondaryState");root->addWidget(state);
         auto* actions=new QDialogButtonBox(QDialogButtonBox::Cancel,this);
+        auto* reset=actions->addButton("Reset settings",QDialogButtonBox::ResetRole);
         bake=actions->addButton("Bake to timeline",QDialogButtonBox::AcceptRole);bake->setObjectName("primaryButton");root->addWidget(actions);
-        connect(topology,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){
-            const auto mode=topology->currentData().toString();
-            bend->setValue(mode=="hair"?.45:mode=="cloth"?.22:.12);
-            refresh();
-        });
+        connect(topology,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){loadSettings();});
+        connect(reset,&QPushButton::clicked,this,[this]{loadSettings(true);});
         connect(columns,qOverload<int>(&QSpinBox::valueChanged),this,[this](int){refresh();});
         connect(frames,qOverload<int>(&QSpinBox::valueChanged),this,[this](int){refresh();});
         connect(actions,&QDialogButtonBox::rejected,this,&QDialog::reject);
-        connect(actions,&QDialogButtonBox::accepted,this,[this]{if(bake->isEnabled()){resultObject=settings();accept();}});
-        refresh();
+        connect(actions,&QDialogButtonBox::accepted,this,[this]{if(bake->isEnabled()){resultObject=settings();rememberSettings();accept();}});
+        loadSettings();
     }
     QString config()const{return resultObject.isEmpty()?QString():QString::fromUtf8(QJsonDocument(resultObject).toJson(QJsonDocument::Compact));}
 };

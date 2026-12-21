@@ -2,11 +2,19 @@
 #include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
 #include <QPushButton>
+#include <QTemporaryDir>
+#include <QSettings>
 #include <cassert>
 #include <iostream>
 using namespace MotionForge::SecondaryMotion;
 int main(int argc,char** argv){
     QApplication app(argc,argv);
+    QTemporaryDir preferences;assert(preferences.isValid());
+    QCoreApplication::setOrganizationName("MotionForgeComponentTests");
+    QCoreApplication::setApplicationName("SecondaryMotion");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,preferences.path());
+    QSettings().clear();
     MotionForge::Ui::SecondaryMotionStudio dialog(QStringList{"Anchor A","Anchor B","Track C","Track D","Track E","Track F"},true);
     MotionForge::Ui::ApplyDialogTheme(&dialog,{});
     dialog.show();app.processEvents();
@@ -31,6 +39,18 @@ int main(int argc,char** argv){
     bake->click();assert(dialog.result()==QDialog::Accepted);
     auto config=QJsonDocument::fromJson(dialog.config().toUtf8()).object();
     assert(config.value("mode")=="cloth"&&config.value("columns").toInt()==3&&config.value("frames").toInt()==20);
+    MotionForge::Ui::SecondaryMotionStudio reopened(QStringList{"A","B","C","D","E","F"},true);
+    auto* reopenedMode=reopened.findChild<QComboBox*>("secondaryTopology");
+    auto* reopenedFrames=reopened.findChild<QSpinBox*>("secondaryFrames");
+    auto* reopenedColumns=reopened.findChild<QSpinBox*>("secondaryColumns");
+    assert(reopenedMode&&reopenedFrames&&reopenedColumns);
+    reopenedMode->setCurrentIndex(2);
+    assert(reopenedFrames->value()==20&&reopenedColumns->value()==3);
+    for(auto* candidate:reopened.findChildren<QPushButton*>())if(candidate->text()=="Reset settings"){candidate->click();break;}
+    assert(reopenedFrames->value()==90&&reopenedColumns->value()==2);
+    reopenedMode->setCurrentIndex(1);reopenedColumns->setValue(3);
+    auto* reopenedTracks=reopened.findChild<QListWidget*>("secondaryTracks");
+    assert(reopenedTracks&&reopenedTracks->item(2)->text().contains("Anchor")&&reopenedTracks->item(3)->text().contains("Simulated"));
     QJsonArray positions;
     for(int y=0;y<2;++y)for(int x=0;x<3;++x)positions.append(QJsonArray{double(x),0.,3.-y});
     QJsonArray anchors;
@@ -45,5 +65,5 @@ int main(int argc,char** argv){
     request["anchors"]=QJsonArray();
     response=QJsonDocument::fromJson(bakeTrackJson(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact))).toUtf8()).object();
     assert(!response.value("ok").toBool()&&!response.value("error").toString().isEmpty());
-    std::cout<<"PASS: secondary motion native UI mode/grid/anchor controls, bake settings, JSON solver integration and malformed request (Qt component fixture)\n";
+    std::cout<<"PASS: secondary motion native UI mode/grid/anchor controls, persistent settings/reset, hair bundles, JSON solver integration and malformed request (Qt component fixture)\n";
 }

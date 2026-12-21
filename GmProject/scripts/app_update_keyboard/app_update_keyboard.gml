@@ -1994,11 +1994,11 @@ function action_secondary_motion()
     if (!ds_map_valid(map))
         return false
     var frames = value_get_real(map[?"frames"],0), mode = value_get_string(map[?"mode"],"");
-    var fixed = mode = "cloth" ? value_get_real(map[?"columns"],0) : 1;
+    var fixed = mode = "cloth" || mode = "hair" ? value_get_real(map[?"columns"],0) : 1;
     var collision = value_get_real(map[?"collision"],false);
     ds_map_destroy(map)
     if (frames < 1 || frames > 900 || floor(frames) != frames || count*(frames+1) > 4096 ||
-        fixed < 1 || fixed >= count || floor(fixed) != fixed || (mode = "cloth" && count mod fixed != 0))
+        fixed < 1 || fixed >= count || floor(fixed) != fixed || ((mode = "cloth" || mode = "hair") && count mod fixed != 0))
         return false
     var marker = timeline_marker, start = max(0,round(marker));
     physics_bake_refresh(start)

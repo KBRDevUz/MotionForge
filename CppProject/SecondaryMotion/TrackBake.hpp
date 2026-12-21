@@ -8,7 +8,7 @@ enum class TrackMode{Chain,Hair,Cloth};
 struct TrackOptions
 {
     TrackMode mode=TrackMode::Chain;
-    unsigned columns=2,frames=90;
+    unsigned columns=1,frames=90;
     double stiffness=.95,bending=.25;
     Settings settings;
 };
@@ -22,13 +22,14 @@ inline std::size_t pinnedCount(const TrackOptions& options,std::size_t count)
     Rig::check(count*(options.frames+1)<=TrackSampleLimit,"Bake exceeds 4,096 track/frame samples");
     Rig::check(std::isfinite(options.stiffness)&&options.stiffness>=0&&options.stiffness<=1&&
         std::isfinite(options.bending)&&options.bending>=0&&options.bending<=1,"Invalid secondary stiffness");
-    if(options.mode==TrackMode::Cloth)
+    if(options.mode==TrackMode::Cloth||options.mode==TrackMode::Hair)
     {
-        Rig::check(options.columns>=2&&options.columns<=16&&count%options.columns==0&&count/options.columns>=2,
-            "For a cloth grid, order tracks by rows and choose a column count that divides the selection");
+        const unsigned minColumns=options.mode==TrackMode::Cloth?2:1;
+        Rig::check(options.columns>=minColumns&&options.columns<=16&&count%options.columns==0&&count/options.columns>=2,
+            "Order tracks by rows and choose a column/strand count that divides the selection");
         return options.columns;
     }
-    Rig::check(options.mode==TrackMode::Chain||options.mode==TrackMode::Hair,"Unknown secondary topology");
+    Rig::check(options.mode==TrackMode::Chain,"Unknown secondary topology");
     return 1;
 }
 inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& options,const std::vector<Box>& boxes={})
@@ -47,7 +48,7 @@ inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& opti
         if(bend)scene.bends.push_back({a,b,rest,stiffness});
         else scene.links.push_back({a,b,rest,stiffness});
     };
-    if(options.mode!=TrackMode::Cloth)
+    if(options.mode==TrackMode::Chain)
     {
         for(std::size_t i=1;i<points.size();++i)
         {
@@ -61,14 +62,14 @@ inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& opti
         auto at=[cols](unsigned x,unsigned y){return static_cast<std::size_t>(y)*cols+x;};
         for(unsigned y=0;y<rows;++y)for(unsigned x=0;x<cols;++x)
         {
-            if(x+1<cols)add(at(x,y),at(x+1,y),options.stiffness,false);
+            if(options.mode==TrackMode::Cloth&&x+1<cols)add(at(x,y),at(x+1,y),options.stiffness,false);
             if(y+1<rows)add(at(x,y),at(x,y+1),options.stiffness,false);
-            if(x+1<cols&&y+1<rows)
+            if(options.mode==TrackMode::Cloth&&x+1<cols&&y+1<rows)
             {
                 add(at(x,y),at(x+1,y+1),options.stiffness*.7,false);
                 add(at(x+1,y),at(x,y+1),options.stiffness*.7,false);
             }
-            if(options.bending>0&&x+2<cols)add(at(x,y),at(x+2,y),options.bending,true);
+            if(options.mode==TrackMode::Cloth&&options.bending>0&&x+2<cols)add(at(x,y),at(x+2,y),options.bending,true);
             if(options.bending>0&&y+2<rows)add(at(x,y),at(x,y+2),options.bending,true);
         }
     }
@@ -78,7 +79,7 @@ inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& opti
     validate(scene);
     return scene;
 }
-// The first track (or the first cloth-grid row) follows original timeline
+// The first track (or the first cloth-grid / hair-strand row) follows original timeline
 // positions. Output contains only dynamic tracks; pinned animation is untouched.
 inline std::vector<std::vector<Vec3>> bakeTracks(const std::vector<Vec3>& points,const TrackOptions& options,
     const std::vector<std::vector<Vec3>>& fixedSamples,const std::vector<Box>& boxes={})

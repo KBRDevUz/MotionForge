@@ -40,6 +40,19 @@ int main(){
     options.settings.wind={4,0,0};
     auto hair=bakeTracks(points,options,anchors);
     assert(std::abs(hair.back().back().x-baked.back().back().x)>.05);
+    // Independent hair strands: the first row has two animated scalp tracks,
+    // no lateral spring can pull the other strand when one anchor moves.
+    TrackOptions bundle;bundle.mode=TrackMode::Hair;bundle.columns=2;bundle.frames=90;
+    const std::vector<Vec3> strands={{0,0,4},{8,0,4},{0,0,3},{8,0,3},{0,0,2},{8,0,2}};
+    std::vector<std::vector<Vec3>> scalp;
+    for(unsigned f=0;f<=bundle.frames;f++)scalp.push_back({{std::sin(f*.02),0,4},{8,0,4}});
+    const auto bundleScene=trackScene(strands,bundle);
+    assert(bundleScene.links.size()==4&&bundleScene.bends.size()==2);
+    const auto hairBundle=bakeTracks(strands,bundle,scalp);
+    assert(hairBundle.size()==4);
+    for(auto p:hairBundle[1])assert(near(p.x,8));
+    for(auto p:hairBundle[3])assert(near(p.x,8));
+    assert(std::abs(hairBundle[2].back().x)>.1);
     options.mode=TrackMode::Cloth;options.columns=3;options.frames=120;
     options.settings.gravity={0,0,-9.81};options.settings.wind={0,4,0};
     std::vector<Vec3> grid;
