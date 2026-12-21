@@ -91,3 +91,6 @@ assert(native.includes("presentSceneTokens(draft,mentionTokens.values())")&&!nat
 assert(native.includes("QEvent::ShortcutOverride")&&native.includes("Qt::KeypadModifier")&&native.includes("QLineEdit::returnPressed,dialog,attach"));
 assert(native.includes('requestContext.insert("characterPresets"')&&native.includes('requestContext.insert("mentions",bound)'));
 console.log("Inline mentions, Enter routing and local rig catalogue request metadata contracts passed.");
+assert(host.includes("lumiRestorePending")&&host.includes("lumiTryRestoreEditorFocus()")&&host.includes("inside(old)!=inside(now)"));
+assert(host.includes("motionforge_character_preset_select")&&gml.includes('command[?"characterPreset"]')&&gml.includes("asset_load(path)"));
+console.log("Deferred focus restoration and approved preset import source contracts passed.");

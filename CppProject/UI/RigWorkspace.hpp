@@ -1,4 +1,5 @@
 #pragma once
+#include "LucideIcons.hpp"
 // Native timeline-backed rig editor. Imported immutable joint topology is
 // preserved; only authored rigid bones support changes to hierarchy.
 #include <QComboBox>
@@ -19,6 +20,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QTabWidget>
+#include <QTabBar>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QSplitter>
@@ -29,6 +31,18 @@
 #include <cmath>
 
 namespace MotionForge::Ui {
+class RigCombo final:public QComboBox {
+public:
+    explicit RigCombo(QWidget* parent):QComboBox(parent){setObjectName("rigTarget");}
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        QComboBox::paintEvent(event);
+        QPainter painter(this);
+        const int iconSize=std::max(14,fontMetrics().height());
+        const auto color=palette().color(isEnabled()?QPalette::Active:QPalette::Disabled,QPalette::Text);
+        LineIcon("chevron-down",color,iconSize).paint(&painter,QRect(width()-iconSize-8,(height()-iconSize)/2,iconSize,iconSize));
+    }
+};
 class RigWorkspace final: public QDialog {
     QMap<QString,QJsonObject> joints,targets;
     QMap<QString,QTreeWidgetItem*> items;
@@ -158,7 +172,7 @@ public:
         auto* editor=new QWidget(split);editor->setMinimumWidth(285);
         auto* editorLayout=new QVBoxLayout(editor);editorLayout->setContentsMargins(0,0,0,0);
         state=new QLabel(editor);state->setWordWrap(true);state->setObjectName("dialogSubtitle");editorLayout->addWidget(state);
-        editorTabs=new QTabWidget(editor);editorTabs->setObjectName("rigEditorTabs");editorTabs->setDocumentMode(true);
+        editorTabs=new QTabWidget(editor);editorTabs->setObjectName("rigEditorTabs");editorTabs->setDocumentMode(false);editorTabs->tabBar()->setDrawBase(false);
         editorLayout->addWidget(editorTabs,1);
         split->addWidget(left);split->addWidget(editor);split->setStretchFactor(0,1);split->setStretchFactor(1,3);split->setSizes({210,650});
         const auto page=[&](const QString& title){
@@ -191,10 +205,10 @@ public:
             }
         }
         limits=new QLabel(right);limits->setWordWrap(true);limits->setObjectName("dialogSubtitle");rightLayout->addWidget(limits);
-        applyPose=new QPushButton("Apply pose at playhead",right);applyPose->setObjectName("primaryButton");rightLayout->addWidget(applyPose);rightLayout->addStretch();
+        applyPose=new QPushButton("Apply pose at playhead",right);applyPose->setObjectName("primaryButton");rightLayout->addStretch();
         auto* ikPage=page("IK / FK");auto* ikLayout=static_cast<QVBoxLayout*>(ikPage->layout());
         auto* ikHint=new QLabel("Choose independent targets. Blend the existing authored pose with IK at the playhead.",ikPage);ikHint->setWordWrap(true);ikHint->setObjectName("dialogSubtitle");ikLayout->addWidget(ikHint);
-        target=new QComboBox(ikPage);pole=new QComboBox(ikPage);
+        target=new RigCombo(ikPage);pole=new RigCombo(ikPage);
         for(auto* box:{target,pole}){box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);box->setMinimumContentsLength(0);box->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);}
         ikLayout->addWidget(new QLabel("IK target",ikPage));ikLayout->addWidget(target);
         ikLayout->addWidget(new QLabel("Pole target",ikPage));ikLayout->addWidget(pole);
@@ -203,7 +217,7 @@ public:
         offset=new QDoubleSpinBox(ikPage);numberField(offset);offset->setRange(-36000,36000);offset->setDecimals(2);offset->setSuffix("°");
         ikLayout->addWidget(new QLabel("Pole offset",ikPage));ikLayout->addWidget(offset);
         auto* ikMode=new QHBoxLayout;auto* fk=new QPushButton("FK · 0%",ikPage);auto* fullIk=new QPushButton("IK · 100%",ikPage);ikMode->addWidget(fk);ikMode->addWidget(fullIk);ikLayout->addLayout(ikMode);
-        applyIk=new QPushButton("Apply IK / FK",ikPage);applyIk->setObjectName("primaryButton");ikLayout->addWidget(applyIk);ikLayout->addStretch();
+        applyIk=new QPushButton("Apply IK / FK",ikPage);applyIk->setObjectName("primaryButton");ikLayout->addStretch();
         auto* hierarchyPage=page("Hierarchy");auto* hierarchyLayout=static_cast<QVBoxLayout*>(hierarchyPage->layout());
         auto* hierarchyTitle=new QLabel("Rigid hierarchy",hierarchyPage);hierarchyTitle->setObjectName("sectionTitle");hierarchyLayout->addWidget(hierarchyTitle);
         auto* hierarchyHint=new QLabel("Editable rigid bones only. Original imported model topology is preserved.",hierarchyPage);hierarchyHint->setObjectName("dialogSubtitle");hierarchyHint->setWordWrap(true);hierarchyLayout->addWidget(hierarchyHint);
@@ -213,11 +227,16 @@ public:
         remove->setObjectName("dangerButton");
         const QList<QPushButton*> editButtons={wrap,child,capture,restore,mirror,duplicate,remove};
         for(auto* button:editButtons)hierarchyLayout->addWidget(button);
-        parent=new QComboBox(hierarchyPage);parent->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);parent->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+        parent=new RigCombo(hierarchyPage);parent->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);parent->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
         reparent=new QPushButton("Reparent",hierarchyPage);hierarchyLayout->addWidget(new QLabel("Parent bone",hierarchyPage));hierarchyLayout->addWidget(parent);hierarchyLayout->addWidget(reparent);hierarchyLayout->addStretch();
         const auto adaptTree=[this]{hierarchy->setColumnHidden(1,hierarchy->viewport()->width()<210);};
         connect(split,&QSplitter::splitterMoved,this,[adaptTree](int,int){adaptTree();});
-        auto* footer=new QDialogButtonBox(QDialogButtonBox::Close,this);select=footer->addButton("Select in editor",QDialogButtonBox::ActionRole);layout->addWidget(footer);
+        auto* footer=new QDialogButtonBox(QDialogButtonBox::Close,this);
+        select=footer->addButton("Select in editor",QDialogButtonBox::ActionRole);
+        footer->addButton(applyPose,QDialogButtonBox::ActionRole);footer->addButton(applyIk,QDialogButtonBox::ActionRole);
+        const auto updateFooter=[this](int index){applyPose->setVisible(index==0);applyIk->setVisible(index==1);};
+        connect(editorTabs,&QTabWidget::currentChanged,this,updateFooter);updateFooter(editorTabs->currentIndex());
+        layout->addWidget(footer);
         connect(footer,&QDialogButtonBox::rejected,this,&QDialog::reject);
         connect(search,&QLineEdit::textChanged,this,[this]{filter();});
         connect(hierarchy,&QTreeWidget::currentItemChanged,this,[this,fk,fullIk](QTreeWidgetItem* row,QTreeWidgetItem*){

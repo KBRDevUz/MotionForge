@@ -87,7 +87,21 @@ namespace CppProject
     static QPointer<QDockWidget> lumiDock;
     static QPointer<MotionForge::AI::ChatPanel> lumiPanel;
     static QPointer<QShortcut> lumiShortcut;
-    static bool lumiRequested=false, lumiEditor=false;
+    static bool lumiRequested=false, lumiEditor=false, lumiRestorePending=false;
+    static void lumiReleaseKeys()
+    {
+        for(IntType key:App->keyStateMap.keys())App->keyStateMap[key]={};
+        for(IntType key:App->keyWinStateMap.keys())App->keyWinStateMap[key]={};
+    }
+
+    static void lumiTryRestoreEditorFocus()
+    {
+        if(!lumiRestorePending||!lumiEditor||!App->mainWindow||lumiRequested||
+           (lumiDock&&lumiDock->isVisible())||!App->mainWindow->isActiveWindow()||
+           QApplication::activeModalWidget())return;
+        lumiRestorePending=false;
+        App->mainWindow->RestoreEditorFocus();
+    }
 
     static MotionForge::Ui::DialogTheme lumiTheme()
     {
@@ -134,6 +148,7 @@ namespace CppProject
             lumiRequested=false;
             if(lumiDock)QTimer::singleShot(0,lumiDock.data(),[]{if(lumiDock)lumiDock->hide();});
         } else {
+            lumiRestorePending=false;
             lumiRequested=true;
         }
     }
@@ -147,13 +162,16 @@ namespace CppProject
             QObject::connect(lumiShortcut.data(),&QShortcut::activated,App->mainWindow,[]{lumiToggle();});
         }
         if(!editor) {
-            lumiRequested=false;
+            lumiRequested=false;lumiRestorePending=false;
             if(lumiDock&&lumiDock->isVisible()) {
                 if(lumiPanel)lumiPanel->invalidate();
                 QTimer::singleShot(0,lumiDock.data(),[]{if(lumiDock)lumiDock->hide();});
             }
             return false;
         }
+        // A floating chat or modal can briefly deactivate the main window.
+        // Retry on the ordinary editor tick instead of losing the restoration.
+        lumiTryRestoreEditorFocus();
         return lumiRequested||(lumiDock&&lumiDock->isVisible());
     }
 
@@ -178,18 +196,14 @@ namespace CppProject
                 if(auto* style=QStyleFactory::create("Fusion")) {style->setParent(dock);dock->setStyle(style);}
                 lumiPanel=new MotionForge::AI::ChatPanel(scene.QStr(),dock);
                 dock->setWidget(lumiPanel.data());lumiDock=dock;
-                QObject::connect(qApp,&QApplication::focusChanged,dock,[dock](QWidget*,QWidget* now){
-                    if(now&&(now==dock||dock->isAncestorOf(now))) {
-                        for(IntType key:App->keyStateMap.keys())App->keyStateMap[key]={};
-                        for(IntType key:App->keyWinStateMap.keys())App->keyWinStateMap[key]={};
-                    }
+                QObject::connect(qApp,&QApplication::focusChanged,dock,[dock](QWidget* old,QWidget* now){
+                    const auto inside=[dock](QWidget* widget){return widget&&(widget==dock||dock->isAncestorOf(widget));};
+                    if(inside(old)!=inside(now))lumiReleaseKeys();
                 });
                 QObject::connect(dock,&QDockWidget::visibilityChanged,dock,[](bool visible){
-                    if(!visible) QTimer::singleShot(0,lumiDock.data(),[]{
-                        if(lumiEditor&&lumiDock&&!lumiDock->isVisible()&&App->mainWindow&&
-                            App->mainWindow->isActiveWindow()&&!QApplication::activeModalWidget())
-                            App->mainWindow->RestoreEditorFocus();
-                    });
+                    if(visible){lumiRestorePending=false;return;}
+                    lumiReleaseKeys();lumiRestorePending=lumiEditor;
+                    if(lumiDock)QTimer::singleShot(0,lumiDock.data(),[]{lumiTryRestoreEditorFocus();});
                 });
                 // Qt panel is laid out beside the renderer, not over the swapchain.
                 lumiPanel->openSettings=[] {

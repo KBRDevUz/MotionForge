@@ -49,6 +49,8 @@ int main(int argc,char** argv){
             auto* scroll=qobject_cast<QScrollArea*>(tabs->currentWidget());assert(scroll);
             assert(scroll->widget()->width()<=scroll->viewport()->width());
             assert(scroll->horizontalScrollBar()->maximum()==0);
+            assert(button(dialog,"Apply pose at playhead")->isVisible()==(tab==0));
+            assert(button(dialog,"Apply IK / FK")->isVisible()==(tab==1));
             const auto pageColor=scroll->widget()->grab().toImage().pixelColor(2,2);
             assert(pageColor.lightness()<100); // native dark theme must cover the scroll content
             if(!screenshot.isEmpty())assert(dialog.grab().save(screenshot+QString(".%1-%2.png").arg(width).arg(tab)));

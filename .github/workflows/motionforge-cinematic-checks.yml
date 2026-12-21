@@ -7,6 +7,9 @@ on:
       - 'CppProject/UI/RigWorkspace.hpp'
       - 'CppProject/UI/CharacterPresets.hpp'
       - 'CppProject/UI/AIAssistant.hpp'
+      - 'CppProject/Gml/FileFunc.cpp'
+      - 'CppGen/gml.json'
+      - 'GmProject/scripts/**'
       - 'tools/rig/test_alpha17_editor.js'
       - 'tools/ui/test_alpha17_native.cpp'
       - '.github/workflows/motionforge-cinematic-checks.yml'
@@ -62,3 +65,20 @@ jobs:
             ${{ runner.temp }}/lumi-preview.png*
           if-no-files-found: warn
           retention-days: 7
+  translation:
+    name: Clean GML to C++ translation (no Windows build or release)
+    if: github.repository == 'KBRDevUz/MotionForge' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Alpha 17 component verification:'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the actual CppGen translator
+        run: |
+          cmake -S CppGen -B "$RUNNER_TEMP/cppgen" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/cppgen" --parallel 2
+      - name: Translate the complete editor source
+        run: |
+          "$RUNNER_TEMP/cppgen/CppGen" "$PWD" "$PWD/CppGen/gml.json" --clean
+          test -d CppProject/Generated

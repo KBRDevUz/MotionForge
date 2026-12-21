@@ -639,7 +639,15 @@ function ai_panel_tick()
         if (count > 0) snapshot += ",";
         count++;
         if (canedit) array_add(selected,identity);
-        snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(tl.display_name,1,128)) +
+        // Imported facial rigs often have blank display names but real,
+        // authored part names. Expose those names without guessing channels.
+        var partname = tl.type = e_tl_type.MODEL_PART ? tl.model_part_name : "";
+        if (!is_string(partname)) partname = "";
+        var label = tl.display_name;
+        if (!is_string(label) || label = "") label = partname;
+        if (label = "") label = identity;
+        snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(label,1,128)) +
+            "\",\"modelPartName\":\"" + json_string_encode(string_copy(partname,1,128)) +
             "\",\"selected\":" + (canedit ? "true" : "false") + ",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"keyframeRange\":" + ai_scene_key_range(tl,marker) + ",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
