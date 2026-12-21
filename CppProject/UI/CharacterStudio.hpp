@@ -72,7 +72,7 @@ public:
         }
 
         auto* actions=new QHBoxLayout;layout->addLayout(actions);
-        auto* files=new QPushButton("Repair from archives",this);
+        auto* files=new QPushButton("Repair packs",this);
         auto* folder=new QPushButton("Scan folder",this);
         files->setObjectName("characterInstallFiles");files->setProperty("mfIcon","file-archive");
         folder->setObjectName("characterInstallFolder");folder->setProperty("mfIcon","folder-open");

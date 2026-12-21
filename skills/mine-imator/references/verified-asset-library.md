@@ -4,7 +4,7 @@ Use the original assets that are already provided and installed. Do not build a 
 
 ## Use the built-in library (no manual installation on a complete build)
 
-Open **Character Studio** from Project Properties → Library, the toolbar, or Command Palette (Ctrl+Shift+P). A complete installation includes seven verified redistribution ZIPs under Data/CharacterPresets; the owner confirmed redistribution permission. All 274 preset catalogue entries should show Ready after hash validation. If a bundle is genuinely damaged/missing, choose **Repair from archives** to install a verified original or **Scan folder** to locate exact source filenames. No arbitrary archive is trusted. Use an actual compatible track/model for clips.
+Open **Character Studio** from Project Properties → Library, the toolbar, or Command Palette (Ctrl+Shift+P). A complete installation includes seven verified redistribution ZIPs under Data/CharacterPresets; the owner confirmed redistribution permission. All 274 preset catalogue entries should show Ready after hash validation. If a bundle is genuinely damaged/missing, choose **Repair packs** to install a verified original or **Scan folder** to locate exact source filenames. No arbitrary archive is trusted. Use an actual compatible track/model for clips.
 
 The existing four face/ear presets and the new 270 entries share this library. Search by the original model name or category; filter **Installed only**. Select any item, read source credit, type and any missing references, and use Add preset or Insert clip.
 
