@@ -661,6 +661,30 @@ function ai_panel_tick()
     {toast_new(e_toast.WARNING,"Project or playhead changed. AI edits discarded."); return 0;}
     var command = json_load_from_string(response,null);
     if (!ds_map_valid(command)) {toast_new(e_toast.WARNING,"AI returned an invalid batch."); return 0;}
+    // A separately reviewed catalog action uses the same project import,
+    // recovery checkpoint and Undo/Redo pipeline as Character Studio.
+    var preset = command[?"characterPreset"];
+    if (is_string(preset) && preset != "")
+    {
+        var unexpected = ds_list_valid(command[?"edits"]);
+        ds_map_destroy(command)
+        if (unexpected || !array_contains(["face-feminine","lapis-feminine","lapis-masculine","cat-ears"],preset))
+        {
+            toast_new(e_toast.WARNING,"Invalid character preset action.")
+            return 0
+        }
+        var path = motionforge_character_preset_select(preset);
+        if (!file_exists_lib(path))
+        {
+            toast_new(e_toast.WARNING,path)
+            return 0
+        }
+        if (asset_load(path))
+            toast_new(e_toast.INFO,"Lumi added the selected original character preset. Undo is available.")
+        else
+            toast_new(e_toast.WARNING,"Character preset import did not complete.")
+        return 0
+    }
     var result = ai_scene_apply(command,selected);
     ds_map_destroy(command);
     if (result != "") toast_new(e_toast.WARNING,result);

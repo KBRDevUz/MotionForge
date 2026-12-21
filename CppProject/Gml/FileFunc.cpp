@@ -517,6 +517,21 @@ namespace CppProject
         return MotionForge::Import::validateVexelFile(filename.QStr());
     }
 
+    // Only catalog IDs resolve to verified originals. Never interpret model
+    // output as a disk path, URL, shell command or arbitrary archive name.
+    StringType motionforge_character_preset_select(StringType id)
+    {
+        namespace Presets=MotionForge::CharacterPresets;
+        if(App->headless)return "Character Studio is unavailable in headless mode.";
+        const auto* preset=Presets::find(id.QStr());
+        if(!preset)return "Unknown character preset.";
+        const auto archive=Presets::availableArchive(*preset);
+        if(archive.isEmpty())return "The selected character preset is not installed or failed verification.";
+        return MotionForge::Prisma::extractMineArchive(archive,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
+            return choices.contains(preset->entry)?preset->entry:QString();
+        });
+    }
+
     StringType motionforge_character_preset()
     {
         if(App->headless)return "";
@@ -571,9 +586,7 @@ namespace CppProject
             }
             const auto& preset=presets[selected];const auto archive=Presets::availableArchive(preset);
             if(archive.isEmpty()){notice="The selected archive is no longer available. Reinstall it.";continue;}
-            return MotionForge::Prisma::extractMineArchive(archive,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
-                return choices.contains(preset.entry)?preset.entry:QString();
-            });
+            return motionforge_character_preset_select(preset.id);
         }
     }
 

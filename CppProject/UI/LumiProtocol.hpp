@@ -10,7 +10,7 @@ namespace MotionForge::AI {
 struct LumiResponse {
     QString markdown;
     QJsonArray blocks, edits;
-    QString warning;
+    QString warning, characterPreset;
 };
 inline bool boundedUiValue(const QJsonValue& value,int depth,int& count) {
     if(depth>12||++count>2048)return false;
@@ -134,6 +134,17 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
         if(!value.isObject()||!value.toObject().value("type").isString()||!validUiBlock(value.toObject())){
             result.warning="Invalid component record. No UI actions were accepted.";return result;
         }
+    }
+    // Import proposals are separate from keyframe batches, never raw paths.
+    // Legacy and ordinary JSON can display presentation but cannot import.
+    if(object.contains("characterPreset")&&wire.kind=="lumi-ui"){
+        const auto id=object.value("characterPreset");
+        static const QRegularExpression stableId(QStringLiteral("^[a-z][a-z0-9-]{1,63}$"));
+        if(!id.isString()||!stableId.match(id.toString()).hasMatch()||
+           !object.value("edits").toArray().isEmpty()){
+            result.warning="Invalid character preset action. No scene changes accepted.";return result;
+        }
+        result.characterPreset=id.toString();
     }
     result.blocks=object.value("blocks").toArray();
     if(wire.kind!="presentation")result.edits=object.value("edits").toArray();

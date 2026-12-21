@@ -27,6 +27,10 @@ inline const QList<Preset>& entries(){
     };
     return values;
 }
+inline const Preset* find(const QString& id){
+    for(const auto& preset:entries())if(preset.id==id)return &preset;
+    return nullptr;
+}
 inline QString rootPath(){
     const auto base=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     return base.isEmpty()?QString():QDir(base).filePath("CharacterPresets");

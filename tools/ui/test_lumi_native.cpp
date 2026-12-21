@@ -56,7 +56,10 @@ int main(int argc,char** argv) {
                 const bool raw=messages.last().toObject().value("content").toString().contains("Raw UI fixture");
                 const QString rawContent=QString("Scene sharing is off.\n")+
                     R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"notice","title":"Private scene","text":"No edits can be performed."}],"edits":[{"target":"one","frame":2,"property":"position.x","value":3}]})";
-                const QJsonObject delta{{"content",raw?rawContent:content}};
+                const bool unknownPreset=messages.last().toObject().value("content").toString().contains("Unknown preset fixture");
+                const QString presetContent=QString("Proposed rig\n```lumi-ui\n")+
+                    R"({"protocol":"lumi.ui","version":"1.0","blocks":[],"characterPreset":"unknown-rig"})"+"\n```";
+                const QJsonObject delta{{"content",unknownPreset?presetContent:raw?rawContent:content}};
                 const QJsonArray choices{QJsonObject{{"delta",delta}}};
                 const QByteArray data=QJsonDocument(QJsonObject{{"choices",choices}}).toJson(QJsonDocument::Compact);
                 // Real SSE may split JSON over multiple data lines and use CRLF.
@@ -104,6 +107,13 @@ int main(int argc,char** argv) {
     preferences().setValue("endpoints/"+second,base);
     const auto valid=decodeLumiResponse(QString("Hello\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[{"type":"checklist","items":[{"label":"Review"}]}],"edits":[]})"+"\n```");
     assert(valid.warning.isEmpty()&&valid.markdown=="Hello"&&valid.blocks.size()==1);
+    const QString presetWire=QString("Ready to add\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[],"characterPreset":"lapis-masculine"})"+"\n```";
+    assert(decodeLumiResponse(presetWire).characterPreset=="lapis-masculine");
+    assert(decodeLumiResponse(QString(presetWire).replace("lumi-ui","json")).characterPreset.isEmpty());
+    assert(!decodeLumiResponse(QString(presetWire).replace("lapis-masculine","../../local.zip")).warning.isEmpty());
+    QString mixed=presetWire;
+    mixed.replace("\"characterPreset\"","\"edits\":[{}],\"characterPreset\"");
+    assert(!decodeLumiResponse(mixed).warning.isEmpty());
     const auto wrong=decodeLumiResponse(QString("```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"2.0","blocks":[]})"+"\n```");
     assert(!wrong.warning.isEmpty()&&wrong.edits.isEmpty());
     assert(!decodeLumiResponse("```lumi-ui\n{broken\n```").warning.isEmpty());
@@ -242,6 +252,9 @@ int main(int argc,char** argv) {
     for(auto* label:uiCards.front()->findChildren<QLabel*>())noticeRendered|=label->text()=="No edits can be performed.";
     assert(noticeRendered&&panel.takeResult().isEmpty());
     assert(last->findChild<QTextBrowser*>("lumiMessageBody")->toPlainText()=="Scene sharing is off.");
+    submit("Unknown preset fixture");
+    assert(panel.findChildren<QPushButton*>("lumiPresetApply").isEmpty()&&panel.takeResult().isEmpty());
+    assert(panel.findChild<QLabel*>("lumiRequestStatus")->text().contains("outside the request scope"));
     selector->setCurrentIndex(-1);assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");
