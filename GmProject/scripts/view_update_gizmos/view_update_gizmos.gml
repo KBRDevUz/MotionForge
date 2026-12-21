@@ -183,10 +183,10 @@ function view_update_gizmos(view, cam)
 						if (tl_edit.value_type[e_value_type.TRANSFORM_ROT] && (setting_tool_rotate || setting_tool_transform))
 							view_control_rotate(view)
 
-						if (tl_edit.value_type[e_value_type.TRANSFORM_BEND] && setting_tool_bend)
+						if (bend_timeline_supported(tl_edit) && (setting_tool_bend || setting_tool_transform))
 							view_control_bend(view)
 
-						if (tl_edit.value_type[e_value_type.TRANSFORM_BEND] && (setting_tool_rotate || setting_tool_bend || setting_tool_transform))
+						if (bend_timeline_supported(tl_edit) && (setting_tool_rotate || setting_tool_bend || setting_tool_transform))
 							view_control_bend_move(view)
 					}
 					

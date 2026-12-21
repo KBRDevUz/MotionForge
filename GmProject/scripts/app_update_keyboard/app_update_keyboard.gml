@@ -246,16 +246,8 @@ function action_cinematic_command_palette()
         case "lighting-workspace": action_cinematic_layout(true); break
         case "animation-workspace": action_cinematic_layout(false); break
         case "missing-assets": action_cinematic_missing_assets(); break
-        case "character":
-            var rig = motionforge_character_preset();
-            if (rig != "" && rig != "Template archive import cancelled.")
-            {
-                if (file_exists_lib(rig))
-                    asset_load(rig)
-                else
-                    show_message(rig)
-            }
-            break
+        case "character": action_character_studio(); break
+        case "rigging": action_rig_workspace(); break
         case "studios": action_cinematic_studio("director"); break
         case "director": action_cinematic_studio("director"); break
         case "world": action_cinematic_studio("world"); break
@@ -1400,4 +1392,290 @@ function action_cinematic_locomotion(row)
     array_push(oldanimated,root.animated)
     action_cinematic_gait_commit(ids,allpos,allrows,before,oldanimated)
     return true
+}
+
+
+function action_character_studio()
+{
+    if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null)
+        return 0
+    action_tl_play_break()
+    var rig = motionforge_character_preset();
+    if (rig = "" || rig = "Template archive import cancelled.")
+        return 0
+    if (file_exists_lib(rig))
+    {
+        if (asset_load(rig))
+            toast_new(e_toast.INFO, "Original character preset added. Select its parts in the timeline.")
+    }
+    else
+        show_message(rig)
+}
+
+// Native Bone Editor: the dialog exchanges stable timeline IDs and numeric
+// fields, never instance pointers. Mutations use the same history/keyframes
+// as the inspector, so saving, playback and rendering consume the same data.
+function rig_workspace_eligible(tl)
+{
+    return tl != null && instance_exists(tl) && tl.object_index = obj_timeline &&
+        (tl.rig_bone || tl.type = e_tl_type.MODEL || tl.type = e_tl_type.CHARACTER ||
+        tl.type = e_tl_type.MODEL_PART || physics_timeline_eligible(tl))
+}
+
+function rig_workspace_ik_supported(tl)
+{
+    return bend_timeline_supported(tl) && tl.model_part.ik_supported
+}
+
+function rig_workspace_id(tl)
+{
+    if (tl = null || tl = app || !instance_exists(tl) || tl.object_index != obj_timeline)
+        return ""
+    return string(save_id_get(tl))
+}
+
+function rig_workspace_channels()
+{
+    return [e_value.POS_X,e_value.POS_Y,e_value.POS_Z,e_value.ROT_X,e_value.ROT_Y,e_value.ROT_Z,
+        e_value.SCA_X,e_value.SCA_Y,e_value.SCA_Z,e_value.BEND_ANGLE_X,e_value.BEND_ANGLE_Y,e_value.BEND_ANGLE_Z]
+}
+
+function rig_workspace_channel_enabled(tl,index)
+{
+    if (index < 3) return tl.value_type[e_value_type.TRANSFORM_POS]
+    if (index < 6) return tl.value_type[e_value_type.TRANSFORM_ROT]
+    if (index < 9) return tl.value_type[e_value_type.TRANSFORM_SCA]
+    return bend_timeline_supported(tl) && tl.model_part.bend_axis[index-9]
+}
+
+function rig_workspace_members(tl)
+{
+    if (!rig_workspace_eligible(tl))
+        return []
+    var root = bend_model_root(tl);
+    var rigidroot = rigid_bone_root(tl);
+    var joints = [tl];
+    if (root != null && !array_contains(joints,root))
+        array_add(joints,root)
+    if (root != null && root.part_list != null)
+        for (var i = 0; i < ds_list_size(root.part_list) && array_length(joints) < 512; i++)
+        {
+            var part = root.part_list[|i];
+            if (rig_workspace_eligible(part) && !array_contains(joints,part))
+                array_add(joints,part)
+        }
+    if (rigidroot != null)
+        for (var i = 0; i < ds_list_size(project_timeline_list) && array_length(joints) < 512; i++)
+        {
+            var part = project_timeline_list[|i];
+            if (rig_workspace_eligible(part) && part.rig_bone && rigid_bone_root(part) = rigidroot && !array_contains(joints,part))
+                array_add(joints,part)
+        }
+    return joints
+}
+
+function rig_workspace_json_vector(values)
+{
+    var result = "[";
+    for (var i = 0; i < array_length(values); i++)
+    {
+        if (i > 0) result += ","
+        var val = values[i];
+        result += string(is_real(val) && abs(val) <= 16000000 ? val : 0)
+    }
+    return result + "]"
+}
+
+function rig_workspace_snapshot(tl)
+{
+    var joints = rig_workspace_members(tl);
+    var rows = "[", targets = "[", channels = rig_workspace_channels();
+    for (var i = 0; i < array_length(joints); i++)
+    {
+        var joint = joints[i];
+        var bend = bend_timeline_supported(joint), ik = rig_workspace_ik_supported(joint);
+        var pose = [], flags = "[", minval = [-180,-180,-180], maxval = [180,180,180];
+        for (var c = 0; c < array_length(channels); c++)
+        {
+            var supported = rig_workspace_channel_enabled(joint,c);
+            array_add(pose,supported ? joint.value[channels[c]] : (c >= 6 && c < 9 ? 1 : 0))
+            if (c > 0) flags += ","
+            flags += cinematic_json_bool(supported)
+        }
+        flags += "]"
+        if (bend)
+        {
+            minval = joint.model_part.bend_direction_min
+            maxval = joint.model_part.bend_direction_max
+        }
+        if (i > 0) rows += ","
+        rows += "{\"id\":"+cinematic_json_text(rig_workspace_id(joint))+",\"name\":"+cinematic_json_text(string_copy(joint.display_name,1,128))+
+            ",\"parent\":"+cinematic_json_text(rig_workspace_id(joint.parent))+",\"kind\":"+cinematic_json_text(joint.rig_bone ? "Rigid bone" : (bend ? "Bend joint" : (joint.type = e_tl_type.MODEL_PART ? "Model part" : "Model root")))+
+            ",\"rigid\":"+cinematic_json_bool(joint.rig_bone)+",\"locked\":"+cinematic_json_bool(joint.lock)+
+            ",\"canWrap\":"+cinematic_json_bool(joint.part_of = null && !joint.rig_bone)+",\"leaf\":"+cinematic_json_bool(ds_list_size(joint.tree_list) = 0)+
+            ",\"hasRest\":"+cinematic_json_bool(joint.rig_bone && array_length(joint.rig_rest_pose) = 9)+
+            ",\"canDuplicate\":"+cinematic_json_bool(joint.rig_bone && rigid_bone_branch_copyable(joint))+
+            ",\"pose\":"+rig_workspace_json_vector(pose)+",\"channels\":"+flags+
+            ",\"bendMin\":"+rig_workspace_json_vector(minval)+",\"bendMax\":"+rig_workspace_json_vector(maxval)+
+            ",\"ik\":"+cinematic_json_bool(ik)+",\"ikTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET]) : "")+
+            ",\"poleTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET_ANGLE]) : "")+
+            ",\"ikBlend\":"+string(ik ? joint.value[e_value.IK_BLEND] : 0)+",\"poleOffset\":"+string(ik ? joint.value[e_value.IK_ANGLE_OFFSET] : 0)+"}"
+    }
+    // Include real parent paths for cycle checks even for non-transform tracks.
+    for (var i = 0; i < min(2048,ds_list_size(project_timeline_list)); i++)
+    {
+        var target = project_timeline_list[|i];
+        if (i > 0) targets += ","
+        targets += "{\"id\":"+cinematic_json_text(rig_workspace_id(target))+",\"parent\":"+cinematic_json_text(rig_workspace_id(target.parent))+
+            ",\"name\":"+cinematic_json_text(string_copy(target.display_name,1,128))+",\"eligible\":"+cinematic_json_bool(target.value_type[e_value_type.TRANSFORM_POS])+"}"
+    }
+    return "{\"selected\":"+cinematic_json_text(rig_workspace_id(tl))+",\"frame\":"+string(timeline_marker)+",\"joints\":"+rows+"],\"targets\":"+targets+"]}"
+}
+
+function rig_workspace_valid_target(source,target)
+{
+    return target = null || (instance_exists(target) && target.object_index = obj_timeline &&
+        target.value_type[e_value_type.TRANSFORM_POS] && ik_target_independent(source,target))
+}
+
+function rig_workspace_playhead_editable()
+{
+    if (tl_edit = null || tl_edit.lock || tl_edit_amount != 1)
+        return false
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+    {
+        var joint = project_timeline_list[|i];
+        if (joint.keyframe_select != null || (joint.selected && joint != tl_edit))
+            return false
+    }
+    return true
+}
+
+function rig_workspace_apply_pose(row)
+{
+    var values = row[?"pose"];
+    if (!ds_list_valid(values) || ds_list_size(values) != 12 || !rig_workspace_playhead_editable())
+        return false
+    for (var i = 0; i < 12; i++)
+    {
+        var val = values[|i];
+        if (!is_real(val) || !(abs(val) <= 16000000))
+            return false
+    }
+    var channels = rig_workspace_channels();
+    tl_value_set_start(rig_workspace_apply_pose,false)
+    for (var i = 0; i < 12; i++)
+        if (rig_workspace_channel_enabled(tl_edit,i))
+            tl_value_set(channels[i],tl_value_clamp(channels[i],values[|i]),false)
+    tl_value_set_done()
+    return true
+}
+
+function rig_workspace_apply_ik(row)
+{
+    if (!rig_workspace_ik_supported(tl_edit) || !rig_workspace_playhead_editable())
+        return false
+    var targetid = value_get_string(row[?"target"],""), poleid = value_get_string(row[?"pole"],"");
+    var target = targetid = "" ? null : save_id_find(targetid);
+    var pole = poleid = "" ? null : save_id_find(poleid);
+    var blend = value_get_real(row[?"blend"],-1), offset = value_get_real(row[?"offset"],0);
+    if ((targetid != "" && !instance_exists(target)) || (poleid != "" && !instance_exists(pole)) ||
+        !rig_workspace_valid_target(tl_edit,target) || !rig_workspace_valid_target(tl_edit,pole) ||
+        (target != null && target = pole) || !(blend >= 0 && blend <= 1) || !(abs(offset) <= 36000))
+        return false
+    tl_value_set_start(rig_workspace_apply_ik,false)
+    tl_value_set(e_value.IK_TARGET,target,false)
+    tl_value_set(e_value.IK_TARGET_ANGLE,pole,false)
+    tl_value_set(e_value.IK_BLEND,target = null ? 0 : blend,false)
+    tl_value_set(e_value.IK_ANGLE_OFFSET,offset,false)
+    tl_value_set_done()
+    return true
+}
+
+function action_rig_workspace()
+{
+    if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null || !rig_workspace_eligible(tl_edit))
+        return 0
+    action_tl_play_break()
+    for (var attempt = 0; attempt < 128; attempt++)
+    {
+        var answer = motionforge_rig_workspace(rig_workspace_snapshot(tl_edit));
+        if (answer = "") return 0
+        var row = json_decode(answer);
+        if (!ds_map_valid(row)) return 0
+        var cmd = value_get_string(row[?"action"],"");
+        var joint = save_id_find(value_get_string(row[?"id"],""));
+        var allowed = rig_workspace_members(tl_edit);
+        if (!rig_workspace_eligible(joint) || !array_contains(allowed,joint))
+        {
+            ds_map_destroy(row)
+            return 0
+        }
+        action_tl_select_single(joint)
+        if (cmd = "select")
+        {
+            ds_map_destroy(row)
+            tab_show(timeline_editor,true)
+            tab_show(frame_editor,true)
+            return 0
+        }
+        var valid = tl_edit = joint && !tl_edit.lock && tl_edit_amount = 1;
+        if (valid)
+        {
+            switch (cmd)
+            {
+                case "pose": valid = rig_workspace_apply_pose(row); break
+                case "ik": valid = rig_workspace_apply_ik(row); break
+                case "rename":
+                    var name = value_get_string(row[?"name"],"");
+                    valid = string_length(name) > 0 && string_length(name) <= 128;
+                    if (valid) action_tl_name(name)
+                    break
+                case "wrap":
+                    valid = joint.part_of = null && !joint.rig_bone;
+                    if (valid) action_tl_folder(1)
+                    break
+                case "child":
+                    valid = joint.rig_bone;
+                    if (valid) action_tl_folder(2)
+                    break
+                case "capture":
+                    valid = rigid_bone_editable();
+                    if (valid) action_rigid_bone_capture()
+                    break
+                case "restore":
+                    valid = rigid_bone_pose_editable() && array_length(joint.rig_rest_pose) = 9;
+                    if (valid) action_rigid_bone_restore()
+                    break
+                case "mirror":
+                    valid = rigid_bone_pose_editable();
+                    if (valid) action_rigid_bone_mirror_x()
+                    break
+                case "duplicate":
+                    valid = rigid_bone_editable() && rigid_bone_branch_copyable(joint);
+                    if (valid) action_rigid_bone_duplicate_branch()
+                    break
+                case "delete":
+                    valid = rigid_bone_editable() && ds_list_size(joint.tree_list) = 0;
+                    if (valid) action_rigid_bone_delete_leaf()
+                    break
+                case "parent":
+                    var parentid = value_get_string(row[?"parent"],"");
+                    var parent = parentid = "" ? null : save_id_find(parentid);
+                    valid = joint.rig_bone && (parentid = "" || (instance_exists(parent) && parent.rig_bone &&
+                        !parent.lock && array_contains(allowed,parent) && ik_target_independent(joint,parent)));
+                    if (valid)
+                    {
+                        action_tl_parent(parent,0)
+                        app_update_tl_edit()
+                    }
+                    break
+                default: valid = false; break
+            }
+        }
+        ds_map_destroy(row)
+        if (!valid) toast_new(e_toast.WARNING, "Rig change was not applied: unavailable, locked, or invalid target.")
+        if (!rig_workspace_eligible(tl_edit) || window_state != "" || window_busy != "" || popup_current != null)
+            return 0
+    }
 }

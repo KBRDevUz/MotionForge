@@ -1,5 +1,15 @@
 function tab_properties_library()
 {
+    if (is_cpp())
+    {
+        tab_control(34)
+        if (draw_button_label("library/character_studio", dx, dy, dw, icons.JOINT_SMALL, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Character Studio"))
+        {
+            action_character_studio()
+            return 0
+        }
+        tab_next()
+    }
 	// Preview selected template
 	tab_control(160)
 	preview_draw(tab.library.preview, dx, dy, dw, 160)

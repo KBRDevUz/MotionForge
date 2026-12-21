@@ -21,6 +21,8 @@
 #include "../Import/MinecraftPack.hpp"
 #include "../UI/MaterialStudio.hpp"
 #include "../UI/CinematicStudio.hpp"
+#include "../UI/CharacterPresets.hpp"
+#include "../UI/RigWorkspace.hpp"
 #include "../Cinematic/Terrain.hpp"
 #include "../Cinematic/WeatherGeometry.hpp"
 #include <QUuid>
@@ -203,10 +205,10 @@ namespace CppProject
                     if(!lumiEditor)return;
                     App->mainWindow->addDockWidget(Qt::RightDockWidgetArea,dock);
                     App->mainWindow->resizeDocks({dock},{std::max(270,int(340*App->scale))},Qt::Horizontal);
-                    dock->show();lumiApplyTheme();
+                    dock->show();lumiApplyTheme();if(lumiPanel)lumiPanel->focusComposer();
                 });
             } else {
-                QTimer::singleShot(0,lumiDock.data(),[]{if(lumiEditor&&lumiDock)lumiDock->show();});
+                QTimer::singleShot(0,lumiDock.data(),[]{if(lumiEditor&&lumiDock){lumiDock->show();if(lumiPanel)lumiPanel->focusComposer();}});
             }
         }
         if(!lumiPanel)return "";
@@ -518,44 +520,61 @@ namespace CppProject
     StringType motionforge_character_preset()
     {
         if(App->headless)return "";
-        struct Preset {QString label,file,sha,entry;};
-        const QList<Preset> presets={
-            {"Face Model · Feminine face","Face Model.zip","bd035b084aa712d340b18e7efbd32fccb4a9f32726c397da6f817849eb19102d","Face Model/FaceModel V1.miobject"},
-            {"LapisFR v2 · Feminine","LapisFR.v2.0.0.zip","c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd","LapisFR v2.0.0/FEMININE/!!! IMPORT !!!.miobject"},
-            {"LapisFR v2 · Masculine","LapisFR.v2.0.0.zip","c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd","LapisFR v2.0.0/MASCULINE/!!! IMPORT !!!.miobject"},
-            {"Cat ears · Head accessory","Cat ears.zip","a4a2efdc134aba1ca097c874676051a43786e6bd1ce39bd87a1e3b18aeb42f69","Cat ears/Cat Ears.miobject"}
-        };
-        const QDir root(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("CharacterPresets"));
-        const auto valid=[](const QString& path,const QString& sha){
-            QFile f(path);if(!f.open(QIODevice::ReadOnly)||f.size()>16*1024*1024)return false;
-            QCryptographicHash hash(QCryptographicHash::Sha256);
-            return hash.addData(&f)&&QString::fromLatin1(hash.result().toHex())==sha;
-        };
-        QStringList choices;
-        for(const auto& preset:presets)choices.append(preset.label+(valid(root.filePath(preset.file),preset.sha)?" · Installed":" · Locate original ZIP"));
-        QInputDialog dialog;dialog.setWindowTitle("Character Studio");
-        dialog.setLabelText("Choose an original rig. LapisFR credits: Jossamations / realCUYT. Original ZIPs stay in your local library.");
-        dialog.setComboBoxItems(choices);dialog.setComboBoxEditable(false);dialog.setTextValue(choices.first());
-        if(!App->ExecDialog(&dialog))return "";
-        const int index=choices.indexOf(dialog.textValue());if(index<0)return "";
-        const auto preset=presets[index];const auto target=root.filePath(preset.file);
-        if(!valid(target,preset.sha)){
-            QFileDialog browser;
-            browser.setWindowTitle("Locate original "+preset.file);
-            browser.setFileMode(QFileDialog::ExistingFile);
-            browser.setNameFilter("Character rig archive (*.zip)");
-            if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())return "";
-            const auto input=browser.selectedFiles().first();
-            if(!valid(input,preset.sha))return "This is not the verified original "+preset.file+". Use regular Import Asset for a different version.";
-            if(!QDir().mkpath(root.path()))return "Cannot create local character library.";
-            QFile src(input);QSaveFile out(target);
-            if(!src.open(QIODevice::ReadOnly)||!out.open(QIODevice::WriteOnly))return "Cannot install the local character preset.";
-            const auto bytes=src.readAll();
-            if(out.write(bytes)!=bytes.size()||!out.commit()||!valid(target,preset.sha))return "Cannot verify installed character preset.";
+        namespace Presets=MotionForge::CharacterPresets;
+        const auto& presets=Presets::entries();
+        int selected=0;
+        QString notice;
+        // A separate native file chooser runs only after the catalog closes.
+        // This avoids nested modal render pauses on Windows.
+        for(;;){
+            QDialog dialog;dialog.setWindowTitle("Character Studio");dialog.resize(540,440);
+            auto* layout=new QVBoxLayout(&dialog);
+            auto* heading=new QLabel("Character rigs & accessories",&dialog);heading->setObjectName("dialogHeading");layout->addWidget(heading);
+            auto* intro=new QLabel("Install the original ZIPs once. Choose a rig below to add its editable hierarchy and textures to this project.",&dialog);
+            intro->setWordWrap(true);layout->addWidget(intro);
+            auto* list=new QListWidget(&dialog);list->setObjectName("characterPresetCatalog");layout->addWidget(list,1);
+            QStringList archives;
+            for(const auto& preset:presets){
+                const auto archive=Presets::availableArchive(preset);archives.append(archive);
+                auto* item=new QListWidgetItem(preset.label+" · "+(archive.isEmpty()?"Not installed":"Installed"),list);
+                item->setToolTip(preset.description+"\nCredit: "+preset.credit);
+            }
+            auto* details=new QLabel(&dialog);details->setWordWrap(true);details->setTextFormat(Qt::PlainText);layout->addWidget(details);
+            auto* feedback=new QLabel(notice,&dialog);feedback->setWordWrap(true);feedback->setTextFormat(Qt::PlainText);layout->addWidget(feedback);
+            auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,&dialog);
+            auto* install=buttons->addButton("Install original ZIPs…",QDialogButtonBox::ActionRole);
+            auto* add=buttons->addButton("Add to project",QDialogButtonBox::AcceptRole);add->setObjectName("primaryButton");
+            layout->addWidget(buttons);
+            bool installing=false;
+            const auto refresh=[&](int row){
+                if(row<0||row>=presets.size()){add->setEnabled(false);return;}
+                selected=row;const auto& p=presets[row];
+                details->setText(p.description+"\nCredit: "+p.credit+"\n"+(archives[row].isEmpty()?"Install "+p.file+" to use this rig.":"Ready to add at the current project."));
+                add->setEnabled(!archives[row].isEmpty());
+            };
+            QObject::connect(list,&QListWidget::currentRowChanged,&dialog,refresh);
+            QObject::connect(list,&QListWidget::itemActivated,&dialog,[&](QListWidgetItem*){if(add->isEnabled())dialog.accept();});
+            QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+            QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+            QObject::connect(install,&QPushButton::clicked,&dialog,[&]{installing=true;dialog.accept();});
+            list->setCurrentRow(std::clamp(selected,0,int(presets.size())-1));refresh(list->currentRow());
+            if(!App->ExecDialog(&dialog))return "";
+            if(installing){
+                QFileDialog browser;browser.setWindowTitle("Install original character rig archives");
+                browser.setDirectory(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+                browser.setFileMode(QFileDialog::ExistingFiles);browser.setNameFilter("Character rig archives (*.zip)");
+                if(!App->ExecDialog(&browser))continue;
+                const auto result=Presets::install(browser.selectedFiles());
+                notice=result.installed.isEmpty()?QString():QString("Installed: ")+result.installed.join(", ");
+                if(!result.errors.isEmpty())notice+=(notice.isEmpty()?QString():QString("\n"))+result.errors.join("\n");
+                continue;
+            }
+            const auto& preset=presets[selected];const auto archive=Presets::availableArchive(preset);
+            if(archive.isEmpty()){notice="The selected archive is no longer available. Reinstall it.";continue;}
+            return MotionForge::Prisma::extractMineArchive(archive,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
+                return choices.contains(preset.entry)?preset.entry:QString();
+            });
         }
-        return MotionForge::Prisma::extractMineArchive(target,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
-            return choices.contains(preset.entry)?preset.entry:QString();
-        });
     }
 
     StringType motionforge_missing_asset(StringType json)
@@ -603,6 +622,15 @@ namespace CppProject
             const auto hit=App->worldRaycast->Cast(view,VecType(px,py,z),VecType(0,0,-1),span,false,false,true);
             return hit.found?MotionForge::Cinematic::SurfaceContact{double(hit.distance),double(hit.normal.z)}:MotionForge::Cinematic::SurfaceContact{};
         });
+    }
+
+    StringType motionforge_rig_workspace(StringType snapshot)
+    {
+        if(App->headless||snapshot.QStr().size()>4*1024*1024)return "";
+        const auto doc=QJsonDocument::fromJson(snapshot.QStr().toUtf8());
+        if(!doc.isObject())return "";
+        MotionForge::Ui::RigWorkspace dialog(doc.object());
+        return App->ExecDialog(&dialog)?dialog.result():QString();
     }
 
     StringType motionforge_studio_panel(StringType mode,StringType snapshot)
@@ -691,6 +719,7 @@ namespace CppProject
             {"audio-workspace","Audio workspace layout","audio timeline editing"},
             {"export-image","Export image","render studio png"},{"export-movie","Export movie","render studio audio video mp4"}
         };
+        if(selected)commands.append({"rigging","Bone Editor — skeleton and IK/FK","rig bone joint skeleton ik fk constraints pose"});
         if(selected)commands.append({"animation","Animation Library — browse and insert clips","animation library miframes"});
         if(camera)commands.append({"camera","Cinematic Director — camera shot controls","dolly orbit crane lens path camera"});
         if(walk)commands.append({"walk","Insert walk cycle at playhead","animation auto walk"});

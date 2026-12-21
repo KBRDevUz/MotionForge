@@ -1,20 +1,93 @@
+// Only genuine authored bend channels can deform a mesh. Root selection
+// exposes the compatible parts rather than hiding the entire Bend section.
+function bend_timeline_supported(tl)
+{
+    if (tl = null || !instance_exists(tl) || tl.type != e_tl_type.MODEL_PART || tl.model_part = null)
+        return false
+    return tl.value_type[e_value_type.TRANSFORM_BEND] && tl.model_part.bend_part != null &&
+        (tl.model_part.bend_axis[X] || tl.model_part.bend_axis[Y] || tl.model_part.bend_axis[Z])
+}
+
+function bend_model_root(tl)
+{
+    if (tl = null || !instance_exists(tl))
+        return null
+    if (tl.part_of != null && instance_exists(tl.part_of))
+        return tl.part_of
+    return tl
+}
+
+function bend_first_joint(tl)
+{
+    if (bend_timeline_supported(tl) && !tl.lock)
+        return tl
+    var root = bend_model_root(tl);
+    if (root = null || root.part_list = null)
+        return null
+    for (var i = 0; i < ds_list_size(root.part_list); i++)
+    {
+        var joint = root.part_list[|i];
+        if (bend_timeline_supported(joint) && !joint.lock)
+            return joint
+    }
+    return null
+}
+
+function tab_bend_handle_size()
+{
+    tab_control(26)
+    draw_label_value(dx, dy, dw, 24, "Bend handle size", string(round(setting_bend_gizmo_size * 100)) + "%")
+    tab_next()
+    tab_control(32)
+    var width = max(1, floor((dw - 8) / 3));
+    if (draw_button_label("bend/size/down", dx, dy, width, null, e_button.NORMAL, null, e_anchor.LEFT, setting_bend_gizmo_size <= .25, 4, "-"))
+        action_bend_gizmo_size(-.25, true)
+    if (draw_button_label("bend/size/reset", dx + width + 4, dy, width, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 4, "100%"))
+        action_bend_gizmo_size(1, false)
+    if (draw_button_label("bend/size/up", dx + 2 * (width + 4), dy, width, icons.PLUS, e_button.NORMAL, null, e_anchor.LEFT, setting_bend_gizmo_size >= 4, 4, "+"))
+        action_bend_gizmo_size(.25, true)
+    tab_next()
+}
+
 function tab_frame_editor_bend()
 {
-	if (tl_edit.model_part = null || tl_edit.model_part.bend_part = null || !tl_edit.value_type[e_value_type.TRANSFORM_BEND])
-		return 0
-	
-	tab_control(26)
-	draw_label_value(dx, dy, dw, 24, "Bend handle size", string(round(setting_bend_gizmo_size * 100)) + "%")
-	tab_next()
-	tab_control(32)
-	var width = floor((dw - 8) / 3);
-	if (draw_button_label("bend/size/down", dx, dy, width, null, e_button.NORMAL, null, e_anchor.LEFT, setting_bend_gizmo_size <= .5, 4, "−"))
-		action_bend_gizmo_size(-.25, true)
-	if (draw_button_label("bend/size/reset", dx + width + 4, dy, width, icons.RESET, e_button.NORMAL, null, e_anchor.LEFT, false, 4, "100%"))
-		action_bend_gizmo_size(1, false)
-	if (draw_button_label("bend/size/up", dx + 2 * (width + 4), dy, width, icons.PLUS, e_button.NORMAL, null, e_anchor.LEFT, setting_bend_gizmo_size >= 2, 4, "+"))
-		action_bend_gizmo_size(.25, true)
-	tab_next()
+    if (tl_edit = null || !instance_exists(tl_edit))
+        return 0
+    // For ordinary rigid shapes no bend deformation is advertised.
+    var root = bend_model_root(tl_edit);
+    if (root = null || (root.part_list = null && !bend_timeline_supported(tl_edit)))
+        return 0
+    tab_control(27)
+    draw_label("Bend", dx, dy + 13, fa_left, fa_middle, c_text_main, 1, font_subheading)
+    tab_next()
+    tab_bend_handle_size()
+    if (!bend_timeline_supported(tl_edit))
+    {
+        var first = bend_first_joint(root);
+        tab_control(32)
+        if (draw_button_label("bend/choose_joint", dx, dy, dw, icons.BEND, e_button.NORMAL, null, e_anchor.LEFT, first = null, 6, first = null ? "No editable bend joint in this model" : "Select bendable joint"))
+        {
+            action_view_tool(e_view_tool.BEND)
+            return 0
+        }
+        tab_next()
+        return 0
+    }
+    // The authored IK constraint overrides manual bend when active.
+    if (tl_edit.value[e_value.IK_TARGET] != null && instance_exists(tl_edit.value[e_value.IK_TARGET]) && tl_edit.value[e_value.IK_BLEND] > 0)
+    {
+        tab_control(34)
+        if (draw_button_label("bend/switch_fk", dx, dy, dw, icons.ROTATE, e_button.NORMAL, null, e_anchor.LEFT, tl_edit.lock, 6, "Switch to FK to bend manually"))
+            action_tl_frame_ik_blend(0, false)
+        tab_next()
+    }
+    else
+    {
+        tab_control(32)
+        if (draw_button_label("bend/activate", dx, dy, dw, icons.BEND, (setting_tool_bend || setting_tool_transform) ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, tl_edit.lock, 6, "Bend tool"))
+            action_view_tool(e_view_tool.BEND)
+        tab_next()
+    }
 
 	context_menu_group_temp = e_context_group.BEND
 	tab_frame_editor_buttons("frame_editor/bend")
@@ -99,7 +172,7 @@ function tab_frame_editor_bend()
 
 function action_bend_gizmo_size(value, add)
 {
-	setting_bend_gizmo_size = clamp(setting_bend_gizmo_size * add + value, .5, 2)
+	setting_bend_gizmo_size = clamp(setting_bend_gizmo_size * add + value, .25, 4)
 	settings_save()
 	view_changed()
 }

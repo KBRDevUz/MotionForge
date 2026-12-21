@@ -1,7 +1,7 @@
 "use strict";
 const fs=require("fs"),path=require("path"),assert=require("assert");
 const root=path.resolve(__dirname,"../.."),read=p=>fs.readFileSync(path.join(root,p),"utf8");
-const native=read("CppProject/UI/AIAssistant.hpp"),registry=read("CppProject/UI/AIProviders.hpp"),gml=read("GmProject/scripts/lumi_agentic/lumi_agentic.gml"),workflow=read(".github/workflows/motionforge-windows-build.yml");
+const native=read("CppProject/UI/AIAssistant.hpp"),registry=read("CppProject/UI/AIProviders.hpp"),gml=read("GmProject/scripts/lumi_agentic/lumi_agentic.gml"),workflow=read(".github/workflows/motionforge-windows-release.yml");
 const host=read("CppProject/Gml/FileFunc.cpp"),window=read("CppProject/AppWindow.cpp"),step=read("GmProject/scripts/app_event_step/app_event_step.gml");
 assert(native.includes("class ChatPanel : public QWidget")&&!native.includes("class ChatDialog"));
 assert(host.includes("addDockWidget(Qt::RightDockWidgetArea")&&host.includes("Qt::Key_L")&&!host.includes("AI::ChatDialog"));
@@ -15,7 +15,7 @@ assert(native.includes("CredWriteW")&&native.includes("CredReadW")&&native.inclu
 assert(gml.includes("ai_scene_effect(tl)")&&gml.includes("Editor / Timeline")&&gml.includes("project_video_width"));
 assert(gml.includes("lumi_project_epoch")&&gml.includes("ai_scene_has_keys")&&step.includes("ai_panel_tick()"));
 assert(!fs.existsSync(path.join(root,"CppProject/Gml/PluginFunc.cpp")));
-assert(!/^  publish:/m.test(workflow)&&workflow.includes("feature/lumi-agentic-native-refactor"));
+assert(workflow.includes("refs/heads/release/motionforge-v")&&!workflow.includes("pull_request:"));
 for(const [file, needles] of Object.entries({
   render_free:["surface_free(surface)","surface_select = null","render_target = null"],
   project_reset:["project_render_pass = e_render_pass.COMBINED","render_fx_done = false"],
@@ -86,3 +86,8 @@ console.log("Explicit track/model-group attachment and read-only authority contr
 
 // Timeline context is actual scene metadata, and the provider scope is unchanged.
 assert(native.includes("keyframeRange") && native.includes("directorRange") && native.includes("Character Studio"));
+
+assert(native.includes("presentSceneTokens(draft,mentionTokens.values())")&&!native.includes('setObjectName("lumiSceneAttachment")'));
+assert(native.includes("QEvent::ShortcutOverride")&&native.includes("Qt::KeypadModifier")&&native.includes("QLineEdit::returnPressed,dialog,attach"));
+assert(native.includes('requestContext.insert("characterPresets"')&&native.includes('requestContext.insert("mentions",bound)'));
+console.log("Inline mentions, Enter routing and local rig catalogue request metadata contracts passed.");

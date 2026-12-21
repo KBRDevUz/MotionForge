@@ -14,6 +14,12 @@
 using namespace MotionForge::AI;
 int main(int argc,char** argv) {
     QApplication app(argc,argv);
+    assert(hasSceneToken("@Steve arm", "@Steve arm"));
+    assert(!hasSceneToken("@Stevens", "@Steve"));
+    assert(!hasSceneToken("mail@Steve", "@Steve"));
+    const auto longest=presentSceneTokens("@Steve arm",{"@Steve","@Steve arm"});
+    assert(longest.size()==1&&longest.contains("@Steve arm"));
+
     QTemporaryDir storage;
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,storage.path());
@@ -172,9 +178,17 @@ int main(int argc,char** argv) {
     auto* mentionList=panel.findChild<QListWidget*>("lumiSceneMentions");assert(mentionList&&mentionList->count()==3);
     mentionList->setCurrentRow(0);
     auto* mentionDialog=qobject_cast<QDialog*>(mentionList->window());assert(mentionDialog);
-    auto* mentionButtons=mentionDialog->findChild<QDialogButtonBox*>();assert(mentionButtons);
-    mentionButtons->button(QDialogButtonBox::Ok)->click();app.processEvents();
-    submit("Propose an edit");
+    auto* mentionSearch=mentionDialog->findChild<QLineEdit*>("lumiMentionSearch");assert(mentionSearch);
+    QKeyEvent chooseKey(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
+    QApplication::sendEvent(mentionSearch,&chooseKey);app.processEvents();
+    assert(composer->toPlainText().startsWith("@Steve"));
+    assert(!panel.findChild<QPushButton*>("lumiSceneAttachment"));
+    composer->insertPlainText("Propose an edit");
+    composer->setFocus();
+    QKeyEvent sendKey(QEvent::KeyPress,Qt::Key_Enter,Qt::KeypadModifier);
+    QApplication::sendEvent(composer,&sendKey);assert(!send->isEnabled());
+    QElapsedTimer mentionWait;mentionWait.start();while(!send->isEnabled()&&mentionWait.elapsed()<4000)app.processEvents(QEventLoop::AllEvents,20);
+    assert(send->isEnabled());app.processEvents();
     const auto sentInstruction=lastPost.value("messages").toArray()[0].toObject().value("content").toString();
     assert(sentInstruction.contains("Steve arm")&&!sentInstruction.contains("Other scene track"));
 

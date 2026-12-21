@@ -83,6 +83,15 @@ function toolbar_draw()
         dx += 32 + padding
     }
 
+    if (editor && is_cpp() && rightedge - dx >= 34)
+    {
+        if (draw_button_icon("editor/character_studio",dx,dy,32,toolbar_size,false,icons.JOINT_SMALL))
+            action_character_studio()
+        if (app_mouse_box(dx,dy,32,toolbar_size))
+            tip_set("Character Studio · face rigs and ears",dx,dy,32,toolbar_size)
+        dx += 32 + padding
+    }
+
 	// Lumi remains accessible through Ctrl+L in compact mode.
 	if (editor && is_cpp())
 	{

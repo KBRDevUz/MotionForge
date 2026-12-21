@@ -4,8 +4,8 @@ function view_control_bend_move(view)
 {
 	var part, moving, bend, pos3d, radius, mat;
 	part = tl_edit.model_part
-	if (part = null || !part.bend_end_valid ||
-		(!part.bend_axis[X] && !part.bend_axis[Y] && !part.bend_axis[Z]) || (tl_edit.value[e_value.IK_TARGET] != null && tl_edit.value[e_value.IK_BLEND] > 0))
+	if (!bend_timeline_supported(tl_edit) || tl_edit.lock || !part.bend_end_valid ||
+		(!part.bend_axis[X] && !part.bend_axis[Y] && !part.bend_axis[Z]) || (tl_edit.value[e_value.IK_TARGET] != null && instance_exists(tl_edit.value[e_value.IK_TARGET]) && tl_edit.value[e_value.IK_BLEND] > 0))
 		return 0
 	
 	if (window_busy = "render/control" && view_control_edit != e_view_control.BEND_END_POS)
@@ -26,7 +26,7 @@ function view_control_bend_move(view)
 
 	var pos = view_shape_project(pos3d);
 	if (!point3D_project_error)
-		draw_circle_ext(pos[X] + 1, pos[Y] + 1, 6, false, 64, c_white, 1)
+		draw_circle_ext(pos[X] + 1, pos[Y] + 1, max(2, 6 * setting_bend_gizmo_size), false, 64, c_white, 1)
 
 	if (window_busy = "render/control" && view_control_edit_view = view && view_control_edit = e_view_control.BEND_END_POS)
 	{

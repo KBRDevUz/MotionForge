@@ -65,6 +65,7 @@ jobs:
           node tools/ui/test_camera_tracking.js
           node tools/ui/test_lumi_agentic.js
           node tools/rig/test_rigid_editor.js
+          node tools/rig/test_alpha17_editor.js
           node tools/physics/test_editor_settings.js
           python3 tools/systems/test_cinematic_update.py
           python3 tools/systems/test_frozen_weather.py
@@ -143,6 +144,8 @@ jobs:
           QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/material-studio"
           g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_alpha17_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/alpha17-native" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" "$RUNNER_TEMP/alpha17-native"
       - name: Retain native Lumi test screenshot
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

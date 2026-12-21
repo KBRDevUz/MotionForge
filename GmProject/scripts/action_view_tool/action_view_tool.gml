@@ -5,6 +5,27 @@ function action_view_tool(tool)
 	if (tool = e_view_tool.PLACE)
 		return action_tl_place()
 
+    var focusbend = false;
+    if (tool = e_view_tool.BEND && !bend_timeline_supported(tl_edit))
+    {
+        var joint = bend_first_joint(tl_edit);
+        if (joint = null)
+        {
+            toast_new(e_toast.WARNING, "Select a model with an authored bend joint.")
+            return 0
+        }
+        if (!action_tl_select_single(joint))
+            return 0
+        focusbend = true
+    }
+    if (tool = e_view_tool.BEND && tl_edit != null && instance_exists(tl_edit))
+    {
+        if (tl_edit.lock)
+            return 0
+        tab_show(frame_editor,true)
+        frame_editor.transform.show = true
+    }
+
 	if (!setting_tool_select && !setting_tool_scale && !setting_tool_transform)
 	{
 		view_tool_move = setting_tool_move
@@ -60,7 +81,7 @@ function action_view_tool(tool)
 			{
 				case e_view_tool.MOVE:   enabled = !setting_tool_move; break
 				case e_view_tool.ROTATE: enabled = !setting_tool_rotate; break
-				case e_view_tool.BEND:   enabled = !setting_tool_bend; break
+				case e_view_tool.BEND:   enabled = focusbend || !setting_tool_bend; break
 			}
 
 			if (setting_separate_tool_modes)

@@ -123,6 +123,16 @@ function tab_timeline_editor_rigging()
 {
     if (tl_edit_amount != 1 || tl_edit = null || !instance_exists(tl_edit))
         return 0
+    if (is_cpp() && rig_workspace_eligible(tl_edit))
+    {
+        tab_control(38)
+        if (draw_button_label("rigging/workspace", dx, dy, dw, icons.JOINT_SMALL, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Open Bone Editor"))
+        {
+            action_rig_workspace()
+            return 0
+        }
+        tab_next()
+    }
     var rig = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
     if (!instance_exists(rig))
         return 0

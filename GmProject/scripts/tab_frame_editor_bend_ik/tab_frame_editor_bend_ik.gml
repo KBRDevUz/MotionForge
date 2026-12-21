@@ -11,7 +11,7 @@ function tab_frame_editor_bend_ik()
 	{
 		tab_collapse_start()
 		var content_text;
-		if (tl_edit.value[e_value.BEND_IK_TARGET] != null)
+		if (tl_edit.value[e_value.BEND_IK_TARGET] != null && instance_exists(tl_edit.value[e_value.BEND_IK_TARGET]))
 			content_text = tl_edit.value[e_value.BEND_IK_TARGET].display_name
 		else
 			content_text = text_get("list/none")

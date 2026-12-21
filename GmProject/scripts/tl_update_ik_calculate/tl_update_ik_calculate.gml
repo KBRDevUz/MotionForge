@@ -155,8 +155,8 @@ function tl_update_ik_calculate()
 		// Cache the actual target, not the blend-dependent solver position
 		ik_target_pos = array_copy_1d(endpos)
 		
-		for (var i = 0; i <= Z; i++)
-			endpos[i] = lerp(jointpos[2][i], endpos[i], value[e_value.IK_BLEND])
+        // Solve at full IK weight. Blend the resulting rotation and bend
+        // angle, not the endpoint *and* angle: that double-weighted the elbow.
 		
 		//endpos = point3D_mul_matrix(endpos, mat)
 		
@@ -233,7 +233,10 @@ function tl_update_ik_calculate()
 		var poleproj, angle;
 		poleproj = point3D_project_plane(polepos, p0, ac)
 		p1proj = point3D_project_plane(p1, p0, ac)
-		angle = point3D_angle_signed(point3D_sub(p1proj, p0), point3D_sub(poleproj, p0), ac)
+		if (point3D_distance(poleproj,p0) > 0.000001 && point3D_distance(p1proj,p0) > 0.000001)
+            angle = point3D_angle_signed(point3D_sub(p1proj, p0), point3D_sub(poleproj, p0), ac)
+        else
+            angle = 0
 		
 		p1 = point3D_add(p0, vec3_rotate_axis_angle(point3D_sub(p1, p0), ac, degtorad(angle + value[e_value.IK_ANGLE_OFFSET])))
 		
@@ -258,7 +261,10 @@ function tl_update_ik_calculate()
 		else
 			p2proj = point3D_project_plane(p2, p0, ab)
 		
-		n = vec3_direction(p2proj, p0)
+		if (point3D_distance(p2proj,p0) <= 0.000001)
+            n = vec3_normal(ab, abs(ab[Z]) > .9 ? -90 : 0)
+        else
+            n = vec3_direction(p2proj, p0)
 		
 		// Apply angle offset to no-bend
 		if (haspole && nobend)
@@ -274,7 +280,7 @@ function tl_update_ik_calculate()
 	
 	// First joint
 	part_joints_pos[0] = p0
-	part_joints_matrix[0] = matrix_create_rotate_to(n, vec3_mul(ab, -1))
+	part_joints_matrix[0] = rig_blend_rotation(matrix_create_rotate_to(n, vec3_mul(ab, -1)), value[e_value.IK_BLEND])
 	part_joints_bone_matrix[0] = matrix_create_rotate_to(n, ab)
 	
 	// Second joint
@@ -294,7 +300,7 @@ function tl_update_ik_calculate()
 	part_joints_bone_matrix[2] = part_joints_bone_matrix[1]
 	
 	// Bend angle
-	part_joint_bend_angle = radtodeg(arccos(clamp(vec3_dot(ab, bc), -1, 1)))
+	part_joint_bend_angle = clamp(radtodeg(arccos(clamp(vec3_dot(ab, bc), -1, 1))), model_part.bend_direction_min[X], model_part.bend_direction_max[X])
 	
 	// Update matrix
 	if (value[e_value.IK_TARGET] != null || targetupdate)
@@ -336,4 +342,69 @@ function ik_selection_target_valid(target)
             return false
     }
     return true
+}
+
+
+// Blend an orthonormal correction from identity along the shortest rotation.
+// Extract a quaternion using the largest diagonal near 180 degrees; avoid
+// interpolating matrix entries, which introduces scale and shear.
+function rig_blend_rotation(mat,amount)
+{
+    if (amount <= 0) return matrix_copy(MAT_IDENTITY)
+    if (amount >= 1) return matrix_copy(mat)
+    var trace = mat[0]+mat[5]+mat[10];
+    var qw, qx, qy, qz, scale;
+    if (trace > 0)
+    {
+        scale = 2*sqrt(max(0,1+trace))
+        if (scale <= .000001) return matrix_copy(MAT_IDENTITY)
+        qw = scale*.25
+        qx = (mat[6]-mat[9])/scale
+        qy = (mat[8]-mat[2])/scale
+        qz = (mat[1]-mat[4])/scale
+    }
+    else if (mat[0] >= mat[5] && mat[0] >= mat[10])
+    {
+        scale = 2*sqrt(max(0,1+mat[0]-mat[5]-mat[10]))
+        if (scale <= .000001) return matrix_copy(MAT_IDENTITY)
+        qw = (mat[6]-mat[9])/scale
+        qx = scale*.25
+        qy = (mat[1]+mat[4])/scale
+        qz = (mat[2]+mat[8])/scale
+    }
+    else if (mat[5] >= mat[10])
+    {
+        scale = 2*sqrt(max(0,1+mat[5]-mat[0]-mat[10]))
+        if (scale <= .000001) return matrix_copy(MAT_IDENTITY)
+        qw = (mat[8]-mat[2])/scale
+        qx = (mat[1]+mat[4])/scale
+        qy = scale*.25
+        qz = (mat[6]+mat[9])/scale
+    }
+    else
+    {
+        scale = 2*sqrt(max(0,1+mat[10]-mat[0]-mat[5]))
+        if (scale <= .000001) return matrix_copy(MAT_IDENTITY)
+        qw = (mat[1]-mat[4])/scale
+        qx = (mat[2]+mat[8])/scale
+        qy = (mat[6]+mat[9])/scale
+        qz = scale*.25
+    }
+    var length = sqrt(qw*qw+qx*qx+qy*qy+qz*qz);
+    if (!(length > .000001) || !(length < 1000))
+        return matrix_copy(MAT_IDENTITY)
+    if (qw < 0)
+    {
+        qw = -qw
+        qx = -qx
+        qy = -qy
+        qz = -qz
+    }
+    var axis = vec3(qx,qy,qz);
+    var axislength = sqrt(qx*qx+qy*qy+qz*qz);
+    if (axislength <= .000001)
+        return matrix_copy(MAT_IDENTITY)
+    axis = vec3_mul(axis,1/axislength)
+    var angle = 2*arccos(clamp(qw/length,-1,1))*amount;
+    return matrix_copy(matrix_create_axis_angle(axis,cos(angle)))
 }
