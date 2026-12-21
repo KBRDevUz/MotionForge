@@ -92,7 +92,7 @@ class PivotIndex
         const auto& n=nodes[id];
         const Vec3 delta=point-pivots[n.bone];
         const double d=Rig::dot(delta,delta),split=coord(delta,n.axis);
-        const int near=split<0?n.left:n.right,far=split<0?n.right:n.left;
+        const int nearChild=split<0?n.left:n.right,farChild=split<0?n.right:n.left;
         if(n.bone!=exclude)
         {
             Distance next{d,n.bone};
@@ -101,8 +101,8 @@ class PivotIndex
                 best.insert(at,next);if(best.size()>count)best.pop_back();
             }
         }
-        search(near,point,count,exclude,best);
-        if(best.size()<count||split*split<=best.back().first)search(far,point,count,exclude,best);
+        search(nearChild,point,count,exclude,best);
+        if(best.size()<count||split*split<=best.back().first)search(farChild,point,count,exclude,best);
     }
 public:
     explicit PivotIndex(const std::vector<Vec3>& values):pivots(values)
