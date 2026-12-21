@@ -18,6 +18,34 @@ int main(){
     Particle center{{0,0,0},{0,0,0},1,false};
     assert(sphereContact(center,{{0,0,0},1},.1,0)&&near(norm(center.position),1.1));
     Particle outside{{2,2,-5},{2,2,5},1,false};assert(!boxContact(outside,box,0,0));
+    // Self-contacts separate unlinked particle spheres without kinetic kicks.
+    Particle a{{0,0,1},{-.2,0,1},1,false},b{{.2,0,1},{.4,0,1},1,false};
+    assert(particleContact(a,b,1)&&near(norm(b.position-a.position),1));
+    assert(near(a.position.x,-.4)&&near(b.position.x,.6));
+    assert(near(norm(a.position-a.previous),0)&&near(norm(b.position-b.previous),0));
+    Particle anchor{{0,0,1},{0,0,1},0,true},coincident{{0,0,1},{0,0,1},1,false};
+    assert(particleContact(anchor,coincident,1)&&near(anchor.position.x,0)&&near(coincident.position.x,1));
+    Particle heavy{{0,0,1},{0,0,1},.25,false},light{{.2,0,1},{.2,0,1},1,false};
+    assert(particleContact(heavy,light,1)&&near(heavy.position.x,-.16)&&near(light.position.x,.84));
+    assert(!particleContact(heavy,light,1-1e-7));
+    Scene contacts;contacts.settings.gravity={0,0,0};contacts.settings.particleRadius=.5;contacts.settings.selfCollision=true;
+    contacts.particles={{{0,0,1},{0,0,1},0,true},{{.25,0,1},{.25,0,1},1,false},{{0,0,1},{0,0,1},1,false}};
+    contacts.links={{0,1,.25,1}};
+    const auto pairs=selfContactPairs(contacts);
+    assert(pairs.size()==2&&pairs[0][0]==0&&pairs[0][1]==2&&pairs[1][0]==1&&pairs[1][1]==2);
+    const auto selfFrames=bake(contacts,3);
+    assert(near(selfFrames.back()[0].x,0)&&near(norm(selfFrames.back()[1]-selfFrames.back()[0]),.25));
+    assert(norm(selfFrames.back()[1]-selfFrames.back()[2])>=1-1e-6);
+    assert(norm(selfFrames.back()[2]-selfFrames.back()[0])>=1-1e-6);
+    contacts.settings.selfCollision=false;
+    assert(selfContactPairs(contacts).empty()&&near(norm(bake(contacts,3).back()[2]-contacts.particles[0].position),0));
+    contacts.settings.selfCollision=true;contacts.settings.particleRadius=0;
+    reject([&]{bake(contacts,3);});
+    Scene dense;dense.settings.selfCollision=true;dense.settings.particleRadius=.25;
+    dense.particles.resize(129);
+    reject([&]{bake(dense,1);});
+    dense.particles.resize(128);dense.settings.iterations=64;dense.settings.stepsPerFrame=64;
+    reject([&]{bake(dense,10);});
     TrackOptions options;options.frames=90;options.settings.floor=true;options.settings.particleRadius=.02;
     std::vector<Vec3> points={{0,0,4},{0,0,3},{0,0,2},{0,0,1}};
     std::vector<std::vector<Vec3>> anchors;
@@ -71,5 +99,5 @@ int main(){
     reject([&]{auto invalid=options;invalid.frames=900;bakeTracks(grid,invalid,pins);});
     reject([&]{auto invalid=pins;invalid.pop_back();bakeTracks(grid,options,invalid);});
     reject([&]{auto invalid=pins;invalid[2][0].z=std::numeric_limits<double>::infinity();bakeTracks(grid,options,invalid);});
-    std::cout<<"PASS: track chain, hair strand, cloth topology, animated anchors, deterministic baking, swept AABB/sphere contacts, ground radius, validation and budgets\n";
+    std::cout<<"PASS: track chain, hair strand, cloth topology, animated anchors, deterministic baking, swept AABB/sphere contacts, ground radius, inverse-mass self-contact, linked-neighbor exclusion, validation and budgets\n";
 }

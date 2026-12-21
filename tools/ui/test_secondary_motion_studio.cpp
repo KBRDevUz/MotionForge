@@ -24,13 +24,17 @@ int main(int argc,char** argv){
     auto* cols=dialog.findChild<QSpinBox*>("secondaryColumns");
     auto* frames=dialog.findChild<QSpinBox*>("secondaryFrames");
     auto* bake=dialog.findChild<QPushButton*>("primaryButton");
-    assert(topology&&tracks&&cols&&frames&&bake);
+    auto* self=dialog.findChild<QCheckBox*>("secondarySelfCollision");
+    auto* radius=dialog.findChild<QDoubleSpinBox*>("secondaryRadius");
+    assert(topology&&tracks&&cols&&frames&&bake&&self&&radius&&!self->isChecked());
     assert(!cols->isEnabled()&&tracks->item(0)->text().contains("Anchor")&&tracks->item(1)->text().contains("Simulated"));
     topology->setCurrentIndex(2);cols->setValue(3);frames->setValue(20);
     assert(cols->isEnabled()&&bake->isEnabled()&&tracks->item(2)->text().contains("Anchor")&&tracks->item(3)->text().contains("Simulated"));
     // Change topology, check that its real configuration reaches the solver.
     cols->setValue(2);assert(bake->isEnabled()&&tracks->item(2)->text().contains("Simulated"));
     cols->setValue(3);
+    self->setChecked(true);radius->setValue(0);assert(!bake->isEnabled());
+    radius->setValue(.035);assert(bake->isEnabled());
     const auto shot=qEnvironmentVariable("MF_SECONDARY_SCREENSHOT");
     for(int w:{790,580}){
         dialog.resize(w,610);app.processEvents();
@@ -42,16 +46,17 @@ int main(int argc,char** argv){
     }
     bake->click();assert(dialog.result()==QDialog::Accepted);
     auto config=QJsonDocument::fromJson(dialog.config().toUtf8()).object();
-    assert(config.value("mode")=="cloth"&&config.value("columns").toInt()==3&&config.value("frames").toInt()==20);
+    assert(config.value("mode")=="cloth"&&config.value("columns").toInt()==3&&config.value("frames").toInt()==20&&config.value("selfCollision").toBool());
     MotionForge::Ui::SecondaryMotionStudio reopened(QStringList{"A","B","C","D","E","F"},true);
     auto* reopenedMode=reopened.findChild<QComboBox*>("secondaryTopology");
     auto* reopenedFrames=reopened.findChild<QSpinBox*>("secondaryFrames");
     auto* reopenedColumns=reopened.findChild<QSpinBox*>("secondaryColumns");
-    assert(reopenedMode&&reopenedFrames&&reopenedColumns);
+    auto* reopenedSelf=reopened.findChild<QCheckBox*>("secondarySelfCollision");
+    assert(reopenedMode&&reopenedFrames&&reopenedColumns&&reopenedSelf);
     reopenedMode->setCurrentIndex(2);
-    assert(reopenedFrames->value()==20&&reopenedColumns->value()==3);
+    assert(reopenedFrames->value()==20&&reopenedColumns->value()==3&&reopenedSelf->isChecked());
     for(auto* candidate:reopened.findChildren<QPushButton*>())if(candidate->text()=="Reset settings"){candidate->click();break;}
-    assert(reopenedFrames->value()==90&&reopenedColumns->value()==2);
+    assert(reopenedFrames->value()==90&&reopenedColumns->value()==2&&!reopenedSelf->isChecked());
     reopenedMode->setCurrentIndex(1);reopenedColumns->setValue(3);
     auto* reopenedTracks=reopened.findChild<QListWidget*>("secondaryTracks");
     assert(reopenedTracks&&reopenedTracks->item(2)->text().contains("Anchor")&&reopenedTracks->item(3)->text().contains("Simulated"));
@@ -66,6 +71,12 @@ int main(int argc,char** argv){
     auto response=QJsonDocument::fromJson(bakeTrackJson(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact))).toUtf8()).object();
     assert(response.value("ok").toBool()&&response.value("fixed").toInt()==3&&response.value("tracks").toArray().size()==3);
     for(const auto track:response.value("tracks").toArray())assert(track.toArray().size()==21);
+    config.remove("selfCollision");request["config"]=config;
+    response=QJsonDocument::fromJson(bakeTrackJson(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact))).toUtf8()).object();
+    assert(response.value("ok").toBool()); // Legacy config remains compatible.
+    config["selfCollision"]=true;config["thickness"]=0;request["config"]=config;
+    response=QJsonDocument::fromJson(bakeTrackJson(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact))).toUtf8()).object();
+    assert(!response.value("ok").toBool());
     request["anchors"]=QJsonArray();
     response=QJsonDocument::fromJson(bakeTrackJson(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact))).toUtf8()).object();
     assert(!response.value("ok").toBool()&&!response.value("error").toString().isEmpty());

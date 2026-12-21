@@ -30,6 +30,7 @@ struct Settings{
  double floorZ=0;
  double particleRadius=0;
  double contactFriction=.15;
+ bool selfCollision=false;
 };
 struct Scene{
  std::vector<Particle> particles;
@@ -48,6 +49,7 @@ inline void validate(const Scene& scene){
  &&s.iterations>=1&&s.iterations<=64&&std::isfinite(s.damping)&&s.damping>=0&&s.damping<=1
  &&std::isfinite(s.floorZ)&&std::isfinite(s.particleRadius)&&s.particleRadius>=0&&s.particleRadius<1e6
  &&std::isfinite(s.contactFriction)&&s.contactFriction>=0&&s.contactFriction<=1,"Invalid secondary motion settings");
+ Rig::check(!s.selfCollision||(s.particleRadius>0&&scene.particles.size()<=128),"Self-collision requires positive thickness and at most 128 particles");
  for(auto p:scene.particles)
   Rig::check(finite(p.position)&&finite(p.previous)&&std::isfinite(p.inverseMass)
     &&p.inverseMass>=0&&p.inverseMass<=1e6,"Invalid secondary motion particle");
@@ -132,7 +134,51 @@ inline bool boxContact(Particle& p,const Box& box,double thickness,double fricti
  }
  return false;
 }
-inline void tick(Scene& scene,double dt){
+// Adjacent particles already share a stretch constraint. Their collision
+// spheres may deliberately overlap, especially in thick chains and cloth.
+using ContactPair=std::array<std::size_t,2>;
+inline std::vector<ContactPair> selfContactPairs(const Scene& scene){
+ std::vector<ContactPair> pairs;
+ if(!scene.settings.selfCollision)return pairs;
+ const auto count=scene.particles.size();
+ Rig::check(count<=128&&scene.settings.particleRadius>0,"Invalid secondary self-collision selection");
+ std::vector<bool> linked(count*count,false);
+ for(const auto& link:scene.links){
+  Rig::check(link.a<count&&link.b<count,"Invalid self-collision link");
+  linked[link.a*count+link.b]=linked[link.b*count+link.a]=true;
+ }
+ for(std::size_t a=0;a<count;++a)for(std::size_t b=a+1;b<count;++b){
+  if(linked[a*count+b])continue;
+  const auto& x=scene.particles[a];const auto& y=scene.particles[b];
+  if((x.pinned||x.inverseMass==0)&&(y.pinned||y.inverseMass==0))continue;
+  pairs.push_back({a,b});
+ }
+ return pairs;
+}
+// Separate overlapping unlinked spheres. Inverse mass distributes correction;
+// a pinned anchor is never displaced. Correct previous points as well so
+// contact alone does not create an explosive Verlet velocity.
+inline bool particleContact(Particle& a,Particle& b,double diameter){
+ const double wa=a.pinned?0:a.inverseMass,wb=b.pinned?0:b.inverseMass,total=wa+wb;
+ if(total<=0||diameter<=0)return false;
+ const Vec3 delta=b.position-a.position;
+ const double squared=Rig::dot(delta,delta);
+ if(squared>=diameter*diameter)return false;
+ const double distance=std::sqrt(squared);
+ const Vec3 n=distance>1e-12?delta/distance:normal(b.previous-a.previous,{1,0,0});
+ Vec3 va=a.position-a.previous,vb=b.position-b.previous;
+ const double penetration=diameter-distance;
+ const double fractionA=wa/total,fractionB=wb/total;
+ const double closing=Rig::dot(vb-va,n);
+ if(closing<0){
+  va=va+n*(closing*fractionA);
+  vb=vb-n*(closing*fractionB);
+ }
+ if(wa>0){a.position=a.position-n*(penetration*fractionA);a.previous=a.position-va;}
+ if(wb>0){b.position=b.position+n*(penetration*fractionB);b.previous=b.position-vb;}
+ return true;
+}
+inline void tick(Scene& scene,double dt,const std::vector<ContactPair>& selfPairs={}){
  const auto& s=scene.settings;
  const Vec3 accel=s.gravity+s.wind;
  for(auto& p:scene.particles){
@@ -160,6 +206,8 @@ inline void tick(Scene& scene,double dt){
    Vec3 fix=d*((distance-l.rest)/distance*l.stiffness/(wa+wb));
    a.position=a.position+fix*wa;b.position=b.position-fix*wb;
   }
+  for(const auto& pair:selfPairs)
+   particleContact(scene.particles[pair[0]],scene.particles[pair[1]],s.particleRadius*2);
   for(auto& p:scene.particles){
    if(p.pinned||p.inverseMass<=0)continue;
    if(s.floor&&p.position.z<s.floorZ+s.particleRadius)
@@ -186,6 +234,9 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
  }
  std::vector<std::vector<Vec3>> result;
  result.reserve(frames+1);
+ const auto selfPairs=selfContactPairs(scene);
+ Rig::check(static_cast<std::uint64_t>(frames)*scene.settings.stepsPerFrame*scene.settings.iterations*selfPairs.size()<=24000000,
+    "Secondary self-collision workload exceeds budget; reduce track count, frames or iterations");
  const double dt=1.0/(scene.settings.fps*scene.settings.stepsPerFrame);
  for(unsigned frame=0;frame<=frames;++frame){
   if(!anchorFrames.empty()){
@@ -213,7 +264,7 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
      scene.particles[p].previous=target;
     }
    }
-   tick(scene,dt);
+   tick(scene,dt,selfPairs);
   }
  }
  return result;

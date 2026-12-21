@@ -45,6 +45,8 @@ inline TrackOptions readOptions(const QJsonObject& config,double fps,double unit
     out.settings.floor=boolean(config,"ground");
     out.settings.particleRadius=number(config,"thickness",0,4)*units;
     out.settings.contactFriction=number(config,"friction",0,1);
+    // Older configurations did not have a self-collision option.
+    out.settings.selfCollision=config.contains("selfCollision")&&boolean(config,"selfCollision");
     return out;
 }
 inline QString bakeTrackJson(const QString& request)

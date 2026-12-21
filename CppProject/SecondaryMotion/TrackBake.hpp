@@ -73,8 +73,9 @@ inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& opti
             if(options.bending>0&&y+2<rows)add(at(x,y),at(x,y+2),options.bending,true);
         }
     }
+    const auto pairs=options.settings.selfCollision?selfContactPairs(scene).size():0;
     const auto work=static_cast<std::uint64_t>(options.frames)*scene.settings.iterations*scene.settings.stepsPerFrame*
-        (scene.links.size()+scene.bends.size()+scene.particles.size()*(1+boxes.size()));
+        (scene.links.size()+scene.bends.size()+scene.particles.size()*(1+boxes.size())+pairs);
     Rig::check(work<=24000000,"Secondary motion workload exceeds the editor bake budget");
     validate(scene);
     return scene;

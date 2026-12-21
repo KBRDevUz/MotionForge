@@ -26,7 +26,7 @@ class SecondaryMotionStudio final:public QDialog
     QComboBox* topology;
     QSpinBox *columns,*frames,*iterations,*substeps;
     QDoubleSpinBox *gravity,*windX,*windY,*windZ,*damping,*stiffness,*bend,*thickness,*friction;
-    QCheckBox *ground,*collision;
+    QCheckBox *ground,*collision,*selfCollision;
     QListWidget* tracks;
     QLabel *state,*columnLabel;
     bool loading=false;
@@ -50,7 +50,7 @@ class SecondaryMotionStudio final:public QDialog
             {"damping",damping->value()},{"stiffness",stiffness->value()},{"bend",bend->value()},
             {"thickness",thickness->value()},{"friction",friction->value()},
             {"iterations",iterations->value()},{"substeps",substeps->value()},
-            {"ground",ground->isChecked()},{"collision",collision->isChecked()}};
+            {"ground",ground->isChecked()},{"collision",collision->isChecked()},{"selfCollision",selfCollision->isChecked()}};
     }
     QString preferenceKey()const{return "SecondaryMotion/"+topology->currentData().toString();}
     void rememberSettings(){
@@ -78,6 +78,7 @@ class SecondaryMotionStudio final:public QDialog
         substeps->setValue(static_cast<int>(std::clamp(read("substeps",6),1.,16.)));
         ground->setChecked(stored.value("ground").isBool()?stored.value("ground").toBool():defaultGround);
         collision->setChecked(stored.value("collision").isBool()?stored.value("collision").toBool():true);
+        selfCollision->setChecked(stored.value("selfCollision").isBool()&&stored.value("selfCollision").toBool());
         loading=false;refresh();
     }
     void refresh(){
@@ -87,14 +88,15 @@ class SecondaryMotionStudio final:public QDialog
         columns->setEnabled(cloth||hair);
         columnLabel->setText(hair?"Hair strands":"Cloth columns");
         const int fixed=(cloth||hair)?columns->value():1;
-        const bool valid=count>=2&&(!(cloth||hair)||(fixed>=1&&count%fixed==0&&count/fixed>=2));
+        const bool thicknessValid=!selfCollision->isChecked()||thickness->value()>0;
+        const bool valid=thicknessValid&&count>=2&&(!(cloth||hair)||(fixed>=1&&count%fixed==0&&count/fixed>=2));
         for(int i=0;i<count;++i){
             auto* item=tracks->item(i);
             item->setIcon(LineIcon(i<fixed?"check":"activity",palette().color(QPalette::Text),16));
             item->setText(item->data(Qt::UserRole).toString()+(i<fixed?" · Anchor":" · Simulated"));
             item->setToolTip(item->text());
         }
-        state->setText(valid?QString("%1 pinned, %2 simulated · %3 frames. Existing anchors unchanged.")
+        state->setText(!thicknessValid?"Self-collision requires a positive particle radius.":valid?QString("%1 pinned, %2 simulated · %3 frames. Existing anchors unchanged.")
             .arg(fixed).arg(count-fixed).arg(frames->value()+1):"Choose a strand or column count that divides the selection into at least two rows.");
         bake->setEnabled(valid);
     }
@@ -130,7 +132,9 @@ public:
         damping=decimal(form,"Damping / substep",settingsPage,0,1,.025,.01);
         ground=new QCheckBox("Ground plane",settingsPage);ground->setChecked(sceneGround);form->addRow("Collisions",ground);
         collision=new QCheckBox("Static scene bounds",settingsPage);collision->setChecked(true);form->addRow("",collision);
-        thickness=decimal(form,"Particle radius (m)",settingsPage,0,4,.035,.01);
+        selfCollision=new QCheckBox("Between unlinked particles",settingsPage);selfCollision->setObjectName("secondarySelfCollision");
+        selfCollision->setToolTip("Separate unlinked particle spheres. Does not collide with cloth faces or linked neighbors. Increases bake cost.");form->addRow("",selfCollision);
+        thickness=decimal(form,"Particle radius (m)",settingsPage,0,4,.035,.01);thickness->setObjectName("secondaryRadius");
         friction=decimal(form,"Contact friction",settingsPage,0,1,.15);
         iterations=integral(form,"Constraint iterations",settingsPage,2,20,8);
         substeps=integral(form,"Simulation substeps",settingsPage,1,16,6);
@@ -142,6 +146,8 @@ public:
         connect(reset,&QPushButton::clicked,this,[this]{loadSettings(true);});
         connect(columns,qOverload<int>(&QSpinBox::valueChanged),this,[this](int){refresh();});
         connect(frames,qOverload<int>(&QSpinBox::valueChanged),this,[this](int){refresh();});
+        connect(thickness,qOverload<double>(&QDoubleSpinBox::valueChanged),this,[this](double){refresh();});
+        connect(selfCollision,&QCheckBox::toggled,this,[this](bool){refresh();});
         connect(actions,&QDialogButtonBox::rejected,this,&QDialog::reject);
         connect(actions,&QDialogButtonBox::accepted,this,[this]{if(bake->isEnabled()){resultObject=settings();rememberSettings();accept();}});
         loadSettings();
