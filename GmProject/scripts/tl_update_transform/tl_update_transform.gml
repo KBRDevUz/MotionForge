@@ -119,6 +119,8 @@ function tl_update_transform(usepaths, updatepose, hasik)
 	var transformpos, transformrot, transformsca;
 	transformpos = point3D(value[e_value.POS_X], value[e_value.POS_Y], value[e_value.POS_Z])
 	transformrot = vec3(value[e_value.ROT_X], value[e_value.ROT_Y], value[e_value.ROT_Z])
+    if (array_length(rig_live_rotation) = 3)
+        transformrot = vec3(rig_live_rotation[0],rig_live_rotation[1],rig_live_rotation[2])
 	transformsca = vec3(value[e_value.SCA_X], value[e_value.SCA_Y], value[e_value.SCA_Z])
 	
 	var localchanged = (!transform_local_cache_valid || transform_local_scale_mode != scale_local);

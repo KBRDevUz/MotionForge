@@ -19,6 +19,7 @@ inline Vec3 operator-(Vec3 a,Vec3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
 inline Vec3 operator*(Vec3 a,double k){return {a.x*k,a.y*k,a.z*k};}
 inline Vec3 operator/(Vec3 a,double k){return a*(1/k);}
 inline double dot(Vec3 a,Vec3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+inline Vec3 cross(Vec3 a,Vec3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 inline double norm(Vec3 a){return std::hypot(a.x,a.y,a.z);}
 inline bool finite(Vec3 a){return std::isfinite(a.x)&&std::isfinite(a.y)&&std::isfinite(a.z);}
 inline Vec3 normal(Vec3 a,Vec3 fallback={1,0,0}){double n=norm(a);return n>1e-12?a/n:fallback;}
@@ -43,6 +44,25 @@ inline Vec3 rotate(Quat q,Vec3 v){
  Vec3 cross{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
  Vec3 cross2{u.y*cross.z-u.z*cross.y,u.z*cross.x-u.x*cross.z,u.x*cross.y-u.y*cross.x};
  return v+cross*(2*q.w)+cross2*2;
+}
+// Column-major, right-handed, unit rotation basis. Reject scale/shear rather
+// than silently baking an incorrect local rotation for a rigid chain.
+using Basis=std::array<Vec3,3>;
+inline Basis rotationBasis(Quat q){
+ return {rotate(q,{1,0,0}),rotate(q,{0,1,0}),rotate(q,{0,0,1})};
+}
+inline Quat basisRotation(const Basis& b){
+ for(const auto v:b)check(finite(v)&&std::abs(norm(v)-1)<1e-5,"IK basis must have unit scale");
+ check(std::abs(dot(b[0],b[1]))<1e-5&&std::abs(dot(b[0],b[2]))<1e-5&&
+  std::abs(dot(b[1],b[2]))<1e-5&&dot(cross(b[0],b[1]),b[2])>.99999,"IK basis must be a proper rotation");
+ const double m00=b[0].x,m01=b[1].x,m02=b[2].x,m10=b[0].y,m11=b[1].y,m12=b[2].y,m20=b[0].z,m21=b[1].z,m22=b[2].z;
+ const double trace=m00+m11+m22;
+ Quat q;
+ if(trace>0){const double d=2*std::sqrt(trace+1);q={d*.25,(m21-m12)/d,(m02-m20)/d,(m10-m01)/d};}
+ else if(m00>m11&&m00>m22){const double d=2*std::sqrt(1+m00-m11-m22);q={(m21-m12)/d,d*.25,(m01+m10)/d,(m02+m20)/d};}
+ else if(m11>m22){const double d=2*std::sqrt(1+m11-m00-m22);q={(m02-m20)/d,(m01+m10)/d,d*.25,(m12+m21)/d};}
+ else{const double d=2*std::sqrt(1+m22-m00-m11);q={(m10-m01)/d,(m02+m20)/d,(m12+m21)/d,d*.25};}
+ return normalized(q);
 }
 struct Bone {
  std::string id;
@@ -103,10 +123,35 @@ inline std::vector<Vec3> inversePositions(std::vector<Vec3> joints,Vec3 target,
   joints[2]=root+axis*d;
   return joints;
  }
- if(norm(target-root)>=reach){
-  Vec3 direction=normal(target-root);
-  for(std::size_t i=1;i<joints.size();++i)joints[i]=joints[i-1]+direction*lengths[i-1];
+ const double distance=norm(target-root);
+ const Vec3 axis=normal(target-root,normal(joints[1]-root));
+ if(distance>=reach){
+  for(std::size_t i=1;i<joints.size();++i)joints[i]=joints[i-1]+axis*lengths[i-1];
   return joints;
+ }
+ // The inner reach constraint applies to arbitrary segment lengths as well.
+ const auto longest=std::max_element(lengths.begin(),lengths.end());
+ const double minimum=std::max(0.,2*(*longest)-reach);
+ if(minimum>0&&distance<=minimum){
+  for(std::size_t i=1;i<joints.size();++i)
+   joints[i]=joints[i-1]+axis*(lengths[i-1]*(i-1==static_cast<std::size_t>(longest-lengths.begin())?1.:-1.));
+  return joints;
+ }
+ // A straight chain and an interior collinear target otherwise lock FABRIK
+ // in a one-dimensional alternating solution. Seed a reproducible bend.
+ double offAxis=0;
+ for(std::size_t i=1;i+1<joints.size();++i){
+  const auto delta=joints[i]-root;
+  offAxis=std::max(offAxis,norm(delta-axis*dot(delta,axis)));
+ }
+ if(offAxis<1e-7*std::max(1.,reach)){
+  const Vec3 seed=std::abs(axis.x)<.8?Vec3{1,0,0}:Vec3{0,1,0};
+  const Vec3 bend=normal(seed-axis*dot(seed,axis));
+  const double height=std::min(reach*.3,std::sqrt(std::max(0.,reach*reach-distance*distance))*.35);
+  for(std::size_t i=1;i+1<joints.size();++i){
+   const double t=double(i)/double(joints.size()-1);
+   joints[i]=joints[i]+bend*(height*std::sin(3.14159265358979323846*t));
+  }
  }
  for(int step=0;step<iterations;++step){
   joints.back()=target;
@@ -209,16 +254,31 @@ inline Quat slerp(Quat qa,Quat qb,double t){
  double a=std::sin((1-t)*theta)/denom,b=std::sin(t*theta)/denom;
  return normalized({qa.w*a+qb.w*b,qa.x*a+qb.x*b,qa.y*a+qb.y*b,qa.z*a+qb.z*b});
 }
+// Quaternion geodesic limit relative to the authored FK orientation.
+inline double rotationDistance(Quat a,Quat b){
+ a=normalized(a);b=normalized(b);
+ return 2*std::acos(std::clamp(std::abs(a.w*b.w+a.x*b.x+a.y*b.y+a.z*b.z),0.,1.));
+}
+inline Quat limitRotation(Quat authored,Quat solved,double degrees){
+ check(std::isfinite(degrees)&&degrees>=0&&degrees<=180,"Invalid IK joint angular limit");
+ if(degrees==180)return normalized(solved);
+ if(degrees==0)return normalized(authored);
+ const double distance=rotationDistance(authored,solved),cap=degrees*3.14159265358979323846/180.;
+ return distance<=cap||distance<1e-9?normalized(solved):slerp(authored,solved,cap/distance);
+}
 // Reconstruct bone-local orientations from a positional IK solution.
 // Arbitrary chains are supported; each index must be the direct child of
 // the preceding index. Blend leaves the original FK pose unchanged at zero.
-// A pole target is supported for precisely two bone segments (three joints).
+// Pole alignment preserves the solved lengths and endpoint for any chain.
 inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
  const std::vector<std::size_t>& chain,Vec3 target,double blend=1,
- Vec3 pole={0,0,1},bool usePole=false,int iterations=32){
+ Vec3 pole={0,0,1},bool usePole=false,int iterations=32,const std::vector<double>& limits={}){
  check(chain.size()>=2&&chain.size()<=128,"IK/FK chain must contain 2..128 bones");
  check(std::isfinite(blend)&&blend>=0&&blend<=1,"IK/FK blend must be in 0..1");
  check(finite(target)&&(!usePole||finite(pole)),"IK/FK target or pole is nonfinite");
+ check(limits.empty()||limits.size()==chain.size(),"IK angular limit count mismatch");
+ bool limited=false;
+ for(double cap:limits){check(std::isfinite(cap)&&cap>=0&&cap<=180,"Invalid IK angular limit");limited=limited||cap<180;}
  auto pose=forward(initial);
  std::unordered_set<std::size_t> visited;
  std::vector<Vec3> joints;
@@ -230,34 +290,73 @@ inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
   joints.push_back(pose.positions[boneIndex]);
  }
  std::vector<Vec3> solved=inversePositions(joints,target,iterations);
- if(usePole){
-  check(chain.size()==3,"Pole target currently requires a three-joint chain");
-  Vec3 origin=solved[0],tip=solved[2],direction=tip-origin;
-  double d=norm(direction),a=norm(joints[1]-joints[0]),b=norm(joints[2]-joints[1]);
-  if(d>1e-8&&d<a+b-1e-6&&d>std::abs(a-b)+1e-6){
-   Vec3 axis=direction/d;
-   double along=(a*a-b*b+d*d)/(2*d);
-   double height=std::sqrt(std::max(0.0,a*a-along*along));
-   Vec3 poleDir=pole-origin-axis*dot(pole-origin,axis);
-   if(norm(poleDir)>1e-8)solved[1]=origin+axis*along+normal(poleDir)*height;
-  }
+ // Rotate interior joints about the axis through their two neighbors.
+ // This preserves both segment lengths and the solved endpoint, for arbitrary
+ // multi-joint chains as well as the original three-joint limb.
+ if(usePole)for(std::size_t i=1;i+1<solved.size();++i){
+  const auto origin=solved[i-1],end=solved[i+1];
+  const auto axisVector=end-origin;
+  if(norm(axisVector)<1e-8)continue;
+  const auto axis=normal(axisVector);
+  const auto center=origin+axis*dot(solved[i]-origin,axis);
+  const auto radius=norm(solved[i]-center);
+  const auto poleDirection=pole-center-axis*dot(pole-center,axis);
+  if(radius>1e-8&&norm(poleDirection)>1e-8)solved[i]=center+normal(poleDirection)*radius;
  }
  if(blend==0)return initial;
  auto output=initial;
+ // Propagate the solved world orientation along the direct chain, rather
+ // than recomputing every skeleton bone for every joint. This makes live
+ // reconstruction linear in chain length after the initial FK pass.
+ const auto parent=initial[chain.front()].parent;
+ Quat parentRot=parent>=0?pose.rotations[static_cast<std::size_t>(parent)]:Quat{};
  for(std::size_t i=0;i+1<chain.size();++i){
-  // Rotating the current bone moves the next joint. Re-evaluate world poses
-  // after each parent adjustment so deeper joints use updated transforms.
-  auto current=forward(output);
-  std::size_t idx=chain[i],next=chain[i+1];
-  Vec3 currentDir=current.positions[next]-current.positions[idx];
-  Vec3 desiredDir=solved[i+1]-solved[i];
-  if(norm(currentDir)<1e-10||norm(desiredDir)<1e-10)continue;
-  Quat correction=fromTo(currentDir,desiredDir);
-  Quat worldDesired=normalized(mul(correction,current.rotations[idx]));
-  Quat parentRot=output[idx].parent>=0
-    ?current.rotations[static_cast<std::size_t>(output[idx].parent)]:Quat{};
-  Quat localDesired=normalized(mul(conjugate(parentRot),worldDesired));
-  output[idx].rotation=localDesired;
+  const auto idx=chain[i],next=chain[i+1];
+  const auto currentWorld=normalized(mul(parentRot,normalized(initial[idx].rotation)));
+  const auto currentDir=rotate(currentWorld,initial[next].translation);
+  const auto desiredDir=solved[i+1]-solved[i];
+  if(norm(currentDir)<1e-10||norm(desiredDir)<1e-10){parentRot=currentWorld;continue;}
+  const auto correction=fromTo(currentDir,desiredDir);
+  const auto worldDesired=normalized(mul(correction,currentWorld));
+  output[idx].rotation=normalized(mul(conjugate(parentRot),worldDesired));
+  if(limited)output[idx].rotation=limitRotation(initial[idx].rotation,output[idx].rotation,limits[i]);
+  parentRot=normalized(mul(parentRot,output[idx].rotation));
+ }
+ // Refine a constrained candidate in the actual reachable space. The
+ // authored FK quaternion is the center of each permitted rotation cone.
+ // Use chain-only FK; branch siblings remain untouched. If the target is
+ // unreachable, keep the best valid candidate, never violate its limits.
+ if(limited){
+  const auto root=chain.front();
+  const Quat rootParent=parent>=0?pose.rotations[static_cast<std::size_t>(parent)]:Quat{};
+  Pose cp;cp.positions.resize(chain.size());cp.rotations.resize(chain.size());
+  auto update=[&](std::size_t start){
+   for(std::size_t i=start;i<chain.size();i++){
+    auto idx=chain[i];const Quat pr=i?cp.rotations[i-1]:rootParent;
+    cp.positions[i]=i?cp.positions[i-1]+rotate(pr,initial[idx].translation):pose.positions[root];
+    cp.rotations[i]=normalized(mul(pr,output[idx].rotation));
+   }
+  };
+  update(0);double bestError=norm(cp.positions.back()-target);
+  auto best=output;
+  const double initialError=norm(joints.back()-target);
+  if(initialError<bestError){best=initial;bestError=initialError;}
+  for(int pass=0;pass<std::min(iterations,16)&&bestError>1e-4;++pass){
+   const double previous=bestError;
+   for(std::size_t i=chain.size()-1;i-->0;){
+    if(limits[i]<=0)continue;
+    const auto delta=cp.positions.back()-cp.positions[i],goal=target-cp.positions[i];
+    if(norm(delta)<1e-9||norm(goal)<1e-9)continue;
+    const Quat pr=i?cp.rotations[i-1]:rootParent;
+    auto desired=normalized(mul(conjugate(pr),mul(fromTo(delta,goal),cp.rotations[i])));
+    output[chain[i]].rotation=limitRotation(initial[chain[i]].rotation,desired,limits[i]);
+    update(i);
+   }
+   const auto error=norm(cp.positions.back()-target);
+   if(error<bestError){bestError=error;best=output;}
+   if(previous-bestError<1e-7)break;
+  }
+  output=std::move(best);
  }
  // Solve every joint at full IK first. Applying blend inside the solve makes
  // each child depend on a partially blended parent and produces a different

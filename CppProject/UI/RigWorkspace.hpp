@@ -51,14 +51,14 @@ class RigWorkspace final: public QDialog {
     QSplitter* split=nullptr;
     QTabWidget* editorTabs=nullptr;
     QLineEdit *search,*name;
-    QLabel *state,*limits;
+    QLabel *state,*limits,*ikHint,*offsetLabel;
     QComboBox *target,*pole,*parent;
-    QDoubleSpinBox *blend,*offset;
+    QDoubleSpinBox *blend,*offset,*jointLimit;
     std::array<QDoubleSpinBox*,12> pose{};
-    QPushButton *applyPose,*applyIk,*rename,*select,*wrap,*child,*capture,*restore,*mirror,*duplicate,*remove,*reparent;
+    QPushButton *applyPose,*applyIk,*bakePose,*applyLimit,*rename,*select,*wrap,*child,*capture,*restore,*mirror,*duplicate,*remove,*reparent;
     QJsonObject command;
     QString selected;
-    bool loading=false;
+    bool loading=false,chainMode=false;
     static QString idOf(const QJsonObject& item){return item.value("id").toString();}
     bool independent(const QString& source,const QString& candidate) const {
         if(candidate.isEmpty())return true;
@@ -83,7 +83,8 @@ class RigWorkspace final: public QDialog {
         box->clear();box->addItem(onlyBones?"Scene root":"None",QString());
         const auto& data=onlyBones?joints:targets;
         for(auto it=data.constBegin();it!=data.constEnd();++it){
-            if(!independent(selected,it.key()))continue;
+            const auto source=selected;
+            if(!independent(source,it.key())||(!onlyBones&&chainMode&&source==it.key()))continue;
             const auto v=it.value();
             if(onlyBones&&(!v.value("rigid").toBool()||v.value("locked").toBool()))continue;
             if(!onlyBones&&!v.value("eligible").toBool())continue;
@@ -96,6 +97,7 @@ class RigWorkspace final: public QDialog {
         selected=id;const auto j=joints.value(id);
         const bool valid=!j.isEmpty(),locked=j.value("locked").toBool(),rigid=j.value("rigid").toBool(),
             ik=j.value("ik").toBool(),editable=valid&&!locked;
+        chainMode=!ik&&j.value("chainTagged").toBool();
         name->setText(j.value("name").toString());
         state->setText(valid?j.value("kind").toString()+(locked?" · Locked":" · Editable at playhead"):"Select a joint");
         const auto values=j.value("pose").toArray();
@@ -118,11 +120,21 @@ class RigWorkspace final: public QDialog {
         fillTargets(pole,j.value("poleTarget").toString(),false);
         fillTargets(parent,j.value("parent").toString(),true);
         blend->setValue(std::clamp(j.value("ikBlend").toDouble()*100,0.,100.));
-        offset->setValue(j.value("poleOffset").toDouble());
-        target->setEnabled(editable&&ik);pole->setEnabled(editable&&ik);blend->setEnabled(editable&&ik);offset->setEnabled(editable&&ik);
+        offsetLabel->setText(chainMode?"Chain joint count":"Pole offset");
+        offset->setRange(chainMode?2:-36000,chainMode?std::max(2,j.value("chainLength").toInt()):36000);
+        offset->setDecimals(chainMode?0:2);offset->setSuffix(chainMode?"":"°");
+        offset->setValue(chainMode?std::clamp(j.value("chainDepth").toInt(2),2,std::max(2,j.value("chainLength").toInt())):j.value("poleOffset").toDouble());
+        target->setEnabled(editable&&(ik||chainMode));pole->setEnabled(editable&&(ik||chainMode));blend->setEnabled(editable&&(ik||chainMode));offset->setEnabled(editable&&(ik||chainMode));
+        ikHint->setText(chainMode?QString("Live IK: choose a target and 2–%1 joints. The weight is keyframed; zero restores authored FK. %2").arg(j.value("chainLength").toInt()).arg(j.value("liveStatus").toString()):
+            "Choose independent targets. Blend the existing authored pose with IK at the playhead.");
+        jointLimit->setValue(j.value("ikLimit").toDouble(180));
+        jointLimit->setEnabled(editable&&chainMode);applyLimit->setEnabled(editable&&chainMode);
+        jointLimit->setVisible(chainMode);applyLimit->setVisible(chainMode);
+        applyIk->setText(chainMode?"Apply live IK / FK":"Apply IK / FK");
+        bakePose->setVisible(chainMode);bakePose->setEnabled(editable&&chainMode&&j.value("chainLength").toInt()>=2&&j.value("ikBlend").toDouble()<=0);
         parent->setEnabled(editable&&rigid);
         select->setEnabled(valid);applyPose->setEnabled(editable);
-        applyIk->setEnabled(editable&&ik);rename->setEnabled(editable);
+        applyIk->setEnabled(editable&&(ik||chainMode));rename->setEnabled(editable);
         wrap->setEnabled(editable&&!rigid&&j.value("canWrap").toBool());
         child->setEnabled(editable&&rigid);capture->setEnabled(editable&&rigid);
         restore->setEnabled(editable&&rigid&&j.value("hasRest").toBool());
@@ -208,7 +220,7 @@ public:
         limits=new QLabel(right);limits->setWordWrap(true);limits->setObjectName("dialogSubtitle");rightLayout->addWidget(limits);
         applyPose=new QPushButton("Apply pose at playhead",right);applyPose->setObjectName("primaryButton");rightLayout->addStretch();
         auto* ikPage=page("IK / FK");auto* ikLayout=static_cast<QVBoxLayout*>(ikPage->layout());
-        auto* ikHint=new QLabel("Choose independent targets. Blend the existing authored pose with IK at the playhead.",ikPage);ikHint->setWordWrap(true);ikHint->setObjectName("dialogSubtitle");ikLayout->addWidget(ikHint);
+        ikHint=new QLabel("Choose independent targets. Blend the existing authored pose with IK at the playhead.",ikPage);ikHint->setWordWrap(true);ikHint->setObjectName("dialogSubtitle");ikLayout->addWidget(ikHint);
         target=new RigCombo(ikPage);pole=new RigCombo(ikPage);
         for(auto* box:{target,pole}){box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);box->setMinimumContentsLength(0);box->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);}
         ikLayout->addWidget(new QLabel("IK target",ikPage));ikLayout->addWidget(target);
@@ -216,8 +228,12 @@ public:
         blend=new QDoubleSpinBox(ikPage);numberField(blend);blend->setRange(0,100);blend->setDecimals(1);blend->setSuffix("%");
         ikLayout->addWidget(new QLabel("IK weight",ikPage));ikLayout->addWidget(blend);
         offset=new QDoubleSpinBox(ikPage);numberField(offset);offset->setRange(-36000,36000);offset->setDecimals(2);offset->setSuffix("°");
-        ikLayout->addWidget(new QLabel("Pole offset",ikPage));ikLayout->addWidget(offset);
+        offsetLabel=new QLabel("Pole offset",ikPage);ikLayout->addWidget(offsetLabel);ikLayout->addWidget(offset);
         auto* ikMode=new QHBoxLayout;auto* fk=new QPushButton("FK · 0%",ikPage);auto* fullIk=new QPushButton("IK · 100%",ikPage);ikMode->addWidget(fk);ikMode->addWidget(fullIk);ikLayout->addLayout(ikMode);
+        jointLimit=new QDoubleSpinBox(ikPage);numberField(jointLimit);jointLimit->setRange(0,180);jointLimit->setDecimals(1);
+        jointLimit->setPrefix("Joint deviation: ");jointLimit->setSuffix("° from FK");ikLayout->addWidget(jointLimit);
+        applyLimit=new QPushButton("Set joint angular limit",ikPage);ikLayout->addWidget(applyLimit);
+        bakePose=new QPushButton("Bake pose into rotation keys",ikPage);ikLayout->addWidget(bakePose);
         applyIk=new QPushButton("Apply IK / FK",ikPage);applyIk->setObjectName("primaryButton");ikLayout->addStretch();
         auto* hierarchyPage=page("Hierarchy");auto* hierarchyLayout=static_cast<QVBoxLayout*>(hierarchyPage->layout());
         auto* hierarchyTitle=new QLabel("Rigid hierarchy",hierarchyPage);hierarchyTitle->setObjectName("sectionTitle");hierarchyLayout->addWidget(hierarchyTitle);
@@ -254,7 +270,12 @@ public:
         });
         connect(applyIk,&QPushButton::clicked,this,[this]{
             if(target->currentData().toString().isEmpty())blend->setValue(0);
-            returnAction("ik",{{"target",target->currentData().toString()},{"pole",pole->currentData().toString()},{"blend",blend->value()/100},{"offset",offset->value()}});
+            returnAction(chainMode?"livechain":"ik",{{"target",target->currentData().toString()},{"pole",pole->currentData().toString()},{"blend",blend->value()/100},{"offset",offset->value()},{"depth",chainMode?offset->value():0}});
+        });
+        connect(applyLimit,&QPushButton::clicked,this,[this]{returnAction("jointlimit",{{"limit",jointLimit->value()}});});
+        connect(bakePose,&QPushButton::clicked,this,[this]{
+            if(target->currentData().toString().isEmpty()||blend->value()<=0)return;
+            returnAction("chain",{{"target",target->currentData().toString()},{"pole",pole->currentData().toString()},{"blend",blend->value()/100},{"depth",offset->value()}});
         });
         connect(rename,&QPushButton::clicked,this,[this]{returnAction("rename",{{"name",name->text().trimmed()}});});
         connect(reparent,&QPushButton::clicked,this,[this]{returnAction("parent",{{"parent",parent->currentData().toString()}});});

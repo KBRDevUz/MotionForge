@@ -21,7 +21,21 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 		start = 0
 	
 	if (start = -1)
-		return 0
+        return 0
+
+    if (updateik && !updatepose)
+    {
+        for (var i = 0; i < tlamount; i++)
+        {
+            var joint = app.project_timeline_list[|i];
+            if (array_length(joint.rig_live_rotation) > 0)
+            {
+                joint.rig_live_rotation = []
+                joint.update_matrix = true
+                start = min(start,i)
+            }
+        }
+    }
 	
 	for (var i = start; i < tlamount; i++)
 	{
@@ -647,15 +661,32 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 		app.project_inherit_pose_array = []
 	}
 
+    // Solve from the clean FK pose after the existing bend and inherited-pose
+    // passes, then run the same transform traversal for affected descendants.
+    if (updateik && !updatepose && is_cpp())
+        with (app) rig_live_evaluate(usepaths)
+
 	// Skins depend on joints anywhere in the model, including later siblings and IK updates
 	var skinchanged = false;
 	for (var i = 0; i < tlamount; i++)
 	{
 		var curtl = app.project_timeline_list[|i];
+        var live = mesh_motion_is_live(curtl.model_mesh_motion_payload);
+        if (!live && (curtl.model_mesh_motion_payload != "" || curtl.model_mesh_motion_active))
+            with (curtl)
+                if (tl_update_mesh_motion())
+                    skinchanged = true
+        // Intermediate FK/IK traversals must not advance a live simulation.
+        // Only the final outer pass updates its underlying skin and vertices.
+        var finalpass = updateik && !updatepose;
 		if (curtl.model_skin_enabled)
 			with (curtl)
-				if (tl_update_model_skin())
+				if (tl_update_model_skin(live && finalpass))
 					skinchanged = true
+        if (live && finalpass && is_cpp())
+            with (curtl)
+                if (tl_update_mesh_live())
+                    skinchanged = true
 	}
 	if (skinchanged)
 		render_world_changed()

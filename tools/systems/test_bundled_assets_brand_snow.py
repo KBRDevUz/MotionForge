@@ -75,9 +75,9 @@ for a in cases:
             side = tuple(quad[i][j]-quad[(i+1)%4][j] for j in range(3))
             assert abs(length(side)-2*radius)<1e-8
 snow=script("weather_state")
-body=snow.split("function weather_snow_quad(",1)[1].split("// Fixed world cells",1)[0]
+body=snow.split("function weather_snow_quad(",1)[1].split("// Rain streaks",1)[0]
 assert body.count("vbuffer_add_triangle_real(")==2
-assert "weather_snow_quad(pos,radius,travel >= contact-0.081,angle)" in snow
+assert "weather_snow_quad(pos,radius,travel >= contact,angle)" in snow
 assert "angle+pi/2)" not in snow
 print("PASS: 10,004 camera bases (vertical and degenerate included); single square source integration")
 

@@ -2,6 +2,8 @@
 
 function tl_event_destroy()
 {
+    if (is_cpp() && mesh_motion_is_live(model_mesh_motion_payload))
+        motionforge_mesh_live_reset(id)
 	if (obj_edit = id)
 	{
 		obj_edit = null

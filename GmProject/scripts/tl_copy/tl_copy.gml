@@ -10,6 +10,10 @@ function tl_copy(to)
 	to.type = type
 	to.name = name
     to.character_preset_id = character_preset_id
+    to.prisma_bone = prisma_bone
+    to.rig_ik_limit = rig_ik_limit
+    to.rig_live_rotation = []
+    to.rig_live_status = ""
     to.rig_bone = rig_bone
     to.rig_rest_pose = array_copy_1d(rig_rest_pose)
 	to.temp = temp
@@ -38,6 +42,15 @@ function tl_copy(to)
 	to.model_skin_override_cache = []
 	to.model_skin_override_invalid = []
 	to.model_skin_pose = []
+    to.model_mesh_motion_slot = model_mesh_motion_slot
+    to.model_mesh_motion_payload = model_mesh_motion_payload
+    to.model_mesh_motion_cache = []
+    to.model_mesh_motion_source = null
+    to.model_mesh_motion_active = false
+    to.model_mesh_motion_buffer = null
+    to.model_mesh_motion_last = -1
+    to.model_mesh_motion_invalid = false
+    to.model_mesh_motion_status = ""
 	to.part_of = part_of
 	to.part_root = part_root
 	

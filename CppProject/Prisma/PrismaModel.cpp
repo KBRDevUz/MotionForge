@@ -1,6 +1,7 @@
 #include "PrismaModel.hpp"
 #include "PrismaAnimation.hpp"
 #include "PrismaTransform.hpp"
+#include "PrismaSkinBinding.hpp"
 #include <QColor>
 #include <QDir>
 #include <QDirIterator>
@@ -123,7 +124,10 @@ namespace MotionForge::Prisma
             TextureResolver textureResolver;
             QHash<QString,QString> textureRelinks;
             QSet<QString> missingTextureRefs;
-            QHash<QString,QString> resolutionFailures,textureFailures;
+            QHash<QString,QString> resolutionFailures,textureFailures,resolvedMedia;
+            QHash<QString,QStringList> mediaExact,mediaBasenames;
+            QStringList indexedMedia;
+            bool mediaIndexBuilt=false,mediaIndexComplete=false;
             QJsonArray textureIssues;
             QHash<QString,QString> soundResourceIds,audioChoices;
             QStringList embeddedAudio;
@@ -204,51 +208,60 @@ namespace MotionForge::Prisma
                 }
                 return true;
             }
+            void buildMediaIndex()
+            {
+                if(mediaIndexBuilt)return;
+                mediaIndexBuilt=true;
+                const auto root=sourceRoot();
+                if(root.isEmpty())return;
+                QDirIterator assets(root,QDir::Files,QDirIterator::Subdirectories);
+                int inspected=0;
+                while(assets.hasNext()&&inspected<20000)
+                {
+                    const auto candidate=assets.next();++inspected;
+                    const QFileInfo info(candidate);
+                    const auto canonical=info.canonicalFilePath();
+                    if(!sourcePathAllowed(canonical,root))continue;
+                    indexedMedia.append(canonical);
+                    const auto add=[&](QHash<QString,QStringList>& index,const QString& key){
+                        auto& matches=index[key.toCaseFolded()];
+                        if(!matches.contains(canonical))matches.append(canonical);
+                    };
+                    add(mediaExact,QDir(root).relativeFilePath(candidate));
+                    add(mediaExact,QDir(projectDir).relativeFilePath(candidate));
+                    add(mediaBasenames,info.fileName());
+                }
+                mediaIndexComplete=!assets.hasNext();
+                indexedMedia.removeDuplicates();
+                indexedMedia.sort();
+                if(!mediaIndexComplete)warn("media_index_limit","Source contains more than 20,000 files; automatic fallback matching disabled");
+            }
             QString resolve(const std::string& relative)
             {
-                if(relative.empty()) return {};
-                // Prisma exports may contain Windows separators even inside ZIP files.
-                // Normalize them, but never permit absolute or parent-directory escapes.
-                QString value=text(relative);
-                value.replace('\\', '/');
+                if(relative.empty())return {};
+                const QString ref=text(relative);
+                if(resolvedMedia.contains(ref))return resolvedMedia.value(ref);
+                QString value=ref;
+                value.replace('\\','/');
                 value=QDir::cleanPath(value);
-                if(value==".." || value.startsWith("../") || QDir::isAbsolutePath(value) || value.contains(':')) {resolutionFailures[text(relative)]="unsafe_or_external_reference";return {};}
+                auto fail=[&](const QString& reason){resolutionFailures[ref]=reason;resolvedMedia.insert(ref,QString());return QString();};
+                if(value==".."||value.startsWith("../")||QDir::isAbsolutePath(value)||value.contains(':'))return fail("unsafe_or_external_reference");
                 const auto root=sourceRoot();
-                if(root.isEmpty()) {resolutionFailures[text(relative)]="source_root_unavailable";return {};}
+                if(root.isEmpty())return fail("source_root_unavailable");
                 const QFileInfo file(QDir(projectDir).filePath(value));
                 const auto path=file.canonicalFilePath();
-                if(file.isFile() && sourcePathAllowed(path,root)) return path;
-
-                // Some Prisma exports store only a basename or changed-case path.
-                // Search only beneath the extracted project, and accept ONLY one match:
-                // choosing an arbitrary texture/sound with the same name is unsafe.
-                QString foundExact,foundBasename;
-                bool ambiguousExact=false,ambiguousBasename=false;
-                int checked=0;
-                QDirIterator assets(root,QDir::Files,QDirIterator::Subdirectories);
-                while(assets.hasNext() && checked++<20000)
-                {
-                    const QString candidate=assets.next();
-                    const QFileInfo info(candidate);
-                    const QString canonical=info.canonicalFilePath();
-                    if(!sourcePathAllowed(canonical,root)) continue;
-                    const QString relativePath=QDir(root).relativeFilePath(candidate);
-                    if(relativePath.compare(value,Qt::CaseInsensitive)==0 || QDir(projectDir).relativeFilePath(candidate).compare(value,Qt::CaseInsensitive)==0)
-                    {
-                        if(!foundExact.isEmpty() && foundExact!=canonical) ambiguousExact=true;
-                        foundExact=canonical;
-                    }
-                    else if(info.fileName().compare(QFileInfo(value).fileName(),Qt::CaseInsensitive)==0)
-                    {
-                        if(!foundBasename.isEmpty() && foundBasename!=canonical) ambiguousBasename=true;
-                        foundBasename=canonical;
-                    }
-                }
-                const QString found=!ambiguousExact && !foundExact.isEmpty() ? foundExact :
-                    (!ambiguousBasename && !ambiguousExact ? foundBasename : QString());
-                if(!found.isEmpty()) warn("relinked_media_path",value+" -> "+QDir(root).relativeFilePath(found));
-                else resolutionFailures[text(relative)]=(ambiguousExact||ambiguousBasename)?"ambiguous_reference":checked>=20000?"search_limit_reached":"missing_from_source_assets";
-                return found;
+                if(file.isFile()&&sourcePathAllowed(path,root)){resolvedMedia.insert(ref,path);return path;}
+                buildMediaIndex();
+                // Never choose a unique-looking basename from a partial scan:
+                // a collision could be beyond the scan limit.
+                if(!mediaIndexComplete)return fail("search_limit_reached");
+                auto matches=mediaExact.value(value.toCaseFolded());
+                if(matches.isEmpty())matches=mediaBasenames.value(QFileInfo(value).fileName().toCaseFolded());
+                if(matches.size()>1)return fail("ambiguous_reference");
+                if(matches.isEmpty())return fail("missing_from_source_assets");
+                const auto found=matches.front();
+                warn("relinked_media_path",value+" -> "+QDir(root).relativeFilePath(found));
+                resolvedMedia.insert(ref,found);return found;
             }
             QString preserve(const QString& path,const QString& category="source")
             {
@@ -707,6 +720,7 @@ namespace MotionForge::Prisma
                 if(!source) return;
                 const auto ids=jsonObject(property(node.mesh,"materials")).value("ids").toArray();
                 QJsonArray boneNames,bindMatrices;
+                SkinBinding binding;
                 // A resource with bind data can also be used by a deliberately static renderer
                 const bool wantsSkin=truth(property(node.mesh,"isSkinned"),source->skinned);
                 bool skin=wantsSkin && source->skinned && scene;
@@ -716,14 +730,24 @@ namespace MotionForge::Prisma
                 {
                     const auto bones=jsonObject(property(node.mesh,"skinBones")).value("ids").toArray();
                     skin=bones.size()==static_cast<int>(source->bindPoses.size()) && !bones.isEmpty() && source->boneWeights.size()==source->positions.size();
-                    for(int i=0;skin && i<bones.size();++i)
+                    if(skin)try
                     {
-                        const auto name=partNames.find(idValue(bones[i]));
-                        if(name==partNames.end()) {skin=false;break;}
-                        boneNames.append(name->second);
-                        QJsonArray matrix;for(double value:nativeBindMatrix(source->bindPoses[static_cast<std::size_t>(i)])) matrix.append(value);
-                        bindMatrices.append(matrix);
+                        std::vector<std::string> sourceIds;
+                        for(const auto bone:bones){
+                            const auto id=idValue(bone);
+                            if(!partNames.count(id))throw std::invalid_argument("Missing referenced joint");
+                            sourceIds.push_back(id);
+                        }
+                        binding=canonicalSkinBinding(sourceIds,source->bindPoses);
+                        for(std::size_t i=0;i<binding.joints.size();++i){
+                            boneNames.append(partNames.at(binding.joints[i]));
+                            QJsonArray matrix;for(double value:nativeBindMatrix(binding.matrices[i]))matrix.append(value);
+                            bindMatrices.append(matrix);
+                        }
+                        if(binding.merged)warn("duplicate_skin_slots",text(node.id)+": equivalent joint slots merged without changing weights");
+                        if(binding.distinctDuplicates)warn("multi_bind_joint",text(node.id)+": same joint uses distinct inverse binds; retained separately");
                     }
+                    catch(const std::invalid_argument& e){skin=false;warn("invalid_skin_binding",text(node.id)+": "+QString::fromUtf8(e.what()));}
                     if(skin) ++skinApplied;
                     else warn("unresolved_skin",text(node.id)+": missing joints or incompatible bind data; preserved source mesh is used");
                 }
@@ -746,8 +770,9 @@ namespace MotionForge::Prisma
                             {
                                 const auto& influence=source->boneWeights.at(corner.positionIndex);
                                 QJsonArray list;
-                                for(unsigned i=0;i<4;++i)
-                                    if(influence.weights[i]>0) {list.append(influence.bones[i]);list.append(influence.weights[i]);}
+                                for(const auto& weighted:canonicalSkinWeights(influence.bones,influence.weights,binding)){
+                                    list.append(static_cast<int>(weighted.first));list.append(weighted.second);
+                                }
                                 weights.append(list);
                             }
                         }
@@ -799,15 +824,14 @@ namespace MotionForge::Prisma
                 if(audioScanned) return embeddedAudio;
                 audioScanned=true;
                 QStringList candidates;
-                if(bundleRoot.isEmpty()) return candidates;
-                int inspected=0;
-                QDirIterator media(bundleRoot,QDir::Files,QDirIterator::Subdirectories);
-                while(media.hasNext() && inspected++<20000 && candidates.size()<256)
+                const auto root=sourceRoot();
+                if(root.isEmpty())return candidates;
+                buildMediaIndex();
+                for(const auto& path:indexedMedia)
                 {
-                    const auto path=media.next();
-                    const auto canonical=QFileInfo(path).canonicalFilePath();
-                    if(sourcePathAllowed(canonical,bundleRoot) && isAudio(canonical))
-                        candidates.append(QDir(bundleRoot).relativeFilePath(canonical));
+                    if(!isAudio(path))continue;
+                    candidates.append(QDir(root).relativeFilePath(path));
+                    if(candidates.size()==256)break;
                 }
                 candidates.removeDuplicates();
                 candidates.sort();
@@ -828,13 +852,25 @@ namespace MotionForge::Prisma
             }
             void buildTimelines(const QString& root,const QString& modelTemplate,bool hasGeometry)
             {
+                std::set<std::string> skinJoints;
+                for(const auto& entry:nodes)
+                {
+                    if(!truth(property(entry.second.mesh,"isSkinned"),true))continue;
+                    const auto ids=jsonObject(property(entry.second.mesh,"skinBones")).value("ids").toArray();
+                    for(const auto& value:ids)
+                    {
+                        const auto id=idValue(value);
+                        if(nodes.count(id))skinJoints.insert(id);
+                    }
+                }
                 for(const auto& entry:nodes)
                 {
                     const auto& node=entry.second;
                     const auto parent=timelineIds.find(node.parent);
-                    const bool bone=node.componentProperties.count("PBone")>0;
+                    const bool bone=node.componentProperties.count("PBone")>0||skinJoints.count(node.id)>0;
                     QJsonObject timeline{{"id",timelineIds.at(node.id)},{"name",bone?QString("Bone: ")+text(node.name):text(node.name)},{"type",hasGeometry?"model_part":"folder"},
                         {"parent",parent==timelineIds.end()?root:parent->second},{"has_temp",hasGeometry},{"prisma_source_id",text(node.id)}};
+                    if(bone)timeline.insert("prisma_bone",true);
                     if(hasGeometry)
                     {
                         timeline.insert("temp",modelTemplate);timeline.insert("part_of",root);timeline.insert("model_part_name",partNames.at(node.id));
@@ -859,8 +895,7 @@ namespace MotionForge::Prisma
                         ++cameras;
                         const auto& p=camera->second;
                         const bool orthographic=truth(property(p,"orthographic"));
-                        // Preserve the source camera's framing even when this scene is inserted
-                        // into a MotionForge project with a different output aspect ratio.
+                        // Preserve source dimensions in metadata; the native camera follows project render size by default.
                         const auto sourceWidth=number(document.projectSettings,"width",1280);
                         const auto sourceHeight=number(document.projectSettings,"height",720);
                         const auto width=std::round(std::clamp(sourceWidth,1.,16384.));
@@ -873,7 +908,7 @@ namespace MotionForge::Prisma
                                 {"sourceOutputHeight",sourceHeight},
                                 {"backgroundRaw",text(property(p,"background"))}}}};
                         appendTimeline(child,node.id,[&](double t){return QJsonObject{{"CAM_FOV",nativeLimit(scalar(node.id,"camera","fieldOfView",t,number(p,"fieldOfView",60)),1.,170.,node.id,"fieldOfView")},
-                            {"CAM_SIZE_USE_PROJECT",false},{"CAM_WIDTH",width},
+                            {"CAM_SIZE_USE_PROJECT",true},{"CAM_WIDTH",width},
                             {"CAM_HEIGHT",height}};});
                     }
                     const auto light=node.componentProperties.find("PLight");
@@ -911,7 +946,7 @@ namespace MotionForge::Prisma
                     const auto reference=property(tag->second,"audioClip");
                     QString path=resolve(reference);
                     if(!path.isEmpty() && !isAudio(path)) path.clear();
-                    if(path.isEmpty() && audioResolver && bundledSource)
+                    if(path.isEmpty() && audioResolver)
                     {
                         const auto candidates=audioCandidates();
                         if(!candidates.isEmpty())
@@ -927,8 +962,8 @@ namespace MotionForge::Prisma
                             const auto selected=audioChoices.value(choiceKey);
                             if(candidates.contains(selected))
                             {
-                                const auto selectedPath=QFileInfo(QDir(bundleRoot).filePath(selected)).canonicalFilePath();
-                                if(sourcePathAllowed(selectedPath,bundleRoot)) path=selectedPath;
+                                const auto selectedPath=QFileInfo(QDir(sourceRoot()).filePath(selected)).canonicalFilePath();
+                                if(sourcePathAllowed(selectedPath,sourceRoot())) path=selectedPath;
                             }
                         }
                     }
@@ -937,7 +972,7 @@ namespace MotionForge::Prisma
                     if(path.isEmpty())
                     {
                         ++missing;++unassignedAudio;
-                        warn("missing_audio",text(reference));
+                        warn("missing_audio",text(reference)+" ("+resolutionFailures.value(text(reference),"unsupported_or_missing_audio")+")");
                         name+=" [Select sound]";
                     }
                     else
@@ -981,7 +1016,7 @@ namespace MotionForge::Prisma
                     buildTimelines(root,modelTemplate,triangles>0);
                     // Register tagged audio first. Retain unlinked archive assets exactly
                     // once, as selectable sound resources, without inventing timing.
-                    for(const auto& candidate:audioCandidates())
+                    for(const auto& candidate:(bundledSource?audioCandidates():QStringList{}))
                     {
                         const auto canonical=QFileInfo(QDir(bundleRoot).filePath(candidate)).canonicalFilePath();
                         if(soundResourceIds.contains(canonical)) continue;

@@ -142,6 +142,32 @@ function tab_timeline_editor_rigging()
         }
         tab_next()
     }
+    if (is_cpp() && mesh_motion_available(tl_edit,false))
+    {
+        tab_control(38)
+        if (draw_button_label("rigging/mesh_motion",dx,dy,dw,icons.JOINT_SMALL,e_button.FILLED,null,e_anchor.LEFT,false,8,"Cloth / Hair mesh physics"))
+        {
+            action_mesh_motion(false)
+            return 0
+        }
+        tab_next()
+    }
+    if (is_cpp() && mesh_motion_is_live(tl_edit.model_mesh_motion_payload))
+    {
+        tab_control(28)
+        draw_label_value(dx,dy,dw,ui_small_height,"Mesh preview",tl_edit.model_mesh_motion_status)
+        tab_next()
+    }
+    if (is_cpp() && mesh_motion_available(tl_edit,true))
+    {
+        tab_control(36)
+        if (draw_button_label("rigging/mesh_motion_reset",dx,dy,dw,icons.RESET,e_button.NORMAL,null,e_anchor.LEFT,false,8,"Remove mesh simulation"))
+        {
+            action_mesh_motion(true)
+            return 0
+        }
+        tab_next()
+    }
     if (is_cpp() && !tl_edit.lock && weight_paint_available(tl_edit,false))
     {
         tab_control(38)

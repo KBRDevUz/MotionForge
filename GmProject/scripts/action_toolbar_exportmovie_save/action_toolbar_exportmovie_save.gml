@@ -25,6 +25,16 @@ function action_toolbar_exportmovie_save()
         show_message("MotionForge export branding is missing. Repair the installation.")
         return 0
     }
+    // Live cloth/hair has history-dependent preview state. Deterministic
+    // movie/PNG sequences must consume a baked vertex cache instead.
+    with (obj_timeline)
+    {
+        if (mesh_motion_is_live(model_mesh_motion_payload) && (!hide || app.popup_exportmovie.include_hidden))
+        {
+            show_message("Live mesh simulation is enabled on "+display_name+". Open Cloth / Hair mesh physics and bake the current settings before exporting a sequence.")
+            return 0
+        }
+    }
     var plannedend = timeline_region_end != null ? timeline_region_end : timeline_length;
     if (popup_exportmovie.format != "png" && popup_exportmovie.include_audio)
     {

@@ -68,12 +68,15 @@ inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& opti
             {
                 add(at(x,y),at(x+1,y+1),options.stiffness*.7,false);
                 add(at(x+1,y),at(x,y+1),options.stiffness*.7,false);
+                scene.faces.push_back({at(x,y),at(x+1,y),at(x,y+1)});
+                scene.faces.push_back({at(x+1,y),at(x+1,y+1),at(x,y+1)});
             }
             if(options.mode==TrackMode::Cloth&&options.bending>0&&x+2<cols)add(at(x,y),at(x+2,y),options.bending,true);
             if(options.bending>0&&y+2<rows)add(at(x,y),at(x,y+2),options.bending,true);
         }
     }
-    const auto pairs=options.settings.selfCollision?selfContactPairs(scene).size():0;
+    const auto surfaces=surfacePairs(scene);
+    const auto pairs=options.settings.selfCollision?selfContactPairs(scene).size()+surfaces.segments.size()+surfaces.faces.size():0;
     const auto work=static_cast<std::uint64_t>(options.frames)*scene.settings.iterations*scene.settings.stepsPerFrame*
         (scene.links.size()+scene.bends.size()+scene.particles.size()*(1+boxes.size())+pairs);
     Rig::check(work<=24000000,"Secondary motion workload exceeds the editor bake budget");
@@ -83,7 +86,7 @@ inline Scene trackScene(const std::vector<Vec3>& points,const TrackOptions& opti
 // The first track (or the first cloth-grid / hair-strand row) follows original timeline
 // positions. Output contains only dynamic tracks; pinned animation is untouched.
 inline std::vector<std::vector<Vec3>> bakeTracks(const std::vector<Vec3>& points,const TrackOptions& options,
-    const std::vector<std::vector<Vec3>>& fixedSamples,const std::vector<Box>& boxes={})
+    const std::vector<std::vector<Vec3>>& fixedSamples,const std::vector<Box>& boxes={},const BoxFrames& movingBoxes={})
 {
     auto scene=trackScene(points,options,boxes);
     const auto fixed=pinnedCount(options,points.size());
@@ -101,7 +104,7 @@ inline std::vector<std::vector<Vec3>> bakeTracks(const std::vector<Vec3>& points
         }
         anchors.push_back(std::move(full));
     }
-    const auto samples=bakeAnchored(std::move(scene),options.frames,anchors);
+    const auto samples=bakeAnchored(std::move(scene),options.frames,anchors,movingBoxes);
     std::vector<std::vector<Vec3>> output(points.size()-fixed);
     for(const auto& sample:samples)for(std::size_t i=fixed;i<points.size();++i)
         output[i-fixed].push_back(sample[i]);

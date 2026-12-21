@@ -314,10 +314,10 @@ namespace
         const auto preferred=findChild(scene,"z-first","camera");
         assert(project.value("view_main_camera")==preferred.value("id"));
         const auto values=preferred.value("default_values").toObject();
-        assert(!values.value("CAM_SIZE_USE_PROJECT").toBool(true));
+        assert(values.value("CAM_SIZE_USE_PROJECT").toBool(false));
         assert(values.value("CAM_WIDTH").toInt()==720 && values.value("CAM_HEIGHT").toInt()==1280);
         const auto other=findChild(scene,"a-second","camera").value("default_values").toObject();
-        assert(!other.value("CAM_SIZE_USE_PROJECT").toBool(true));
+        assert(other.value("CAM_SIZE_USE_PROJECT").toBool(false));
         assert(other.value("CAM_WIDTH").toInt()==720 && other.value("CAM_HEIGHT").toInt()==1280);
     }
     void testReferenceIds(const QDir& directory)
@@ -400,6 +400,29 @@ namespace
         }
         assert(resources==3 && assigned==3 && unassigned==1 && !first.isEmpty());
     }
+    void testStandaloneMediaRelinking(const QDir& directory)
+    {
+        const auto root=directory.filePath("standalone-media"),output=directory.filePath("standalone-media-out");
+        assert(QDir().mkpath(QDir(root).filePath("A"))&&QDir().mkpath(QDir(root).filePath("B")));
+        write(QDir(root).filePath("A/Voice.wav"),"first");write(QDir(root).filePath("B/Voice.wav"),"second");
+        write(QDir(root).filePath("B/Unrelated.wav"),"not selected");
+        const auto placement=[](const QString& name,const QString& reference){
+            return A{"audio",name,0,0,3,0,A{A{"PAudioClipTag",A{prop("audioClip",reference),prop("audioVolume","0.4")}}},
+                false,0,false,0,false,false,1,4};
+        };
+        const auto path=QDir(root).filePath("scene.proj");
+        write(path,document(A{A{1280,720,30,0,90},A{node("root",A{})},A{},
+            A{A{"root",A{placement("exact","a/voice.wav"),placement("ambiguous","Voice.wav")},A{}}},QJsonValue::Null},true));
+        int choices=0;
+        const auto scene=json(prepareScene(path,output,30,[&](const QString& reference,const QStringList& candidates){
+            ++choices;assert(reference=="Voice.wav"&&candidates.contains("A/Voice.wav")&&candidates.contains("B/Voice.wav"));return QString("B/Voice.wav");
+        }));
+        const auto report=json(QDir(output).filePath("motionforge-conversion-report.json"));
+        assert(choices==1&&report.value("audioTracks").toInt()==2);
+        assert(report.value("unlinkedAudioAssets").toInt()==0);
+        int sounds=0;for(const auto& entry:scene.value("resources").toArray())if(entry.toObject().value("type")=="sound")++sounds;
+        assert(sounds==2);checkReferences(scene);
+    }
     void testEndpointFrames(const QDir& directory)
     {
         const float floatEnd=512.2f;
@@ -444,7 +467,7 @@ int main(int argc,char** argv)
     const A nodes{
         node("rig",A{A{"PTransform",transform}}),
         node("jointA",A{A{"PTransform",A{prop("localPosition",vec(0,0,0))}},A{"PBone",A{}}},"rig"),
-        node("jointB",A{A{"PTransform",A{prop("localPosition",vec(0,1,0))}},A{"PBone",A{}}},"rig"),
+        node("jointB",A{A{"PTransform",A{prop("localPosition",vec(0,1,0))}}},"rig"),
         node("hidden",A{A{"PMeshRenderer",renderer}},"rig",false),
         node("static",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),prop("isSkinned","False"),prop("skinBones","")}}},"rig"),
         node("unbound",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),prop("isSkinned","True"),prop("skinBones","")}}},"rig"),
@@ -526,9 +549,9 @@ int main(int argc,char** argv)
     assert(frame(rig,"30").value("TRANSITION").toString()=="linear");
     const auto importedCamera=findType(scene,"camera");
     const auto cameraDefaults=importedCamera.value("default_values").toObject();
-    assert(!cameraDefaults.value("CAM_SIZE_USE_PROJECT").toBool(true));
+    assert(cameraDefaults.value("CAM_SIZE_USE_PROJECT").toBool(false));
     assert(cameraDefaults.value("CAM_WIDTH").toInt()==1280 && cameraDefaults.value("CAM_HEIGHT").toInt()==720);
-    assert(!frame(importedCamera,"60").value("CAM_SIZE_USE_PROJECT").toBool(true));
+    assert(frame(importedCamera,"60").value("CAM_SIZE_USE_PROJECT").toBool(false));
     assert(frame(importedCamera,"60").value("CAM_WIDTH").toInt()==1280 && frame(importedCamera,"60").value("CAM_HEIGHT").toInt()==720);
     const auto prismaCamera=importedCamera.value("prisma_camera").toObject();
     assert(prismaCamera.value("sourceOutputWidth").toDouble()==1280 && prismaCamera.value("sourceOutputHeight").toDouble()==720);
@@ -558,6 +581,8 @@ int main(int argc,char** argv)
     assert(skin.value("bones").toArray().at(0)==findTimeline(scene,"jointA").value("model_part_name"));
     assert(findTimeline(scene,"jointA").value("name").toString().startsWith("Bone: "));
     assert(findTimeline(scene,"jointB").value("name").toString().startsWith("Bone: "));
+    assert(findTimeline(scene,"jointA").value("prisma_bone").toBool()&&findTimeline(scene,"jointB").value("prisma_bone").toBool());
+    assert(!findTimeline(scene,"rig").value("prisma_bone").toBool());
     assert(skin.value("bind_matrices").toArray().at(0).toArray()==identity(8,32,16));
     assert(skin.value("weights").toArray().at(1).toArray()==A({0,.25,1,.75}));
     assert(skin.value("weights").toArray().at(2).toArray()==A({1,1}));
@@ -642,7 +667,7 @@ int main(int argc,char** argv)
     checkAnimationCounts(unsupportedReport);
     assert(!unsupportedReport.value("animationPrepared").toBool() && !unsupportedReport.value("animationImported").toBool());
     assert(unsupportedReport.value("destinationKeyframes").toInt()==0);
-    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testAuthoredCameraOrder(directory);testEndpointFrames(directory);testAudioAssociation(directory);
+    testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testAuthoredCameraOrder(directory);testEndpointFrames(directory);testAudioAssociation(directory);testStandaloneMediaRelinking(directory);
     std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }
 

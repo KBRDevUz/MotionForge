@@ -103,6 +103,27 @@ QJsonArray poseJson(const Pose& p){
 QJsonObject solve(const QJsonObject& request){
  QString op=request.value("op").toString();
  QJsonObject response{{"ok",true},{"op",op}};
+ if(op=="ik_matrix_chain"){
+  const auto input=array(request.value("joints"));
+  require(input.size()>=2&&input.size()<=32,"Rigid chain requires 2–32 joints");
+  std::vector<Bone> chain;std::vector<std::size_t> indices;std::vector<double> limits;
+  for(int i=0;i<input.size();++i){
+   const auto joint=read(input[i]);const auto basis=array(joint.value("basis"));
+   require(basis.size()==3,"Expected a three-column rotation basis");
+   chain.push_back({std::to_string(i),i-1,vec(joint.value("position")),basisRotation({vec(basis[0]),vec(basis[1]),vec(basis[2])})});
+   indices.push_back(static_cast<std::size_t>(i));
+   limits.push_back(field(joint,"limitDegrees",180));
+  }
+  const bool withPole=request.contains("pole");
+  const auto target=vec(request.value("target"));
+  const auto result=inverseRig(chain,indices,target,field(request,"blend",1),
+      withPole?vec(request.value("pole")):Vec3{},withPole,128,limits);
+  QJsonArray matrices;
+  for(const auto& bone:result){QJsonArray basis;for(auto column:rotationBasis(bone.rotation))basis.append(vecJson(column));matrices.append(basis);}
+  response.insert("bases",matrices);
+  response.insert("tipError",norm(forward(result).positions.back()-target));
+  return response;
+ }
  if(op=="fk"||op=="ik"||op=="auto_weights"){
   auto b=bones(request.value("bones"));
   if(op=="fk"){response.insert("pose",poseJson(forward(b)));return response;}

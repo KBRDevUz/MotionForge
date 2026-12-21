@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.17.1 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.18.0 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.17.1
+      - release/motionforge-v0.1.0-alpha.18.0
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: Source and component contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.1' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.18.0' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -69,6 +69,7 @@ jobs:
           node tools/rig/test_character_attachment.js
           node tools/physics/test_editor_settings.js
           python3 tools/systems/test_cinematic_update.py
+          python3 tools/systems/test_live_mesh_wiring.py
           python3 tools/systems/test_frozen_weather.py
           python3 tools/systems/test_bundled_assets_brand_snow.py
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-profile"
@@ -88,6 +89,12 @@ jobs:
           "$RUNNER_TEMP/mf-character-motion"
           g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_secondary_track_bake.cpp -o "$RUNNER_TEMP/mf-secondary"
           "$RUNNER_TEMP/mf-secondary"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_mesh_motion.cpp -o "$RUNNER_TEMP/mf-mesh-motion"
+          "$RUNNER_TEMP/mf-mesh-motion"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_live_mesh_motion.cpp -o "$RUNNER_TEMP/mf-live-motion"
+          "$RUNNER_TEMP/mf-live-motion"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/prisma/test_skin_binding.cpp -o "$RUNNER_TEMP/mf-prisma-binding"
+          "$RUNNER_TEMP/mf-prisma-binding"
 
       - name: Verify bounded OBJ and GLB parser
         shell: bash
@@ -125,6 +132,8 @@ jobs:
           "$RUNNER_TEMP/blockbench"
           g++ -std=c++17 -O2 -fPIC tools/rig/test_rig_json.cpp CppProject/Rig/RigJson.cpp -o "$RUNNER_TEMP/rig-json" $(pkg-config --cflags --libs Qt5Core)
           "$RUNNER_TEMP/rig-json"
+          g++ -std=c++17 -O2 -fPIC tools/rig/test_mesh_motion_cache.cpp -o "$RUNNER_TEMP/mf-motion-cache" $(pkg-config --cflags --libs Qt5Core)
+          "$RUNNER_TEMP/mf-motion-cache"
 
       - name: Verify shape physics, JSON bridge and shared native theme
         shell: bash
@@ -180,7 +189,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.1' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.18.0' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022

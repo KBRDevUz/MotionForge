@@ -9,7 +9,7 @@ function render_world_sky_clouds_fast()
 	render_apply_res(res)
 	
 	if (render_mode != e_render_mode.CLICK)
-		render_set_uniform_color(e_uniform.BLEND_COLOR, c_white, env_clouds_alpha)
+		render_set_uniform_color(e_uniform.BLEND_COLOR, env_sky_clouds_final, env_clouds_alpha)
 	
 	// Texture
 	if (res.type = e_res_type.PACK)

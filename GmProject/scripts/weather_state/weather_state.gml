@@ -195,6 +195,58 @@ function weather_snow_quad(pos, radius, settled, angle)
     vbuffer_add_triangle_real(a[X],a[Y],a[Z],c[X],c[Y],c[Z],d[X],d[Y],d[Z],0,0,1,1,0,1)
 }
 
+// Rain streaks follow the actual fall direction, so wind visibly slants rain.
+function weather_rain_streak(pos,direction,radius,length)
+{
+    var viewdir = vec3_sub(cam_from,pos);
+    var side = vec3_cross(direction,viewdir);
+    if (vec3_length(side) < .0001) side = vec3_cross(direction,vec3(0,1,0))
+    if (vec3_length(side) < .0001) side = vec3(1,0,0)
+    side = vec3_mul(vec3_normalize(side),radius)
+    var tail = vec3_sub(pos,vec3_mul(direction,length));
+    var a = vec3_sub(pos,side), b = vec3_add(pos,side), c = vec3_add(tail,side), d = vec3_sub(tail,side);
+    vbuffer_add_triangle_real(a[X],a[Y],a[Z],b[X],b[Y],b[Z],c[X],c[Y],c[Z],0,0,1,0,1,1)
+    vbuffer_add_triangle_real(a[X],a[Y],a[Z],c[X],c[Y],c[Z],d[X],d[Y],d[Z],0,0,1,1,0,1)
+}
+// A bounded, time-resolved impact burst. Not a puddle simulation.
+function weather_rain_impact(pos,normal,radius,age,angle)
+{
+    var tangent = vec3_cross(normal,vec3(0,0,1));
+    if (vec3_length(tangent) < .0001) tangent = vec3(1,0,0)
+    tangent = vec3_normalize(tangent)
+    var bitangent = vec3_cross(normal,tangent), lift = max(0,age*26-130*age*age);
+    var base = vec3_add(pos,vec3_mul(normal,.04));
+    for (var i = 0; i < 4; i++)
+    {
+        var a = angle+i*pi*.5, radial = vec3_add(vec3_mul(tangent,cos(a)),vec3_mul(bitangent,sin(a)));
+        var center = vec3_add(base,vec3_add(vec3_mul(radial,age*24),vec3_mul(normal,lift)));
+        var tip = vec3_add(center,vec3_mul(radial,radius));
+        var left = vec3_add(center,vec3_mul(normal,radius*.7));
+        vbuffer_add_triangle_real(center[X],center[Y],center[Z],tip[X],tip[Y],tip[Z],left[X],left[Y],left[Z],0,0,1,0,1,1)
+    }
+}
+
+// Build a shallow three-dimensional cover with a sloped cap and bevel-like
+// sides. Heights come from the actual scene, not a single flat billboard.
+function weather_snow_cover_mesh(px,py,radius,heights,depth)
+{
+    var ring = [[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]], top = [], bottom = [];
+    for (var i = 0; i < 8; i++)
+    {
+        var x = px+ring[i][0]*radius, y = py+ring[i][1]*radius, z = heights[i+1]+.025;
+        array_push(bottom,[x,y,z])
+        array_push(top,[x,y,z+depth*.55])
+    }
+    var center = heights[0]+.025+depth;
+    for (var i = 0; i < 8; i++)
+    {
+        var next = (i+1) mod 8, a = top[i], b = top[next], c = bottom[i], d = bottom[next];
+        vbuffer_add_triangle_real(px,py,center,a[0],a[1],a[2],b[0],b[1],b[2],.5,.5,0,0,1,0)
+        vbuffer_add_triangle_real(c[0],c[1],c[2],d[0],d[1],d[2],b[0],b[1],b[2],0,0,1,0,1,1)
+        vbuffer_add_triangle_real(c[0],c[1],c[2],b[0],b[1],b[2],a[0],a[1],a[2],0,0,1,1,0,1)
+    }
+}
+
 // Fixed world cells instead of a camera-attached repeated grid. Each flake
 // has an independent birth phase and randomized origin on each cycle.
 // The full wind-slanted fall is intersected against the scene mesh before
@@ -260,7 +312,7 @@ function weather_render_prepare()
             var rate = (family == 1 ? 24 : (family == 2 ? 100 : 150)) * speed;
             rate *= 0.75 + weather_cell_random(seed,cx,cy,index,0,2)*0.5
             var fall = span / max(1,rate);
-            var linger = family == 1 ? app.env_weather_settle : 0.06;
+            var linger = family == 1 ? app.env_weather_settle : (family == 0 ? .18 : .32);
             var period = fall + linger;
             var clock = seconds + weather_cell_random(seed,cx,cy,index,0,3)*period;
             var cycle = floor(clock/period), age = mod_fix(clock,period);
@@ -280,29 +332,55 @@ function weather_render_prepare()
                 continue
             var distance = vec3_length(delta), direction = vec3_normalize(delta);
             var radius = size*(family == 1 ? 0.38 : (family == 2 ? 0.32 : 0.12)) * (0.65 + weather_cell_random(seed,cx,cy,index,cycle,7));
-            var hit = is_cpp() ? motionforge_weather_hit(render_world_bounds_owner,origin[X],origin[Y],origin[Z],direction[X],direction[Y],direction[Z],distance,radius) : -1;
+            // The detailed native raycast returns the first hit and actual surface normal.
+            var collision = is_cpp() ? motionforge_weather_contact(render_world_bounds_owner,origin[X],origin[Y],origin[Z],direction[X],direction[Y],direction[Z],distance,radius) : [];
+            var hit = array_length(collision) = 4 ? collision[0] : -1;
             var impacted = hit >= 0 || app.env_ground_show;
             var contact = hit >= 0 ? min(distance,hit) : distance;
-            var travel = age/fall*distance;
+            var normal = hit >= 0 ? vec3(collision[1],collision[2],collision[3]) : vec3(0,0,1);
+            if (vec3_length(normal) < .001) normal = vec3(0,0,1)
+            normal = vec3_normalize(normal)
+            var travel = age/fall*distance, impactAge = age-contact/distance*fall;
+            var collisionPoint = vec3_add(origin,vec3_mul(direction,contact));
+            var pos = vec3_add(origin,vec3_mul(direction,min(travel,contact)));
+            var angle = 2*pi*weather_cell_random(seed,cx,cy,index,cycle,8);
             if (travel >= contact)
             {
-                if (!impacted || age - contact/distance*fall > linger)
+                if (!impacted || impactAge > linger)
                     continue
-                travel = max(0,contact-0.08)
+                if (family == 1)
+                {
+                    // Only retain a settled flake on upward-facing surfaces.
+                    if (normal[Z] < .9) continue
+                    pos = vec3_add(collisionPoint,vec3_mul(normal,.08))
+                }
+                else if (family == 0)
+                {
+                    weather_rain_impact(collisionPoint,normal,radius,impactAge,angle)
+                    emitted++
+                    continue
+                }
+                else
+                {
+                    // Hail rebounds away from the impact normal; use one
+                    // ballistic hop and stop before intersecting the surface again.
+                    var velocity = min(160,rate)*.28;
+                    var bounce = max(0,velocity*impactAge-100*impactAge*impactAge);
+                    if (bounce <= 0) continue
+                    pos = vec3_add(collisionPoint,vec3_mul(normal,bounce+radius))
+                }
             }
-            var pos = vec3_add(origin,vec3_mul(direction,travel));
             if (pos[X] > (baseX+1)*cell+edge || pos[X] < baseX*cell-edge ||
                 pos[Y] > (baseY+1)*cell+edge || pos[Y] < baseY*cell-edge)
                 continue
-            var height = family == 0 ? radius*12 : radius*2;
-            var angle = 2*pi*weather_cell_random(seed,cx,cy,index,cycle,8);
             if (family == 1)
-                weather_snow_quad(pos,radius,travel >= contact-0.081,angle)
+                weather_snow_quad(pos,radius,travel >= contact,angle)
+            else if (family == 0)
+                weather_rain_streak(pos,direction,radius,radius*12)
             else
             {
-                // A single upright card aligned toward the camera for rain/hail too.
                 var headingToView = point_direction(pos[X],pos[Y],cam_from[X],cam_from[Y]);
-                weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,degtorad(90-headingToView))
+                weather_flake_quad(pos[X],pos[Y],pos[Z],radius,radius*2,degtorad(90-headingToView))
             }
             emitted++
         }
@@ -327,12 +405,18 @@ function weather_render_prepare()
             var px = cx*patchcell + 8 + 16*(sub mod 2) + (weather_cell_random(seed,cx,cy,sub,0,20)-.5)*2;
             var py = cy*patchcell + 8 + 16*(sub div 2) + (weather_cell_random(seed,cx,cy,sub,0,21)-.5)*2;
             var radius = lerp(1.25,6.9,sqrt(cover));
-            var height = motionforge_weather_surface(render_world_bounds_owner,px,py,top,radius,span);
-            if (height < -999999999999)
+            var heights = motionforge_weather_cover(render_world_bounds_owner,px,py,top,radius,span,app.env_ground_show,weather_ground_height());
+            // Refine failed wide patches at their center so small roof ledges
+            // can retain snow without bridging an unsupported edge.
+            if (array_length(heights) != 9)
+            {
+                radius *= .43
+                heights = motionforge_weather_cover(render_world_bounds_owner,px,py,top,radius,span,app.env_ground_show,weather_ground_height())
+            }
+            if (array_length(heights) != 9)
                 continue
-            var cz = height + .08 + cover*.12;
-            vbuffer_add_triangle_real(px-radius,py-radius,cz,px+radius,py-radius,cz,px+radius,py+radius,cz,0,0,1,0,1,1)
-            vbuffer_add_triangle_real(px-radius,py-radius,cz,px+radius,py+radius,cz,px-radius,py+radius,cz,0,0,1,1,0,1)
+            var depth = min(radius*.35,block_size*.125*cover);
+            weather_snow_cover_mesh(px,py,radius,heights,depth)
             emitted++
         }
     }

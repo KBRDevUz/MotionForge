@@ -4,10 +4,15 @@ MotionForge is a Minecraft-focused desktop scene creation and animation project 
 
 **Project creator and integration lead:** Khamroqulov Doniyor (**kbrdev**), as identified by the project owner and the repository's attribution. **Repository owner and current maintainer account:** [KBRDevUz](https://github.com/KBRDevUz). These roles describe MotionForge's direction and stewardship; they do not imply authorship or ownership of every inherited component. See [About](ABOUT.md) and [Attribution](ATTRIBUTION.md).
 
-## Current development — Alpha 17 follow-up
+## Current development — Alpha 18 prerelease
 
 See [VERSION](VERSION) and [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for the exact published version. Source-only changes on a development branch are not included in an already published installer until built, tested and released.
 
+- Prisma3D: improved source media lookup, native skin joint recognition, inverse-bind validation and normalized skin weights. Imported model hierarchy is preserved; full template/media/camera compatibility remains an acceptance task.
+- Bone Editor: live IK/FK constraints on compatible native rigid and imported skin joints, target and pole, per-joint FK-relative angular caps, pose baking and native history. Anatomical constraints and universal retargeting remain incomplete.
+- Cloth/Hair mesh physics: actual triangulated vertex deformation in live timeline preview or deterministic baked playback, animated skin pins, collision proxies, source UVs and reconstructed shading normals. Movie/PNG sequence export requires baking live simulations. Hair uses polygon cards, not generated individual strands.
+- Dynamic Weather: exposed snow-cover caps, wind-aligned precipitation and independently advected cloud layers. Actual GPU appearance is a separate gate.
+- See [Alpha 18.0 release notes](docs/releases/0.1.0-alpha.18.0.md) and [development checkpoint](docs/development/alpha17-live-preview-and-limits.md) for the exact limits.
 - Character Studio: 274 verified built-in presets, including four original face/ear rig variants, 208 models, 29 reusable objects and 33 native animation clips. The owner authorized redistribution; required asset payloads ship under Data/CharacterPresets. No manual install needed for complete builds; missing textures remain visibly diagnosed.
 - Snow: one camera-facing square per airborne flake, not intersecting paper cards. Wind, seed and collision remain native. Final GPU appearance requires Windows QA.
 - Exports: required visible bottom-left By MotionForge branding (variants with KBRDev and KBRAnimations) is composited on completed still/movie frames, independent of project settings.

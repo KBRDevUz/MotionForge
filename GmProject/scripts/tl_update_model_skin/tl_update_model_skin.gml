@@ -4,7 +4,7 @@
 /// CppGen matrix prismaskinmat
 /// CppGen matrix prismapreviouspose
 
-function tl_update_model_skin()
+function tl_update_model_skin(livepass = false)
 {
 	if (!is_cpp() || model_part = null || part_of = null || model_part.shape_list = null || part_of.part_list = null)
 		return false
@@ -27,6 +27,9 @@ function tl_update_model_skin()
 	{
 		var shape, bonecount;
 		shape = model_part.shape_list[|s]
+        var live = mesh_motion_is_live(model_mesh_motion_payload) && s = model_mesh_motion_slot;
+        if (model_mesh_motion_active && s = model_mesh_motion_slot && !(live && livepass))
+            continue
 		if (shape.type != "motionforge_mesh")
 			continue
 		bonecount = array_length(shape.mesh_skin_bones)
@@ -48,9 +51,10 @@ function tl_update_model_skin()
 			continue
 		prismainversemesh = matrix_inverse_ext(prismashapemat)
 
-		var pose, posechanged;
+		var pose, posechanged, allbones;
+		allbones = true
 		pose = []
-		posechanged = (array_length(model_skin_pose[s]) != bonecount)
+		posechanged = (array_length(model_skin_pose[s]) != bonecount) || (live && livepass && model_mesh_motion_active)
 		for (var b = 0; b < bonecount; b++)
 		{
 			var bone;
@@ -66,6 +70,11 @@ function tl_update_model_skin()
 					if (instance_exists(candidate) && candidate.model_part_name = shape.mesh_skin_bones[b])
 					{
 						bone = candidate
+                        if (!bone.prisma_bone && bone.prisma_material_inherit_v2)
+                        {
+                            bone.prisma_bone = true
+                            bone.keyframe_value_cache_valid = false
+                        }
 						break
 					}
 				}
@@ -78,6 +87,8 @@ function tl_update_model_skin()
 				// matrix_multiply(a,b) applies a before b in the engine convention
 				prismaskinmat = matrix_multiply(matrix_multiply(shape.mesh_skin_bind[b], bone.matrix), prismainversemesh)
 			}
+			else
+				allbones = false
 			pose[b] = prismaskinmat
 			if (!posechanged)
 			{
@@ -96,6 +107,20 @@ function tl_update_model_skin()
 			vbuf = null
 			posechanged = true
 		}
+        // Missing joints must not silently distort a partially bound mesh.
+        // Restore the source geometry until all referenced joints resolve.
+        if (!allbones)
+        {
+            if (vbuf != null)
+            {
+                vbuffer_destroy(vbuf)
+                model_shape_vbuffer_map[?shape] = shape.vbuffer_default
+                model_part_shape_data_update = true
+                changed = true
+            }
+            model_skin_pose[s] = []
+            continue
+        }
 		if (!posechanged)
 			continue
 
@@ -120,7 +145,20 @@ function tl_update_model_skin()
             activeweights = model_skin_override_cache[s]
         var result = motionforge_mesh_skin(vbuf, shape.vbuffer_default, activeweights, pose);
 		if (result < 0)
+        {
+            if (live && livepass)
+            {
+                if (vbuf != null)
+                {
+                    vbuffer_destroy(vbuf)
+                    model_shape_vbuffer_map[?shape] = shape.vbuffer_default
+                    model_part_shape_data_update = true
+                    changed = true
+                }
+                model_skin_pose[s] = []
+            }
 			continue
+        }
 		model_shape_vbuffer_map[?shape] = result
 		model_skin_pose[s] = pose
 		model_part_shape_data_update = true

@@ -18,7 +18,7 @@ def cell_random(seed, cx, cy, lane, epoch, channel):
     return n / 16777213
 def weather_checks():
     weather = script("weather_state")
-    for term in ("weather_cell_random", "motionforge_weather_hit", "contact/distance*fall", "weather_wind_strength", "env_weather_brightness"):
+    for term in ("weather_cell_random", "motionforge_weather_contact", "contact/distance*fall", "weather_wind_strength", "env_weather_brightness"):
         assert term in weather, term
     # Compare repeated absolute-time queries in forward and reverse order.
     ids = [(23,x,y,k,e,c) for x in range(-12,13) for y in range(-12,13)
@@ -101,7 +101,7 @@ def editor_checks():
     for action in ("action_cinematic_command_palette","action_cinematic_layout","action_cinematic_cycle","action_cinematic_missing_assets","action_res_replace(fn)"):
         assert action in commands,action
     bridge=json.loads(source("CppGen/gml.json"))["functions"]
-    for key in ("motionforge_command_palette","motionforge_weather_hit","motionforge_missing_asset","motionforge_animation_library"):
+    for key in ("motionforge_command_palette","motionforge_weather_contact","motionforge_missing_asset","motionforge_animation_library"):
         assert key in bridge,key
     files=source("CppProject/Gml/FileFunc.cpp")
     for token in ("AnimationLibrary.ini","QFileDialog::getOpenFileNames","user.removeAll","keyframes","QSignalBlocker"):
@@ -122,7 +122,7 @@ def editor_checks():
     for token in ("action_cinematic_shot_edit","action_cinematic_audio_edit","action_cinematic_locomotion","action_tl_hide(tl)","action_tl_lock(tl)"):
         assert token in commands
     assert "cinematic_shot_camera" in script("app_update_animate")
-    assert "motionforge_weather_surface" in script("weather_state")
+    assert "motionforge_weather_cover" in script("weather_state") and "weather_snow_cover_mesh" in script("weather_state")
     archive=source("CppProject/Prisma/PrismaArchive.cpp")
     assert "Template archive import cancelled." in archive and "Cannot preserve template attribution" in archive
     print("Editor: command palette, native resource relink, audio selection and archive-picker source contracts passed")
@@ -134,3 +134,4 @@ if __name__=="__main__":
     weather_checks();fractional_checks();editor_checks()
     if args.rig_dir: rig_checks(args.rig_dir)
     print("Scope: numerical / source and optional supplied-archive integrity only; native build and render not exercised.")
+

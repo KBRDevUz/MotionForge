@@ -67,6 +67,58 @@ int main(){
    double similarity=std::abs(expected.w*actual.w+expected.x*actual.x+expected.y*actual.y+expected.z*actual.z);
    assert(near(similarity,1));
   }
+  // Three to 32-joint straight chains used to stall on aligned targets.
+  for(int count:{4,5,8,16,32}){
+   std::vector<Rig::Bone> chain;std::vector<std::size_t> ids;
+   for(int i=0;i<count;++i){chain.push_back({std::to_string(i),i-1,{i?1.:0.,0,0},{}});ids.push_back(i);}
+   const double radius=(count-1)*.55;
+   const auto solvedChain=Rig::inverseRig(chain,ids,{radius,0,0},1,{0,1,3},true,128);
+   const auto evaluated=Rig::forward(solvedChain);
+   assert(Rig::norm(evaluated.positions.back()-Rig::Vec3{radius,0,0})<.02);
+   for(int i=1;i<count;++i)assert(near(Rig::norm(evaluated.positions[i]-evaluated.positions[i-1]),1));
+   const auto partial=Rig::inverseRig(chain,ids,{radius,0,0},0,{0,1,3},true,128);
+   assert(near(Rig::forward(partial).positions.back().x,count-1));
+  }
+  // Evaluate a moving target and animated FK/IK weight repeatedly without
+  // modifying authored rotations. A non-chain sibling remains unchanged.
+  std::vector<Rig::Bone> live={{"host",-1,{3,4,1},Rig::normalized({.95,0,0,.31})},
+    {"upper",0,{0,0,0},{}},{"mid",1,{2,0,0},{}},{"tip",2,{2,0,0},{}},{"other",0,{0,1,0},{}}};
+  const auto liveFk=Rig::forward(live);
+  for(int frame=0;frame<240;frame++){
+   const double phase=frame*.031;
+   const Rig::Vec3 target=liveFk.positions[1]+Rig::Vec3{2.4*std::cos(phase),2.4*std::sin(phase),.6};
+   auto solved=Rig::inverseRig(live,{1,2,3},target,1,liveFk.positions[1]+Rig::Vec3{0,0,5},true,64);
+   auto world=Rig::forward(solved);
+   assert(Rig::norm(world.positions[3]-target)<.001);
+   assert(Rig::norm(world.positions[4]-liveFk.positions[4])<1e-10);
+   auto original=Rig::forward(Rig::inverseRig(live,{1,2,3},target,0));
+   assert(Rig::norm(original.positions[3]-liveFk.positions[3])<1e-10);
+  }
+  // Per-joint rotation cone limits retain FK reference and bound the
+  // impossible target rather than producing invalid local rotations.
+  {
+   std::vector<Rig::Bone> limb={{"root",-1,{0,0,0},{}},{"middle",0,{2,0,0},{}},{"tip",1,{2,0,0},{}}};
+   auto locked=Rig::inverseRig(limb,{0,1,2},{0,4,0},1,{},false,64,{0,0,180});
+   assert(Rig::norm(Rig::forward(locked).positions.back()-Rig::Vec3{4,0,0})<1e-9);
+   auto limited=Rig::inverseRig(limb,{0,1,2},{0,4,0},1,{},false,64,{20,45,180});
+   auto pose=Rig::forward(limited);
+   assert(Rig::rotationDistance(limb[0].rotation,limited[0].rotation)<=20*3.14159265358979323846/180.+1e-8);
+   assert(Rig::rotationDistance(limb[1].rotation,limited[1].rotation)<=45*3.14159265358979323846/180.+1e-8);
+   assert(Rig::norm(pose.positions.back()-Rig::Vec3{0,4,0})<Rig::norm(Rig::Vec3{4,-4,0}));
+   assert(std::abs(Rig::norm(pose.positions[1]-pose.positions[0])-2)<1e-9);
+   assert(std::abs(Rig::norm(pose.positions[2]-pose.positions[1])-2)<1e-9);
+  }
+  const auto unequal=Rig::inversePositions({{0,0,0},{5,0,0},{6,0,0},{7,0,0}},{.1,0,0},128);
+  assert(near(Rig::norm(unequal.back()),3));
+  for(int angle=0;angle<720;++angle){
+   const double a=angle*.031;
+   const auto q=Rig::normalized({std::cos(a),std::sin(a)*.5,std::sin(a)*.5,std::sin(a)*std::sqrt(.5)});
+   const auto basis=Rig::rotationBasis(q);
+   const auto actual=Rig::basisRotation(basis);
+   assert(near(std::abs(actual.w*q.w+actual.x*q.x+actual.y*q.y+actual.z*q.z),1));
+  }
+  rejects([&]{Rig::basisRotation({Rig::Vec3{2,0,0},Rig::Vec3{0,1,0},Rig::Vec3{0,0,1}});});
+  rejects([&]{Rig::basisRotation({Rig::Vec3{-1,0,0},Rig::Vec3{0,1,0},Rig::Vec3{0,0,1}});});
   rejects([&]{Rig::inverseRig(limb,{0,2},{1,1,0});});
   rejects([&]{Rig::inversePositions({{0,0,0},{0,0,0}},{2,0,0});});
  }
