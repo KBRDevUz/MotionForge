@@ -98,5 +98,5 @@ function render_world_sky_clouds()
 	render_set_uniform(e_uniform.LIGHT_SPECULAR, render_light_specular_strength)
 	
 	if (!env_fog_show || !env_fog_sky)
-		render_set_uniform(e_uniform.FOG_SHOW, app.env_fog_show)
+		render_set_uniform_int(e_uniform.FOG_SHOW, fog_shader_mode(app.env_fog_show))
 }

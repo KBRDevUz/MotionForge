@@ -303,7 +303,13 @@ function app_startup_lists()
 		"CAM_TRACK_ELEVATION",
 		"CAM_TRACK_DISTANCE",
 		"CAM_TRACK_HEIGHT",
-		"CAM_TRACK_LOCAL"
+		"CAM_TRACK_LOCAL",
+		"ENV_SNOW_WIND_MODE",
+		"ENV_SNOW_WIND_DIRECTION",
+		"ENV_SNOW_WIND_SPEED",
+		"CAM_FX_FROST_OPACITY",
+		"CAM_FX_FROST_OPENING",
+		"CAM_FX_FROST_TINT"
 	)
 	
 	// Camera values
@@ -345,7 +351,8 @@ function app_startup_lists()
 		"distort",
 		"light_management",
 		"color_correction",
-		"vhs"
+		"vhs",
+		"frozen_glass"
 	)
 	
 	camera_effect_value_range_list = ds_list_create()
@@ -361,7 +368,8 @@ function app_startup_lists()
 		[ e_value.CAM_FX_DISTORT_REPEAT, e_value.CAM_FX_DISTORT_AMOUNT ],
 		[ e_value.CAM_FX_TONEMAPPER, e_value.CAM_FX_GAMMA ],
 		[ e_value.CAM_FX_CONTRAST, e_value.CAM_FX_COLOR_BURN ],
-		[ e_value.CAM_FX_VHS_DISTORTION, e_value.CAM_FX_VHS_CHROMA_SHIFT ]
+		[ e_value.CAM_FX_VHS_DISTORTION, e_value.CAM_FX_VHS_CHROMA_SHIFT ],
+		[ e_value.CAM_FX_FROST_OPACITY, e_value.CAM_FX_FROST_TINT ]
 	)
 	
 	camera_effect_legacy_name_list = ds_list_create()
@@ -377,7 +385,8 @@ function app_startup_lists()
 		"CAM_DISTORT",
 		"CAM_LIGHT_MANAGEMENT",
 		"CAM_COLOR_CORRECTION",
-		"CAM_VHS"
+		"CAM_VHS",
+		"MF_FROZEN_GLASS"
 	)
 	
 	// Template types
@@ -550,6 +559,31 @@ function app_startup_lists()
 	language_map = ds_map_create()
 	
 	language_load(language_file, language_english_map)
+	language_english_map[?"environment/weather_native"] = "Dynamic weather"
+	language_english_map[?"environment/weather_speed"] = "Fall speed"
+	language_english_map[?"environment/weather_brightness"] = "Particle brightness"
+	language_english_map[?"environment/weather_size"] = "Particle size"
+	language_english_map[?"environment/weather_area"] = "Weather range"
+	language_english_map[?"environment/weather_settle"] = "Snow settling time"
+	language_english_map[?"environment/weather_roof_snow"] = "Surface cover"
+	language_english_map[?"environment/snow_wind"] = "Snow wind"
+	language_english_map[?"environment/snow_wind/scene"] = "Scene"
+	language_english_map[?"environment/snow_wind/custom"] = "Custom"
+	language_english_map[?"environment/snow_wind/calm"] = "Calm"
+	language_english_map[?"environment/snow_wind_direction"] = "Direction (toward)"
+	language_english_map[?"environment/snow_wind/x_positive"] = "+X"
+	language_english_map[?"environment/snow_wind/y_negative"] = "-Y"
+	language_english_map[?"environment/snow_wind/x_negative"] = "-X"
+	language_english_map[?"environment/snow_wind/y_positive"] = "+Y"
+	language_english_map[?"environment/snow_wind_speed"] = "Wind speed"
+	language_english_map[?"environment/snow_wind_tip"] = "Snow uses the scene wind, its own direction and speed, or falls vertically. 0 degrees points +X, 90 degrees points -Y. Long drift is bounded to the weather field."
+	language_english_map[?"frame_editor/camera_effect/frozen_glass"] = "Frozen Glass"
+	language_english_map[?"frame_editor/camera_effect/frozen_glass/tip"] = "Ice crystals on the screen edges, with a transparent center. Parent to a camera for a shot-specific effect."
+	language_english_map[?"frame_editor/camera_effect/frozen_glass/opacity"] = "Opacity"
+	language_english_map[?"frame_editor/camera_effect/frozen_glass/opening"] = "Clear opening"
+	language_english_map[?"frame_editor/camera_effect/frozen_glass/tint"] = "Tint"
+	language_english_map[?"environment/weather_roof_snow/off"] = "Ground only"
+	language_english_map[?"environment/weather_roof_snow/on"] = "Exposed surfaces"
 	ds_map_copy(language_map, language_english_map)
 	language_new(language_file)
 	

@@ -1,6 +1,5 @@
 function tab_frame_editor_transform()
 {
-    plugin_sdk_button("timeline");
 	dy -= 8
 	
 	// Position

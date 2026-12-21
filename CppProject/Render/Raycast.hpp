@@ -39,7 +39,7 @@ namespace CppProject
 		void AddObject(const VertexBuffer& vbuf, const Matrix& transform);
 
 		// Finds the nearest hit in the world along the ray.
-		Hit Cast(IntType view, const VecType& origin, const VecType& direction, RealType distance, BoolType placing, BoolType build);
+		Hit Cast(IntType view, const VecType& origin, const VecType& direction, RealType distance, BoolType placing, BoolType build, BoolType weather = false);
 
 		IntType tlId = -1;
 		QHash<IntType, QVector<WorldObject>> viewObjects;
@@ -50,3 +50,4 @@ namespace CppProject
 		QHash<IntType, Hit> buildBoxes;
 	};
 }
+

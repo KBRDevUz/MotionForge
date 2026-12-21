@@ -4,6 +4,8 @@ function tl_update_model_shape(clear = true)
 {
 	model_part_shape_render_matrix_part = null
 	model_part_shape_data_update = true
+	model_skin_override_cache = []
+	model_skin_override_invalid = []
 	model_skin_pose = []
 	model_skin_enabled = false
 	model_skin_bones = []
@@ -67,3 +69,4 @@ function tl_update_model_shape(clear = true)
 			}
 		}
 }
+

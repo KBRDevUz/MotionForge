@@ -23,7 +23,7 @@ function window_draw()
 				return 0
 			}
 			
-			if (window_state = "startup" || window_state = "home_settings" || window_state = "home_marketplace" || window_state = "home_extensions")
+			if (window_state = "startup" || window_state = "home_settings")
 			{
 				window_draw_startup()
 				window_draw_cover()

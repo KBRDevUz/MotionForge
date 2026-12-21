@@ -17,8 +17,7 @@ if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'Source commit must be a full SH
 $package = Join-Path $repo 'install\MotionForge'
 $exe = Join-Path $package 'MotionForge.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'MotionForge.exe was not installed' }
-$pluginHost = Join-Path $package 'MotionForgePluginHost.exe'
-if (-not (Test-Path -LiteralPath $pluginHost -PathType Leaf) -or (Get-Item -LiteralPath $pluginHost).Length -le 0) { throw 'Trusted MotionForgePluginHost.exe was not installed' }
+if (Test-Path -LiteralPath (Join-Path $package 'MotionForgePluginHost.exe')) { throw 'Obsolete executable in portable bundle; clean staging directory' }
 $metadata = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 if ($metadata.ProductName -ne 'MotionForge' -or $metadata.ProductVersion -ne $version -or $metadata.FileVersion -ne $version) {
     throw 'Executable version/product resources do not match VERSION'
@@ -60,6 +59,7 @@ foreach ($name in @('README.md', 'ABOUT.md', 'FEATURES.md', 'ARCHITECTURE.md', '
 Get-ChildItem -LiteralPath $repo -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)(\.|$)' } |
     Copy-Item -Destination $package -Force
 Copy-Item -LiteralPath (Join-Path $repo 'docs') -Destination $package -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $repo 'skills') -Destination $package -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSES') -Destination $package -Recurse -Force
 $licenseRoots = [ordered]@{
     Qt = 'Qt\5.15.19\qt5\qtbase'
@@ -152,3 +152,4 @@ $checksums | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encodi
 Write-Host "Verified $asset ($($report.archive_bytes) bytes)"
 Write-Host "SHA256: $($report.archive_sha256)"
 Write-Host $stdout
+

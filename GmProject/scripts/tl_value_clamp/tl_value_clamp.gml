@@ -7,6 +7,12 @@ function tl_value_clamp(vid, val)
 	switch (vid)
 	{
 		case e_value.ENV_WEATHER_MODE: return weather_mode(val)
+		case e_value.ENV_SNOW_WIND_MODE: return round(weather_number(val,0,0,2))
+		case e_value.ENV_SNOW_WIND_DIRECTION: return mod_fix(weather_number(val,0,-360000,360000),360)
+		case e_value.ENV_SNOW_WIND_SPEED: return weather_number(val,12,0,64)
+		case e_value.CAM_FX_FROST_OPACITY: return weather_number(val,1,0,1)
+		case e_value.CAM_FX_FROST_OPENING: return weather_number(val,1,1,2)
+		case e_value.CAM_FX_FROST_TINT: return round(weather_number(val,c_white,c_black,c_white))
 		case e_value.ENV_WEATHER_DENSITY: return round(clamp(val, 0, 2))
 		case e_value.ENV_WEATHER_INTENSITY:
 		case e_value.ENV_WEATHER_SNOW:

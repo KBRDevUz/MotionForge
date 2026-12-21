@@ -59,20 +59,13 @@ function tab_frame_editor_keyframe()
 	draw_button_menu("frame_editor/transition", e_menu.TRANSITION_LIST, dx, dy, dw, ui_large_height, tl_edit.value[e_value.TRANSITION], content_text, menu_transitions, false, transition_texture_small_map[?tl_edit.value[e_value.TRANSITION]])
 	tab_next()
 	
-    // Modal editor is accessible even if the current segment is linear.
-    if (is_cpp())
-    {
-        tab_control_button_label()
-        if (draw_button_label("frame_editor/curve_modal", dx, dy, dw, icons.EASE_CUSTOM, e_button.NORMAL, null, e_anchor.LEFT, false, button_padding_x, "Edit curve"))
-            action_tl_edit_curve()
-        tab_next()
-    }
-
-	// Compact inline editing remains available in Advanced mode.
-	if (tl_edit.value[e_value.TRANSITION] = "bezier" && setting_advanced_mode)
+	// Use the original curve controls in both standard and advanced mode.
+	if (tl_edit.value[e_value.TRANSITION] = "bezier")
 	{
-		tab_control(208)
-		
+		var compactcurve = content_width < 340;
+		tab_control(compactcurve ? 376 : 208)
+		var fieldwidth = compactcurve ? dw : (dw / 2) - 8;
+
 		var yy = dy;
 		
 		context_menu_group_temp = e_context_group.EASE
@@ -80,13 +73,13 @@ function tab_frame_editor_keyframe()
 		// Ease in
 		textfield_group_add("frame_editor/ease_in_x", floor(tl_edit.value[e_value.EASE_IN_X] * 100), 100, action_tl_frame_ease_in_x, X, tab.keyframe.tbx_ease_in_x, null, 0.5, 0, 100)
 		textfield_group_add("frame_editor/ease_in_y", floor(tl_edit.value[e_value.EASE_IN_Y] * 100), 0, action_tl_frame_ease_in_y, Z, tab.keyframe.tbx_ease_in_y, null, 0.5, -no_limit, no_limit)
-		draw_textfield_group("frame_editor/ease_in", dx, yy, (dw/2) - 8, null, -no_limit, no_limit, 1, false, true, 3)
+		draw_textfield_group("frame_editor/ease_in", dx, yy, fieldwidth, null, -no_limit, no_limit, 1, false, true, 3)
 		yy += (40 + label_height)
 		
 		// Ease out
 		textfield_group_add("frame_editor/ease_out_x", floor(tl_edit.value[e_value.EASE_OUT_X] * 100), 0, action_tl_frame_ease_out_x, X, tab.keyframe.tbx_ease_out_x, null, 0.5, 0, 100)
 		textfield_group_add("frame_editor/ease_out_y", floor(tl_edit.value[e_value.EASE_OUT_Y] * 100), 100, action_tl_frame_ease_out_y, Z, tab.keyframe.tbx_ease_out_y, null, 0.5, -no_limit, no_limit)
-		draw_textfield_group("frame_editor/ease_out", dx, yy, (dw/2) - 8, null, -no_limit, no_limit, 1, false, true, 3)
+		draw_textfield_group("frame_editor/ease_out", dx, yy, fieldwidth, null, -no_limit, no_limit, 1, false, true, 3)
 		yy += (40 + label_height)
 		
 		// Link ease in/out
@@ -102,7 +95,7 @@ function tab_frame_editor_keyframe()
 		draw_button_icon("frame_editor/easereset", dx + (28 * 3), yy, 24, 24, false, icons.RESET, action_group_reset, false, "context_menu/group/reset")
 		
 		// Draw curve editor
-		draw_bezier_graph(dx + dw/2, dy, dw/2, tab_control_h, [ tl_edit.value[e_value.EASE_IN_X], tl_edit.value[e_value.EASE_IN_Y], tl_edit.value[e_value.EASE_OUT_X], tl_edit.value[e_value.EASE_OUT_Y] ], tab.keyframe.ease_link)
+		draw_bezier_graph(compactcurve ? dx : dx + dw/2, compactcurve ? dy + 176 : dy, compactcurve ? dw : dw/2, compactcurve ? 200 : tab_control_h, [ tl_edit.value[e_value.EASE_IN_X], tl_edit.value[e_value.EASE_IN_Y], tl_edit.value[e_value.EASE_OUT_X], tl_edit.value[e_value.EASE_OUT_Y] ], tab.keyframe.ease_link)
 		
 		context_menu_group_temp = null
 		
@@ -124,29 +117,3 @@ function tab_frame_editor_keyframe()
 	if (hidden)
 		draw_tooltip_label(tl_edit_amount > 1 ? "frame_editor/hidden_multiple" : "frame_editor/hidden", icons.INFO, e_toast.INFO)
 }
-
-// Qt dialog returns only four bounded numeric points; Cancel leaves history untouched.
-function action_tl_edit_curve()
-{
-    if (!is_cpp() || tl_edit = null || !tl_edit.animated || tl_edit.hide || tl_edit.lock) return 0;
-    var result = motionforge_curve_editor(tl_edit.value[e_value.EASE_IN_X], tl_edit.value[e_value.EASE_IN_Y], tl_edit.value[e_value.EASE_OUT_X], tl_edit.value[e_value.EASE_OUT_Y]);
-    if (result = "") return 0;
-    var points = [];
-    for (var i = 0; i < 3; i++)
-    {
-        var sep = string_pos("|", result);
-        if (sep <= 1) return 0;
-        array_push(points, real(string_copy(result, 1, sep - 1)))
-        result = string_delete(result, 1, sep)
-    }
-    if (result = "" || string_pos("|", result) > 0) return 0;
-    array_push(points, real(result))
-    tl_value_set_start(action_tl_edit_curve, false)
-    tl_value_set(e_value.TRANSITION, "bezier", false)
-    tl_value_set(e_value.EASE_IN_X, clamp(points[0], 0, 1), false)
-    tl_value_set(e_value.EASE_IN_Y, points[1], false)
-    tl_value_set(e_value.EASE_OUT_X, clamp(points[2], 0, 1), false)
-    tl_value_set(e_value.EASE_OUT_Y, points[3], false)
-    tl_value_set_done()
-}
-

@@ -24,9 +24,13 @@ camera = read("GmProject/scripts/camera_control_move/camera_control_move.gml")
 rotate = read("GmProject/scripts/camera_control_rotate/camera_control_rotate.gml")
 title = read("GmProject/scripts/app_update_caption/app_update_caption.gml")
 
-assert 'motionforge_prisma_convert(fn, app.project_tempo, motionforge_prisma_workspace_root())' in asset
+assert 'motionforge_prisma_convert(fn, openproject ? 0 : app.project_tempo, motionforge_prisma_workspace_root())' in asset
 convert = filefunc.split("StringType motionforge_prisma_convert(", 1)[1].split("StringType motionforge_shader_import(", 1)[0]
-assert "QFileDialog" not in convert, "Prisma converter must not open another folder chooser"
+# Only the missing-texture resolver may offer a native, optional directory picker.
+assert convert.count("QFileDialog picker") == 1
+assert "if (!textureFolderAsked)" in convert and "textureFolderAsked=true" in convert
+assert "if (!App->headless)" in convert and "if (textureFolder.isEmpty()) return {};" in convert
+assert "MotionForge::Prisma::convertFile(filename.QStr(), root, targetFps, resolver, textureResolver)" in convert
 assert "MotionForge::Prisma::convertFile" in convert
 assert 'function action_toolbar_shader_import()' in asset
 assert 'case "toolbar/file/shader":' in menu
@@ -34,12 +38,25 @@ assert "motionforge_shader_import" in filefunc
 assert 'draw_button_label("home/title"' in toolbar
 assert 'window_state = "startup"' in toolbar
 assert 'window_state = "home_settings"' in read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
-assert 'export_movie/preview_toggle' in settings
-assert 'setting_export_preview' in preview
+assert 'draw_checkbox("settings/export_preview"' in settings
+assert 'setting_export_preview = !setting_export_preview' in settings
+# Storage must use the native folder dialog and commit only an accepted writable directory.
+storage = filefunc.split("StringType motionforge_choose_project_folder(", 1)[1].split("StringType get_save_filename_ext(", 1)[0]
+assert "QFileDialog::Directory" in storage and "QFileDialog::ShowDirsOnly" in storage
+assert "DontUseNativeDialog" not in storage
+assert "QDialog::Accepted" in storage and "!info.isWritable()" in storage
+assert "motionforge_choose_project_folder(setting_project_folder)" in settings
+assert 'chosen != "" && directory_exists_lib(chosen)' in settings
+assert "action_setting_project_folder(chosen)" in settings
+
+assert 'export_preview_visible = setting_export_preview' in read("GmProject/scripts/export_start/export_start.gml")
+assert 'export_preview_visible' in preview
 assert 'render_weather_enabled = false' in read("GmProject/scripts/render_start/render_start.gml")
 assert 'render_weather()' not in read("GmProject/scripts/render_world/render_world.gml")
 assert 'tab_weather()' not in read("GmProject/scripts/tab_properties_environment/tab_properties_environment.gml")
-assert 'motionforge_particle_preset()' in toolbar
+assert 'motionforge_particle_preset()' not in toolbar
+assert 'case e_bench_tab.PARTICLE_SPAWNER:  type = e_temp_type.PARTICLE_SPAWNER' in read('GmProject/scripts/bench_tab_select/bench_tab_select.gml')
+assert 'action_motionforge_ai_chat()' in toolbar
 assert 'mouse_still > 1' not in camera and 'mouse_still > 1' not in rotate
 for control in (camera, rotate):
     assert 'if (!window_has_focus())' in control
@@ -109,3 +126,19 @@ for asset_name in ("manifest", "package", "setup"):
 assert 'canAuthorize(url) && !accessToken.isEmpty()' in updater
 assert 'received != expected' in updater
 print("PASS: updater public asset fallback wiring")
+
+
+# All settings destinations map to live preferences or an existing native manager.
+import re
+home = read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
+names = re.search(r'var names = \[(.*?)\];', home).group(1)
+assert len(re.findall(r'"[^"]+"', names)) == 23
+order = re.search(r'var order = \[(.*?)\];', home).group(1)
+assert sorted(map(int,order.split(","))) == list(range(23))
+assert 'motionforge_ai_settings_page' in home and 'motionforge_ai_settings_page(IntType page)' in filefunc
+for label in ('settings/animation_reset','settings/rig_reset','settings/physics_reset','settings/materials_reset'):
+    assert label in home
+assert 'setting_physics_bake_frames = clamp' in read("GmProject/scripts/settings_load/settings_load.gml")
+assert 'json_save_var("physics_bake_frames", setting_physics_bake_frames)' in read("GmProject/scripts/settings_save/settings_save.gml")
+assert 'physics_timeline_init(false)' in read("GmProject/scripts/physics_timeline_load/physics_timeline_load.gml")
+print("PASS: 23 visible settings destinations, native page routing and physics preference persistence wiring")

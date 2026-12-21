@@ -14,7 +14,14 @@ function physics_setting_clamp(index, value)
 		case 9: return clamp(value, 0, 10)
 		case 10: return clamp(round(value), 1, 900)
 		case 11: return clamp(round(value), 0, 900)
+        case 12:
+        case 13: return clamp(value, 0, 1)
+        case 14: return clamp(round(value), 0, 1)
+        case 15:
+        case 16:
+        case 17: return clamp(value, -10000, 10000)
 	}
 	return 0
 }
+
 

@@ -15,6 +15,11 @@ function project_save_markers()
 			json_save_var("position", marker.pos)
 			json_save_var("name", json_string_encode(marker.name))
 			json_save_var("color", marker.color)
+			if (marker.shot_length > 0 && marker.shot_camera_id != "")
+			{
+				json_save_var("motionforge_shot_camera", marker.shot_camera_id)
+				json_save_var("motionforge_shot_length", marker.shot_length)
+			}
 			
 			json_save_object_done()
 		}

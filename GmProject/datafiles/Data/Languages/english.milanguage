@@ -5821,6 +5821,20 @@
 		"gravity_scale": "Gravity scale",
 		"frames": "Bake frames",
 		"launch_frame": "Launch delay (frames)",
+		"wind/": {
+			"title": "Wind acceleration",
+			"15": "Wind X",
+			"16": "Wind Y",
+			"17": "Wind Z"
+		},
+		"constraint/": {
+			"title": "Chain constraint",
+			"12": "Stiffness",
+			"13": "Damping",
+			"collision": "Linked collision",
+			"collision_on": "Linked collision on",
+			"collision_off": "Linked collision off"
+		},
 		"camera_skipped": "Physics baked. Camera shake skipped: select an unlocked root camera without positional drivers, or shorten the bake.",
 		"bake": "Bake all enabled bodies",
 		"chain": "Pin and link selected",

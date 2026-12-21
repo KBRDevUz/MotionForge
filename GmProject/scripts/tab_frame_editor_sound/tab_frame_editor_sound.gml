@@ -1,6 +1,5 @@
 function tab_frame_editor_sound()
 {
-    plugin_sdk_button("audio")
 	if (tl_edit.value[e_value.SOUND_OBJ] != null)
 		content_text = tl_edit.value[e_value.SOUND_OBJ].display_name
 	else

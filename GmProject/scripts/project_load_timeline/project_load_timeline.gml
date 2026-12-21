@@ -15,7 +15,29 @@ function project_load_timeline(map)
 		
 		type = ds_list_find_index(tl_type_name_list, typename)
 		name = value_get_string(map[?"name"], name)
+        rig_bone = (type = e_tl_type.FOLDER && value_get_real(map[?"rig_bone"], false))
+        if (rig_bone && ds_list_valid(map[?"rig_rest_pose"]))
+        {
+            var rest = map[?"rig_rest_pose"];
+            if (ds_list_size(rest) = 9)
+            {
+                var pose = [];
+                for (var k = 0; k < 9; k++)
+                {
+                    var entry = rest[|k];
+                    if (!is_real(entry) || !(abs(entry) <= 16000000))
+                        break
+                    array_push(pose, entry)
+                }
+                if (array_length(pose) = 9)
+                    rig_rest_pose = pose
+            }
+        }
+        var preset = value_get_string(map[?"character_preset"],"");
+        if (type = e_tl_type.FOLDER && character_preset_valid(preset))
+            character_preset_id = preset
 		physics_timeline_load(map)
+		model_skin_overrides = weight_paint_load_overrides(map[?"skin_weight_overrides"])
 		
 		temp = value_get_save_id(map[?"temp"], temp)
 		has_temp = value_get_real(map[?"has_temp"], type < e_temp_type.amount)
@@ -55,7 +77,7 @@ function project_load_timeline(map)
 		}
 		
 		else if (type = e_tl_type.CAMERA_EFFECT)
-			camera_effect_type = value_get_real(map[?"camera_effect_type"], e_cam_fx.FADE)
+			camera_effect_type = clamp(round(value_get_real(map[?"camera_effect_type"], e_cam_fx.FADE)),0,e_cam_fx.amount-1)
 		
 		part_of = value_get_save_id(map[?"part_of"], part_of)
 		
@@ -328,7 +350,6 @@ function project_load_timeline(map)
 		if (ds_map_valid(kfmap))
 		{
 			var key = ds_map_find_first(kfmap);
-			keyframe_array = 0
 			while (!is_undefined(key))
 			{
 				var framemap = kfmap[?key];
@@ -369,15 +390,22 @@ function project_load_timeline(map)
 						value[e_value.TEXT_CUSTOM_OUTLINE] = true
 					}
 					
-					other.keyframe_array[position] = id
+					// Keyframe positions are real numbers. Array indexing silently merges subframes.
+					// Insert into the ordered list without allocating sparse arrays for long scenes.
+					var left = 0, right = ds_list_size(other.keyframe_list);
+					while (left < right)
+					{
+						var middle = floor((left + right) / 2);
+						if (other.keyframe_list[|middle].position < position)
+							left = middle + 1
+						else
+							right = middle
+					}
+					ds_list_insert(other.keyframe_list, left, id)
 				}
 				key = ds_map_find_next(kfmap, key)
 			}
 			
-			// Create list (in the same order as position)
-			for (var i = 0; i < array_length(keyframe_array); i++)
-				if (keyframe_array[i] > 0)
-					ds_list_add(keyframe_list, keyframe_array[i])
 		}
 		
 		// Convert sky and cloud defaults after legacy keyframes have inherited them
@@ -510,3 +538,5 @@ function project_load_timeline(map)
 		}
 	}
 }
+
+

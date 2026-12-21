@@ -13,7 +13,7 @@ function toolbar_draw()
 	draw_box(content_x, content_y, content_width, content_height, false, c_level_top, 1)
 	draw_divide(content_x, content_y + content_height, content_width)
 	
-	// Primary navigation comes first; extensions never displace core menus.
+	// Primary navigation comes first.
 	var padding = 3;
 	var editor = (window_state = "");
 	var menus = ["toolbar/file"];
@@ -65,7 +65,34 @@ function toolbar_draw()
 		dx += content_capwid + padding
 	}
 
-	// Optional tools stay accessible from Home / Plugin actions in compact mode.
+	if (editor && is_cpp() && rightedge - dx >= 34)
+	{
+		if (draw_button_icon("editor/command_palette",dx,dy,32,toolbar_size,false,icons.WAND))
+			action_cinematic_command_palette()
+		if (app_mouse_box(dx,dy,32,toolbar_size))
+			tip_set("Command palette · Ctrl+Shift+P",dx,dy,32,toolbar_size)
+		dx += 32 + padding
+	}
+
+    if (editor && is_cpp() && rightedge - dx >= 34)
+    {
+        if (draw_button_icon("editor/studio_workspace",dx,dy,32,toolbar_size,false,icons.ASSET))
+            action_cinematic_studio("director")
+        if (app_mouse_box(dx,dy,32,toolbar_size))
+            tip_set("Cinematic Workspace",dx,dy,32,toolbar_size)
+        dx += 32 + padding
+    }
+
+    if (editor && is_cpp() && rightedge - dx >= 34)
+    {
+        if (draw_button_icon("editor/character_studio",dx,dy,32,toolbar_size,false,icons.JOINT_SMALL))
+            action_character_studio()
+        if (app_mouse_box(dx,dy,32,toolbar_size))
+            tip_set("Character Studio · face rigs and ears",dx,dy,32,toolbar_size)
+        dx += 32 + padding
+    }
+
+	// Lumi remains accessible through Ctrl+L in compact mode.
 	if (editor && is_cpp())
 	{
         var aiwid = 136;
@@ -75,65 +102,6 @@ function toolbar_draw()
                 action_motionforge_ai_chat()
             dx += aiwid + padding
         }
-		var extensionwid = button_label_width("home/extensions", icons.WAND, 8, font_value);
-		if (rightedge - dx > extensionwid + 8)
-		{
-			draw_divide_vertical(dx + 2, dy + 5, toolbar_size - 10)
-			dx += 8
-			if (draw_button_label("home/extensions", dx, dy, extensionwid, icons.WAND, e_button.TOOLBAR))
-				plugin_sdk_open()
-			dx += extensionwid + padding
-		}
-		var pluginwid = button_label_width("home/project_plugins", icons.ASSET, 8, font_value);
-		if (rightedge - dx > pluginwid + 8)
-		{
-			if (draw_button_label("home/project_plugins", dx, dy, pluginwid, icons.ASSET, e_button.TOOLBAR)) plugin_sdk_manage_project()
-			dx += pluginwid + padding
-		}
-		var toolswid = button_label_width("home/plugin_tools", icons.SETTINGS, 8, font_value);
-		if (rightedge - dx > toolswid + 8 && motionforge_plugin_ui_has_tools())
-		{
-			if (draw_button_label("home/plugin_tools", dx, dy, toolswid, icons.SETTINGS, e_button.TOOLBAR)) plugin_sdk_ui_tools()
-			dx += toolswid + padding
-		}
-		var particlewid = button_label_width("home/particles", icons.ASSET_ADD, 8, font_value);
-		if (rightedge - dx > particlewid + 8)
-		{
-			if (draw_button_label("home/particles", dx, dy, particlewid, icons.ASSET_ADD, e_button.TOOLBAR))
-			{
-				plugin_sdk_runtime_snapshot()
-				var presetfile = motionforge_particle_preset();
-				if (presetfile != "") asset_load(presetfile)
-			}
-			dx += particlewid + padding
-		}
-	}
-
-	// Workspace contributions are cached by the host and appear as real toolbar buttons.
-	// More buttons remain available in Plugin actions, even when the window is narrow.
-	
-	if (window_state == "" && is_cpp())
-	{
-		for (var slot = 0; slot < 3; slot++)
-		{
-			var label = motionforge_plugin_workspace_label(slot);
-			if (label == "") break;
-			var key = motionforge_plugin_workspace_key(slot);
-			draw_set_font(font_value)
-			var buttonwid = min(150, string_width(label) + 24);
-			if (rightedge - dx < buttonwid + 12) break;
-			if (slot == 0)
-			{
-				draw_box(dx + 4, dy + 7, 1, toolbar_size - 14, false, c_border, a_border)
-				dx += 10
-			}
-			if (draw_button_label("workspace/" + key, dx, dy, buttonwid, null, e_button.TOOLBAR, null, e_anchor.LEFT, false, 10, label))
-			{
-				plugin_sdk_open("", key);
-				return 0;
-			}
-			dx += buttonwid + padding;
-		}
 	}
 
 	dx += 8

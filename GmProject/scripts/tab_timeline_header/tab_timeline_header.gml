@@ -352,10 +352,10 @@ function tab_timeline_header(headerx, headery, headerw, headerh, layout)
 	buttonsx = position[0]
 	buttonsy = position[1]
 
-    if (draw_button_icon("timeline/editcurve", buttonsx, buttonsy, 24, 24, curtransition = "bezier", icons.EASE_CUSTOM, null, transitiondisabled || !is_cpp(), ""))
-        action_tl_edit_curve()
+    if (draw_button_icon("timeline/editcurve", buttonsx, buttonsy, 24, 24, curtransition = "bezier", icons.EASE_CUSTOM, null, transitiondisabled, ""))
+        action_tl_frame_transition("bezier")
     if (app_mouse_box(buttonsx, buttonsy, 24, 24, "place"))
-        tip_set("Edit keyframe curve", buttonsx, buttonsy, 24, 24)
+        tip_set("Bezier transition · edit in Keyframe properties", buttonsx, buttonsy, 24, 24)
     slot += 1
     position = tab_timeline_header_position(slot, firstslot, capacity, columns, headerx, headery, headerw)
     buttonsx = position[0]

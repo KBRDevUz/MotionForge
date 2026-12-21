@@ -22,6 +22,7 @@ namespace CppProject
 
 		// Show window
 		void ShowNormal();
+		void RestoreEditorFocus();
 		void Maximize();
 		void UpdateSize();
 		void SetFullscreen(BoolType enabled);
@@ -97,3 +98,4 @@ namespace CppProject
 		QString lastText = "";
 	};
 }
+

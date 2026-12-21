@@ -311,7 +311,14 @@ namespace
         const auto scene=json(prepareScene(path,output,30));
         const auto project=scene.value("project").toObject();
         assert(project.value("video_width").toInt()==720 && project.value("video_height").toInt()==1280);
-        assert(project.value("view_main_camera")==findChild(scene,"z-first","camera").value("id"));
+        const auto preferred=findChild(scene,"z-first","camera");
+        assert(project.value("view_main_camera")==preferred.value("id"));
+        const auto values=preferred.value("default_values").toObject();
+        assert(!values.value("CAM_SIZE_USE_PROJECT").toBool(true));
+        assert(values.value("CAM_WIDTH").toInt()==720 && values.value("CAM_HEIGHT").toInt()==1280);
+        const auto other=findChild(scene,"a-second","camera").value("default_values").toObject();
+        assert(!other.value("CAM_SIZE_USE_PROJECT").toBool(true));
+        assert(other.value("CAM_WIDTH").toInt()==720 && other.value("CAM_HEIGHT").toInt()==1280);
     }
     void testReferenceIds(const QDir& directory)
     {
@@ -464,6 +471,13 @@ int main(int argc,char** argv)
     const auto missingSource=directory.filePath("missing-source.proj");
     const A missingMaterials{A{"matA","Missing",A{prop("texture","absent.png")}},A{"matB","Other",A{}}};
     write(missingSource,document(A{A{1280,720,30,0,530},nodes,missingMaterials,A{mesh()}}));
+    const auto unresolvedOutput=directory.filePath("unresolved-output");
+    prepareScene(missingSource,unresolvedOutput,0);
+    const auto unresolvedReport=json(QDir(unresolvedOutput).filePath("motionforge-conversion-report.json"));
+    const auto issues=unresolvedReport.value("textureIssues").toArray();
+    assert(issues.size()==1&&issues[0].toObject().value("materialId")=="matA");
+    assert(issues[0].toObject().value("reference")=="absent.png"&&issues[0].toObject().value("reason")=="missing_from_source_assets");
+    assert(!issues[0].toObject().value("originalImported").toBool(true));
     const auto missingOutput=directory.filePath("missing-output");
     int relinkCalls=0;
     const auto relinkPath=directory.filePath("relink-image.png");
@@ -511,7 +525,11 @@ int main(int argc,char** argv)
     assert(close(frame(rig,"30").value("ROT_Z").toDouble(),30) && close(frame(rig,"30").value("SCA_Y").toDouble(),4));
     assert(frame(rig,"30").value("TRANSITION").toString()=="linear");
     const auto importedCamera=findType(scene,"camera");
-    assert(importedCamera.value("default_values").toObject().value("CAM_SIZE_USE_PROJECT").toBool());
+    const auto cameraDefaults=importedCamera.value("default_values").toObject();
+    assert(!cameraDefaults.value("CAM_SIZE_USE_PROJECT").toBool(true));
+    assert(cameraDefaults.value("CAM_WIDTH").toInt()==1280 && cameraDefaults.value("CAM_HEIGHT").toInt()==720);
+    assert(!frame(importedCamera,"60").value("CAM_SIZE_USE_PROJECT").toBool(true));
+    assert(frame(importedCamera,"60").value("CAM_WIDTH").toInt()==1280 && frame(importedCamera,"60").value("CAM_HEIGHT").toInt()==720);
     const auto prismaCamera=importedCamera.value("prisma_camera").toObject();
     assert(prismaCamera.value("sourceOutputWidth").toDouble()==1280 && prismaCamera.value("sourceOutputHeight").toDouble()==720);
     assert(close(frame(importedCamera,"60").value("CAM_FOV").toDouble(),90));
@@ -627,4 +645,5 @@ int main(int argc,char** argv)
     testCameraLights(directory);testAnimationNamespaces(directory);testReferenceIds(directory);testAuthoredCameraOrder(directory);testEndpointFrames(directory);testAudioAssociation(directory);
     std::cout<<"Prisma scene hierarchy, TRS, resampling, material namespaces, UV, normals, skin bindings, camera/light channels, reference IDs, asset fallback and standalone clip tests passed\n";
 }
+
 

@@ -14,7 +14,7 @@ function render_world_ground()
 	world_raycast_set_tl(0)
 
 	var materialres, normalres, res, hasmat, hasnorm, snow, wet;
-	snow = weather_ground_snow()
+	snow = app.env_weather_roof_snow ? 0 : weather_ground_snow()
 	wet = weather_ground_wetness() * (1 - snow)
 	materialres = res_eval(env_ground_tex_material, e_texture_channel.MATERIAL)
 	normalres = res_eval(env_ground_tex_normal, e_texture_channel.NORMAL)
@@ -47,7 +47,7 @@ function render_world_ground()
 	render_set_uniform_color(e_uniform.GLOW_COLOR, c_black, 1)
 	render_set_uniform_int(e_uniform.GLOW, 0)
 	render_set_uniform_int(e_uniform.GLOW_TEXTURE, 0)
-	render_set_uniform_int(e_uniform.FOG_SHOW, app.env_fog_show)
+	render_set_uniform_int(e_uniform.FOG_SHOW, fog_shader_mode(app.env_fog_show))
 	render_set_uniform_int(e_uniform.IS_WATER, waterreflections)
 	render_set_uniform_int(e_uniform.MATERIAL_FORMAT, hasmat ? materialres.material_format : e_material.FORMAT_NONE)
 

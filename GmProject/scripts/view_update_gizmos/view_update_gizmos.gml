@@ -14,6 +14,7 @@ function view_update_gizmos(view, cam)
 	view.update_gizmos = false
 	view.surface_control_edit = view_control_edit
 	view.control_mouseon = null
+	view.rig_joint_hits = []
 	view_control_show_all = (transform_space != e_transform_space.GIMBAL && window_busy = "render/control" &&
 		view_control_edit_view = view && view_control_edit >= e_view_control.ROT_X && view_control_edit <= e_view_control.ROT_Z)
 	
@@ -89,6 +90,63 @@ function view_update_gizmos(view, cam)
 				}
 			}
 			
+            // Authored rigid bones are ordinary transform timelines with explicit
+            // persisted identity. Attached objects inherit their animated matrices.
+            if (setting_rig_overlay && tl_edit != null && instance_exists(tl_edit))
+            {
+                var rigidroot = rigid_bone_root(tl_edit);
+                if (rigidroot != null)
+                {
+                    var shown = 0;
+                    for (var i = 0; i < ds_list_size(project_timeline_list) && shown < 1024; i++)
+                    {
+                        var joint = project_timeline_list[|i];
+                        if (!joint.rig_bone || joint.hide || !joint.value_inherit[e_value.VISIBLE] || rigid_bone_root(joint) != rigidroot)
+                            continue
+                        shown++
+                        draw_set_color(joint.selected ? c_accent : c_controls)
+                        if (joint.parent != app && joint.parent.rig_bone)
+                            view_shape_line(joint.parent.world_pos, joint.world_pos)
+                        var pos = view_shape_project(joint.world_pos);
+                        if (!point3D_project_error && pos[X] >= 0 && pos[Y] >= 0 && pos[X] < content_width && pos[Y] < content_height)
+                        {
+                            draw_circle_ext(pos[X], pos[Y], joint.selected ? 6 : 4, false, 16, joint.selected ? c_accent : c_white, 1)
+                            array_push(view.rig_joint_hits, [joint, pos[X], pos[Y]])
+                        }
+                    }
+                }
+            }
+
+            // Rig hierarchy overlay: existing real model-part timelines, not an
+            // invented skeleton. Keep it independent of the render output.
+            if (setting_rig_overlay && tl_edit != null && instance_exists(tl_edit))
+            {
+                var rig = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+                if (instance_exists(rig) && rig.part_list != null)
+                {
+                    var count = min(1024, ds_list_size(rig.part_list));
+                    for (var i = 0; i < count; i++)
+                    {
+                        var joint = rig.part_list[|i];
+                        if (!instance_exists(joint) || joint.type != e_tl_type.MODEL_PART || joint.hide || !joint.value_inherit[e_value.VISIBLE])
+                            continue
+                        // Prisma material bucket timelines do not represent skeletal joints
+                        if (string_pos("_material_", joint.model_part_name) > 0)
+                            continue
+                        draw_set_color(joint.selected ? c_accent : c_controls)
+                        if (joint.parent != null && instance_exists(joint.parent) && joint.parent != app &&
+                            (joint.parent = rig || joint.parent.part_of = rig))
+                            view_shape_line(joint.parent.world_pos, joint.world_pos)
+                        var pos = view_shape_project(joint.world_pos);
+                        if (!point3D_project_error && pos[X] >= 0 && pos[Y] >= 0 && pos[X] < content_width && pos[Y] < content_height)
+                        {
+                            draw_circle_ext(pos[X], pos[Y], joint.selected ? 5 : 3, false, 16, joint.selected ? c_accent : c_white, 1)
+                            array_push(view.rig_joint_hits, [joint, pos[X], pos[Y]])
+                        }
+                    }
+                }
+            }
+
 			// Controls
 			if (setting_overlay_view_controls && tl_edit != null && tl_edit != cam && !place_selection)
 			{
@@ -104,6 +162,12 @@ function view_update_gizmos(view, cam)
 				{
 					view_control_ratio = 1//max(1, (100 / content_height) * 1.25)
 					
+                    // The local pivot tool is exclusive so it cannot accidentally write transform keys.
+                    if (view_pivot_target = tl_edit && tl_edit_amount = 1 && !tl_edit.lock && tl_edit.rot_point_custom)
+                        view_control_move_pivot(view)
+                    else
+                    {
+                        view_pivot_target = null
 					// Hide the other controls while freely rotating
 					if (window_busy != "render/control" || (view_control_edit != e_view_control.ROT_FREE && view_control_edit != e_view_control.ROT_VIEW && view_control_edit != e_view_control.ROT_ANGLE_FREE))
 					{
@@ -119,10 +183,10 @@ function view_update_gizmos(view, cam)
 						if (tl_edit.value_type[e_value_type.TRANSFORM_ROT] && (setting_tool_rotate || setting_tool_transform))
 							view_control_rotate(view)
 
-						if (tl_edit.value_type[e_value_type.TRANSFORM_BEND] && setting_tool_bend)
+						if (bend_timeline_supported(tl_edit) && (setting_tool_bend || setting_tool_transform))
 							view_control_bend(view)
 
-						if (tl_edit.value_type[e_value_type.TRANSFORM_BEND] && (setting_tool_rotate || setting_tool_bend || setting_tool_transform))
+						if (bend_timeline_supported(tl_edit) && (setting_tool_rotate || setting_tool_bend || setting_tool_transform))
 							view_control_bend_move(view)
 					}
 					
@@ -133,6 +197,7 @@ function view_update_gizmos(view, cam)
 					if (tl_edit.value_type[e_value_type.TRANSFORM_ROT] && (setting_tool_rotate || setting_tool_transform))
 						view_control_rotate_free(view)
 					
+                    }
 					if (window_busy = "render/control" && view_control_edit_view = view)
 						app_mouse_wrap(content_x, content_y, content_width, content_height)
 					
@@ -226,3 +291,4 @@ function view_update_gizmos(view, cam)
 	view.surface_mouseon = prevmouseon
 	content_mouseon = prevmouseon
 }
+

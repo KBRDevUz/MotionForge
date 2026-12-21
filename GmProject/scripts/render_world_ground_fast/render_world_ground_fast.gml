@@ -2,6 +2,7 @@
 
 function render_world_ground_fast()
 {
+	world_raycast_set_tl(0)
 	var res = res_eval(env_ground_tex);
 	render_apply_res(res)
 	

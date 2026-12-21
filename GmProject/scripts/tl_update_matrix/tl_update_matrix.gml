@@ -97,7 +97,7 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 			updateflags = (update_matrix ? e_tl_update.ALL : update_value_flags)
 			transformupdate = ((updateflags & e_tl_update.TRANSFORM) != 0)
 			appearanceupdate = ((updateflags & e_tl_update.APPEARANCE) != 0)
-			hasik = (array_length(part_joints_matrix) > 0 && value[e_value.IK_TARGET] != null)
+			hasik = (value[e_value.IK_BLEND] > 0 && array_length(part_joints_matrix) > 0 && value[e_value.IK_TARGET] != null && ik_target_independent(id, value[e_value.IK_TARGET]))
 
 			if (hasik && (updateflags & e_tl_update.BEND) != 0)
 				transformupdate = true
@@ -186,6 +186,14 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 						targetposmat = matrix_multiply(matrix_create(localoffset, vec3(0), vec3(1)), targetposmat)
 					}
 					
+                    var rigcopy = character_copy_position(id,targetposmat);
+                    if (is_array(rigcopy))
+                    {
+                        for (var axis = X; axis <= Z; axis++)
+                            matrix[MAT_X+axis] = rigcopy[axis]
+                    }
+                    else
+                    {
 					for (var axis = X; axis <= Z; axis++)
 						if (value[e_value.COPY_POS_X + axis])
 						{
@@ -194,6 +202,7 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 								targetcoordinate += value[e_value.POS_X + axis] + value[e_value.COPY_POS_OFFSET_X + axis]
 							matrix[MAT_X + axis] = lerp(matrix[MAT_X + axis], targetcoordinate, value[e_value.COPY_POS_BLEND])
 						}
+                    }
 				}
 				
 				if (value[e_value.SCALE_TARGET] != null)
@@ -246,23 +255,12 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 					matrix_render = matrix_multiply(matrix_create(point3D_mul(rot_point_render, -1), vec3(0), vec3(1)), matrix)
 				}
 				
-				if (type = e_tl_type.MODEL_PART && model_part != null && value[e_value.BEND_IK_TARGET] != null)
-				{
-					var targetrot, bendik;
-					targetrot = matrix_copy(value[e_value.BEND_IK_TARGET].matrix)
-					targetrot[MAT_X] = 0
-					targetrot[MAT_Y] = 0
-					targetrot[MAT_Z] = 0
-					matrix_remove_scale(targetrot)
-					bendik = matrix_rotation_global(matrix_multiply(targetrot, matrix_inverse(matrix)))
-					for (var axis = X; axis <= Z; axis++)
-					{
-						var bendangle = bendik[axis] * (model_part.bend_invert[axis] ? -1 : 1) * value[e_value.BEND_IK_INFLUENCE]
-						value_inherit[e_value.BEND_ANGLE_X + axis] = bendangle
-					}
-					updateflags = updateflags | e_tl_update.BEND
-				}
-				
+                // The bend constraint is evaluated after base/inherited bend
+                // values below. Doing it here was overwritten in bendupdate.
+                if (type = e_tl_type.MODEL_PART && model_part != null &&
+                    value[e_value.BEND_IK_TARGET] != null)
+                    updateflags = updateflags | e_tl_update.BEND
+
 				if (bend_pose_inherit[X] != posebend[X] || bend_pose_inherit[Y] != posebend[Y] || bend_pose_inherit[Z] != posebend[Z])
 				{
 					bend_pose_inherit = posebend
@@ -504,6 +502,29 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 							  part_mixing_shapes)
 			}
 			
+            // Rotation-following bend IK is independent of limb IK.
+            // Reject deleted/cyclic targets and singular transforms. At zero
+            // influence preserve the authored FK bend, rather than resetting it.
+            if (bendupdate && !hasik && model_part != null && value[e_value.BEND_IK_TARGET] != null &&
+                ik_target_independent(id,value[e_value.BEND_IK_TARGET]) && value[e_value.BEND_IK_INFLUENCE] > 0 &&
+                rig_matrix_invertible(matrix) && rig_matrix_invertible(value[e_value.BEND_IK_TARGET].matrix))
+            {
+                var targetrot = matrix_copy(value[e_value.BEND_IK_TARGET].matrix);
+                targetrot[MAT_X] = 0
+                targetrot[MAT_Y] = 0
+                targetrot[MAT_Z] = 0
+                matrix_remove_scale(targetrot)
+                var bendik = matrix_rotation_global(matrix_multiply(targetrot,matrix_inverse(matrix)));
+                for (var axis = X; axis <= Z; axis++)
+                    if (model_part.bend_axis[axis])
+                    {
+                        var angle = bendik[axis]*(model_part.bend_invert[axis] ? -1 : 1);
+                        var channel = e_value.BEND_ANGLE_X+axis;
+                        value_inherit[channel] = clamp(lerp(value_inherit[channel],angle,clamp(value[e_value.BEND_IK_INFLUENCE],0,1)),
+                            model_part.bend_direction_min[axis],model_part.bend_direction_max[axis])
+                    }
+            }
+
 			// Add bend angle from IK
 			if (bendupdate && hasik)
 				value_inherit[e_value.BEND_ANGLE_X] += part_joint_bend_angle * ikblend
@@ -638,4 +659,49 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 	}
 	if (skinchanged)
 		render_world_changed()
+}
+
+
+
+// Guard the 3x3 linear part before inverting a transform for constraints.
+function rig_matrix_invertible(mat)
+{
+    var det = mat[0]*(mat[5]*mat[10]-mat[9]*mat[6])-mat[4]*(mat[1]*mat[10]-mat[9]*mat[2])+mat[8]*(mat[1]*mat[6]-mat[5]*mat[2]);
+    return abs(det) > .000000000001 && abs(det) < 1000000000000
+}
+
+
+// Internal Face Model copy-position constraints were authored in an assembly
+// at identity transform. Apply their original axis masks and offsets in the
+// wrapper's local space so moving, rotating or scaling its host head does not
+// reinterpret those offsets in world axes. External constraints stay unchanged.
+function character_copy_position(track,targetmat)
+{
+    var group = character_rig_for(track);
+    if (group = null || group.character_preset_id != "face-feminine" ||
+        character_rig_for(track.value[e_value.POS_TARGET]) != group)
+        return null
+    var basis = group.matrix;
+    var det = basis[0]*(basis[5]*basis[10]-basis[6]*basis[9]) -
+              basis[1]*(basis[4]*basis[10]-basis[6]*basis[8]) +
+              basis[2]*(basis[4]*basis[9]-basis[5]*basis[8]);
+    var current = matrix_position(track.matrix);
+    if (!(abs(det) >= .00000001 && abs(det) <= 1000000000000))
+        return [current[X],current[Y],current[Z]]
+    var inverse = matrix_inverse_ext(basis);
+    var local = point3D_mul_matrix(current,inverse);
+    var target = point3D_mul_matrix(matrix_position(targetmat),inverse);
+    for (var axis = X; axis <= Z; axis++)
+        if (track.value[e_value.COPY_POS_X+axis])
+        {
+            var desired = target[axis];
+            if (!track.value[e_value.COPY_POS_CHILD])
+                desired += track.value[e_value.POS_X+axis]+track.value[e_value.COPY_POS_OFFSET_X+axis]
+            local[axis] = lerp(local[axis],desired,track.value[e_value.COPY_POS_BLEND])
+        }
+    var world = point3D_mul_matrix(local,basis);
+    for (var axis = X; axis <= Z; axis++)
+        if (!(abs(world[axis]) <= 16000000))
+            return [current[X],current[Y],current[Z]]
+    return [world[X],world[Y],world[Z]]
 }

@@ -26,4 +26,5 @@ function marker_list_sort()
 	ds_list_destroy(newlist)
 	
 	tl_update_marker_length()
+	tl_update_length()
 }

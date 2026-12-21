@@ -122,6 +122,8 @@ function settings_startup()
 	setting_view_second_width = view_second_default_width
 	setting_view_second_height = view_second_default_height
 	
+	setting_rig_overlay = false
+	setting_physics_bake_frames = 120
 	setting_overlay_view_controls = true
 	setting_overlay_view_shapes = true
 	setting_overlay_view_guides = false
@@ -142,7 +144,6 @@ function settings_startup()
 	
 	// Presentation only: never skip scene rendering or encoding
 	setting_export_preview = true
-	home_marketplace_page = 0
 	export_preview_visible = true
 	setting_export_movie_format = "mp4"
 	setting_export_movie_frame_rate = 30
@@ -177,6 +178,7 @@ function settings_startup()
 	setting_tool_move = true
 	setting_tool_rotate = true
 	setting_tool_bend = true
+	setting_bend_gizmo_size = 1
 	setting_tool_scale = false
 	setting_tool_transform = false
 	

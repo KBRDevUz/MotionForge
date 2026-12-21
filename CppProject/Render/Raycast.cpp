@@ -134,7 +134,7 @@ namespace CppProject
 		return true;
 	}
 
-	Raycast::Hit Raycast::Cast(IntType view, const VecType& origin, const VecType& direction, RealType distance, BoolType placing, BoolType build)
+	Raycast::Hit Raycast::Cast(IntType view, const VecType& origin, const VecType& direction, RealType distance, BoolType placing, BoolType build, BoolType weather)
 	{
 		Hit hit;
 		hit.face = -1;
@@ -192,7 +192,8 @@ namespace CppProject
 				if (!tl || (placing && (tl->placed || tl->parent_is_placed)))
 					continue;
 
-				if (tl->type == e_tl_type_MODEL_PART && tl->lock)
+				if ((!weather && tl->type == e_tl_type_MODEL_PART && tl->lock) ||
+					(weather && tl->type == e_tl_type_PARTICLE_SPAWNER))
 					continue;
 			}
 
@@ -226,7 +227,7 @@ namespace CppProject
 			);
 			
 			// tinybvh cullBackfaces modification
-			ray.cullBackfaces = true;
+			ray.cullBackfaces = !weather;
 
 			vbuf->bvh.Intersect(ray);
 
@@ -302,3 +303,4 @@ namespace CppProject
 		return hit;
 	}
 }
+

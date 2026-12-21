@@ -1,8 +1,10 @@
 function view_control_bend(view)
 {
 	var len, part, color;
-	len = point3D_distance(cam_from, tl_edit.world_pos) * view_3d_control_size * 0.4
 	part = tl_edit.model_part
+	if (!bend_timeline_supported(tl_edit) || tl_edit.lock || (tl_edit.value[e_value.IK_TARGET] != null && instance_exists(tl_edit.value[e_value.IK_TARGET]) && tl_edit.value[e_value.IK_BLEND] > 0))
+		return 0
+	len = max(.001, point3D_distance(cam_from, tl_edit.world_pos)) * view_3d_control_size * view_control_ratio * 0.4 * setting_bend_gizmo_size
 	
 	for (var i = X; i <= Z; i++)
 	{

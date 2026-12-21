@@ -233,3 +233,143 @@ function action_env_weather_temperature(value, add = false)
 	render_samples = -1
 	view_changed()
 }
+
+// Project-level weather renderer controls; modes and intensity retain their
+// existing animatable Environment channels.
+function action_env_weather_native(enabled)
+{
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_native,env_weather_native,enabled,false)
+    env_weather_native = enabled
+    app_update_animate()
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_speed(val, add = false)
+{
+    var nextval = weather_number(env_weather_speed*add + val/100,1,0.1,4);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_speed,env_weather_speed,nextval,true)
+    else
+        nextval = weather_number(val,1,0.1,4)
+    env_weather_speed = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_brightness(val, add = false)
+{
+    var nextval = weather_number(env_weather_brightness*add + val/100,1,0,2);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_brightness,env_weather_brightness,nextval,true)
+    else
+        nextval = weather_number(val,1,0,2)
+    env_weather_brightness = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_size(val, add = false)
+{
+    var nextval = weather_number(env_weather_size*add + val/100,1,0.1,4);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_size,env_weather_size,nextval,true)
+    else
+        nextval = weather_number(val,1,0.1,4)
+    env_weather_size = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_area(val,add = false)
+{
+    var nextval = clamp(round(env_weather_area*add+val),3,7);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_area,env_weather_area,nextval,true)
+    else
+        nextval = clamp(round(val),3,7)
+    env_weather_area = nextval
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_settle(val,add = false)
+{
+    var nextval = weather_number(env_weather_settle*add+val,1.8,0,10);
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_settle,env_weather_settle,nextval,true)
+    else
+        nextval = weather_number(val,1.8,0,10)
+    env_weather_settle = nextval
+    render_samples = -1
+    view_changed()
+}
+
+// Independent snow-only wind. These channels are sampled by Environment
+// keyframes, including backwards seeks and the final renderer.
+function action_env_snow_wind_mode(mode)
+{
+    mode = round(weather_number(mode,0,0,2))
+    if (!history_undo && !history_redo)
+    {
+        if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+        {
+            tl_value_set_start(action_env_snow_wind_mode,false)
+            tl_value_set(e_value.ENV_SNOW_WIND_MODE,mode,false)
+            tl_value_set_done()
+            return 0
+        }
+        history_set_var(action_env_snow_wind_mode,env_snow_wind_mode,mode,false)
+    }
+    env_snow_wind_mode = mode
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_snow_wind_direction(value,add = false)
+{
+    var next = mod_fix(weather_number(env_snow_wind_direction*add+value,0,-360000,360000),360);
+    if (!history_undo && !history_redo)
+    {
+        if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+        {
+            tl_value_set_start(action_env_snow_wind_direction,true)
+            tl_value_set(e_value.ENV_SNOW_WIND_DIRECTION,next,false)
+            tl_value_set_done()
+            return 0
+        }
+        history_set_var(action_env_snow_wind_direction,env_snow_wind_direction,next,true)
+    }
+    env_snow_wind_direction = next
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_snow_wind_speed(value,add = false)
+{
+    var next = weather_number(env_snow_wind_speed*add+value,12,0,64);
+    if (!history_undo && !history_redo)
+    {
+        if (action_tl_select_single_type(e_tl_type.ENVIRONMENT))
+        {
+            tl_value_set_start(action_env_snow_wind_speed,true)
+            tl_value_set(e_value.ENV_SNOW_WIND_SPEED,next,false)
+            tl_value_set_done()
+            return 0
+        }
+        history_set_var(action_env_snow_wind_speed,env_snow_wind_speed,next,true)
+    }
+    env_snow_wind_speed = next
+    render_samples = -1
+    view_changed()
+}
+
+function action_env_weather_roof_snow(enabled)
+{
+    if (!history_undo && !history_redo)
+        history_set_var(action_env_weather_roof_snow,env_weather_roof_snow,enabled,false)
+    env_weather_roof_snow = enabled
+    render_samples = -1
+    view_changed()
+}

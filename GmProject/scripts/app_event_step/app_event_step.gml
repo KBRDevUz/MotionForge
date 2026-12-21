@@ -43,20 +43,6 @@ function app_event_step()
 			openfile = startup_open_pending
 			startup_open_pending = ""
 			openext = string_lower(filename_ext(openfile))
-            if (openext = ".mfrequest")
-            {
-                if (is_cpp())
-                    motionforge_plugin_manage_file(openfile)
-                plugin_sdk_sync_ui()
-                return 0
-            }
-            if (openext = ".mfplugin" || openext = ".mfsettings")
-            {
-                if (is_cpp())
-                    motionforge_plugin_install_file(openfile)
-                plugin_sdk_sync_ui()
-                return 0
-            }
             recovery_startup_pending = false
 			if (openext = ".miobject" || openext = ".mimodel" || openext = ".bbmodel" || openext = ".obj" || openext = ".glb" || openext = ".pobject" || openext = ".pclip")
 				opened = asset_load(openfile)

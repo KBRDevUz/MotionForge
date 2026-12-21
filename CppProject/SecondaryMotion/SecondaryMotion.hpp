@@ -1,7 +1,7 @@
 #pragma once
-// Deterministic fixed-step position-based secondary motion prototype.
-// Supports pinned hair strands, chains and triangle/quad cloth *edges*;
-// no mesh render binding, angular joint or editor bake integration yet.
+// Deterministic fixed-step position-based secondary motion.
+// Particle constraints are designed for strands and cloth grid topology.
+// The editor can bake existing scene-track positions; this is not a soft-mesh renderer.
 #include "../Rig/RigCore.hpp"
 #include <cstdint>
 #include <vector>
@@ -18,6 +18,7 @@ struct Link{std::size_t a=0,b=0;double rest=1;double stiffness=1;};
 // Optional second-neighbor distance constraint for strand/cloth bending.
 struct Bend{std::size_t a=0,b=0;double rest=1;double stiffness=.25;};
 struct Sphere{Vec3 center;double radius=1;};
+struct Box{Vec3 minimum,maximum;};
 struct Settings{
  Vec3 gravity={0,0,-9.81};
  Vec3 wind={};
@@ -27,22 +28,28 @@ struct Settings{
  double fps=30;
  bool floor=false;
  double floorZ=0;
+ double particleRadius=0;
+ double contactFriction=.15;
+ bool selfCollision=false;
 };
 struct Scene{
  std::vector<Particle> particles;
  std::vector<Link> links;
  std::vector<Bend> bends;
  std::vector<Sphere> colliders;
+ std::vector<Box> boxes;
  Settings settings;
 };
 inline void validate(const Scene& scene){
  Rig::check(!scene.particles.empty()&&scene.particles.size()<=4096,"Particle count invalid");
- Rig::check(scene.links.size()<=16384&&scene.bends.size()<=16384&&scene.colliders.size()<=256,"Secondary motion element limit exceeded");
+ Rig::check(scene.links.size()<=16384&&scene.bends.size()<=16384&&scene.colliders.size()+scene.boxes.size()<=256,"Secondary motion element limit exceeded");
  const auto& s=scene.settings;
  Rig::check(finite(s.gravity)&&finite(s.wind)&&norm(s.gravity)<1e5&&norm(s.wind)<1e5,"Invalid environmental forces");
  Rig::check(std::isfinite(s.fps)&&s.fps>=1&&s.fps<=240&&s.stepsPerFrame>=1&&s.stepsPerFrame<=64
  &&s.iterations>=1&&s.iterations<=64&&std::isfinite(s.damping)&&s.damping>=0&&s.damping<=1
- &&std::isfinite(s.floorZ),"Invalid secondary motion settings");
+ &&std::isfinite(s.floorZ)&&std::isfinite(s.particleRadius)&&s.particleRadius>=0&&s.particleRadius<1e6
+ &&std::isfinite(s.contactFriction)&&s.contactFriction>=0&&s.contactFriction<=1,"Invalid secondary motion settings");
+ Rig::check(!s.selfCollision||(s.particleRadius>0&&scene.particles.size()<=128),"Self-collision requires positive thickness and at most 128 particles");
  for(auto p:scene.particles)
   Rig::check(finite(p.position)&&finite(p.previous)&&std::isfinite(p.inverseMass)
     &&p.inverseMass>=0&&p.inverseMass<=1e6,"Invalid secondary motion particle");
@@ -55,9 +62,123 @@ inline void validate(const Scene& scene){
    &&std::isfinite(l.rest)&&l.rest>0&&l.rest<1e8
    &&std::isfinite(l.stiffness)&&l.stiffness>=0&&l.stiffness<=1,"Invalid secondary motion bending constraint");
  for(auto c:scene.colliders)
-  Rig::check(finite(c.center)&&std::isfinite(c.radius)&&c.radius>0,"Invalid secondary motion collider");
+  Rig::check(finite(c.center)&&std::isfinite(c.radius)&&c.radius>0&&c.radius<1e8,"Invalid secondary motion collider");
+ for(auto box:scene.boxes)
+  Rig::check(finite(box.minimum)&&finite(box.maximum)&&box.minimum.x<box.maximum.x&&box.minimum.y<box.maximum.y&&box.minimum.z<box.maximum.z,"Invalid secondary motion box");
 }
-inline void tick(Scene& scene,double dt){
+inline double component(Vec3 p,int i){return i==0?p.x:i==1?p.y:p.z;}
+inline Vec3 axisNormal(int i,double sign){return i==0?Vec3{sign,0,0}:i==1?Vec3{0,sign,0}:Vec3{0,0,sign};}
+// Contact response uses the previous Verlet point so an impact does not
+// introduce artificial velocity when the particle is pushed out of geometry.
+inline void applyContact(Particle& p,Vec3 position,Vec3 n,double friction){
+ Vec3 velocity=p.position-p.previous;
+ double inward=Rig::dot(velocity,n);
+ if(inward<0)velocity=velocity-n*inward;
+ Vec3 normalVelocity=n*Rig::dot(velocity,n);
+ p.position=position;
+ p.previous=p.position-(normalVelocity+(velocity-normalVelocity)*(1-friction));
+}
+inline bool sphereContact(Particle& p,const Sphere& sphere,double thickness,double friction){
+ double radius=sphere.radius+thickness;
+ Vec3 from=p.previous-sphere.center,movement=p.position-p.previous;
+ double a=Rig::dot(movement,movement),b=Rig::dot(from,movement),c=Rig::dot(from,from)-radius*radius;
+ // Continuous entry is checked first so an endpoint just inside the far side
+ // cannot be projected entirely through the collider.
+ if(a>1e-18&&c>=0&&b<0){
+    double discriminant=b*b-a*c;
+    if(discriminant>=0){
+       double t=(-b-std::sqrt(discriminant))/a;
+       if(t>=0&&t<=1){
+          Vec3 hit=p.previous+movement*t,n=normal(hit-sphere.center,{0,0,1});
+          applyContact(p,hit,n,friction);return true;
+       }
+    }
+ }
+ Vec3 delta=p.position-sphere.center;
+ double distance=norm(delta);
+ if(distance<radius){
+    Vec3 n=distance>1e-12?delta/distance:normal(p.previous-sphere.center,{0,0,1});
+    applyContact(p,sphere.center+n*radius,n,friction);return true;
+ }
+ return false;
+}
+inline bool boxContact(Particle& p,const Box& box,double thickness,double friction){
+ Vec3 lo=box.minimum-Vec3{thickness,thickness,thickness},hi=box.maximum+Vec3{thickness,thickness,thickness};
+ bool inside=true,previousInside=true;
+ for(int i=0;i<3;++i){
+    inside=inside&&component(p.position,i)>component(lo,i)&&component(p.position,i)<component(hi,i);
+    previousInside=previousInside&&component(p.previous,i)>component(lo,i)&&component(p.previous,i)<component(hi,i);
+ }
+ if(!previousInside){
+    Vec3 movement=p.position-p.previous;double entry=0,exit=1;Vec3 n{};bool intersects=true;
+    for(int i=0;i<3;++i){
+       double from=component(p.previous,i),d=component(movement,i),lower=component(lo,i),upper=component(hi,i);
+       if(std::abs(d)<1e-12){if(from<=lower||from>=upper){intersects=false;break;}continue;}
+       double a=(lower-from)/d,b=(upper-from)/d;Vec3 plane=axisNormal(i,d>0?-1:1);
+       if(a>b)std::swap(a,b);
+       if(a>=entry){entry=a;n=plane;}
+       exit=std::min(exit,b);if(entry>exit){intersects=false;break;}
+    }
+    if(intersects&&entry>=0&&entry<=1&&norm(n)>1e-12&&Rig::dot(movement,n)<0){
+       applyContact(p,p.previous+movement*entry,n,friction);return true;
+    }
+ }
+ if(inside){
+    double best=std::numeric_limits<double>::infinity();Vec3 n;
+    for(int i=0;i<3;++i){
+       double a=component(p.position,i)-component(lo,i),b=component(hi,i)-component(p.position,i);
+       if(a<best){best=a;n=axisNormal(i,-1);}
+       if(b<best){best=b;n=axisNormal(i,1);}
+    }
+    applyContact(p,p.position+n*best,n,friction);return true;
+ }
+ return false;
+}
+// Adjacent particles already share a stretch constraint. Their collision
+// spheres may deliberately overlap, especially in thick chains and cloth.
+using ContactPair=std::array<std::size_t,2>;
+inline std::vector<ContactPair> selfContactPairs(const Scene& scene){
+ std::vector<ContactPair> pairs;
+ if(!scene.settings.selfCollision)return pairs;
+ const auto count=scene.particles.size();
+ Rig::check(count<=128&&scene.settings.particleRadius>0,"Invalid secondary self-collision selection");
+ std::vector<bool> linked(count*count,false);
+ for(const auto& link:scene.links){
+  Rig::check(link.a<count&&link.b<count,"Invalid self-collision link");
+  linked[link.a*count+link.b]=linked[link.b*count+link.a]=true;
+ }
+ for(std::size_t a=0;a<count;++a)for(std::size_t b=a+1;b<count;++b){
+  if(linked[a*count+b])continue;
+  const auto& x=scene.particles[a];const auto& y=scene.particles[b];
+  if((x.pinned||x.inverseMass==0)&&(y.pinned||y.inverseMass==0))continue;
+  pairs.push_back({a,b});
+ }
+ return pairs;
+}
+// Separate overlapping unlinked spheres. Inverse mass distributes correction;
+// a pinned anchor is never displaced. Correct previous points as well so
+// contact alone does not create an explosive Verlet velocity.
+inline bool particleContact(Particle& a,Particle& b,double diameter){
+ const double wa=a.pinned?0:a.inverseMass,wb=b.pinned?0:b.inverseMass,total=wa+wb;
+ if(total<=0||diameter<=0)return false;
+ const Vec3 delta=b.position-a.position;
+ const double squared=Rig::dot(delta,delta);
+ if(squared>=diameter*diameter)return false;
+ const double distance=std::sqrt(squared);
+ const Vec3 n=distance>1e-12?delta/distance:normal(b.previous-a.previous,{1,0,0});
+ Vec3 va=a.position-a.previous,vb=b.position-b.previous;
+ const double penetration=diameter-distance;
+ const double fractionA=wa/total,fractionB=wb/total;
+ const double closing=Rig::dot(vb-va,n);
+ if(closing<0){
+  va=va+n*(closing*fractionA);
+  vb=vb-n*(closing*fractionB);
+ }
+ if(wa>0){a.position=a.position-n*(penetration*fractionA);a.previous=a.position-va;}
+ if(wb>0){b.position=b.position+n*(penetration*fractionB);b.previous=b.position-vb;}
+ return true;
+}
+inline void tick(Scene& scene,double dt,const std::vector<ContactPair>& selfPairs={}){
  const auto& s=scene.settings;
  const Vec3 accel=s.gravity+s.wind;
  for(auto& p:scene.particles){
@@ -85,13 +206,14 @@ inline void tick(Scene& scene,double dt){
    Vec3 fix=d*((distance-l.rest)/distance*l.stiffness/(wa+wb));
    a.position=a.position+fix*wa;b.position=b.position-fix*wb;
   }
+  for(const auto& pair:selfPairs)
+   particleContact(scene.particles[pair[0]],scene.particles[pair[1]],s.particleRadius*2);
   for(auto& p:scene.particles){
    if(p.pinned||p.inverseMass<=0)continue;
-   if(s.floor&&p.position.z<s.floorZ)p.position.z=s.floorZ;
-   for(const auto& c:scene.colliders){
-    Vec3 delta=p.position-c.center;
-    if(norm(delta)<c.radius)p.position=c.center+normal(delta)*c.radius;
-   }
+   if(s.floor&&p.position.z<s.floorZ+s.particleRadius)
+    applyContact(p,{p.position.x,p.position.y,s.floorZ+s.particleRadius},{0,0,1},s.contactFriction);
+   for(const auto& c:scene.colliders)sphereContact(p,c,s.particleRadius,s.contactFriction);
+   for(const auto& box:scene.boxes)boxContact(p,box,s.particleRadius,s.contactFriction);
   }
  }
 }
@@ -112,6 +234,9 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
  }
  std::vector<std::vector<Vec3>> result;
  result.reserve(frames+1);
+ const auto selfPairs=selfContactPairs(scene);
+ Rig::check(static_cast<std::uint64_t>(frames)*scene.settings.stepsPerFrame*scene.settings.iterations*selfPairs.size()<=24000000,
+    "Secondary self-collision workload exceeds budget; reduce track count, frames or iterations");
  const double dt=1.0/(scene.settings.fps*scene.settings.stepsPerFrame);
  for(unsigned frame=0;frame<=frames;++frame){
   if(!anchorFrames.empty()){
@@ -122,7 +247,10 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
    }
   }
   std::vector<Vec3> positions;positions.reserve(scene.particles.size());
-  for(const auto& p:scene.particles)positions.push_back(p.position);
+  for(const auto& p:scene.particles){
+   Rig::check(finite(p.position)&&norm(p.position)<=1.6e7,"Secondary motion exceeded a safe scene extent");
+   positions.push_back(p.position);
+  }
   result.push_back(std::move(positions));
   if(frame==frames)break;
   for(unsigned i=0;i<scene.settings.stepsPerFrame;++i){
@@ -136,7 +264,7 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
      scene.particles[p].previous=target;
     }
    }
-   tick(scene,dt);
+   tick(scene,dt,selfPairs);
   }
  }
  return result;

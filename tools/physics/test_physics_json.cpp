@@ -47,6 +47,15 @@ int main()
 		check(tracks.size() == 1 && tracks[0].toObject().value("id").toString() == "ball", "Only dynamic tracks are returned with stable IDs");
 		check(tracks[0].toObject().value("positions").toArray().size() == 61, "Both output frame endpoints are present");
 		check(result.value("cameraShake").toArray().size() == 61, "Camera shake follows the same inclusive frame range");
+        QJsonObject windBall=ball;windBall["wind"]=QJsonArray{12,0,0};
+        QJsonObject flexible=scene;flexible["bodies"]=QJsonArray{anchor,windBall};
+        flexible["joints"]=QJsonArray{QJsonObject{{"first","anchor"},{"second","ball"},{"stiffness",0.2},{"damping",0.1},{"collideConnected",true}}};
+        check(bake(flexible).value("ok").toBool(),"Editable joint and wind settings pass through native JSON");
+        flexible["joints"]=QJsonArray{QJsonObject{{"first","anchor"},{"second","ball"},{"stiffness",1.1}}};
+        check(!bake(flexible).value("ok").toBool(),"Out-of-range constraint parameters are rejected");
+        flexible["joints"]=QJsonArray{};windBall["wind"]=QJsonArray{0,"invalid",0};flexible["bodies"]=QJsonArray{windBall};
+        check(!bake(flexible).value("ok").toBool(),"Malformed wind vector rejected");
+
 		QJsonObject ring=anchor;
 		ring["shape"]="torus"; ring["radius"]=4; ring["halfExtents"]=QJsonArray{4,4,1};
 		ring["position"]=QJsonArray{0,0,1};
@@ -93,4 +102,5 @@ int main()
 		return 1;
 	}
 }
+
 

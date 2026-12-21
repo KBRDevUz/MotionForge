@@ -113,6 +113,32 @@ function view_update(view, cam)
 	if (view.update_gizmos && !place_build)
 		view_update_gizmos(view, cam)
 
+    // Explicit Ctrl-click on a projected joint avoids stealing ordinary object
+    // picking or transform drag events. The native selection controller updates
+    // the Inspector, timeline and gizmos together.
+    if (setting_rig_overlay && view.gizmos && !place_build && place_tl = null &&
+        content_mouseon && !view.overlay_mouseon && !textbox_isediting && window_busy = "" &&
+        mouse_left_pressed && keyboard_check(vk_control))
+    {
+        var nearest = null;
+        var distance = 81;
+        for (var i = 0; i < array_length(view.rig_joint_hits); i++)
+        {
+            var hit = view.rig_joint_hits[i];
+            if (!instance_exists(hit[0])) continue;
+            var xx = mouse_x - content_x - hit[1];
+            var yy = mouse_y - content_y - hit[2];
+            var d = xx * xx + yy * yy;
+            if (d < distance) { nearest = hit[0]; distance = d; }
+        }
+        if (nearest != null)
+        {
+            action_tl_select_single(nearest)
+            view_changed(view)
+            return 0
+        }
+    }
+
 	// Pick the block under the cursor before changing the build selection
 	if (place_build && mouse_middle_pressed && content_mouseon && !view.overlay_mouseon && window_busy = place_busy &&
 		(!build_first_person || view = view_main))
@@ -414,3 +440,4 @@ function view_update(view, cam)
 	if (window_busy = "view/path_point_click")
 		window_busy = ""
 }
+

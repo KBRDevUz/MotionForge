@@ -186,6 +186,12 @@ function app_update_animate()
 			break
 	}
 	
+	// Director shots use half-open intervals, independent of selection and playback order.
+	// An unresolved camera never substitutes a different shot camera; use normal fallback.
+	var directorcam = cinematic_shot_camera(timeline_marker);
+	if (directorcam != null)
+		timeline_camera = directorcam
+
 	// Invalidate camera effects
 	tl_camera_effects_reset()
 	

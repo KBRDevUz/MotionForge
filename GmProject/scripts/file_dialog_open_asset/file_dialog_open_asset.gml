@@ -1,7 +1,7 @@
 function file_dialog_open_asset(multiple = false)
 {
 	if (multiple)
-		return file_dialog_open_multiple(text_get("file_dialog/open/asset") + "|" + asset_exts + ";*.prisma;*.proj;*.pobject;*.pclip", "", "", text_get("file_dialog/open/asset_caption"))
+		return file_dialog_open_multiple(text_get("file_dialog/open/asset") + "|" + asset_exts + ";*.prisma;*.proj;*.pobject;*.pclip;*.jar;*.mcpack", "", "", text_get("file_dialog/open/asset_caption"))
 	else
-		return file_dialog_open(text_get("file_dialog/open/asset") + "|" + asset_exts + ";*.prisma;*.proj;*.pobject;*.pclip", "", "", text_get("file_dialog/open/asset_caption"))
+		return file_dialog_open(text_get("file_dialog/open/asset") + "|" + asset_exts + ";*.prisma;*.proj;*.pobject;*.pclip;*.jar;*.mcpack", "", "", text_get("file_dialog/open/asset_caption"))
 }

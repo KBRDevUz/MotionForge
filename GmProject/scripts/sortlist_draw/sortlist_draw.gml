@@ -9,13 +9,13 @@
 /// @arg [name]
 /// @arg [state]
 
-function sortlist_draw(slist, xx, yy, w, h, select, filter = true, name = "", state = null)
+function sortlist_draw(slist, xx, yy, w, h, select, filter = true, name = "", state = null, thumbnails = null)
 {
 	var itemh, headerh, headermouseon, dy, listy, listhei, scrolloffset, ispicker;
 	var searchfocused, searchunfocused, searchcleared, sortchanged;
 
 	ispicker = (slist.object_index = obj_picker)
-	itemh = ui_small_height
+	itemh = sortlist_item_height(slist)
 	headerh = slist.header_show ? (ui_small_height + 8) : 0
 	sortchanged = false
 
@@ -245,6 +245,14 @@ function sortlist_draw(slist, xx, yy, w, h, select, filter = true, name = "", st
 			}
 			*/
 			
+            if (c = 0 && thumbnails != null && value >= 0 && value < array_length(thumbnails))
+            {
+                var thumbsize = itemh - 6;
+                if (surface_exists(thumbnails[value]))
+                    draw_surface_ext(thumbnails[value], dx, dy + 3, thumbsize / 64, thumbsize / 64, 0, c_white, 1)
+                dx += thumbsize + 8
+                wid = max(0, wid - thumbsize - 8)
+            }
 			text = string_limit(string(sortlist_column_get(slist, value, c)), wid)
 			draw_label(text, dx + ((wid - 8) * islast), floor(dy + itemh / 2), islast ? fa_right : fa_left, fa_middle, selected ? c_accent : c_text_main, selected ? 1 : a_text_main)
 		}

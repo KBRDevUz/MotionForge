@@ -28,6 +28,19 @@ int main(){
   assert(near(Rig::norm(reached[0]-Rig::Vec3{0,0,0}),0));
   assert(near(Rig::norm(reached[1]-reached[0]),1));
   assert(near(Rig::norm(reached[2]-reached[1]),1));
+  auto straight=Rig::inversePositions(joints,{1.2,0,0});
+  assert(near(Rig::norm(straight[2]-Rig::Vec3{1.2,0,0}),0));
+  assert(near(Rig::norm(straight[1]-straight[0]),1)&&near(Rig::norm(straight[2]-straight[1]),1));
+  auto folded=Rig::inversePositions(joints,{0,0,0});assert(near(Rig::norm(folded[2]),0));
+  auto inner=Rig::inversePositions({{0,0,0},{3,0,0},{4,0,0}},{.1,0,0});
+  assert(near(Rig::norm(inner[2]),2)&&near(Rig::norm(inner[2]-inner[1]),1));
+  auto huge=Rig::normalized({1e300,1e300,0,0});assert(near(huge.w,std::sqrt(.5))&&near(huge.x,std::sqrt(.5)));
+  for(int i=0;i<10000;++i){
+    const double a=i*.031;const Rig::Vec3 target{1.25*std::cos(a),1.25*std::sin(a),.2*std::sin(2*a)};
+    const auto solved=Rig::inversePositions(joints,target);
+    assert(Rig::norm(solved[2]-target)<1e-6);
+    assert(near(Rig::norm(solved[1]-solved[0]),1)&&near(Rig::norm(solved[2]-solved[1]),1));
+  }
   auto far=Rig::inversePositions(joints,{100,0,0});
   assert(near(far[2].x,2));
   std::vector<Rig::Bone> limb{
@@ -159,3 +172,4 @@ int main(){
  }
  std::cout<<"Rig, IK/FK positions, weight brush, bounded secondary motion and material contracts passed\n";
 }
+

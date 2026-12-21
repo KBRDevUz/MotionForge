@@ -1,0 +1,138 @@
+name: MotionForge cinematic component checks (no release)
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cinematic-workspace-20261220]
+    paths:
+      - 'CppProject/UI/RigWorkspace.hpp'
+      - 'CppProject/UI/WeightPaintWorkspace.hpp'
+      - 'CppProject/UI/LucideIcons.hpp'
+      - 'CppProject/Rig/WeightPaint*.hpp'
+      - 'CppProject/SecondaryMotion/**'
+      - 'CppProject/UI/SecondaryMotionStudio.hpp'
+      - 'tools/rig/test_secondary_track_bake.cpp'
+      - 'tools/ui/test_secondary_motion_studio.cpp'
+      - 'CppProject/Gml/RenderFunc.cpp'
+      - 'tools/rig/test_weight_paint.cpp'
+      - 'tools/ui/test_weight_workspace.cpp'
+      - 'CppProject/UI/CharacterPresets.hpp'
+      - 'CppProject/UI/AssetPackEntries.inc'
+      - 'CppProject/Prisma/PrismaArchive.*'
+      - 'tools/prisma/test_verified_asset_packs.cpp'
+      - 'CppProject/UI/CharacterStudio.hpp'
+      - 'CppProject/Rig/CharacterMotion.hpp'
+      - 'CppProject/UI/CharacterMotion*.hpp'
+      - 'CppProject/UI/LumiProtocol.hpp'
+      - 'tools/rig/test_character_motion.cpp'
+      - 'tools/rig/test_character_attachment.js'
+      - 'tools/ui/test_lumi_native.cpp'
+      - 'CppProject/UI/AIAssistant.hpp'
+      - 'CppProject/Gml/FileFunc.cpp'
+      - 'CppGen/gml.json'
+      - 'GmProject/scripts/**'
+      - 'tools/rig/test_alpha17_editor.js'
+      - 'tools/ui/test_alpha17_native.cpp'
+      - '.github/workflows/motionforge-cinematic-checks.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cinematic-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    if: github.repository == 'KBRDevUz/MotionForge' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Alpha 17 component verification:'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Source and numerical checks (not native render validation)
+        run: |
+          python3 tools/systems/test_cinematic_update.py
+          python3 tools/systems/test_frozen_weather.py
+          node tools/ui/test_lumi_agentic.js
+          node tools/ui/test_editing_studio.js
+          node tools/rig/test_alpha17_editor.js
+          node tools/rig/test_character_attachment.js
+          node tools/rig/test_rigid_editor.js
+      - name: Skin weight painting, deformation, persistence codec and performance
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_weight_paint.cpp -o "$RUNNER_TEMP/mf-weight"
+          "$RUNNER_TEMP/mf-weight"
+      - name: Character motion clips and frame validation
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_character_motion.cpp -o "$RUNNER_TEMP/mf-character-motion"
+          "$RUNNER_TEMP/mf-character-motion"
+      - name: Existing rigging and secondary foundation regressions
+        run: |
+          g++ -std=c++17 -O2 tools/rig/test_foundations.cpp -o "$RUNNER_TEMP/mf-foundations"
+          "$RUNNER_TEMP/mf-foundations"
+          g++ -std=c++17 -O2 tools/rig/test_audit_workload.cpp -o "$RUNNER_TEMP/mf-rig-workload"
+          "$RUNNER_TEMP/mf-rig-workload"
+      - name: Secondary track simulation, collision and bake regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_secondary_track_bake.cpp -o "$RUNNER_TEMP/mf-secondary"
+          "$RUNNER_TEMP/mf-secondary"
+      - name: Native terrain and weather geometry components
+        run: |
+          g++ -std=c++17 -O2 tools/systems/test_cinematic_terrain.cpp -lz -o "$RUNNER_TEMP/mf-terrain"
+          "$RUNNER_TEMP/mf-terrain" "$RUNNER_TEMP/mf-terrain.schem"
+          gzip -t "$RUNNER_TEMP/mf-terrain.schem"
+          g++ -std=c++17 -O2 tools/systems/test_cinematic_weather_geometry.cpp -o "$RUNNER_TEMP/mf-weather"
+          "$RUNNER_TEMP/mf-weather"
+      - name: Native archive component regression
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qtbase5-dev libzip-dev
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-archive" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
+          "$RUNNER_TEMP/mf-archive"
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_verified_asset_packs.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-asset-packs" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
+          "$RUNNER_TEMP/mf-asset-packs"
+      - name: Compile and exercise native Lumi and Bone Editor component UI
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_alpha17_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/alpha17-native" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" MF_CHARACTER_SCREENSHOT="$RUNNER_TEMP/character-studio.png" MF_CHARACTER_MOTION_SCREENSHOT="$RUNNER_TEMP/character-motion.png" "$RUNNER_TEMP/alpha17-native"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
+          QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
+      - name: Compile and exercise native Weight Painting component UI
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_weight_workspace.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/weight-workspace" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_WEIGHT_SCREENSHOT="$RUNNER_TEMP/weight-preview.png" "$RUNNER_TEMP/weight-workspace"
+      - name: Compile and exercise native Secondary Motion Studio
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_secondary_motion_studio.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/secondary-motion-studio" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_SECONDARY_SCREENSHOT="$RUNNER_TEMP/secondary-motion.png" "$RUNNER_TEMP/secondary-motion-studio"
+      - name: Retain UI test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: alpha17-ui-preview-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/rig-editor.png*
+            ${{ runner.temp }}/character-studio.png*
+            ${{ runner.temp }}/character-motion.png*
+            ${{ runner.temp }}/lumi-preview.png*
+            ${{ runner.temp }}/weight-preview.png*
+            ${{ runner.temp }}/secondary-motion.png*
+          if-no-files-found: warn
+          retention-days: 7
+  translation:
+    name: Clean GML to C++ translation (no Windows build or release)
+    if: github.repository == 'KBRDevUz/MotionForge' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Alpha 17 component verification:'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the actual CppGen translator
+        run: |
+          cmake -S CppGen -B "$RUNNER_TEMP/cppgen" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/cppgen" --parallel 2
+      - name: Translate the complete editor source
+        run: |
+          "$RUNNER_TEMP/cppgen/CppGen" "$PWD" "$PWD/CppGen/gml.json" --clean
+          test -d CppProject/Generated
+

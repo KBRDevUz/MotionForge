@@ -10,7 +10,17 @@ function project_save_timeline()
 		json_save_var("id", save_id)
 		json_save_var("type", tl_type_name_list[|type])
 		json_save_var("name", json_string_encode(name))
+        if (type = e_tl_type.FOLDER && rig_bone)
+        {
+            json_save_var_bool("rig_bone", true)
+            if (array_length(rig_rest_pose) = 9)
+                json_save_var("rig_rest_pose", rig_rest_pose)
+        }
+        if (type = e_tl_type.FOLDER && character_preset_valid(character_preset_id))
+            json_save_var("character_preset", character_preset_id)
 		physics_timeline_save()
+		if (array_length(model_skin_overrides) > 0)
+			json_save_var("skin_weight_overrides", model_skin_overrides)
 		
 		json_save_var_save_id("temp", temp)
 		json_save_var_bool("has_temp", has_temp)
@@ -324,3 +334,5 @@ function project_save_timeline()
 		
 	json_save_object_done()
 }
+
+

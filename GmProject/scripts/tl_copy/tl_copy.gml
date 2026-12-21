@@ -9,6 +9,9 @@ function tl_copy(to)
 
 	to.type = type
 	to.name = name
+    to.character_preset_id = character_preset_id
+    to.rig_bone = rig_bone
+    to.rig_rest_pose = array_copy_1d(rig_rest_pose)
 	to.temp = temp
 	to.has_temp = has_temp
 	to.has_block_tex = has_block_tex
@@ -31,6 +34,10 @@ function tl_copy(to)
 	
 	to.model_part = model_part
 	to.model_part_name = model_part_name
+	to.model_skin_overrides = array_copy_1d(model_skin_overrides)
+	to.model_skin_override_cache = []
+	to.model_skin_override_invalid = []
+	to.model_skin_pose = []
 	to.part_of = part_of
 	to.part_root = part_root
 	
@@ -159,3 +166,5 @@ function tl_copy(to)
 		to.text_aa = text_aa
 	}
 }
+
+

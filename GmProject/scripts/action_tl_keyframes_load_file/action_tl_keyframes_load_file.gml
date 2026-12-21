@@ -77,7 +77,7 @@ function action_tl_keyframes_load_file(fn, tl, insertpos, maxlen)
 		if (!legacy)
 		{
 			kfcurmap = kflist[|k]
-			pos = round(temposcale * value_get_real(kfcurmap[?"position"], 0))
+			pos = round(10 * temposcale * value_get_real(kfcurmap[?"position"], 0)) / 10
 			
 			// Add to a body part?
 			if (!is_undefined(kfcurmap[?"part_name"]))

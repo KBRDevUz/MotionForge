@@ -2,6 +2,11 @@
 #include "PrismaDocument.hpp"
 #include "PrismaModel.hpp"
 #include "../Import/VexelCompatibility.hpp"
+#include "../UI/CharacterPresets.hpp"
+#include <QProcess>
+#include <QElapsedTimer>
+#include <QTextCodec>
+#include <QStandardPaths>
 #include <QSaveFile>
 
 #include <QDir>
@@ -16,6 +21,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <memory>
+#include <algorithm>
 #include <cmath>
 
 #define ZIP_STATIC
@@ -139,7 +145,7 @@ namespace MotionForge::Prisma
             }
             return false;
         }
-        std::vector<Entry> inventory(zip_t* z)
+        std::vector<Entry> inventory(zip_t* z,bool legacyCp866=false)
         {
             const auto count=zip_get_num_entries(z,0);
             require(count>=0 && static_cast<quint64>(count)<=MaxEntries,"Archive entry count limit");
@@ -153,8 +159,17 @@ namespace MotionForge::Prisma
                 zip_stat_t stat; zip_stat_init(&stat);
                 require(zip_stat_index(z,i,0,&stat)==0 && (stat.valid&ZIP_STAT_NAME) && (stat.valid&ZIP_STAT_SIZE),"Invalid ZIP metadata");
                 const QByteArray encodedName(stat.name);
-                QString raw=QString::fromUtf8(encodedName);
-                require(raw.toUtf8()==encodedName,"Invalid UTF-8 archive path");
+                QString raw;
+                if(legacyCp866){
+                    const auto* original=zip_get_name(z,i,ZIP_FL_ENC_RAW);
+                    auto* codec=QTextCodec::codecForName("IBM 866");
+                    require(original&&codec,"Cyrillic archive filename decoder unavailable");
+                    raw=codec->toUnicode(original);
+                    require(codec->fromUnicode(raw)==QByteArray(original),"Invalid legacy archive filename");
+                }else{
+                    raw=QString::fromUtf8(encodedName);
+                    require(raw.toUtf8()==encodedName,"Invalid UTF-8 archive path");
+                }
                 QString name=safeName(raw);
                 const bool directory=raw.endsWith('/');
                 zip_uint8_t operatingSystem=0;
@@ -295,7 +310,7 @@ namespace MotionForge::Prisma
             return QString("Prisma3D import blocked: ")+QString::fromUtf8(e.what())+"\nThe original file and current scene are unchanged.";
         }
     }
-    QString extractMineArchive(const QString& filename,const QString& parent)
+    QString extractMineArchive(const QString& filename,const QString& parent,const MineArchivePicker& picker)
     {
         try
         {
@@ -311,8 +326,18 @@ namespace MotionForge::Prisma
             }
             if(projects.empty()&&objects.empty())return {};
             const auto& candidates=projects.empty()?objects:projects;
-            require(candidates.size()==1,"Multiple project files in archive; extract and select the intended project");
-            const auto chosen=candidates.front();
+            auto chosen=candidates.front();
+            if(candidates.size()!=1){
+                require(bool(picker),"Multiple project files in archive; extract and select the intended project");
+                QStringList names;
+                for(const auto& candidate:candidates) names.append(candidate.name);
+                names.sort(Qt::CaseInsensitive);
+                const auto selected=picker(names);
+                if(selected.isEmpty())return "Template archive import cancelled.";
+                const auto match=std::find_if(candidates.begin(),candidates.end(),[&](const Entry& e){return e.name==selected;});
+                require(match!=candidates.end(),"Selected template is not in the archive");
+                chosen=*match;
+            }
             // Keep the selected project's complete directory tree, with its paths
             // intact, in an existing managed import workspace (never Downloads).
             const auto slash=chosen.name.lastIndexOf('/');
@@ -336,6 +361,22 @@ namespace MotionForge::Prisma
                 transfer(z.get(),entry,&out);
                 require(out.flush(),"Cannot flush template file");
             }
+            // Parent-level credits/license files often describe every variant.
+            // Preserve them without replacing a variant's own attribution.
+            for(const auto& entry:entries){
+                if(entry.directory||entry.name.startsWith(prefix)||entry.size>1024*1024)continue;
+                const auto leaf=QFileInfo(entry.name).fileName();
+                const auto parentPrefix=entry.name.left(entry.name.size()-leaf.size());
+                if(!prefix.startsWith(parentPrefix))continue;
+                const auto base=leaf.toLower();
+                if(!base.startsWith("credits")&&!base.startsWith("license")&&!base.startsWith("licence")&&!base.startsWith("readme"))continue;
+                const auto target=QDir(output.path()).filePath(leaf);
+                if(QFileInfo::exists(target))continue;
+                QFile out(target);
+                require(out.open(QIODevice::WriteOnly|QIODevice::NewOnly),"Cannot preserve template attribution");
+                transfer(z.get(),entry,&out);
+                require(out.flush(),"Cannot flush template attribution");
+            }
             const auto project=QDir(output.path()).filePath(chosen.name.mid(prefix.size()));
             if(ext(project)=="miproject"||ext(project)=="miobject"){
                 QFile f(project);require(f.open(QIODevice::ReadOnly)&&f.size()<=64*1024*1024,"Cannot read project JSON");
@@ -355,6 +396,174 @@ namespace MotionForge::Prisma
         }
         catch(const std::exception& e) {
             return QString("Template archive import blocked: ")+QString::fromUtf8(e.what())+"\nThe current scene and original archive are unchanged.";
+        }
+    }
+    namespace
+    {
+        // The exact verified RAR is enumerated locally, not in source code.
+        // No user archive member names are published or sent to a provider.
+        // The OS decoder only writes to bounded stdout, never to disk.
+        QByteArray runRarTar(const QStringList& args,int limit){
+#ifdef Q_OS_WIN
+            const auto program=QDir(qEnvironmentVariable("SystemRoot")).filePath("System32/tar.exe");
+#else
+            const auto program=QStandardPaths::findExecutable("bsdtar");
+#endif
+            require(!program.isEmpty()&&QFileInfo(program).isFile(),
+                "RAR decoder unavailable. Install the verified MotionForge_School_Furniture.zip fallback.");
+            QProcess process;
+            process.start(program,args,QIODevice::ReadOnly);
+            require(process.waitForStarted(3000),"Cannot start RAR decoder. Use the verified ZIP fallback.");
+            QElapsedTimer timer;timer.start();QByteArray data;
+            while(process.state()!=QProcess::NotRunning&&timer.elapsed()<8000){
+                process.waitForReadyRead(100);
+                data+=process.readAllStandardOutput();
+                if(data.size()>limit){process.kill();process.waitForFinished(1000);throw std::runtime_error("RAR member exceeded its extraction limit");}
+                process.readAllStandardError();
+            }
+            if(process.state()!=QProcess::NotRunning){process.kill();process.waitForFinished(1000);throw std::runtime_error("RAR decode timed out. Use the verified ZIP fallback.");}
+            data+=process.readAllStandardOutput();
+            require(process.exitStatus()==QProcess::NormalExit&&process.exitCode()==0&&data.size()<=limit,
+                "RAR decoding failed. Use the verified ZIP fallback.");
+            return data;
+        }
+        QStringList schoolRarNames(const QString& archive){
+            const auto raw=runRarTar({"-tf",archive},65536);
+            const auto names=QString::fromUtf8(raw);
+            require(names.toUtf8()==raw,"RAR filename encoding unsupported. Use the verified ZIP fallback.");
+            QStringList result;QSet<QString> seen;
+            for(auto name:names.split('\n',Qt::SkipEmptyParts)){
+                if(name.endsWith('\r'))name.chop(1);
+                const bool directory=name.endsWith('/');
+                const auto safe=safeName(name);
+                const auto folded=safe.normalized(QString::NormalizationForm_C).toCaseFolded();
+                require(!seen.contains(folded),"Duplicate RAR path");seen.insert(folded);
+                if(!directory)result.append(safe);
+                require(seen.size()<=128,"School archive entry count limit");
+            }
+            return result;
+        }
+        void writeNew(const QString& folder,const QString& relative,const QByteArray& bytes){
+            const auto target=QDir(folder).filePath(safeName(relative));
+            require(QDir().mkpath(QFileInfo(target).absolutePath()),"Cannot create asset subdirectory");
+            QFile file(target);
+            require(file.open(QIODevice::WriteOnly|QIODevice::NewOnly)&&file.write(bytes)==bytes.size()&&file.flush(),"Cannot write verified asset");
+        }
+        QJsonValue repairHatTexture(const QJsonValue& value,const QString& texture){
+            if(value.isObject()){
+                auto object=value.toObject();
+                for(auto it=object.begin();it!=object.end();++it){
+                    if(it.key()=="texture"&&it.value().toString()=="H0?:0 B5:ABC@0.png")it.value()=texture;
+                    else it.value()=repairHatTexture(it.value(),texture);
+                }
+                return object;
+            }
+            if(value.isArray()){
+                QJsonArray result;for(const auto& member:value.toArray())result.append(repairHatTexture(member,texture));return result;
+            }
+            return value;
+        }
+        void validatePreparedAsset(const QString& project,const CharacterPresets::Preset& preset){
+            QFile input(project);require(input.open(QIODevice::ReadOnly)&&input.size()>0&&input.size()<=MaxDocument,"Unable to read verified asset JSON");
+            QJsonParseError error;const auto document=QJsonDocument::fromJson(input.readAll(),&error);input.close();
+            require(error.error==QJsonParseError::NoError&&document.isObject(),"Asset JSON is invalid");
+            auto object=document.object();
+            if(preset.kind=="model")require(object.value("parts").isArray()&&!object.value("parts").toArray().isEmpty(),"Model has no parts");
+            else if(preset.kind=="clip")require(object.value("format").isDouble()&&object.value("tempo").toDouble()>0&&object.value("length").toDouble()>=0&&
+                object.value("keyframes").isArray()&&!object.value("keyframes").toArray().isEmpty(),"Invalid native animation clip");
+            else require(object.value("format").isDouble()&&object.value("timelines").isArray(),"Invalid native object");
+            if(preset.id=="new-year-hat"){
+                const auto texture=QString::fromUtf8(u8"\u0448\u0430\u043f\u043a\u0430 \u0442\u0435\u043a\u0441\u0442\u0443\u0440\u0430.png");
+                require(QFileInfo(QFileInfo(project).dir().filePath(texture)).isFile(),"Original hat texture is missing");
+                // The root has a missing 16px placeholder and every authored
+                // shape explicitly references the same corrupt 64px name.
+                // Repair only the prepared JSON; retain original ZIP bytes.
+                object=repairHatTexture(object,texture).toObject();
+                object.insert("texture",texture);object.insert("texture_size",QJsonArray{64,64});
+                const auto fixed=QJsonDocument(object).toJson(QJsonDocument::Indented);
+                QSaveFile output(project);require(output.open(QIODevice::WriteOnly)&&output.write(fixed)==fixed.size()&&output.commit(),"Cannot repair hat texture reference");
+            }
+        }
+    }
+    QString extractVerifiedAsset(const QString& filename,const QString& parent,const CharacterPresets::Preset& preset)
+    {
+        try{
+            QFile source(filename);
+            require(source.open(QIODevice::ReadOnly)&&source.size()>0&&source.size()<=16*1024*1024,"Invalid verified archive size");
+            const auto bytes=source.read(16*1024*1024+1);
+            const auto sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+            require(sha==preset.sha||(!preset.alternateSha.isEmpty()&&sha==preset.alternateSha),"Original archive integrity check failed");
+            // Read once and use a private snapshot so the verified bytes are
+            // the same bytes passed to the decoder.
+            QTemporaryFile snapshot;
+            require(snapshot.open()&&snapshot.write(bytes)==bytes.size()&&snapshot.flush(),"Cannot snapshot verified archive");
+            const auto snapshotPath=snapshot.fileName();snapshot.close();
+            require(!parent.isEmpty()&&QDir().mkpath(parent),"Cannot create asset workspace");
+            const auto root=QDir(parent).canonicalPath();require(!root.isEmpty(),"Invalid asset workspace");
+            QTemporaryDir output(QDir(root).filePath("prism-XXXXXX"));require(output.isValid(),"Cannot create asset import directory");
+            const auto entry=safeName(preset.entry);
+            const auto slash=entry.lastIndexOf('/');
+            const auto prefix=slash<0?QString():entry.left(slash+1);
+            const auto leaf=entry.mid(prefix.size());
+            if(bytes.startsWith("Rar!")){
+                require(preset.id=="school-desk"||preset.id=="school-chair","Unsupported verified RAR pack");
+                bool found=false;int total=0;
+                const QStringList supported={"mimodel","png","jpg","jpeg","txt"};
+                // The whole source archive SHA was checked before enumeration.
+                // Reject unsafe paths and non-asset suffixes; the decoder's
+                // successful status includes native compressed-data checks.
+                for(const auto& name:schoolRarNames(snapshotPath)){
+                    if(!name.startsWith(prefix)||!supported.contains(ext(name)))continue;
+                    const auto data=runRarTar({"-xOf",snapshotPath,"--",name},16*1024*1024-total);
+                    require(!data.isEmpty(),"Empty RAR asset");total+=data.size();
+                    writeNew(output.path(),name.mid(prefix.size()),data);
+                    found|=name==entry;
+                }
+                require(found,"Selected RAR model is missing");
+            }else{
+                QTemporaryFile normalized;
+                auto z=openArchive(snapshotPath,normalized);
+                const auto entries=inventory(z.get(),preset.legacyCp866&&sha==preset.sha);
+                bool found=false;
+                quint64 total=0;
+                const QStringList dependencies={"mimodel","miobject","miframes","png","jpg","jpeg","tga","bmp","webp","txt","wav","ogg","mp3"};
+                for(const auto& item:entries){
+                    if(item.directory)continue;
+                    if(item.name==entry)found=true;
+                    const bool sibling=item.name.startsWith(prefix)&&dependencies.contains(ext(item.name));
+                    const auto name=QFileInfo(item.name).fileName().toLower();
+                    const bool credit=!sibling&&prefix.startsWith(item.name.left(item.name.size()-QFileInfo(item.name).fileName().size()))&&
+                        (name.startsWith("credits")||name.startsWith("license")||name.startsWith("readme")||name=="helpful note!.txt")&&item.size<1024*1024;
+                    if(!sibling&&!credit)continue;
+                    const auto relative=sibling?item.name.mid(prefix.size()):QFileInfo(item.name).fileName();
+                    if(credit&&QFileInfo::exists(QDir(output.path()).filePath(relative)))continue;
+                    require(item.size<=16*1024*1024-total,"Verified asset extraction limit");total+=item.size;
+                    writeNew(output.path(),relative,transfer(z.get(),item,nullptr));
+                }
+                require(found,"Selected asset not found in verified ZIP");
+                // Only exact, byte-identical basename recovery audited from the
+                // original pack. Ambiguous references remain unresolved.
+                for(auto it=preset.aliases.begin();it!=preset.aliases.end();++it){
+                    require(!it.key().contains('/')&&!it.key().contains('\\'),"Invalid alias destination");
+                    const auto match=std::find_if(entries.begin(),entries.end(),[&](const Entry& e){return !e.directory&&e.name==it.value();});
+                    require(match!=entries.end()&&match->size<=16*1024*1024-total,"Missing verified alias source");
+                    total+=match->size;writeNew(output.path(),it.key(),transfer(z.get(),*match,nullptr));
+                }
+            }
+            auto prepared=QDir(output.path()).filePath(leaf);
+            validatePreparedAsset(prepared,preset);
+            if(preset.kind=="model"){
+                // The native resource importer identifies replacements by basename.
+                // Keep identical source names from different pack folders separate.
+                const auto unique=QDir(output.path()).filePath("asset-"+preset.id+"-"+QFileInfo(output.path()).fileName()+".mimodel");
+                require(QFile::rename(prepared,unique),"Cannot isolate model resource name");prepared=unique;
+            }
+            QSaveFile marker(QDir(output.path()).filePath(".motionforge-import-session"));
+            const QByteArray signature("MotionForge Prisma workspace v1\n");
+            require(marker.open(QIODevice::WriteOnly)&&marker.write(signature)==signature.size()&&marker.commit(),"Cannot mark asset workspace");
+            output.setAutoRemove(false);return prepared;
+        }catch(const std::exception& e){
+            return QString("Verified asset import blocked: ")+QString::fromUtf8(e.what());
         }
     }
     QString extractFile(const QString& filename,const QString& parent,bool convertScene,double targetFps,const AudioResolver& resolver,const TextureResolver& textureResolver)
@@ -439,4 +648,5 @@ namespace MotionForge::Prisma
         }
     }
 }
+
 

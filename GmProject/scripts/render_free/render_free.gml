@@ -5,6 +5,10 @@ function render_free()
 	render_weather_vbuffer = null
 	render_weather_key = ""
 	weather_render_free()
+	if (render_frost_sprite != null && sprite_exists(render_frost_sprite))
+		sprite_delete(render_frost_sprite)
+	render_frost_sprite = null
+	render_frost_warned = false
 
 	render_surface_pool_save()
 

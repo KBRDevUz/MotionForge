@@ -240,3 +240,4 @@ float getFogFallback(vec3 rayStart, vec3 rayDir)
 
 #pragma shady: macro_end
 #endregion
+

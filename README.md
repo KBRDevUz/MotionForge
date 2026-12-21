@@ -17,11 +17,11 @@ The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON re
 
 ## MotionForge 1.0 preparation
 
-See [the current draft scope, testing and release gates](docs/v1-platform.md). The [MotionForge website and plugin SDK source](https://github.com/KBRDevUz/MotionForgee) contains the marketplace and registry contracts. [Plugin SDK 6.0.0 development source](docs/sdk-platform-v6.md) uses a single supported API and separates signed native DLL .mfplugin archives (isolated plugin host; optional EXE compatibility) from .mfsettings static JSON packs. It includes dependency/conflict resolution, two real registered providers (completed RGB image output and editable particle emitters), version history, manual rollback, per-project pins, safe mode, diagnostics, an mfplugin CLI, explicit action execution via AppContainer, and SDK 6-only package validation. Native Windows execution and GPU integration still require real Windows QA; no unrestricted DLL loading.
+See [development scope and release gates](docs/v1-platform.md). The [MotionForge portal](https://github.com/KBRDevUz/MotionForgee) provides releases and Lumi Agentic services.
 
 ## Development status
 
-MotionForge is an **early integration project**. The current development source version is read from [`VERSION`](VERSION); This source is the [Alpha.12 release candidate](docs/releases/0.1.0-alpha.12.md), with updated original voxel-style MotionForge branding, retaining SDK 6 and the Alpha.11 integration. [Alpha.11](https://github.com/KBRDevUz/MotionForge/releases/tag/v0.1.0-alpha.11) is the previously verified release tag. Check [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for successful publication of this candidate; its exact-commit automated gate does not establish full interactive Windows QA. Windows x64 is the supported packaging target; macOS and Linux paths are unverified.
+MotionForge is an **early integration project**. The current source version is read from [VERSION](VERSION). See [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for published builds. Native Windows x64 packaging and interactive Windows GPU acceptance are separate gates.
 
 This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
 
@@ -39,7 +39,7 @@ The following capabilities are supported by source code and focused tests, withi
 | OBJ / GLB mesh import | Editable native geometry, UVs, base color, normal and material maps with per-part timeline properties | Static meshes; GLB skins, morphs, animation clips and compressed extensions are not imported |
 | Blockbench import | Convert selected `.bbmodel` geometry, textures, hierarchy and one numeric animation clip into editable native objects | No embedded Blockbench editor, Molang runtime, animation-controller engine or general plugin compatibility |
 | Prisma3D import | Inspect and convert supported project/container/object/clip data, including selected geometry, materials, animation, cameras, lights, skinning and resolved audio | Partial compatibility; unsupported data is retained or diagnosed, not automatically reproduced |
-| Particle extensions | Original native particle editor and editable .miparticles; signed plugins can contribute emitters | Custom particle simulator and built-in extra presets removed; legacy weather values remain readable |
+| Native particles | Original native particle editor and editable .miparticles | Custom particle simulator and built-in extra presets removed; legacy weather values remain readable |
 | Physics baking | Gravity, primitive sphere/AABB collisions, static obstacles and distance-linked chains baked into editable position keyframes | Translational, bounded solver; no cloth, soft bodies, contact torque or articulated ragdolls |
 | Cinematic cameras | Native camera paths/tracking, movement presets, deterministic shake and projection squeeze | Squeeze needs matching desqueeze; no claim of complete optical lens simulation |
 | Export preview | Persisted controls for showing or hiding the export preview | No published numerical performance gain is asserted |
@@ -83,7 +83,7 @@ Setup enforces Windows 10+ x64 and checks installed physical RAM (3.5 GiB usable
 
 Use [BUILD.md](BUILD.md) for the inherited/native build process and dependency setup. `CppProject/` is the native CMake project; `CppProject/Generated/` is translator output, not the authoritative place to edit application logic. [AGENTS.md](AGENTS.md) records repository development conventions.
 
-Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. The Alpha.6 historical release added project-name preservation, bounded resource relinking, climate-driven mesh snow coating and source-matched DX11 shader caching. Current 1.0 preparation retires Dynamic Weather; The custom Particle Studio runtime and presets are removed; original particles and the SDK 6 emitter bridge remain. See [follow-up QA](docs/qa/prisma-resource-snow-regression.md) for the validation boundary. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
+Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. The Alpha.6 historical release added project-name preservation, bounded resource relinking, climate-driven mesh snow coating and source-matched DX11 shader caching. Current 1.0 preparation retires Dynamic Weather; The custom Particle Studio runtime and presets are removed; original particles remain. See [follow-up QA](docs/qa/prisma-resource-snow-regression.md) for the validation boundary. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
 
 ## Documentation
 
@@ -96,8 +96,6 @@ Focused suites cover importer conversion, weather/camera math, physics and seria
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Preserved existing notices and additional component attribution |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Creator, upstream authors, contributors and AI-assisted development |
 | [ROADMAP.md](ROADMAP.md) | Proposed future work with prerequisites and acceptance criteria |
-| [SDK 6.0.0 platform](docs/sdk-platform-v6.md) | Kernel, native providers, package security, CLI, project pins and remaining QA |
-| [Developer documentation source](https://github.com/KBRDevUz/MotionForgee/tree/main/docs) | Full native API, CLI, security, migration and example guides |
 
 ## Licensing and attribution
 
@@ -105,18 +103,7 @@ This README does not assign a new license to MotionForge or to inherited materia
 
 Original Mine-imator is credited to **David Andrei and its contributors**; the Simply Upscaled codebase is associated with **YogaindoCR and its contributors**. Their code, artwork and other contributions retain their own provenance and terms. MotionForge is not presented as an official release of Mine-imator, Blockbench, Prisma3D or Minecraft, or as endorsed by their authors.
 
-## SDK 6 extension packages
-
-Only SDK 6 packages are accepted. Signed native archives use `.mfplugin`; static settings use `.mfsettings` with schema and API version 6. Older packages must be rebuilt and signed for the current API; no automatic trust migration. Existing project files remain untouched.
-
-### ReUI-inspired workspace and developer mapping
-
-See [editor integration map](docs/editor-integration-map.md) for each public action, where it appears, what it changes, and what remains unavailable. The SDK version and native ABI are unchanged.
-
-### Workspace UI extensions (development)
-
-SDK 6 native plugins can define editor toolbar buttons and custom modal controls in a signed resource. See [Workspace UI and CLI template](docs/sdk-workspace-ui.md). Windows interactive QA is pending; these changes are included in the Alpha.10 candidate.
-
 ### Native editor UI refresh
 
 See [ReUI-inspired editor surfaces and responsive timeline](docs/reui-editor.md) for the native component updates and source test command. Interactive Windows validation is pending.
+

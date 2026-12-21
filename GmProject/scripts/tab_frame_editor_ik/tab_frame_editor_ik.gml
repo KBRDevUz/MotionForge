@@ -13,7 +13,7 @@ function tab_frame_editor_ik()
 		
 		
 		// Target object
-		if (tl_edit.value[e_value.IK_TARGET] != null)
+		if (tl_edit.value[e_value.IK_TARGET] != null && instance_exists(tl_edit.value[e_value.IK_TARGET]))
 			content_text = tl_edit.value[e_value.IK_TARGET].display_name
 		else
 			content_text = text_get("list/none")
@@ -23,7 +23,7 @@ function tab_frame_editor_ik()
 		tab_next()
 		
 		// Pole target object
-		if (tl_edit.value[e_value.IK_TARGET_ANGLE] != null)
+		if (tl_edit.value[e_value.IK_TARGET_ANGLE] != null && instance_exists(tl_edit.value[e_value.IK_TARGET_ANGLE]))
 			content_text = tl_edit.value[e_value.IK_TARGET_ANGLE].display_name
 		else
 			content_text = text_get("list/none")
@@ -37,7 +37,16 @@ function tab_frame_editor_ik()
 		draw_dragger("frame_editor/ik/angle_offset", dx, dy, dragger_width, tl_edit.value[e_value.IK_ANGLE_OFFSET], 0.1, -no_limit, no_limit, 0, snap_min, tab.constraints.tbx_ik_angle_offset, action_tl_frame_ik_angle_offset, null, true, tl_edit.value[e_value.IK_TARGET] = null || tl_edit.value[e_value.IK_TARGET_ANGLE] = null)
 		tab_next()
 		
-		// Blend
+		// A switch writes an ordinary animated blend key, preserving the target.
+        tab_control(36)
+        var modewidth = (dw - 4) / 2;
+        if (draw_button_label("rigging/fk", dx, dy, modewidth, null, tl_edit.value[e_value.IK_BLEND] <= 0 ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, false, 8, "FK"))
+            action_tl_frame_ik_blend(0, false)
+        if (draw_button_label("rigging/ik", dx + modewidth + 4, dy, modewidth, null, tl_edit.value[e_value.IK_BLEND] >= 1 ? e_button.FILLED : e_button.NORMAL, null, e_anchor.LEFT, tl_edit.value[e_value.IK_TARGET] = null, 8, "IK"))
+            action_tl_frame_ik_blend(100, false)
+        tab_next()
+
+        // Blend
 		tab_control_meter()
 		draw_meter("frame_editor/ik/blend", dx, dy, dw, round(tl_edit.value[e_value.IK_BLEND] * 100), 0, 100, 100, 1, tab.constraints.tbx_ik_blend, action_tl_frame_ik_blend)
 		tab_next()
@@ -45,3 +54,4 @@ function tab_frame_editor_ik()
 		tab_collapse_end()
 	}
 }
+
