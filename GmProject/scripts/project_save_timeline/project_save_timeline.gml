@@ -10,6 +10,8 @@ function project_save_timeline()
 		json_save_var("id", save_id)
 		json_save_var("type", tl_type_name_list[|type])
 		json_save_var("name", json_string_encode(name))
+        if (prisma_bone && (type = e_tl_type.FOLDER || type = e_tl_type.MODEL_PART))
+            json_save_var_bool("prisma_bone", true)
         if (type = e_tl_type.FOLDER && rig_bone)
         {
             json_save_var_bool("rig_bone", true)
@@ -21,6 +23,11 @@ function project_save_timeline()
 		physics_timeline_save()
 		if (array_length(model_skin_overrides) > 0)
 			json_save_var("skin_weight_overrides", model_skin_overrides)
+        if (model_mesh_motion_slot >= 0 && mesh_motion_payload_valid(model_mesh_motion_payload))
+        {
+            json_save_var("mesh_motion_slot",model_mesh_motion_slot)
+            json_save_var("mesh_motion_cache",json_string_encode(model_mesh_motion_payload))
+        }
 		
 		json_save_var_save_id("temp", temp)
 		json_save_var_bool("has_temp", has_temp)

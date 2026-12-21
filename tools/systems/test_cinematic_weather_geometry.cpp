@@ -26,6 +26,13 @@ int main(){
     assert(SweptContact(0,0,.01,10,corner).distance==-1);
     assert(SweptContact(0,0,1,std::numeric_limits<double>::infinity(),corner).distance==-1);
     assert(SweptContact(0,0,1,10,[](double,double){return FlightContact{2,0,0,std::numeric_limits<double>::quiet_NaN()};}).distance==-1);
+    // Snow caps follow exposed ramps but reject holes, vertical faces and cliffs.
+    const auto ramp=ExposedCoverPatch(0,0,10,2,20,[](double x,double y){return SurfaceContact{7-x*.2-y*.1,.97};});
+    assert(ramp.supported&&std::abs(ramp.heights[0]-3)<1e-8&&ramp.heights[1]<ramp.heights[5]);
+    assert(!ExposedCoverPatch(0,0,10,2,20,[](double x,double){return x>1?SurfaceContact{}:SurfaceContact{3,1};}).supported);
+    assert(!ExposedCoverPatch(0,0,10,2,20,[](double x,double){return SurfaceContact{x>1?8.:3.,1};}).supported);
+    assert(!ExposedCoverPatch(0,0,10,2,20,[](double,double){return SurfaceContact{3,.1};}).supported);
+    assert(!ExposedCoverPatch(0,0,10,2,20,[](double,double){return SurfaceContact{std::numeric_limits<double>::quiet_NaN(),1};}).supported);
     // Behind a roof no deeper surface can be selected by a downward query.
     for(int i=1;i<1000;++i){
         const double ground=20+i*.01,roofZ=ground+10;

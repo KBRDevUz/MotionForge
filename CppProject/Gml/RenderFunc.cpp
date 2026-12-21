@@ -10,6 +10,8 @@
 #include "Render/GLWidget.hpp"
 #include "Render/GraphicsApiHandler.hpp"
 #include "Render/MeshSkin.hpp"
+#include "SecondaryMotion/MeshMotionCache.hpp"
+#include "UI/MeshMotionStudio.hpp"
 #include "Rig/WeightPaintStorage.hpp"
 #include "UI/WeightPaintWorkspace.hpp"
 #include <QJsonDocument>
@@ -832,6 +834,152 @@ namespace CppProject
 		target->UpdateBuffers();
 		return target->id;
 	}
+
+    namespace
+    {
+        namespace MM=MotionForge::MeshMotion;
+        struct MotionMeshSource{
+            std::vector<MM::Vec3> positions,normals;
+            std::vector<std::array<double,2>> uv;
+        };
+        MotionMeshSource motionMeshSource(IntType id){
+            const auto* buffer=FindVertexBuffer(id);
+            MM::check(buffer&&buffer->valid&&buffer->completed&&buffer->numIndices>=3&&
+                buffer->numIndices<=MM::CornerLimit&&buffer->numIndices%3==0&&
+                buffer->vertexData.Size()>=buffer->numVertices&&buffer->indexData.Size()>=buffer->numIndices,
+                "Mesh motion needs a completed triangle buffer with at most 36,000 corners");
+            MotionMeshSource out;
+            for(IntType i=0;i<buffer->numIndices;i++){
+                const auto index=buffer->indexData.Value(i);
+                MM::check(index<buffer->numVertices,"Invalid mesh triangle index");
+                const auto v=buffer->vertexData.Value(index);
+                out.positions.push_back({v.x,v.y,v.z});out.uv.push_back({v.u,v.v});
+                out.normals.push_back({(v.data1&255)/127.0-1,((v.data1>>8)&255)/127.0-1,((v.data1>>16)&255)/127.0-1});
+            }
+            return out;
+        }
+        ArrType motionPositions(const std::vector<MM::Vec3>& points){
+            ArrType result;
+            for(auto p:points){result.Append(RealType(p.x));result.Append(RealType(p.y));result.Append(RealType(p.z));}
+            return result;
+        }
+        std::vector<MM::Vec3> readMotionPositions(const VarType& value,std::size_t expected){
+            MM::check(value.IsArray()&&value.Arr().Size()==static_cast<IntType>(expected*3),"Mesh pose sample count changed");
+            const auto& arr=value.Arr();std::vector<MM::Vec3> out;out.reserve(expected);
+            for(IntType i=0;i<arr.Size();i+=3){
+                MM::check(arr.ValueRef(i).IsAnyReal()&&arr.ValueRef(i+1).IsAnyReal()&&arr.ValueRef(i+2).IsAnyReal(),"Invalid mesh sample coordinate");
+                MM::Vec3 p{arr.RealValue(i),arr.RealValue(i+1),arr.RealValue(i+2)};
+                MM::check(MotionForge::Rig::finite(p)&&MotionForge::Rig::norm(p)<=1.6e7,"Nonfinite mesh sample");
+                out.push_back(p);
+            }
+            return out;
+        }
+    }
+
+    StringType motionforge_mesh_motion_setup(IntType source,StringType label,BoolType ground)
+    {
+        if(App->headless)return "";
+        try{
+            const auto mesh=motionMeshSource(source);
+            const auto topology=MM::weld(mesh.positions);
+            MotionForge::Ui::MeshMotionStudio dialog(label.QStr()+QString(" (%1 vertices)").arg(static_cast<int>(topology.rest.size())),ground);
+            return App->ExecDialog(&dialog)==QDialog::Accepted?dialog.config():QString();
+        }catch(const std::exception& e){return "ERROR: "+QString::fromUtf8(e.what()).left(512);}
+    }
+
+    // Sample the actual current skin buffer, in world coordinates. The
+    // immutable source supplies the topology and the posed buffer supplies
+    // its deformed positions in exactly the same triangle-corner order.
+    ArrType motionforge_mesh_motion_sample(IntType source,IntType posed,VarType transform)
+    {
+        try{
+            const auto original=motionMeshSource(source);
+            const auto topology=MM::weld(original.positions);
+            const auto visible=posed==source?original:motionMeshSource(posed);
+            return motionPositions(MM::sample(topology,visible.positions,readWeightMatrix(transform)));
+        }catch(const std::exception&){return {};}
+    }
+
+    StringType motionforge_mesh_motion_bake(IntType source,StringType request,VarType samples,VarType transforms,
+        IntType start,RealType fps,RealType units)
+    {
+        try{
+            MM::check(request.QStr().size()<=2000000&&samples.IsArray()&&transforms.IsArray(),"Invalid mesh bake request");
+            const auto doc=QJsonDocument::fromJson(request.QStr().toUtf8());MM::check(doc.isObject(),"Invalid mesh bake configuration");
+            const auto obj=doc.object(),config=obj.value("config").toObject();
+            const auto frames=MM::field(config,"frames",1,MM::FrameLimit);
+            MM::check(std::floor(frames)==frames&&samples.Arr().Size()==frames+1&&transforms.Arr().Size()==frames+1,
+                "Mesh bake frame samples are incomplete");
+            const auto mesh=motionMeshSource(source);const auto topology=MM::weld(mesh.positions);
+            MM::check(topology.rest.size()*(static_cast<std::size_t>(frames)+1)<=MM::SampleLimit,"Mesh bake exceeds 200,000 vertex/frame samples");
+            std::vector<std::vector<MM::Vec3>> positions;std::vector<MM::Matrix> matrices;
+            for(IntType i=0;i<samples.Arr().Size();i++){positions.push_back(readMotionPositions(samples.Arr().ValueRef(i),topology.rest.size()));matrices.push_back(readWeightMatrix(transforms.Arr().ValueRef(i)));}
+            auto options=MM::options(config,fps,units);
+            const auto staticBoxes=MM::boolean(config,"collision")?MM::boxes(obj.value("boxes")):std::vector<MM::Box>{};
+            MM::BoxFrames moving;
+            if(MM::boolean(config,"collision")&&obj.contains("movingBoxes")){
+                const auto rows=obj.value("movingBoxes").toArray();MM::check(rows.size()==frames+1,"Moving collider samples missing");
+                for(const auto row:rows)moving.push_back(MM::boxes(row));
+            }
+            MM::Cache cache;MM::check(start>=0&&start<=10000000,"Invalid mesh bake start");cache.start=static_cast<int>(start);
+            cache.frames=MM::bake(topology,options,positions,matrices,staticBoxes,moving);
+            return QString::fromLatin1(MM::encode(cache,MM::fingerprint(mesh.positions,mesh.uv)));
+        }catch(const std::exception& e){return "ERROR: "+QString::fromUtf8(e.what()).left(512);}
+    }
+
+    ArrType motionforge_mesh_motion_decode(IntType source,StringType payload)
+    {
+        try{
+            const auto mesh=motionMeshSource(source);const auto topology=MM::weld(mesh.positions);
+            const auto cache=MM::decode(payload.QStr().toLatin1(),MM::fingerprint(mesh.positions,mesh.uv),topology.rest.size());
+            ArrType result,mapping,frames;
+            for(auto index:topology.corners)mapping.Append(static_cast<IntType>(index));
+            for(const auto& frame:cache.frames)frames.Append(motionPositions(frame));
+            result.Append(static_cast<IntType>(cache.start));result.Append(static_cast<IntType>(cache.frames.size()));
+            result.Append(static_cast<IntType>(topology.rest.size()));result.Append(mapping);result.Append(frames);
+            return result;
+        }catch(const std::exception&){return {};}
+    }
+
+    IntType motionforge_mesh_motion_apply(IntType buffer,IntType source,VarType mapping,VarType first,VarType next,RealType alpha)
+    {
+        try{
+            using namespace MotionForge::MeshSkin;
+            MM::check(buffer!=source&&mapping.IsArray()&&first.IsArray()&&next.IsArray()&&
+                std::isfinite(double(alpha))&&alpha>=0&&alpha<=1,"Invalid mesh deformation request");
+            const auto mesh=motionMeshSource(source);auto* original=FindVertexBuffer(source);
+            const auto count=first.Arr().Size()/3;
+            MM::check(count>=3&&count<=MM::VertexLimit&&mapping.Arr().Size()==original->numIndices,"Invalid mesh deformation mapping");
+            auto positions=readMotionPositions(first,count);const auto following=readMotionPositions(next,count);
+            for(std::size_t i=0;i<positions.size();i++)positions[i]=positions[i]*(1-alpha)+following[i]*alpha;
+            std::vector<std::size_t> corners;
+            for(IntType i=0;i<mapping.Arr().Size();i++){
+                const auto& item=mapping.Arr().ValueRef(i);MM::check(item.IsAnyReal(),"Invalid mesh mapping index");
+                const auto n=mapping.Arr().RealValue(i);MM::check(std::floor(n)==n&&n>=0&&n<count,"Invalid mesh mapping index");
+                corners.push_back(static_cast<std::size_t>(n));
+            }
+            const auto normalValues=MM::normals(positions,corners,mesh.normals);
+            std::vector<Vertex> vertices;vertices.reserve(corners.size());
+            for(std::size_t i=0;i<corners.size();i++){
+                auto v=original->vertexData.Value(original->indexData.Value(static_cast<IntType>(i)));
+                const auto p=positions[corners[i]],n=normalValues[i];v.x=p.x;v.y=p.y;v.z=p.z;v.SetNormal(n.x,n.y,n.z);vertices.push_back(v);
+            }
+            for(std::size_t i=0;i<vertices.size();i+=3){
+                const auto& a=vertices[i];const auto& b=vertices[i+1];const auto& c=vertices[i+2];
+                const auto t=tangent({a.x,a.y,a.z},{b.x,b.y,b.z},{c.x,c.y,c.z},a.u,a.v,b.u,b.v,c.u,c.v);
+                for(unsigned j=0;j<3;j++)vertices[i+j].SetTangent(t[0],t[1],t[2]);
+            }
+            // Only modify the per-instance buffer after full validation.
+            auto* target=buffer>=0?FindVertexBuffer(buffer):nullptr;
+            if(!target)target=new VertexBuffer;
+            target->batching=original->batching;target->numVertices=target->numIndices=original->numIndices;
+            if(target->vertexData.Size()!=target->numVertices)target->vertexData.FreeData();
+            if(target->indexData.Size()!=target->numIndices)target->indexData.FreeData();
+            target->vertexData.Alloc(target->numVertices,false);target->indexData.Alloc(target->numIndices,false);
+            for(IntType i=0;i<target->numIndices;i++){target->vertexData[i]=vertices[i];target->indexData[i]=i;}
+            target->UpdateBuffers();return target->id;
+        }catch(const std::exception&){return -1;}
+    }
 
 	void vertex_end(IntType buffer)
 	{

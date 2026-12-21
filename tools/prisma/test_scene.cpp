@@ -467,7 +467,7 @@ int main(int argc,char** argv)
     const A nodes{
         node("rig",A{A{"PTransform",transform}}),
         node("jointA",A{A{"PTransform",A{prop("localPosition",vec(0,0,0))}},A{"PBone",A{}}},"rig"),
-        node("jointB",A{A{"PTransform",A{prop("localPosition",vec(0,1,0))}},A{"PBone",A{}}},"rig"),
+        node("jointB",A{A{"PTransform",A{prop("localPosition",vec(0,1,0))}}},"rig"),
         node("hidden",A{A{"PMeshRenderer",renderer}},"rig",false),
         node("static",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),prop("isSkinned","False"),prop("skinBones","")}}},"rig"),
         node("unbound",A{A{"PMeshRenderer",A{prop("pMesh","{\"id\":\"mesh\"}"),prop("isSkinned","True"),prop("skinBones","")}}},"rig"),
@@ -581,6 +581,8 @@ int main(int argc,char** argv)
     assert(skin.value("bones").toArray().at(0)==findTimeline(scene,"jointA").value("model_part_name"));
     assert(findTimeline(scene,"jointA").value("name").toString().startsWith("Bone: "));
     assert(findTimeline(scene,"jointB").value("name").toString().startsWith("Bone: "));
+    assert(findTimeline(scene,"jointA").value("prisma_bone").toBool()&&findTimeline(scene,"jointB").value("prisma_bone").toBool());
+    assert(!findTimeline(scene,"rig").value("prisma_bone").toBool());
     assert(skin.value("bind_matrices").toArray().at(0).toArray()==identity(8,32,16));
     assert(skin.value("weights").toArray().at(1).toArray()==A({0,.25,1,.75}));
     assert(skin.value("weights").toArray().at(2).toArray()==A({1,1}));

@@ -1837,7 +1837,7 @@ function action_character_motion()
 function rig_workspace_eligible(tl)
 {
     return tl != null && instance_exists(tl) && tl.object_index = obj_timeline &&
-        (tl.rig_bone || tl.type = e_tl_type.MODEL || tl.type = e_tl_type.CHARACTER ||
+        (tl.rig_bone || tl.prisma_bone || tl.type = e_tl_type.MODEL || tl.type = e_tl_type.CHARACTER ||
         tl.type = e_tl_type.MODEL_PART || physics_timeline_eligible(tl))
 }
 
@@ -1871,7 +1871,7 @@ function rig_workspace_members(tl)
 {
     if (!rig_workspace_eligible(tl))
         return []
-    var root = bend_model_root(tl);
+    var root = tl.prisma_bone && tl.part_of != null ? tl.part_of : bend_model_root(tl);
     var rigidroot = rigid_bone_root(tl);
     var joints = [tl];
     if (root != null && !array_contains(joints,root))
@@ -1905,21 +1905,22 @@ function rig_workspace_json_vector(values)
     return result + "]"
 }
 
-// Rigid chains are intentionally separate from native bend-model IK. A pose
-// solve is written to normal rotation keys, never an invisible procedural rig.
-function rig_workspace_chain(tip)
+// Only explicit authored bones and imported source skeleton joints participate.
+// A partial chain stops at its selected root; imported topology is never edited.
+function rig_workspace_chain(tip,limit = 32)
 {
     var chain = [], joint = tip;
-    while (joint != app && joint != null && instance_exists(joint) && joint.rig_bone)
+    while (joint != app && joint != null && instance_exists(joint) && (joint.rig_bone || joint.prisma_bone) && array_length(chain) < limit)
     {
-        if (array_length(chain) >= 32 || joint.lock || !joint.inherit_rotation || !joint.inherit_position || !joint.inherit_scale ||
-            !joint.value_type[e_value_type.TRANSFORM_ROT] || !joint.value_type[e_value_type.TRANSFORM_POS] || joint.part_of != null ||
+        if (joint.lock || !joint.inherit_rotation || !joint.inherit_position || !joint.inherit_scale ||
+            !joint.value_type[e_value_type.TRANSFORM_ROT] || !joint.value_type[e_value_type.TRANSFORM_POS] ||
+            (joint.part_of != null && !joint.prisma_bone) ||
             joint.value[e_value.PATH_OBJ] != null || joint.value[e_value.POS_TARGET] != null ||
             joint.value[e_value.ROT_TARGET] != null || joint.value[e_value.SCALE_TARGET] != null ||
             joint.value[e_value.LOOK_AT_TARGET] != null || joint.value[e_value.MODIFIER_SHAKE] ||
             abs(joint.value[e_value.SCA_X]-1) > .00001 || abs(joint.value[e_value.SCA_Y]-1) > .00001 ||
             abs(joint.value[e_value.SCA_Z]-1) > .00001 || array_contains(chain,joint))
-            return []
+            break
         array_push(chain,joint)
         joint = joint.parent
     }
@@ -1933,27 +1934,24 @@ function rig_workspace_basis(mat)
         physics_json_vec(vec3(mat[8],mat[9],mat[10]))+"]"
 }
 
-function rig_workspace_apply_chain(row)
+// Calculate transient local Euler rotations, validating native matrix conventions
+// before returning any result. The same solver is used by live IK and pose bake.
+function rig_workspace_solve_chain(chain,target,pole,blend)
 {
-    if (!rig_workspace_playhead_editable() || timeline_marker != round(timeline_marker))
-        return false
-    var tip = tl_edit, chain = rig_workspace_chain(tip), count = array_length(chain);
-    if (count < 2)
-        return false
-    var target = save_id_find(value_get_string(row[?"target"],""));
-    var poleid = value_get_string(row[?"pole"],""), pole = poleid = "" ? null : save_id_find(poleid);
-    var blend = value_get_real(row[?"blend"],-1), root = chain[count-1];
-    if (target = null || !instance_exists(target) || !rig_workspace_valid_target(root,target) ||
-        (poleid != "" && (pole = null || !instance_exists(pole) || !rig_workspace_valid_target(root,pole))) ||
-        target = pole || !(blend > 0 && blend <= 1))
-        return false
+    var count = array_length(chain), root = chain[count-1];
     // Reject host transforms with scaling/shear/reflection. The solver works
     // in the root-parent coordinate frame and uses unit local rigid transforms.
     var host = root.matrix_parent, bx = vec3(host[0],host[1],host[2]), by = vec3(host[4],host[5],host[6]), bz = vec3(host[8],host[9],host[10]);
-    if (abs(vec3_length(bx)-1) > .00001 || abs(vec3_length(by)-1) > .00001 || abs(vec3_length(bz)-1) > .00001 ||
+    var scale = vec3_length(bx);
+    if (!(scale > .000001 && scale < 1000000))
+        return []
+    bx = vec3_mul(bx,1/scale)
+    by = vec3_mul(by,1/scale)
+    bz = vec3_mul(bz,1/scale)
+    if (abs(vec3_length(by)-1) > .00001 || abs(vec3_length(bz)-1) > .00001 ||
         abs(vec3_dot(bx,by)) > .00001 || abs(vec3_dot(bx,bz)) > .00001 || abs(vec3_dot(by,bz)) > .00001 ||
         vec3_dot(vec3_cross(bx,by),bz) < .99999)
-        return false
+        return []
     var inverse = matrix_inverse_ext(host), request = "{\"op\":\"ik_matrix_chain\",\"blend\":"+string(blend)+",\"target\":"+
         physics_json_vec(point3D_mul_matrix(target.world_pos,inverse));
     if (pole != null)
@@ -1969,15 +1967,14 @@ function rig_workspace_apply_chain(row)
         var world = matrix_multiply(matrix_create(pos,rot,vec3(1)),parentmat);
         for (var entry = 0; entry < 16; entry++)
             if (!(abs(world[entry]-joint.matrix[entry]) < .0001))
-                return false
+                return []
         if (i < count-1) request += ","
         request += "{\"position\":"+physics_json_vec(pos)+",\"basis\":"+rig_workspace_basis(matrix_create(vec3(0),rot,vec3(1)))+"}"
     }
     var response = json_load_from_string(motionforge_rig_evaluate(request+"]}"),null);
     if (!ds_map_valid(response))
-        return false
+        return []
     var matrices = response[?"bases"], pending = [], valid = value_get_real(response[?"ok"],false);
-    var marker = timeline_marker, frame = max(0,round(marker));
     if (!ds_list_valid(matrices) || ds_list_size(matrices) != count) valid = false
     for (var i = 0; i < count-1 && valid; i++)
     {
@@ -2002,6 +1999,151 @@ function rig_workspace_apply_chain(row)
             for (var axis = 0; axis < 3; axis++)
                 if (!(abs(checkmat[col*4+axis]-mat[col*4+axis]) < .0001)) valid = false
         if (!valid) break
+        array_push(pending,[rot[0],rot[1],rot[2]])
+    }
+    var error = value_get_real(response[?"tipError"],0);
+    ds_map_destroy(response)
+    if (!valid || array_length(pending) != count-1)
+        return []
+    return [pending,error]
+}
+
+function rig_live_apply(row)
+{
+    if (!rig_workspace_playhead_editable())
+        return false
+    if (!(tl_edit.rig_bone || tl_edit.prisma_bone)) return false
+    var maxchain = array_length(rig_workspace_chain(tl_edit));
+    var depth = value_get_real(row[?"depth"],0);
+    var targetid = value_get_string(row[?"target"],""), poleid = value_get_string(row[?"pole"],"");
+    var target = targetid = "" ? null : save_id_find(targetid), pole = poleid = "" ? null : save_id_find(poleid);
+    var blend = value_get_real(row[?"blend"],-1);
+    if (!(blend >= 0 && blend <= 1)) return false
+    if (targetid = "" || (blend = 0 && maxchain < 2))
+    {
+        tl_value_set_start(rig_live_apply,false)
+        tl_value_set(e_value.IK_TARGET,null,false)
+        tl_value_set(e_value.IK_TARGET_ANGLE,null,false)
+        tl_value_set(e_value.IK_BLEND,0,false)
+        tl_value_set_done()
+        return true
+    }
+    if (maxchain < 2 || depth < 2 || depth > maxchain || round(depth) != depth)
+        return false
+    var chain = rig_workspace_chain(tl_edit,depth), root = chain[depth-1];
+    if ((targetid != "" && !instance_exists(target)) || (poleid != "" && !instance_exists(pole)) ||
+        !rig_workspace_valid_target(root,target) || !rig_workspace_valid_target(root,pole) ||
+        (target != null && target = pole))
+        return false
+    tl_value_set_start(rig_live_apply,false)
+    tl_value_set(e_value.IK_TARGET,target,false)
+    tl_value_set(e_value.IK_TARGET_ANGLE,pole,false)
+    tl_value_set(e_value.IK_BLEND,target = null ? 0 : blend,false)
+    // For rigid chains only this otherwise unused numeric channel stores joint count.
+    tl_value_set(e_value.IK_ANGLE_OFFSET,depth,false)
+    tl_value_set_done()
+    return true
+}
+
+// Targets must be outside every active chain subtree and be independently
+// animated. Unsupported procedural/copy dependencies fail closed to authored FK.
+function rig_live_plain_target(target)
+{
+    if (target = null) return true
+    for (var depth = 0; depth < 1024; depth++)
+    {
+        if (target = app) return true
+        if (target = null || !instance_exists(target)) return false
+        if (target.value[e_value.PATH_OBJ] != null || target.value[e_value.POS_TARGET] != null ||
+            target.value[e_value.ROT_TARGET] != null || target.value[e_value.SCALE_TARGET] != null ||
+            target.value[e_value.LOOK_AT_TARGET] != null || target.value[e_value.IK_TARGET] != null ||
+            target.value[e_value.BEND_IK_TARGET] != null || target.value[e_value.MODIFIER_SHAKE])
+            return false
+        target = target.parent
+    }
+    return false
+}
+
+function rig_live_evaluate(usepaths)
+{
+    var jobs = [], roots = [], n = ds_list_size(project_timeline_list);
+    for (var i = 0; i < n; i++)
+    {
+        var tip = project_timeline_list[|i];
+        if (!(tip.rig_bone || tip.prisma_bone)) continue
+        tip.rig_live_status = ""
+        if (tip.value[e_value.IK_TARGET] = null || tip.value[e_value.IK_BLEND] <= 0) continue
+        var depth = clamp(round(tip.value[e_value.IK_ANGLE_OFFSET]),2,32);
+        var chain = rig_workspace_chain(tip,depth);
+        if (array_length(chain) != depth || array_length(jobs) >= 32)
+        {
+            tip.rig_live_status = "Chain unavailable or live solver budget exceeded; FK shown."
+            continue
+        }
+        array_push(roots,chain[depth-1])
+        array_push(jobs,[tip,chain,tip.value[e_value.IK_TARGET],tip.value[e_value.IK_TARGET_ANGLE]])
+    }
+    var changed = false;
+    for (var i = 0; i < array_length(jobs); i++)
+    {
+        var job = jobs[i], tip = job[0], chain = job[1], target = job[2], pole = job[3];
+        var root = roots[i], safe = rig_workspace_valid_target(root,target) && rig_workspace_valid_target(root,pole) &&
+            target != pole && rig_live_plain_target(target) && rig_live_plain_target(pole);
+        for (var j = 0; j < array_length(roots) && safe; j++)
+        {
+            if (i != j && (!ik_target_independent(roots[j],root) || !ik_target_independent(root,roots[j]))) safe = false
+            if (!ik_target_independent(roots[j],target) || !ik_target_independent(roots[j],pole)) safe = false
+        }
+        if (!safe)
+        {
+            tip.rig_live_status = "Overlapping chains or dependent targets; FK shown."
+            continue
+        }
+        var solved = rig_workspace_solve_chain(chain,target,pole,clamp(tip.value[e_value.IK_BLEND],0,1));
+        if (array_length(solved) != 2)
+        {
+            tip.rig_live_status = "Unsupported transform or degenerate link; FK shown."
+            continue
+        }
+        var rotations = solved[0], count = array_length(chain);
+        for (var j = 0; j < count-1; j++)
+        {
+            var joint = chain[count-1-j];
+            joint.rig_live_rotation = rotations[j]
+            joint.update_matrix = true
+        }
+        tip.rig_live_status = "Live IK · tip distance "+string_format(solved[1],0,3)
+        changed = true
+    }
+    if (changed)
+        tl_update_matrix(usepaths,false)
+}
+
+function rig_workspace_apply_chain(row)
+{
+    if (!rig_workspace_playhead_editable() || timeline_marker != round(timeline_marker))
+        return false
+    var tip = tl_edit, depth = value_get_real(row[?"depth"],0);
+    if (depth < 2 || depth > 32 || round(depth) != depth) return false
+    var chain = rig_workspace_chain(tip,depth), count = array_length(chain);
+    if (count != depth)
+        return false
+    var target = save_id_find(value_get_string(row[?"target"],""));
+    var poleid = value_get_string(row[?"pole"],""), pole = poleid = "" ? null : save_id_find(poleid);
+    var blend = value_get_real(row[?"blend"],-1), root = chain[count-1];
+    if (target = null || !instance_exists(target) || !rig_workspace_valid_target(root,target) ||
+        (poleid != "" && (pole = null || !instance_exists(pole) || !rig_workspace_valid_target(root,pole))) ||
+        target = pole || !(blend > 0 && blend <= 1))
+        return false
+    if (tip.value[e_value.IK_TARGET] != null && tip.value[e_value.IK_BLEND] > 0)
+        return false
+    var solved = rig_workspace_solve_chain(chain,target,pole,blend);
+    if (array_length(solved) != 2)
+        return false
+    var pending = [], marker = timeline_marker, frame = max(0,round(marker));
+    for (var i = 0; i < count-1; i++)
+    {
+        var joint = chain[count-1-i], rot = solved[0][i];
         with (joint)
         {
             var before = physics_keyframes_capture(), entries = [], inserted = false;
@@ -2032,9 +2174,8 @@ function rig_workspace_apply_chain(row)
             array_push(pending,[save_id,before,[before[0],values,entries]])
         }
     }
-    var error = value_get_real(response[?"tipError"],0);
-    ds_map_destroy(response)
-    if (!valid || array_length(pending) != count-1)
+    var error = solved[1];
+    if (array_length(pending) != count-1)
         return false
     var hobj = history_set(action_tl_physics_bake);
     hobj.physics_bake_ids = []
@@ -2078,16 +2219,16 @@ function rig_workspace_snapshot(tl)
         }
         if (i > 0) rows += ","
         rows += "{\"id\":"+cinematic_json_text(rig_workspace_id(joint))+",\"name\":"+cinematic_json_text(string_copy(joint.display_name,1,128))+
-            ",\"parent\":"+cinematic_json_text(rig_workspace_id(joint.parent))+",\"kind\":"+cinematic_json_text(joint.rig_bone ? "Rigid bone" : (bend ? "Bend joint" : (joint.type = e_tl_type.MODEL_PART ? "Model part" : "Model root")))+
+            ",\"parent\":"+cinematic_json_text(rig_workspace_id(joint.parent))+",\"kind\":"+cinematic_json_text(joint.rig_bone ? "Rigid bone" : (joint.prisma_bone ? "Imported skin joint" : (bend ? "Bend joint" : (joint.type = e_tl_type.MODEL_PART ? "Model part" : "Model root"))))+
             ",\"rigid\":"+cinematic_json_bool(joint.rig_bone)+",\"locked\":"+cinematic_json_bool(joint.lock)+
             ",\"canWrap\":"+cinematic_json_bool(joint.part_of = null && !joint.rig_bone)+",\"leaf\":"+cinematic_json_bool(ds_list_size(joint.tree_list) = 0)+
             ",\"hasRest\":"+cinematic_json_bool(joint.rig_bone && array_length(joint.rig_rest_pose) = 9)+
             ",\"canDuplicate\":"+cinematic_json_bool(joint.rig_bone && rigid_bone_branch_copyable(joint))+
             ",\"pose\":"+rig_workspace_json_vector(pose)+",\"channels\":"+flags+
             ",\"bendMin\":"+rig_workspace_json_vector(minval)+",\"bendMax\":"+rig_workspace_json_vector(maxval)+
-            ",\"chainLength\":"+string(chainLength)+",\"chainRoot\":"+cinematic_json_text(chainLength>0 ? rig_workspace_id(chain[chainLength-1]) : "")+",\"ik\":"+cinematic_json_bool(ik)+",\"ikTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET]) : "")+
-            ",\"poleTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET_ANGLE]) : "")+
-            ",\"ikBlend\":"+string(ik ? joint.value[e_value.IK_BLEND] : 0)+",\"poleOffset\":"+string(ik ? joint.value[e_value.IK_ANGLE_OFFSET] : 0)+"}"
+            ",\"chainLength\":"+string(chainLength)+",\"chainTagged\":"+cinematic_json_bool(joint.rig_bone || joint.prisma_bone)+",\"chainDepth\":"+string(clamp(round(joint.value[e_value.IK_ANGLE_OFFSET]),2,max(2,chainLength)))+",\"liveStatus\":"+cinematic_json_text(joint.rig_live_status)+",\"chainRoot\":"+cinematic_json_text(chainLength>0 ? rig_workspace_id(chain[chainLength-1]) : "")+",\"ik\":"+cinematic_json_bool(ik)+",\"ikTarget\":"+cinematic_json_text((ik || joint.rig_bone || joint.prisma_bone) ? rig_workspace_id(joint.value[e_value.IK_TARGET]) : "")+
+            ",\"poleTarget\":"+cinematic_json_text((ik || joint.rig_bone || joint.prisma_bone) ? rig_workspace_id(joint.value[e_value.IK_TARGET_ANGLE]) : "")+
+            ",\"ikBlend\":"+string((ik || joint.rig_bone || joint.prisma_bone) ? joint.value[e_value.IK_BLEND] : 0)+",\"poleOffset\":"+string(ik ? joint.value[e_value.IK_ANGLE_OFFSET] : 0)+"}"
     }
     // Include real parent paths for cycle checks even for non-transform tracks.
     for (var i = 0; i < min(2048,ds_list_size(project_timeline_list)); i++)
@@ -2195,6 +2336,7 @@ function action_rig_workspace()
                 case "pose": valid = rig_workspace_apply_pose(row); break
                 case "ik": valid = rig_workspace_apply_ik(row); break
                 case "chain": valid = rig_workspace_apply_chain(row); break
+                case "livechain": valid = rig_live_apply(row); break
                 case "rename":
                     var name = value_get_string(row[?"name"],"");
                     valid = string_length(name) > 0 && string_length(name) <= 128;
@@ -2395,6 +2537,11 @@ function action_weight_paint(reset = false)
     var entry = entries[chosen], track = entry[0], slot = entry[1];
     if (!instance_exists(track) || track.lock)
         return false
+    if (track.model_mesh_motion_payload != "" && track.model_mesh_motion_slot = slot)
+    {
+        show_message("Remove the saved mesh simulation before changing skin weights; rebake afterwards.")
+        return false
+    }
     if (reset)
         return action_weight_paint_commit(track.save_id,slot,"")
     var shape = weight_paint_shape(track,slot);
@@ -2468,6 +2615,269 @@ function action_weight_paint_commit(sid = "",slot = 0,payload = "")
     }
     app_update_tl_edit()
     view_changed()
+    return true
+}
+
+
+// A cache belongs to one concrete mesh instance. Source models and atlas/UV
+// data remain immutable; the per-instance VBO is shared by every render pass.
+function mesh_motion_payload_valid(payload)
+{
+    return is_string(payload) && string_length(payload) > 16 && string_length(payload) <= 8000000 && string_copy(payload,1,5) = "MFM1:"
+}
+
+function mesh_motion_shape(track,slot)
+{
+    if (!instance_exists(track) || track.model_part = null || track.model_part.shape_list = null ||
+        slot < 0 || slot >= ds_list_size(track.model_part.shape_list) || slot > 1023)
+        return null
+    var shape = track.model_part.shape_list[|slot];
+    if (shape.type != "motionforge_mesh" || shape.vbuffer_default = null)
+        return null
+    return shape
+}
+
+function mesh_motion_candidates(selected,reset,first = false)
+{
+    var entries = [];
+    if (!instance_exists(selected) || selected.lock) return entries
+    var root = selected.part_of != null ? selected.part_of : selected;
+    var count = root.part_list = null ? 0 : min(4096,ds_list_size(root.part_list));
+    for (var t = -1; t < count; t++)
+    {
+        var track = t < 0 ? selected : root.part_list[|t];
+        if (!instance_exists(track) || track.lock || (t >= 0 && track = selected)) continue
+        if (reset)
+        {
+            if (track.model_mesh_motion_payload != "")
+                array_push(entries,[track,track.model_mesh_motion_slot])
+        }
+        else if (track.model_part != null && track.model_part.shape_list != null)
+        {
+            for (var s = 0; s < min(1024,ds_list_size(track.model_part.shape_list)); s++)
+            {
+                if (mesh_motion_shape(track,s) = null) continue
+                array_push(entries,[track,s])
+                if (first || array_length(entries) >= 512) return entries
+            }
+        }
+        if (array_length(entries) > 0 && (first || array_length(entries) >= 512)) return entries
+    }
+    return entries
+}
+
+function mesh_motion_available(selected,reset)
+{
+    return array_length(mesh_motion_candidates(selected,reset,true)) > 0
+}
+
+// Drop the evaluated cache buffer before returning to the original skin or
+// default mesh. The resource-owned source buffer must never be destroyed.
+function mesh_motion_release()
+{
+    if (!model_mesh_motion_active) return false
+    var shape = mesh_motion_shape(id,model_mesh_motion_slot);
+    if (shape != null && model_shape_vbuffer_map != null)
+    {
+        var old = model_shape_vbuffer_map[?shape];
+        if (!is_undefined(old) && old = model_mesh_motion_buffer && old != shape.vbuffer_default)
+        {
+            vbuffer_destroy(old)
+            model_shape_vbuffer_map[?shape] = shape.vbuffer_default
+        }
+        if (model_mesh_motion_slot < array_length(model_skin_pose))
+            model_skin_pose[model_mesh_motion_slot] = []
+    }
+    model_mesh_motion_active = false
+    model_mesh_motion_buffer = null
+    model_mesh_motion_last = -1
+    model_part_shape_data_update = true
+    tl_update_model_shape_render(true)
+    return true
+}
+
+function tl_update_mesh_motion()
+{
+    if (!is_cpp() || model_mesh_motion_payload = "") return mesh_motion_release()
+    var shape = mesh_motion_shape(id,model_mesh_motion_slot);
+    if (shape = null) return mesh_motion_release()
+    if (model_mesh_motion_source != shape.vbuffer_default)
+    {
+        mesh_motion_release()
+        // Decode/validate only on source or cache change; invalid caches fall
+        // back to the unmodified imported mesh rather than partially applying.
+        model_mesh_motion_cache = motionforge_mesh_motion_decode(shape.vbuffer_default,model_mesh_motion_payload)
+        model_mesh_motion_source = shape.vbuffer_default
+        model_mesh_motion_invalid = array_length(model_mesh_motion_cache) != 5
+    }
+    if (model_mesh_motion_invalid) return mesh_motion_release()
+    var cache = model_mesh_motion_cache;
+    var localframe = app.timeline_marker-cache[0];
+    if (localframe < 0 || localframe > cache[1]-1) return mesh_motion_release()
+    if (model_mesh_motion_active && model_mesh_motion_last = localframe) return false
+    if (model_shape_vbuffer_map = null) model_shape_vbuffer_map = ds_int_map_create()
+    var buffer = model_shape_vbuffer_map[?shape];
+    if (is_undefined(buffer) || buffer = null || buffer = shape.vbuffer_default) buffer = -1
+    var first = floor(localframe), next = min(cache[1]-1,first+1);
+    var result = motionforge_mesh_motion_apply(buffer,shape.vbuffer_default,cache[3],cache[4][first],cache[4][next],localframe-first);
+    if (result < 0)
+    {
+        model_mesh_motion_invalid = true
+        return mesh_motion_release()
+    }
+    model_shape_vbuffer_map[?shape] = result
+    model_mesh_motion_active = true
+    model_mesh_motion_buffer = result
+    model_mesh_motion_last = localframe
+    model_part_shape_data_update = true
+    tl_update_model_shape_render(true)
+    return true
+}
+
+function action_mesh_motion_commit(sid = "",slot = -1,payload = "")
+{
+    var track, data;
+    if (history_undo || history_redo)
+    {
+        track = save_id_find(history_data.mesh_motion_sid)
+        data = history_undo ? history_data.mesh_motion_before : history_data.mesh_motion_after
+    }
+    else
+    {
+        track = save_id_find(sid)
+        if (!instance_exists(track) || track.lock || (payload != "" && (!mesh_motion_payload_valid(payload) || mesh_motion_shape(track,slot) = null)))
+            return false
+        if (track.model_mesh_motion_slot = slot && track.model_mesh_motion_payload = payload) return false
+        var hist = history_set(action_mesh_motion_commit);
+        hist.mesh_motion_sid = sid
+        hist.mesh_motion_before = [track.model_mesh_motion_slot,track.model_mesh_motion_payload]
+        hist.mesh_motion_after = [slot,payload]
+        data = hist.mesh_motion_after
+    }
+    if (!instance_exists(track)) return false
+    with (track)
+    {
+        mesh_motion_release()
+        model_mesh_motion_slot = data[0]
+        model_mesh_motion_payload = data[1]
+        model_mesh_motion_source = null
+        model_mesh_motion_cache = []
+        model_mesh_motion_invalid = false
+        model_skin_pose = []
+        update_matrix = true
+    }
+    physics_bake_refresh(timeline_marker)
+    return true
+}
+
+function action_mesh_motion(reset = false)
+{
+    if (!is_cpp() || tl_edit_amount != 1 || window_busy != "" || window_state != "" || popup_current != null)
+        return false
+    var entries = mesh_motion_candidates(tl_edit,reset);
+    if (array_length(entries) = 0) return false
+    var labels = "[";
+    for (var i = 0; i < array_length(entries); i++)
+    {
+        if (i > 0) labels += ","
+        labels += cinematic_json_text(entries[i][0].display_name+" / Mesh "+string(entries[i][1]+1))
+    }
+    labels += "]"
+    var chosen = array_length(entries) = 1 ? 0 : motionforge_mesh_motion_pick(labels,reset);
+    if (chosen < 0 || chosen >= array_length(entries)) return false
+    var track = entries[chosen][0], slot = entries[chosen][1];
+    if (!instance_exists(track) || track.lock) return false
+    if (reset) return action_mesh_motion_commit(track.save_id,-1,"")
+    var shape = mesh_motion_shape(track,slot);
+    if (shape = null) return false
+    action_tl_play_break()
+    var config = motionforge_mesh_motion_setup(shape.vbuffer_default,track.display_name,env_ground_show);
+    if (config = "") return false
+    if (string_copy(config,1,6) = "ERROR:") { show_message(config); return false; }
+    var options = json_load_from_string(config,null);
+    if (!ds_map_valid(options)) return false
+    var frames = value_get_real(options[?"frames"],0), collision = value_get_real(options[?"collision"],false);
+    ds_map_destroy(options)
+    if (frames < 1 || frames > 240 || floor(frames) != frames) return false
+    var marker = timeline_marker, start = max(0,round(marker));
+    if (start > 10000000) return false
+    var original = track.model_mesh_motion_payload, originalslot = track.model_mesh_motion_slot;
+    // During sampling restore the underlying native skin, not a previous
+    // simulation's vertices. No project values or keyframes are overwritten.
+    with (track)
+    {
+        mesh_motion_release()
+        model_mesh_motion_payload = ""
+        model_mesh_motion_source = null
+        model_mesh_motion_cache = []
+        model_skin_pose = []
+    }
+    physics_bake_refresh(start)
+    var boxes = collision ? secondary_motion_static_boxes([track]) : "[]";
+    var colliders = collision ? secondary_motion_moving_colliders([track]) : [];
+    var failed = boxes = "" || array_length(colliders)*(frames+1) > 4096 ? "Collider sample budget exceeded." : "";
+    var samples = [], matrices = [], moving = "[", count = 0, source = shape.vbuffer_default;
+    for (var f = 0; f <= frames && failed = ""; f++)
+    {
+        physics_bake_refresh(start+f)
+        if (!instance_exists(track) || mesh_motion_shape(track,slot) != shape || shape.vbuffer_default != source)
+        {
+            failed = "Source geometry changed during the bake."
+            break
+        }
+        var posebuffer = source;
+        if (track.model_shape_vbuffer_map != null)
+        {
+            var current = track.model_shape_vbuffer_map[?shape];
+            if (!is_undefined(current) && current != null) posebuffer = current
+        }
+        if (array_length(shape.mesh_skin_bones) > 0 && posebuffer = source)
+        {
+            failed = "The source skin could not be evaluated. Resolve its joints before simulating."
+            break
+        }
+        var meshmatrix = matrix_multiply(shape.matrix,track.matrix_render);
+        var sample = motionforge_mesh_motion_sample(source,posebuffer,meshmatrix);
+        if (f = 0) count = array_length(sample)
+        if (count < 9 || count mod 3 != 0 || array_length(sample) != count || count/3*(frames+1) > 200000)
+        {
+            failed = "Invalid mesh pose, divergent skin seam or vertex/frame sample budget exceeded."
+            break
+        }
+        array_push(samples,sample)
+        array_push(matrices,matrix_copy(meshmatrix))
+        if (array_length(colliders) > 0)
+        {
+            var bounds = secondary_motion_moving_bounds(colliders);
+            if (bounds = "") { failed = "Invalid animated collision bounds."; break; }
+            if (f > 0) moving += ","
+            moving += bounds
+        }
+    }
+    moving += "]"
+    var result = "";
+    if (failed = "")
+    {
+        var request = "{\"config\":"+config+",\"boxes\":"+boxes+
+            (array_length(colliders)>0 ? ",\"movingBoxes\":"+moving : "")+"}";
+        result = motionforge_mesh_motion_bake(source,request,samples,matrices,start,project_tempo,block_size)
+    }
+    // Restore previous scene state on both success and failure; commit through
+    // a separate undo record only if every sample has validated.
+    with (track)
+    {
+        model_mesh_motion_payload = original
+        model_mesh_motion_slot = originalslot
+        model_mesh_motion_source = null
+        model_mesh_motion_cache = []
+        model_mesh_motion_invalid = false
+        model_skin_pose = []
+    }
+    physics_bake_refresh(marker)
+    if (failed != "") { show_message(failed); return false; }
+    if (!mesh_motion_payload_valid(result)) { show_message(result = "" ? "Mesh simulation failed." : result); return false; }
+    if (!action_mesh_motion_commit(track.save_id,slot,result)) return false
+    toast_new(e_toast.INFO,"Mesh deformation baked into the selected mesh instance. Undo is available.")
     return true
 }
 

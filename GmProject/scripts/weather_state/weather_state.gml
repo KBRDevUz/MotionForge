@@ -226,6 +226,27 @@ function weather_rain_impact(pos,normal,radius,age,angle)
     }
 }
 
+// Build a shallow three-dimensional cover with a sloped cap and bevel-like
+// sides. Heights come from the actual scene, not a single flat billboard.
+function weather_snow_cover_mesh(px,py,radius,heights,depth)
+{
+    var ring = [[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]], top = [], bottom = [];
+    for (var i = 0; i < 8; i++)
+    {
+        var x = px+ring[i][0]*radius, y = py+ring[i][1]*radius, z = heights[i+1]+.025;
+        array_push(bottom,[x,y,z])
+        array_push(top,[x,y,z+depth*.55])
+    }
+    var center = heights[0]+.025+depth;
+    for (var i = 0; i < 8; i++)
+    {
+        var next = (i+1) mod 8, a = top[i], b = top[next], c = bottom[i], d = bottom[next];
+        vbuffer_add_triangle_real(px,py,center,a[0],a[1],a[2],b[0],b[1],b[2],.5,.5,0,0,1,0)
+        vbuffer_add_triangle_real(c[0],c[1],c[2],d[0],d[1],d[2],b[0],b[1],b[2],0,0,1,0,1,1)
+        vbuffer_add_triangle_real(c[0],c[1],c[2],b[0],b[1],b[2],a[0],a[1],a[2],0,0,1,1,0,1)
+    }
+}
+
 // Fixed world cells instead of a camera-attached repeated grid. Each flake
 // has an independent birth phase and randomized origin on each cycle.
 // The full wind-slanted fall is intersected against the scene mesh before
@@ -384,12 +405,18 @@ function weather_render_prepare()
             var px = cx*patchcell + 8 + 16*(sub mod 2) + (weather_cell_random(seed,cx,cy,sub,0,20)-.5)*2;
             var py = cy*patchcell + 8 + 16*(sub div 2) + (weather_cell_random(seed,cx,cy,sub,0,21)-.5)*2;
             var radius = lerp(1.25,6.9,sqrt(cover));
-            var height = motionforge_weather_surface(render_world_bounds_owner,px,py,top,radius,span);
-            if (height < -999999999999)
+            var heights = motionforge_weather_cover(render_world_bounds_owner,px,py,top,radius,span,app.env_ground_show,weather_ground_height());
+            // Refine failed wide patches at their center so small roof ledges
+            // can retain snow without bridging an unsupported edge.
+            if (array_length(heights) != 9)
+            {
+                radius *= .43
+                heights = motionforge_weather_cover(render_world_bounds_owner,px,py,top,radius,span,app.env_ground_show,weather_ground_height())
+            }
+            if (array_length(heights) != 9)
                 continue
-            var cz = height + .08 + cover*.12;
-            vbuffer_add_triangle_real(px-radius,py-radius,cz,px+radius,py-radius,cz,px+radius,py+radius,cz,0,0,1,0,1,1)
-            vbuffer_add_triangle_real(px-radius,py-radius,cz,px+radius,py+radius,cz,px-radius,py+radius,cz,0,0,1,1,0,1)
+            var depth = min(radius*.35,block_size*.125*cover);
+            weather_snow_cover_mesh(px,py,radius,heights,depth)
             emitted++
         }
     }

@@ -79,6 +79,21 @@ int main(){
    const auto partial=Rig::inverseRig(chain,ids,{radius,0,0},0,{0,1,3},true,128);
    assert(near(Rig::forward(partial).positions.back().x,count-1));
   }
+  // Evaluate a moving target and animated FK/IK weight repeatedly without
+  // modifying authored rotations. A non-chain sibling remains unchanged.
+  std::vector<Rig::Bone> live={{"host",-1,{3,4,1},Rig::normalized({.95,0,0,.31})},
+    {"upper",0,{0,0,0},{}},{"mid",1,{2,0,0},{}},{"tip",2,{2,0,0},{}},{"other",0,{0,1,0},{}}};
+  const auto liveFk=Rig::forward(live);
+  for(int frame=0;frame<240;frame++){
+   const double phase=frame*.031;
+   const Rig::Vec3 target=liveFk.positions[1]+Rig::Vec3{2.4*std::cos(phase),2.4*std::sin(phase),.6};
+   auto solved=Rig::inverseRig(live,{1,2,3},target,1,liveFk.positions[1]+Rig::Vec3{0,0,5},true,64);
+   auto world=Rig::forward(solved);
+   assert(Rig::norm(world.positions[3]-target)<.001);
+   assert(Rig::norm(world.positions[4]-liveFk.positions[4])<1e-10);
+   auto original=Rig::forward(Rig::inverseRig(live,{1,2,3},target,0));
+   assert(Rig::norm(original.positions[3]-liveFk.positions[3])<1e-10);
+  }
   const auto unequal=Rig::inversePositions({{0,0,0},{5,0,0},{6,0,0},{7,0,0}},{.1,0,0},128);
   assert(near(Rig::norm(unequal.back()),3));
   for(int angle=0;angle<720;++angle){

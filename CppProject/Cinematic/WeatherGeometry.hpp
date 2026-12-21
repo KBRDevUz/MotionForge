@@ -26,6 +26,33 @@ namespace MotionForge::Cinematic
         }
         return top-c.distance;
     }
+    // Ordered center + perimeter probes for a supported, mildly sloped
+    // snow cap. Unlike a flat overlay, each corner follows its own surface.
+    struct CoverPatch { bool supported=false; std::array<double,9> heights{}; };
+    inline constexpr std::array<std::array<int,2>,8> CoverRing={{{-1,-1},{0,-1},{1,-1},{1,0},{1,1},{0,1},{-1,1},{-1,0}}};
+    template<class Probe>
+    CoverPatch ExposedCoverPatch(double x,double y,double top,double radius,double span,Probe&& probe)
+    {
+        CoverPatch result;
+        if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(top)||!std::isfinite(radius)||
+           !std::isfinite(span)||radius<=0||span<=0)return result;
+        auto read=[&](double px,double py,double& height){
+            const auto hit=probe(px,py);
+            if(!std::isfinite(hit.distance)||!std::isfinite(hit.normalZ)||hit.distance<0||hit.distance>span||hit.normalZ<.86)return false;
+            height=top-hit.distance;return std::isfinite(height);
+        };
+        if(!read(x,y,result.heights[0]))return result;
+        for(std::size_t i=0;i<CoverRing.size();++i){
+            const auto offset=CoverRing[i];
+            if(!read(x+radius*offset[0],y+radius*offset[1],result.heights[i+1]))return result;
+            const double limit=.08+.58*radius*std::hypot(offset[0],offset[1]);
+            if(std::abs(result.heights[i+1]-result.heights[0])>limit)return result;
+        }
+        // Edge midpoints prevent spanning unsupported corners or large steps.
+        for(std::size_t i=1;i<=8;++i)
+            if(std::abs(result.heights[i]-result.heights[i==8?1:i+1])>.08+.58*radius)return result;
+        result.supported=true;return result;
+    }
     struct FlightContact { double distance=-1,normalX=0,normalY=0,normalZ=0; };
     // Center and eight circumference samples form a bounded footprint.
     // Return the earliest real surface normal as well as distance so snow

@@ -50,6 +50,11 @@ function tl_update_values_batch(transitions = false)
 			tl_update_values_ease(vid, true)
 	}
 
+    // Imported rigid skin joints and authored bones use the native saved IK channels.
+    if ((rig_bone || prisma_bone) && !value_type[e_value_type.TRANSFORM_BEND])
+        for (var vid = e_value.IK_TARGET; vid <= e_value.IK_ANGLE_OFFSET; vid++)
+            tl_update_values_ease(vid, true)
+
 	// Path point
 	if (value_type[e_value_type.TRANSFORM_PATH_POINT])
 		for (var vid = e_value.PATH_POINT_ANGLE; vid <= e_value.PATH_POINT_SCALE; vid++)

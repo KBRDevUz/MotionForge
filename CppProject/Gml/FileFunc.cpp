@@ -674,6 +674,20 @@ namespace CppProject
         });
     }
 
+    ArrType motionforge_weather_cover(IntType view,RealType x,RealType y,RealType z,RealType radius,RealType span,BoolType ground,RealType groundHeight)
+    {
+        ArrType result;
+        if(!App->worldRaycast)return result;
+        const auto patch=MotionForge::Cinematic::ExposedCoverPatch(x,y,z,radius,span,[&](double px,double py){
+            const auto hit=App->worldRaycast->Cast(view,VecType(px,py,z),VecType(0,0,-1),span,false,false,true);
+            if(hit.found)return MotionForge::Cinematic::SurfaceContact{double(hit.distance),double(hit.normal.z)};
+            if(ground&&z>=groundHeight&&z-groundHeight<=span)return MotionForge::Cinematic::SurfaceContact{double(z-groundHeight),1.};
+            return MotionForge::Cinematic::SurfaceContact{};
+        });
+        if(patch.supported)for(auto height:patch.heights)result.Append(RealType(height));
+        return result;
+    }
+
     StringType motionforge_rig_workspace(StringType snapshot)
     {
         if(App->headless||snapshot.QStr().size()>4*1024*1024)return "";
@@ -745,6 +759,22 @@ namespace CppProject
     StringType motionforge_secondary_bake(StringType request)
     {
         return MotionForge::SecondaryMotion::bakeTrackJson(request.QStr());
+    }
+
+    IntType motionforge_mesh_motion_pick(StringType labels,BoolType reset)
+    {
+        if(App->headless||labels.QStr().size()>524288)return -1;
+        const auto doc=QJsonDocument::fromJson(labels.QStr().toUtf8());
+        if(!doc.isArray()||doc.array().isEmpty()||doc.array().size()>512)return -1;
+        QStringList names;
+        for(const auto value:doc.array()){
+            if(!value.isString())return -1;
+            names.append(QString::number(names.size()+1)+". "+value.toString().left(256));
+        }
+        bool ok=false;
+        const auto selected=QInputDialog::getItem(nullptr,reset?"Remove mesh simulation":"Select mesh to simulate",
+            "Mesh instance",names,0,false,&ok);
+        return ok?names.indexOf(selected):-1;
     }
 
     IntType motionforge_weight_pick(StringType labels,BoolType reset)

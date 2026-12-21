@@ -839,13 +839,25 @@ namespace MotionForge::Prisma
             }
             void buildTimelines(const QString& root,const QString& modelTemplate,bool hasGeometry)
             {
+                std::set<std::string> skinJoints;
+                for(const auto& entry:nodes)
+                {
+                    if(!truth(property(entry.second.mesh,"isSkinned"),true))continue;
+                    const auto ids=jsonObject(property(entry.second.mesh,"skinBones")).value("ids").toArray();
+                    for(const auto& value:ids)
+                    {
+                        const auto id=idValue(value);
+                        if(nodes.count(id))skinJoints.insert(id);
+                    }
+                }
                 for(const auto& entry:nodes)
                 {
                     const auto& node=entry.second;
                     const auto parent=timelineIds.find(node.parent);
-                    const bool bone=node.componentProperties.count("PBone")>0;
+                    const bool bone=node.componentProperties.count("PBone")>0||skinJoints.count(node.id)>0;
                     QJsonObject timeline{{"id",timelineIds.at(node.id)},{"name",bone?QString("Bone: ")+text(node.name):text(node.name)},{"type",hasGeometry?"model_part":"folder"},
                         {"parent",parent==timelineIds.end()?root:parent->second},{"has_temp",hasGeometry},{"prisma_source_id",text(node.id)}};
+                    if(bone)timeline.insert("prisma_bone",true);
                     if(hasGeometry)
                     {
                         timeline.insert("temp",modelTemplate);timeline.insert("part_of",root);timeline.insert("model_part_name",partNames.at(node.id));

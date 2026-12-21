@@ -122,7 +122,7 @@ def editor_checks():
     for token in ("action_cinematic_shot_edit","action_cinematic_audio_edit","action_cinematic_locomotion","action_tl_hide(tl)","action_tl_lock(tl)"):
         assert token in commands
     assert "cinematic_shot_camera" in script("app_update_animate")
-    assert "motionforge_weather_surface" in script("weather_state")
+    assert "motionforge_weather_cover" in script("weather_state") and "weather_snow_cover_mesh" in script("weather_state")
     archive=source("CppProject/Prisma/PrismaArchive.cpp")
     assert "Template archive import cancelled." in archive and "Cannot preserve template attribution" in archive
     print("Editor: command palette, native resource relink, audio selection and archive-picker source contracts passed")

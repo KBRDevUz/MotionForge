@@ -15,6 +15,7 @@ function project_load_timeline(map)
 		
 		type = ds_list_find_index(tl_type_name_list, typename)
 		name = value_get_string(map[?"name"], name)
+        prisma_bone = ((type = e_tl_type.FOLDER || type = e_tl_type.MODEL_PART) && value_get_real(map[?"prisma_bone"],false))
         rig_bone = (type = e_tl_type.FOLDER && value_get_real(map[?"rig_bone"], false))
         if (rig_bone && ds_list_valid(map[?"rig_rest_pose"]))
         {
@@ -38,6 +39,13 @@ function project_load_timeline(map)
             character_preset_id = preset
 		physics_timeline_load(map)
 		model_skin_overrides = weight_paint_load_overrides(map[?"skin_weight_overrides"])
+        var motiondata = value_get_string(map[?"mesh_motion_cache"],"");
+        var motionslot = value_get_real(map[?"mesh_motion_slot"],-1);
+        if (motionslot >= 0 && motionslot <= 1023 && floor(motionslot) = motionslot && mesh_motion_payload_valid(motiondata))
+        {
+            model_mesh_motion_slot = motionslot
+            model_mesh_motion_payload = motiondata
+        }
 		
 		temp = value_get_save_id(map[?"temp"], temp)
 		has_temp = value_get_real(map[?"has_temp"], type < e_temp_type.amount)

@@ -290,20 +290,21 @@ inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
  }
  if(blend==0)return initial;
  auto output=initial;
+ // Propagate the solved world orientation along the direct chain, rather
+ // than recomputing every skeleton bone for every joint. This makes live
+ // reconstruction linear in chain length after the initial FK pass.
+ const auto parent=initial[chain.front()].parent;
+ Quat parentRot=parent>=0?pose.rotations[static_cast<std::size_t>(parent)]:Quat{};
  for(std::size_t i=0;i+1<chain.size();++i){
-  // Rotating the current bone moves the next joint. Re-evaluate world poses
-  // after each parent adjustment so deeper joints use updated transforms.
-  auto current=forward(output);
-  std::size_t idx=chain[i],next=chain[i+1];
-  Vec3 currentDir=current.positions[next]-current.positions[idx];
-  Vec3 desiredDir=solved[i+1]-solved[i];
-  if(norm(currentDir)<1e-10||norm(desiredDir)<1e-10)continue;
-  Quat correction=fromTo(currentDir,desiredDir);
-  Quat worldDesired=normalized(mul(correction,current.rotations[idx]));
-  Quat parentRot=output[idx].parent>=0
-    ?current.rotations[static_cast<std::size_t>(output[idx].parent)]:Quat{};
-  Quat localDesired=normalized(mul(conjugate(parentRot),worldDesired));
-  output[idx].rotation=localDesired;
+  const auto idx=chain[i],next=chain[i+1];
+  const auto currentWorld=normalized(mul(parentRot,normalized(initial[idx].rotation)));
+  const auto currentDir=rotate(currentWorld,initial[next].translation);
+  const auto desiredDir=solved[i+1]-solved[i];
+  if(norm(currentDir)<1e-10||norm(desiredDir)<1e-10){parentRot=currentWorld;continue;}
+  const auto correction=fromTo(currentDir,desiredDir);
+  const auto worldDesired=normalized(mul(correction,currentWorld));
+  output[idx].rotation=normalized(mul(conjugate(parentRot),worldDesired));
+  parentRot=worldDesired;
  }
  // Solve every joint at full IK first. Applying blend inside the solve makes
  // each child depend on a partially blended parent and produces a different
