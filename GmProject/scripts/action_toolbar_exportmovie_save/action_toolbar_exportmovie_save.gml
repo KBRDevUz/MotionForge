@@ -20,6 +20,11 @@ function cinematic_export_audio_issue(lastframe, includehidden)
 
 function action_toolbar_exportmovie_save()
 {
+    if (!render_watermark_prepare())
+    {
+        show_message("MotionForge export branding is missing. Repair the installation.")
+        return 0
+    }
     var plannedend = timeline_region_end != null ? timeline_region_end : timeline_length;
     if (popup_exportmovie.format != "png" && popup_exportmovie.include_audio)
     {
@@ -189,7 +194,7 @@ function action_toolbar_exportmovie_save()
 	}
 	
 	render_hidden = popup_exportmovie.include_hidden
-	render_watermark = popup_exportmovie.watermark
+	render_watermark = true
 	
 	exportmovie_start = get_timer()
 	exportmovie_frame_last_time = exportmovie_start

@@ -101,3 +101,7 @@ promise a visually accepted render until the actual native editor and movie
 output have been inspected.
 
 Quick access: Ctrl+Shift+P → Create Frozen Glass camera effect opens the native effect creation panel with the effect selected (and a selected camera bound). Cinematic Workspace → Atmosphere also displays snow wind mode, angle and speed, and opens Frozen Glass. Applying wind respects Environment track locks and uses the normal editor mutation/history actions.
+
+## Mandatory extended production gates
+
+Load [skills](../../skills/README.md), [formats](../../skills/shared/references/format-matrix.md), [workbench](../../skills/shared/references/production-workbench.md) and [reference acceptance](../../skills/shared/references/reference-matching.md). Use built-in verified models/rigs/clips, check actual project and target branch. Native Windows MotionForge final output has mandatory visible bottom-left By MotionForge branding (variant KBRDev/KBRAnimations). Disclose it; it is a completed-surface export effect, not editable project text. If original app-only files are requested, follow [no-mf](../../skills/no-mf/README.md). Never claim an original app has MotionForge's compositor.

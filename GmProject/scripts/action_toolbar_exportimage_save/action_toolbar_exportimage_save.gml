@@ -1,5 +1,10 @@
 function action_toolbar_exportimage_save()
 {
+    if (!render_watermark_prepare())
+    {
+        show_message("MotionForge export branding is missing. Repair the installation.")
+        return 0
+    }
 	var fn = file_dialog_save_image(project_name);
 	if (fn = "")
 		return 0
@@ -11,7 +16,7 @@ function action_toolbar_exportimage_save()
 	// Render and save
 	render_hidden = popup_exportimage.include_hidden
 	render_background = !popup_exportimage.remove_background
-	render_watermark = popup_exportimage.watermark
+	render_watermark = true
 	
 	log("Hidden", string_yes_no(render_hidden))
 	log("Render background", string_yes_no(render_background))

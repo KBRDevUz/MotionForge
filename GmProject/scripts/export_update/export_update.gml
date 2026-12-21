@@ -79,6 +79,19 @@ function export_update()
 		render_active = null
 		render_samples = -1
 	
+        // The final surface is also the native video encoder's input. Do
+        // not save any unbranded output if required branding is unavailable.
+        if (!render_watermark_export(export_surface))
+        {
+            log("Export cancelled: required branding asset unavailable")
+            if (window_state = "export_movie")
+                export_done_movie(false)
+            else
+                export_done_image(false)
+            show_message("MotionForge export branding is missing. Repair the installation.")
+            return false
+        }
+
 		// Save movie frame
 		if (window_state = "export_movie")
 		{

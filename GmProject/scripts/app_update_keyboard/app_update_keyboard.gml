@@ -278,7 +278,16 @@ function action_cinematic_command_palette()
             if (selected)
             {
                 var fn = motionforge_animation_library(load_assets_startup_dir + mc_loops_directory);
-                if (fn != "")
+                if (string_pos("mf-preset:",fn) = 1)
+                {
+                    var preset = string_delete(fn,1,10);
+                    var issue = character_preset_import(preset,save_id_get(tl_edit));
+                    if (issue != "")
+                        show_message(issue)
+                    else
+                        toast_new(e_toast.INFO,"Verified original clip inserted.")
+                }
+                else if (fn != "")
                     action_cinematic_insert_clip(fn)
             }
             break

@@ -1,0 +1,58 @@
+[
+  {
+    "pack": "face",
+    "file": "MF_face.zip",
+    "sourceSha256": "bd035b084aa712d340b18e7efbd32fccb4a9f32726c397da6f817849eb19102d",
+    "sha256": "64ed2929dd4a3bae2c5f90b1c97236052e2d674daf6c76c4bd170d76c1e60b40",
+    "members": 16,
+    "bytes": 717747
+  },
+  {
+    "pack": "lapis",
+    "file": "MF_lapis.zip",
+    "sourceSha256": "c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd",
+    "sha256": "e3555df2f8bf96b8593a5cd5fc21fd18fa1bdc9884a4607fa166a9589913496c",
+    "members": 21,
+    "bytes": 119687
+  },
+  {
+    "pack": "ears",
+    "file": "MF_ears.zip",
+    "sourceSha256": "a4a2efdc134aba1ca097c874676051a43786e6bd1ce39bd87a1e3b18aeb42f69",
+    "sha256": "f311db04a9c16d0d5883292351037f1b344800c2720e6ce101b6da1588138d2b",
+    "members": 7,
+    "bytes": 17531
+  },
+  {
+    "pack": "pharaoh",
+    "file": "MF_pharaoh.zip",
+    "sourceSha256": "e3e657d853514e50b2f53b78e81ec4209ff4ed22d3320f5cd6bf636937ec9409",
+    "sha256": "7f0d29a036d865df215eeb17e85d964c80cf0704031d7d6025a7507871991d9c",
+    "members": 15,
+    "bytes": 16482
+  },
+  {
+    "pack": "holiday",
+    "file": "MF_holiday.zip",
+    "sourceSha256": "4b682ea954d51044d039f2020776dcb28721185fe1467e3a4def107356a87186",
+    "sha256": "0a3ee7a2215ada89a899c043782deaf6844460ac73404d20c6334138cce355f0",
+    "members": 3,
+    "bytes": 5201
+  },
+  {
+    "pack": "fc5",
+    "file": "MF_fc5.zip",
+    "sourceSha256": "61f8317bf84428ca65aa149a1d94fd1a70306f8c5bb7e671afc6ee44003b0825",
+    "sha256": "624f9a1ff245eb03e6eace80e9f087f9bab6687032f9ab4ef0d90a0de20d5559",
+    "members": 726,
+    "bytes": 1512491
+  },
+  {
+    "pack": "school",
+    "file": "MF_school.zip",
+    "sourceSha256": "8918175415b9cc96d78f457f72c6e1c679b20e2511033d7e57488606cb84d12e",
+    "sha256": "da0f244a79fd71289e01fbc2cfa2b428e31877232ad3bd8b3e1a7d41e554e03d",
+    "members": 4,
+    "bytes": 2057
+  }
+]

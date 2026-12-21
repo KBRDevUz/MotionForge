@@ -24,11 +24,7 @@ function render_fx_overlay(prevsurf)
 		if (render_camera_frost)
 			render_frozen_glass()
 
-		if (render_watermark)
-		{
-			gpu_set_blendmode(bm_normal)
-			render_watermark_image()
-		}
+		// Export branding is applied later, to the completed output surface.
 	}
 	surface_reset_target()
 	

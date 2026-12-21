@@ -545,10 +545,7 @@ namespace CppProject
         if(!preset)return "Unknown character preset.";
         const auto archive=Presets::availableArchive(*preset);
         if(archive.isEmpty())return "The selected character preset is not installed or failed verification.";
-        if(preset->kind!="rig")return MotionForge::Prisma::extractVerifiedAsset(archive,motionforge_prisma_workspace_root().QStr(),*preset);
-        return MotionForge::Prisma::extractMineArchive(archive,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
-            return choices.contains(preset->entry)?preset->entry:QString();
-        });
+        return MotionForge::Prisma::extractVerifiedAsset(archive,motionforge_prisma_workspace_root().QStr(),*preset);
     }
 
     StringType motionforge_asset_preset_kind(StringType id)
@@ -894,9 +891,25 @@ namespace CppProject
             }
             return o;
         };
+        // The same verified built-in clip catalog used by Character Studio.
+        // Keep the preset ID separate from ordinary user file paths.
+        QMap<QString,QJsonObject> verifiedClips;
+        for(const auto& value:MotionForge::CharacterPresets::catalog()){
+            const auto row=value.toObject();
+            if(row.value("kind")=="clip")verifiedClips.insert(row.value("id").toString(),row);
+        }
         QString result;
         const auto updateDetails=[&]{
             auto* item=list->currentItem();
+            const auto presetId=item?item->data(Qt::UserRole+1).toString():QString();
+            if(!presetId.isEmpty()){
+                const auto row=verifiedClips.value(presetId);
+                const bool ready=row.value("installed").toBool();
+                insert->setEnabled(ready);remove->setEnabled(false);
+                details->setText(row.value("name").toString()+" · "+row.value("credit").toString()+"\n"+
+                    row.value("controlHints").toString()+"\n"+(ready?"Select exactly one compatible model root and an empty timeline interval.":"Bundle unavailable — repair MotionForge installation."));
+                return;
+            }
             const QString path=item?item->data(Qt::UserRole).toString():QString();
             const auto clip=path.isEmpty()?QJsonObject():readClip(path);
             insert->setEnabled(!clip.isEmpty());
@@ -910,6 +923,13 @@ namespace CppProject
         const auto refresh=[&]{
             const QSignalBlocker blocker(list);
             list->clear();
+            for(auto it=verifiedClips.constBegin();it!=verifiedClips.constEnd();++it){
+                const auto row=it.value();const auto name=row.value("name").toString();
+                if(!name.contains(query->text(),Qt::CaseInsensitive)&&!it.key().contains(query->text(),Qt::CaseInsensitive))continue;
+                auto* item=new QListWidgetItem(name+(row.value("installed").toBool()?"   · Built-in verified":"   · Unavailable"),list);
+                item->setData(Qt::UserRole+1,it.key());
+                item->setToolTip(row.value("credit").toString());
+            }
             QStringList paths=builtin;for(const auto& p:user)if(!paths.contains(p))paths.append(p);
             for(const auto& p:paths){
                 const QString name=QFileInfo(p).completeBaseName();
@@ -937,7 +957,12 @@ namespace CppProject
             if(auto* item=list->currentItem()){user.removeAll(item->data(Qt::UserRole).toString());settings.setValue(key,user);settings.sync();refresh();}
         });
         QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-        const auto choose=[&]{if(insert->isEnabled()&&list->currentItem()){result=list->currentItem()->data(Qt::UserRole).toString();dialog.accept();}};
+        const auto choose=[&]{
+            if(!insert->isEnabled()||!list->currentItem())return;
+            const auto id=list->currentItem()->data(Qt::UserRole+1).toString();
+            result=id.isEmpty()?list->currentItem()->data(Qt::UserRole).toString():QString("mf-preset:")+id;
+            dialog.accept();
+        };
         QObject::connect(insert,&QPushButton::clicked,&dialog,choose);
         QObject::connect(list,&QListWidget::itemActivated,&dialog,[&](QListWidgetItem*){choose();});
         refresh();return App->ExecDialog(&dialog)?result:QString();

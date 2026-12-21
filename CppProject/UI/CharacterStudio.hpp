@@ -39,7 +39,7 @@ public:
         heading->setObjectName("dialogHeading");layout->addWidget(heading);
         auto* summary=new QLabel(this);summary->setObjectName("dialogSubtitle");
         int ready=0;for(const auto& row:rows)if(row.toObject().value("installed").toBool())++ready;
-        summary->setText(QString("%1 of %2 presets ready  ·  Original rigs, models, props and clips").arg(ready).arg(rows.size()));
+        summary->setText(QString("%1 of %2 presets ready  ·  Built-in verified rigs, models, props and clips").arg(ready).arg(rows.size()));
         summary->setWordWrap(true);layout->addWidget(summary);
         auto* filterLine=new QHBoxLayout;layout->addLayout(filterLine);
         search=new QLineEdit(this);search->setObjectName("characterSearch");
@@ -72,7 +72,7 @@ public:
         }
 
         auto* actions=new QHBoxLayout;layout->addLayout(actions);
-        auto* files=new QPushButton("Install archives",this);
+        auto* files=new QPushButton("Repair packs",this);
         auto* folder=new QPushButton("Scan folder",this);
         files->setObjectName("characterInstallFiles");files->setProperty("mfIcon","file-archive");
         folder->setObjectName("characterInstallFolder");folder->setProperty("mfIcon","folder-open");
@@ -141,7 +141,7 @@ private:
             const auto searchable=name+" "+id+" "+row.value("description").toString()+" "+row.value("controlHints").toString()+" "+row.value("credit").toString()+" "+row.value("category").toString();
             bool match=true;for(const auto& word:query.split(' ',Qt::SkipEmptyParts))if(!searchable.contains(word,Qt::CaseInsensitive))match=false;
             if(!match)continue;
-            auto* item=new QListWidgetItem(name+"  ·  "+(available?"Ready":"Not installed"),catalog);
+            auto* item=new QListWidgetItem(name+"  ·  "+(available?"Ready":"Unavailable — repair install"),catalog);
             item->setData(Qt::UserRole,id);
             item->setToolTip(name+"\n"+(available?"Verified original archive":"Original archive required"));
             if(id==view.selectedId)restored=item;

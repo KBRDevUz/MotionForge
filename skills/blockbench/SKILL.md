@@ -29,3 +29,12 @@ Haqiqiy Blockbench model/animation source'dan editable MotionForge rig va asset 
 - SDK/plugin API, uchinchi tomon scriptlari, arbitrary .bbmodel encoding yoki fake textures ishlatmang.
 
 - User-supplied original Pharaoh, New Year hat, school desk/chair and FC5 262-entry assets/animation library: read [Verified Asset Library](../mine-imator/references/verified-asset-library.md) before recreating models or poses. Import only through verified native catalog, preserve references and credits, use actual compatible tracks and project tempo. Render only in Windows MotionForge.
+
+## Mandatory extended production references
+
+- [All supported formats and compatibility boundaries](../shared/references/format-matrix.md)
+- [World, model/skin authoring, particles, rigging, timeline, camera, lights, weather, shapes and materials](../shared/references/production-workbench.md)
+- [Reference matching and evidence-based delivery](../shared/references/reference-matching.md)
+- [Original blockbench application, if MotionForge is not requested](../no-mf/blockbench/SKILL.md)
+
+Use the 274 verified bundled Character Studio entries when a relevant asset exists (including original facial rigs, Cat Ears and 33 actual native animation clips). Mandatory final export branding is applied by Windows MotionForge after rendering: visible bottom-left By MotionForge, sometimes with KBRDev or KBRAnimations. It is not an editable scene object or selectable export option. Disclose branding before delivery. Actual Windows acceptance is required; do not claim a successful render without one.
