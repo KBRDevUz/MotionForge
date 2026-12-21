@@ -11,6 +11,8 @@
 #include "Render/GraphicsApiHandler.hpp"
 #include "Render/MeshSkin.hpp"
 #include "SecondaryMotion/MeshMotionCache.hpp"
+#include "SecondaryMotion/LiveMeshMotion.hpp"
+#include <map>
 #include "UI/MeshMotionStudio.hpp"
 #include "Rig/WeightPaintStorage.hpp"
 #include "UI/WeightPaintWorkspace.hpp"
@@ -876,13 +878,54 @@ namespace CppProject
         }
     }
 
-    StringType motionforge_mesh_motion_setup(IntType source,StringType label,BoolType ground)
+    namespace {
+        struct LiveMeshEntry{
+            IntType source;
+            QString payload,colliders;
+            double fps,units;
+            MM::LiveState solver;
+        };
+        // Native state is owned by timeline ID and explicitly erased by
+        // destroy, geometry rebuild, settings change and failed evaluation.
+        std::map<IntType,LiveMeshEntry> liveMeshes;
+        QString liveMeshError;
+    }
+    StringType motionforge_mesh_live_prepare(IntType source,StringType request,RealType fps,RealType units)
+    {
+        try{
+            MM::check(request.QStr().size()<=MM::LiveConfigLimit,"Live mesh settings exceed budget");
+            const auto doc=QJsonDocument::fromJson(request.QStr().toUtf8());MM::check(doc.isObject(),"Invalid live settings");
+            const auto mesh=motionMeshSource(source);const auto topology=MM::weld(mesh.positions);
+            const auto options=MM::options(doc.object(),fps,units);
+            MM::LiveState preview(topology,options);
+            const MM::Matrix identity={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+            (void)preview.evaluate(topology.rest,identity,{},0);
+            return MM::livePayload(doc.object(),MM::fingerprint(mesh.positions,mesh.uv),fps,units);
+        }catch(const std::exception& e){return "ERROR: "+QString::fromUtf8(e.what()).left(512);}
+    }
+    IntType motionforge_mesh_live_collision(IntType source,StringType payload,RealType fps,RealType units)
+    {
+        try{
+            const auto mesh=motionMeshSource(source);
+            const auto config=MM::liveConfig(payload.QStr(),MM::fingerprint(mesh.positions,mesh.uv),fps,units);
+            return MM::boolean(config,"collision")?1:0;
+        }catch(const std::exception& e){liveMeshError=QString::fromUtf8(e.what()).left(160);return -1;}
+    }
+    StringType motionforge_mesh_live_error(){return liveMeshError;}
+    void motionforge_mesh_live_reset(IntType owner)
+    {
+        liveMeshes.erase(owner);
+    }
+
+    StringType motionforge_mesh_motion_setup(IntType source,StringType label,BoolType ground,StringType existing)
     {
         if(App->headless)return "";
         try{
             const auto mesh=motionMeshSource(source);
             const auto topology=MM::weld(mesh.positions);
             MotionForge::Ui::MeshMotionStudio dialog(label.QStr()+QString(" (%1 vertices)").arg(static_cast<int>(topology.rest.size())),ground);
+            if(existing.QStr().startsWith("MFL1:"))
+                dialog.restoreLive(MM::liveConfig(existing.QStr(),MM::fingerprint(mesh.positions,mesh.uv),30,1));
             return App->ExecDialog(&dialog)==QDialog::Accepted?dialog.config():QString();
         }catch(const std::exception& e){return "ERROR: "+QString::fromUtf8(e.what()).left(512);}
     }
@@ -941,23 +984,14 @@ namespace CppProject
         }catch(const std::exception&){return {};}
     }
 
-    IntType motionforge_mesh_motion_apply(IntType buffer,IntType source,VarType mapping,VarType first,VarType next,RealType alpha)
-    {
-        try{
-            using namespace MotionForge::MeshSkin;
-            MM::check(buffer!=source&&mapping.IsArray()&&first.IsArray()&&next.IsArray()&&
-                std::isfinite(double(alpha))&&alpha>=0&&alpha<=1,"Invalid mesh deformation request");
+    namespace {
+        // Both baked playback and live updates write the exact same native VBO.
+        IntType applyMotionVertices(IntType buffer,IntType source,const std::vector<std::size_t>& corners,
+                                    const std::vector<MM::Vec3>& positions){
             const auto mesh=motionMeshSource(source);auto* original=FindVertexBuffer(source);
-            const auto count=first.Arr().Size()/3;
-            MM::check(count>=3&&count<=MM::VertexLimit&&mapping.Arr().Size()==original->numIndices,"Invalid mesh deformation mapping");
-            auto positions=readMotionPositions(first,count);const auto following=readMotionPositions(next,count);
-            for(std::size_t i=0;i<positions.size();i++)positions[i]=positions[i]*(1-alpha)+following[i]*alpha;
-            std::vector<std::size_t> corners;
-            for(IntType i=0;i<mapping.Arr().Size();i++){
-                const auto& item=mapping.Arr().ValueRef(i);MM::check(item.IsAnyReal(),"Invalid mesh mapping index");
-                const auto n=mapping.Arr().RealValue(i);MM::check(std::floor(n)==n&&n>=0&&n<count,"Invalid mesh mapping index");
-                corners.push_back(static_cast<std::size_t>(n));
-            }
+            MM::check(buffer!=source&&corners.size()==static_cast<std::size_t>(original->numIndices)&&
+                positions.size()>=3&&positions.size()<=MM::VertexLimit,"Invalid mesh deformation mapping");
+            using namespace MotionForge::MeshSkin;
             const auto normalValues=MM::normals(positions,corners,mesh.normals);
             std::vector<Vertex> vertices;vertices.reserve(corners.size());
             for(std::size_t i=0;i<corners.size();i++){
@@ -978,7 +1012,56 @@ namespace CppProject
             target->vertexData.Alloc(target->numVertices,false);target->indexData.Alloc(target->numIndices,false);
             for(IntType i=0;i<target->numIndices;i++){target->vertexData[i]=vertices[i];target->indexData[i]=i;}
             target->UpdateBuffers();return target->id;
+        }
+    }
+
+    IntType motionforge_mesh_motion_apply(IntType buffer,IntType source,VarType mapping,VarType first,VarType next,RealType alpha)
+    {
+        try{
+            MM::check(buffer!=source&&mapping.IsArray()&&first.IsArray()&&next.IsArray()&&
+                std::isfinite(double(alpha))&&alpha>=0&&alpha<=1,"Invalid mesh deformation request");
+            const auto count=first.Arr().Size()/3;
+            MM::check(count>=3&&count<=MM::VertexLimit&&mapping.Arr().Size()<=MM::CornerLimit,"Invalid mesh deformation mapping");
+            auto positions=readMotionPositions(first,count);const auto following=readMotionPositions(next,count);
+            for(std::size_t i=0;i<positions.size();i++)positions[i]=positions[i]*(1-alpha)+following[i]*alpha;
+            std::vector<std::size_t> corners;
+            for(IntType i=0;i<mapping.Arr().Size();i++){
+                const auto& item=mapping.Arr().ValueRef(i);MM::check(item.IsAnyReal(),"Invalid mesh mapping index");
+                const auto n=mapping.Arr().RealValue(i);MM::check(std::floor(n)==n&&n>=0&&n<count,"Invalid mesh mapping index");
+                corners.push_back(static_cast<std::size_t>(n));
+            }
+            return applyMotionVertices(buffer,source,corners,positions);
         }catch(const std::exception&){return -1;}
+    }
+
+    IntType motionforge_mesh_live_step(IntType owner,IntType buffer,IntType source,IntType posed,
+        StringType payload,VarType transform,StringType collisionJson,StringType colliderKey,
+        RealType marker,RealType fps,RealType units)
+    {
+        try{
+            MM::check(collisionJson.QStr().size()<=32000&&colliderKey.QStr().size()<=8192,"Live collider request exceeds budget");
+            auto found=liveMeshes.find(owner);
+            if(found==liveMeshes.end()||found->second.source!=source||found->second.payload!=payload.QStr()||
+                found->second.fps!=fps||found->second.units!=units||found->second.colliders!=colliderKey.QStr()){
+                liveMeshes.erase(owner);
+                MM::check(liveMeshes.size()<32,"Too many active live mesh simulations");
+                const auto mesh=motionMeshSource(source);
+                const auto config=MM::liveConfig(payload.QStr(),MM::fingerprint(mesh.positions,mesh.uv),fps,units);
+                const auto topology=MM::weld(mesh.positions);
+                found=liveMeshes.emplace(owner,LiveMeshEntry{source,payload.QStr(),colliderKey.QStr(),
+                    double(fps),double(units),MM::LiveState(topology,MM::options(config,fps,units))}).first;
+            }
+            const auto collisions=QJsonDocument::fromJson(collisionJson.QStr().toUtf8());
+            MM::check(collisions.isArray(),"Invalid live collision proxy data");
+            const auto& topology=found->second.solver.topology();
+            const auto host=readWeightMatrix(transform);
+            const auto pose=motionMeshSource(posed);
+            const auto points=MM::sample(topology,pose.positions,host);
+            const auto local=found->second.solver.evaluate(points,host,MM::boxes(collisions.array()),marker);
+            const auto result=applyMotionVertices(buffer,source,topology.corners,local);
+            MM::check(result>=0,"Unable to update live deformation buffer");
+            liveMeshError.clear();return result;
+        }catch(const std::exception& e){liveMeshes.erase(owner);liveMeshError=QString::fromUtf8(e.what()).left(160);return -1;}
     }
 
 	void vertex_end(IntType buffer)

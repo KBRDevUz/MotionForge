@@ -152,6 +152,12 @@ function tab_timeline_editor_rigging()
         }
         tab_next()
     }
+    if (is_cpp() && mesh_motion_is_live(tl_edit.model_mesh_motion_payload))
+    {
+        tab_control(28)
+        draw_label_value(dx,dy,dw,ui_small_height,"Mesh preview",tl_edit.model_mesh_motion_status)
+        tab_next()
+    }
     if (is_cpp() && mesh_motion_available(tl_edit,true))
     {
         tab_control(36)

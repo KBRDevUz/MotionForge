@@ -53,9 +53,9 @@ class RigWorkspace final: public QDialog {
     QLineEdit *search,*name;
     QLabel *state,*limits,*ikHint,*offsetLabel;
     QComboBox *target,*pole,*parent;
-    QDoubleSpinBox *blend,*offset;
+    QDoubleSpinBox *blend,*offset,*jointLimit;
     std::array<QDoubleSpinBox*,12> pose{};
-    QPushButton *applyPose,*applyIk,*bakePose,*rename,*select,*wrap,*child,*capture,*restore,*mirror,*duplicate,*remove,*reparent;
+    QPushButton *applyPose,*applyIk,*bakePose,*applyLimit,*rename,*select,*wrap,*child,*capture,*restore,*mirror,*duplicate,*remove,*reparent;
     QJsonObject command;
     QString selected;
     bool loading=false,chainMode=false;
@@ -127,6 +127,9 @@ class RigWorkspace final: public QDialog {
         target->setEnabled(editable&&(ik||chainMode));pole->setEnabled(editable&&(ik||chainMode));blend->setEnabled(editable&&(ik||chainMode));offset->setEnabled(editable&&(ik||chainMode));
         ikHint->setText(chainMode?QString("Live IK: choose a target and 2–%1 joints. The weight is keyframed; zero restores authored FK. %2").arg(j.value("chainLength").toInt()).arg(j.value("liveStatus").toString()):
             "Choose independent targets. Blend the existing authored pose with IK at the playhead.");
+        jointLimit->setValue(j.value("ikLimit").toDouble(180));
+        jointLimit->setEnabled(editable&&chainMode);applyLimit->setEnabled(editable&&chainMode);
+        jointLimit->setVisible(chainMode);applyLimit->setVisible(chainMode);
         applyIk->setText(chainMode?"Apply live IK / FK":"Apply IK / FK");
         bakePose->setVisible(chainMode);bakePose->setEnabled(editable&&chainMode&&j.value("chainLength").toInt()>=2&&j.value("ikBlend").toDouble()<=0);
         parent->setEnabled(editable&&rigid);
@@ -227,6 +230,9 @@ public:
         offset=new QDoubleSpinBox(ikPage);numberField(offset);offset->setRange(-36000,36000);offset->setDecimals(2);offset->setSuffix("°");
         offsetLabel=new QLabel("Pole offset",ikPage);ikLayout->addWidget(offsetLabel);ikLayout->addWidget(offset);
         auto* ikMode=new QHBoxLayout;auto* fk=new QPushButton("FK · 0%",ikPage);auto* fullIk=new QPushButton("IK · 100%",ikPage);ikMode->addWidget(fk);ikMode->addWidget(fullIk);ikLayout->addLayout(ikMode);
+        jointLimit=new QDoubleSpinBox(ikPage);numberField(jointLimit);jointLimit->setRange(0,180);jointLimit->setDecimals(1);
+        jointLimit->setPrefix("Joint deviation: ");jointLimit->setSuffix("° from FK");ikLayout->addWidget(jointLimit);
+        applyLimit=new QPushButton("Set joint angular limit",ikPage);ikLayout->addWidget(applyLimit);
         bakePose=new QPushButton("Bake pose into rotation keys",ikPage);ikLayout->addWidget(bakePose);
         applyIk=new QPushButton("Apply IK / FK",ikPage);applyIk->setObjectName("primaryButton");ikLayout->addStretch();
         auto* hierarchyPage=page("Hierarchy");auto* hierarchyLayout=static_cast<QVBoxLayout*>(hierarchyPage->layout());
@@ -266,6 +272,7 @@ public:
             if(target->currentData().toString().isEmpty())blend->setValue(0);
             returnAction(chainMode?"livechain":"ik",{{"target",target->currentData().toString()},{"pole",pole->currentData().toString()},{"blend",blend->value()/100},{"offset",offset->value()},{"depth",chainMode?offset->value():0}});
         });
+        connect(applyLimit,&QPushButton::clicked,this,[this]{returnAction("jointlimit",{{"limit",jointLimit->value()}});});
         connect(bakePose,&QPushButton::clicked,this,[this]{
             if(target->currentData().toString().isEmpty()||blend->value()<=0)return;
             returnAction("chain",{{"target",target->currentData().toString()},{"pole",pole->currentData().toString()},{"blend",blend->value()/100},{"depth",offset->value()}});

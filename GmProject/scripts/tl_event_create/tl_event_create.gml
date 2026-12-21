@@ -33,6 +33,7 @@ function tl_event_create()
 	type_name = ""
 	name = ""
     prisma_bone = false
+    rig_ik_limit = 180
     rig_live_rotation = []
     rig_live_status = ""
     model_mesh_motion_slot = -1
@@ -43,6 +44,7 @@ function tl_event_create()
     model_mesh_motion_last = -1
     model_mesh_motion_active = false
     model_mesh_motion_invalid = false
+    model_mesh_motion_status = ""
     rig_bone = false // Authored rigid bone: native transform timeline
     rig_rest_pose = []
     character_preset_id = "" // Native wrapper for an installed original character rig

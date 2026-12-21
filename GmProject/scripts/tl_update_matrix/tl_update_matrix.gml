@@ -671,14 +671,22 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 	for (var i = 0; i < tlamount; i++)
 	{
 		var curtl = app.project_timeline_list[|i];
-        if (curtl.model_mesh_motion_payload != "" || curtl.model_mesh_motion_active)
+        var live = mesh_motion_is_live(curtl.model_mesh_motion_payload);
+        if (!live && (curtl.model_mesh_motion_payload != "" || curtl.model_mesh_motion_active))
             with (curtl)
                 if (tl_update_mesh_motion())
                     skinchanged = true
+        // Intermediate FK/IK traversals must not advance a live simulation.
+        // Only the final outer pass updates its underlying skin and vertices.
+        var finalpass = updateik && !updatepose;
 		if (curtl.model_skin_enabled)
 			with (curtl)
-				if (tl_update_model_skin())
+				if (tl_update_model_skin(live && finalpass))
 					skinchanged = true
+        if (live && finalpass && is_cpp())
+            with (curtl)
+                if (tl_update_mesh_live())
+                    skinchanged = true
 	}
 	if (skinchanged)
 		render_world_changed()

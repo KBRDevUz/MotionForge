@@ -254,16 +254,31 @@ inline Quat slerp(Quat qa,Quat qb,double t){
  double a=std::sin((1-t)*theta)/denom,b=std::sin(t*theta)/denom;
  return normalized({qa.w*a+qb.w*b,qa.x*a+qb.x*b,qa.y*a+qb.y*b,qa.z*a+qb.z*b});
 }
+// Quaternion geodesic limit relative to the authored FK orientation.
+inline double rotationDistance(Quat a,Quat b){
+ a=normalized(a);b=normalized(b);
+ return 2*std::acos(std::clamp(std::abs(a.w*b.w+a.x*b.x+a.y*b.y+a.z*b.z),0.,1.));
+}
+inline Quat limitRotation(Quat authored,Quat solved,double degrees){
+ check(std::isfinite(degrees)&&degrees>=0&&degrees<=180,"Invalid IK joint angular limit");
+ if(degrees==180)return normalized(solved);
+ if(degrees==0)return normalized(authored);
+ const double distance=rotationDistance(authored,solved),cap=degrees*3.14159265358979323846/180.;
+ return distance<=cap||distance<1e-9?normalized(solved):slerp(authored,solved,cap/distance);
+}
 // Reconstruct bone-local orientations from a positional IK solution.
 // Arbitrary chains are supported; each index must be the direct child of
 // the preceding index. Blend leaves the original FK pose unchanged at zero.
 // Pole alignment preserves the solved lengths and endpoint for any chain.
 inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
  const std::vector<std::size_t>& chain,Vec3 target,double blend=1,
- Vec3 pole={0,0,1},bool usePole=false,int iterations=32){
+ Vec3 pole={0,0,1},bool usePole=false,int iterations=32,const std::vector<double>& limits={}){
  check(chain.size()>=2&&chain.size()<=128,"IK/FK chain must contain 2..128 bones");
  check(std::isfinite(blend)&&blend>=0&&blend<=1,"IK/FK blend must be in 0..1");
  check(finite(target)&&(!usePole||finite(pole)),"IK/FK target or pole is nonfinite");
+ check(limits.empty()||limits.size()==chain.size(),"IK angular limit count mismatch");
+ bool limited=false;
+ for(double cap:limits){check(std::isfinite(cap)&&cap>=0&&cap<=180,"Invalid IK angular limit");limited=limited||cap<180;}
  auto pose=forward(initial);
  std::unordered_set<std::size_t> visited;
  std::vector<Vec3> joints;
@@ -304,7 +319,44 @@ inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
   const auto correction=fromTo(currentDir,desiredDir);
   const auto worldDesired=normalized(mul(correction,currentWorld));
   output[idx].rotation=normalized(mul(conjugate(parentRot),worldDesired));
-  parentRot=worldDesired;
+  if(limited)output[idx].rotation=limitRotation(initial[idx].rotation,output[idx].rotation,limits[i]);
+  parentRot=normalized(mul(parentRot,output[idx].rotation));
+ }
+ // Refine a constrained candidate in the actual reachable space. The
+ // authored FK quaternion is the center of each permitted rotation cone.
+ // Use chain-only FK; branch siblings remain untouched. If the target is
+ // unreachable, keep the best valid candidate, never violate its limits.
+ if(limited){
+  const auto root=chain.front();
+  const Quat rootParent=parent>=0?pose.rotations[static_cast<std::size_t>(parent)]:Quat{};
+  Pose cp;cp.positions.resize(chain.size());cp.rotations.resize(chain.size());
+  auto update=[&](std::size_t start){
+   for(std::size_t i=start;i<chain.size();i++){
+    auto idx=chain[i];const Quat pr=i?cp.rotations[i-1]:rootParent;
+    cp.positions[i]=i?cp.positions[i-1]+rotate(pr,initial[idx].translation):pose.positions[root];
+    cp.rotations[i]=normalized(mul(pr,output[idx].rotation));
+   }
+  };
+  update(0);double bestError=norm(cp.positions.back()-target);
+  auto best=output;
+  const double initialError=norm(joints.back()-target);
+  if(initialError<bestError){best=initial;bestError=initialError;}
+  for(int pass=0;pass<std::min(iterations,16)&&bestError>1e-4;++pass){
+   const double previous=bestError;
+   for(std::size_t i=chain.size()-1;i-->0;){
+    if(limits[i]<=0)continue;
+    const auto delta=cp.positions.back()-cp.positions[i],goal=target-cp.positions[i];
+    if(norm(delta)<1e-9||norm(goal)<1e-9)continue;
+    const Quat pr=i?cp.rotations[i-1]:rootParent;
+    auto desired=normalized(mul(conjugate(pr),mul(fromTo(delta,goal),cp.rotations[i])));
+    output[chain[i]].rotation=limitRotation(initial[chain[i]].rotation,desired,limits[i]);
+    update(i);
+   }
+   const auto error=norm(cp.positions.back()-target);
+   if(error<bestError){bestError=error;best=output;}
+   if(previous-bestError<1e-7)break;
+  }
+  output=std::move(best);
  }
  // Solve every joint at full IK first. Applying blend inside the solve makes
  // each child depend on a partially blended parent and produces a different

@@ -11,6 +11,7 @@ function tl_copy(to)
 	to.name = name
     to.character_preset_id = character_preset_id
     to.prisma_bone = prisma_bone
+    to.rig_ik_limit = rig_ik_limit
     to.rig_live_rotation = []
     to.rig_live_status = ""
     to.rig_bone = rig_bone
@@ -49,6 +50,7 @@ function tl_copy(to)
     to.model_mesh_motion_buffer = null
     to.model_mesh_motion_last = -1
     to.model_mesh_motion_invalid = false
+    to.model_mesh_motion_status = ""
 	to.part_of = part_of
 	to.part_root = part_root
 	

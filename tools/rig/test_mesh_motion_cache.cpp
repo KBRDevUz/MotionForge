@@ -14,5 +14,10 @@ int main(){
     rejects([&]{decode(payload.left(payload.size()-4),hash,3);});
     auto changed=QByteArray::fromBase64(payload.mid(5));changed[68]=char(255);
     rejects([&]{decode(QByteArray("MFM1:")+changed.toBase64(),hash,3);});
+    const auto config=QJsonDocument::fromJson(R"({"mode":"cloth","live":true,"axis":2,"high":true,"perIsland":true,"pin":0.1,"frames":60,"substeps":4,"iterations":6,"stretch":0.9,"bend":0.2,"gravity":1,"damping":0.04,"thickness":0.01,"friction":0.2,"wind":[0,0,0],"ground":true,"collision":true,"self":false})").object();
+    const auto live=livePayload(config,hash,30,16);
+    assert(liveConfig(live,hash,30,16)==config);
+    rejects([&]{liveConfig(live,QString(64,QChar('b')),30,16);});
+    auto malformed=config;malformed.insert("axis",1.5);rejects([&]{livePayload(malformed,hash,30,16);});
     std::cout<<"PASS: native mesh cache round-trip and malformed/source-mismatch rejection\n";
 }

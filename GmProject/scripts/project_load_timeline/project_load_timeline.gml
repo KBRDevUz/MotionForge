@@ -17,6 +17,8 @@ function project_load_timeline(map)
 		name = value_get_string(map[?"name"], name)
         prisma_bone = ((type = e_tl_type.FOLDER || type = e_tl_type.MODEL_PART) && value_get_real(map[?"prisma_bone"],false))
         rig_bone = (type = e_tl_type.FOLDER && value_get_real(map[?"rig_bone"], false))
+        if (rig_bone || prisma_bone)
+            rig_ik_limit = clamp(value_get_real(map[?"rig_ik_limit"],180),0,180)
         if (rig_bone && ds_list_valid(map[?"rig_rest_pose"]))
         {
             var rest = map[?"rig_rest_pose"];

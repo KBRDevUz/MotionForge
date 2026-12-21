@@ -94,6 +94,20 @@ int main(){
    auto original=Rig::forward(Rig::inverseRig(live,{1,2,3},target,0));
    assert(Rig::norm(original.positions[3]-liveFk.positions[3])<1e-10);
   }
+  // Per-joint rotation cone limits retain FK reference and bound the
+  // impossible target rather than producing invalid local rotations.
+  {
+   std::vector<Rig::Bone> limb={{"root",-1,{0,0,0},{}},{"middle",0,{2,0,0},{}},{"tip",1,{2,0,0},{}}};
+   auto locked=Rig::inverseRig(limb,{0,1,2},{0,4,0},1,{},false,64,{0,0,180});
+   assert(Rig::norm(Rig::forward(locked).positions.back()-Rig::Vec3{4,0,0})<1e-9);
+   auto limited=Rig::inverseRig(limb,{0,1,2},{0,4,0},1,{},false,64,{20,45,180});
+   auto pose=Rig::forward(limited);
+   assert(Rig::rotationDistance(limb[0].rotation,limited[0].rotation)<=20*3.14159265358979323846/180.+1e-8);
+   assert(Rig::rotationDistance(limb[1].rotation,limited[1].rotation)<=45*3.14159265358979323846/180.+1e-8);
+   assert(Rig::norm(pose.positions.back()-Rig::Vec3{0,4,0})<Rig::norm(Rig::Vec3{4,-4,0}));
+   assert(std::abs(Rig::norm(pose.positions[1]-pose.positions[0])-2)<1e-9);
+   assert(std::abs(Rig::norm(pose.positions[2]-pose.positions[1])-2)<1e-9);
+  }
   const auto unequal=Rig::inversePositions({{0,0,0},{5,0,0},{6,0,0},{7,0,0}},{.1,0,0},128);
   assert(near(Rig::norm(unequal.back()),3));
   for(int angle=0;angle<720;++angle){

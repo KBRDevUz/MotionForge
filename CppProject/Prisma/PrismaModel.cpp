@@ -1,6 +1,7 @@
 #include "PrismaModel.hpp"
 #include "PrismaAnimation.hpp"
 #include "PrismaTransform.hpp"
+#include "PrismaSkinBinding.hpp"
 #include <QColor>
 #include <QDir>
 #include <QDirIterator>
@@ -719,6 +720,7 @@ namespace MotionForge::Prisma
                 if(!source) return;
                 const auto ids=jsonObject(property(node.mesh,"materials")).value("ids").toArray();
                 QJsonArray boneNames,bindMatrices;
+                SkinBinding binding;
                 // A resource with bind data can also be used by a deliberately static renderer
                 const bool wantsSkin=truth(property(node.mesh,"isSkinned"),source->skinned);
                 bool skin=wantsSkin && source->skinned && scene;
@@ -728,14 +730,24 @@ namespace MotionForge::Prisma
                 {
                     const auto bones=jsonObject(property(node.mesh,"skinBones")).value("ids").toArray();
                     skin=bones.size()==static_cast<int>(source->bindPoses.size()) && !bones.isEmpty() && source->boneWeights.size()==source->positions.size();
-                    for(int i=0;skin && i<bones.size();++i)
+                    if(skin)try
                     {
-                        const auto name=partNames.find(idValue(bones[i]));
-                        if(name==partNames.end()) {skin=false;break;}
-                        boneNames.append(name->second);
-                        QJsonArray matrix;for(double value:nativeBindMatrix(source->bindPoses[static_cast<std::size_t>(i)])) matrix.append(value);
-                        bindMatrices.append(matrix);
+                        std::vector<std::string> sourceIds;
+                        for(const auto bone:bones){
+                            const auto id=idValue(bone);
+                            if(!partNames.count(id))throw std::invalid_argument("Missing referenced joint");
+                            sourceIds.push_back(id);
+                        }
+                        binding=canonicalSkinBinding(sourceIds,source->bindPoses);
+                        for(std::size_t i=0;i<binding.joints.size();++i){
+                            boneNames.append(partNames.at(binding.joints[i]));
+                            QJsonArray matrix;for(double value:nativeBindMatrix(binding.matrices[i]))matrix.append(value);
+                            bindMatrices.append(matrix);
+                        }
+                        if(binding.merged)warn("duplicate_skin_slots",text(node.id)+": equivalent joint slots merged without changing weights");
+                        if(binding.distinctDuplicates)warn("multi_bind_joint",text(node.id)+": same joint uses distinct inverse binds; retained separately");
                     }
+                    catch(const std::invalid_argument& e){skin=false;warn("invalid_skin_binding",text(node.id)+": "+QString::fromUtf8(e.what()));}
                     if(skin) ++skinApplied;
                     else warn("unresolved_skin",text(node.id)+": missing joints or incompatible bind data; preserved source mesh is used");
                 }
@@ -758,8 +770,9 @@ namespace MotionForge::Prisma
                             {
                                 const auto& influence=source->boneWeights.at(corner.positionIndex);
                                 QJsonArray list;
-                                for(unsigned i=0;i<4;++i)
-                                    if(influence.weights[i]>0) {list.append(influence.bones[i]);list.append(influence.weights[i]);}
+                                for(const auto& weighted:canonicalSkinWeights(influence.bones,influence.weights,binding)){
+                                    list.append(static_cast<int>(weighted.first));list.append(weighted.second);
+                                }
                                 weights.append(list);
                             }
                         }

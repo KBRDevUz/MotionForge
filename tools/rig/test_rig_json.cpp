@@ -34,6 +34,9 @@ int main(){
  auto matrixSolve=evaluate(R"({"op":"ik_matrix_chain","joints":[{"position":[0,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]]},{"position":[1,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]]},{"position":[1,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]]},{"position":[1,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]]}],"target":[1.5,0,0],"pole":[0,0,3],"blend":1})");
  assert(matrixSolve.value("ok")==true&&matrixSolve.value("bases").toArray().size()==4&&matrixSolve.value("tipError").toDouble()<.01);
  failure(R"({"op":"ik_matrix_chain","joints":[{"position":[0,0,0],"basis":[[2,0,0],[0,1,0],[0,0,1]]},{"position":[1,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]]}],"target":[1,0,0]})");
+ auto constrained=evaluate(R"({"op":"ik_matrix_chain","joints":[{"position":[0,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]],"limitDegrees":0},{"position":[1,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]],"limitDegrees":0}],"target":[0,1,0],"blend":1})");
+ assert(constrained.value("ok")==true&&std::abs(constrained.value("tipError").toDouble()-std::sqrt(2.))<1e-8);
+ failure(R"({"op":"ik_matrix_chain","joints":[{"position":[0,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]],"limitDegrees":181},{"position":[1,0,0],"basis":[[1,0,0],[0,1,0],[0,0,1]]}],"target":[0,1,0]})");
  auto weights=evaluate("{\"op\":\"auto_weights\","+bones+R"(,"vertices":[[0.8,0,0],[1.8,0,0]]})");
  assert(weights.value("ok")==true);
  assert(weights.value("weights").toArray().size()==2);

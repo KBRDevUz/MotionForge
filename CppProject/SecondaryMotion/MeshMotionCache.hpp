@@ -17,6 +17,10 @@ inline double number(const QJsonValue& v){
 inline double field(const QJsonObject& obj,const char* key,double min,double max){
     const auto v=number(obj.value(key));check(v>=min&&v<=max,"Mesh motion setting outside range");return v;
 }
+inline unsigned integralField(const QJsonObject& obj,const char* key,unsigned minimum,unsigned maximum){
+    const auto value=field(obj,key,minimum,maximum);
+    check(std::floor(value)==value,"Mesh motion integer setting required");return static_cast<unsigned>(value);
+}
 inline bool boolean(const QJsonObject& obj,const char* key){
     const auto v=obj.value(key);check(v.isBool(),"Invalid mesh motion option");return v.toBool();
 }
@@ -26,15 +30,15 @@ inline Vec3 vector(const QJsonValue& value){
 inline Options options(const QJsonObject& config,double fps,double units){
     check(std::isfinite(fps)&&fps>=1&&fps<=240&&std::isfinite(units)&&units>0&&units<=10000,"Invalid project tempo or scale");
     Options o;const auto mode=config.value("mode").toString();check(mode=="cloth"||mode=="hair","Unknown mesh simulation mode");
-    o.hair=mode=="hair";o.axis=static_cast<int>(field(config,"axis",0,2));o.high=boolean(config,"high");
+    o.hair=mode=="hair";o.axis=static_cast<int>(integralField(config,"axis",0,2));o.high=boolean(config,"high");
     o.perIsland=boolean(config,"perIsland");o.pinFraction=field(config,"pin",0,.9);
     o.stretch=field(config,"stretch",0,1);o.bend=field(config,"bend",0,1);
     o.physics.fps=fps;o.physics.gravity={0,0,-9.81*units*field(config,"gravity",0,5)};
     o.physics.wind=vector(config.value("wind"))*units;
     o.physics.damping=field(config,"damping",0,1);o.physics.particleRadius=field(config,"thickness",0,1)*units;
     o.physics.contactFriction=field(config,"friction",0,1);o.physics.floor=boolean(config,"ground");
-    o.physics.selfCollision=boolean(config,"self");o.physics.iterations=static_cast<unsigned>(field(config,"iterations",1,20));
-    o.physics.stepsPerFrame=static_cast<unsigned>(field(config,"substeps",1,16));return o;
+    o.physics.selfCollision=boolean(config,"self");o.physics.iterations=integralField(config,"iterations",1,20);
+    o.physics.stepsPerFrame=integralField(config,"substeps",1,16);return o;
 }
 inline std::vector<Box> boxes(const QJsonValue& value){
     check(value.isArray()&&value.toArray().size()<=64,"Invalid mesh collision proxies");
@@ -106,4 +110,21 @@ inline Cache decode(const QByteArray& payload,const QString& source,std::size_t 
     }
     return result;
 }
+constexpr int LiveConfigLimit=4096;
+inline QString livePayload(const QJsonObject& config,const QString& source,double fps,double units){
+    check(source.size()==64&&boolean(config,"live"),"Invalid live mesh configuration");
+    (void)options(config,fps,units);(void)boolean(config,"collision");
+    const auto result=QString("MFL1:")+source+":"+QString::fromUtf8(QJsonDocument(config).toJson(QJsonDocument::Compact));
+    check(result.size()<=LiveConfigLimit,"Live mesh configuration exceeds size limit");
+    return result;
+}
+inline QJsonObject liveConfig(const QString& payload,const QString& source,double fps,double units){
+    check(source.size()==64&&payload.size()<=LiveConfigLimit&&payload.startsWith("MFL1:"+source+":"),"Live mesh source changed");
+    auto doc=QJsonDocument::fromJson(payload.mid(70).toUtf8());
+    check(doc.isObject(),"Invalid live mesh configuration JSON");const auto config=doc.object();
+    check(boolean(config,"live"),"Not a live mesh configuration");
+    (void)options(config,fps,units);(void)boolean(config,"collision");
+    return config;
+}
+
 }

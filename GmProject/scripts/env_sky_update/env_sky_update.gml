@@ -78,27 +78,41 @@ function env_sky_update()
 		env_sky_clouds_final = merge_color(env_sky_clouds_final, make_color_rgb(215, 225, 255), clamp(weather_lightning_at_frame(), 0, 1) * 0.85)
 	env_sky_clouds_vbuffer_pos = []
 	
-	var size, offset, xo, yo, num, xx, i, clouddrift, windtime, windgust;
-	size = max(1, env_sky_clouds_size_xy * 256)
-	offset = mod_fix(env_sky_clouds_speed * (env_time * 0.25 + env_sky_time * 100) + env_sky_clouds_offset_y, size)
-	clouddrift = 0
-	if (render_weather_enabled && render_background && cloudweather > 0)
-	{
-		// Storm/overcast clouds must advect even if the optional scene wind is off.
-		// Absolute timeline time makes preview and exported frames deterministic.
-		windgust = weather_number(env_weather_gust, 0, 0, 3)
-		windtime = weather_wind_time(weather_seconds(), weather_number(env_wind_directional_speed, 0.2, 0, 10),
-			windgust, env_weather_seed)
-		var airflow = block_size * (0.4 + cloudweather * 0.6);
-		if (env_wind && setting_wind_enable)
-			airflow += block_size * weather_number(env_wind_directional_strength, 1.5, 0, 100) * 0.35
-		clouddrift = airflow * windtime
-	}
-	xo = (cam_from[X] div size) * size + mod_fix(lengthdir_x(clouddrift, env_wind_direction), size)
-	yo = (cam_from[Y] div size) * size + offset + mod_fix(lengthdir_y(clouddrift, env_wind_direction), size)
-	// Cap cloud tile submissions when users author tiny tiles and a very far fog
-	// range. The cap is per axis and also applies to multi-layer storms.
-	num = min(max(size, (ceil(env_fog_distance / size) + 1) * size), size * 8)
+    var size, offset, xo, yo, num, xx, i, clouddrift, windtime, windgust;
+    size = max(1, env_sky_clouds_size_xy * 256)
+    offset = mod_fix(env_sky_clouds_speed * (env_time * 0.25 + env_sky_time * 100) + env_sky_clouds_offset_y, size)
+    clouddrift = 0
+    var offsets = [];
+    if (render_weather_enabled && render_background && cloudweather > 0)
+    {
+        // All layers derive their absolute displacement from the same time
+        // integral but have height-dependent shear and distinct seeded gusts.
+        windgust = weather_number(env_weather_gust, 0, 0, 3)
+        windtime = weather_wind_time(weather_seconds(),weather_number(env_wind_directional_speed,0.2,0,10),windgust,env_weather_seed)
+        var airflow = block_size * (0.4 + cloudweather * 0.6);
+        if (env_wind && setting_wind_enable)
+            airflow += block_size * weather_number(env_wind_directional_strength,1.5,0,100) * 0.35
+        clouddrift = airflow * windtime
+        for (var layer = 0; layer < cloudlayers; layer++)
+        {
+            var drift = clouddrift;
+            if (layer > 0)
+                drift = airflow * (1+layer*.22) * weather_wind_time(weather_seconds(),
+                    weather_number(env_wind_directional_speed,.2,0,10)*(1+layer*.13),windgust,
+                    env_weather_seed+layer*7919)
+            var direction = env_wind_direction+layer*9;
+            array_push(offsets,[mod_fix(lengthdir_x(drift,direction)+size*.27*layer,size),
+                mod_fix(lengthdir_y(drift,direction)+size*.41*layer+offset,size)])
+        }
+    }
+    else
+        offsets = [[0,offset]]
+    // Floor, rather than truncation, keeps tiling continuous across negative
+    // world coordinates. Wrap each layer inside a tile, not across the scene.
+    xo = floor(cam_from[X]/size)*size
+    yo = floor(cam_from[Y]/size)*size
+    // Include one tile of guard coverage for advection and arbitrary phase.
+    num = min(max(size*2,(ceil(env_fog_distance/size)+2)*size),size*8)
 	xx = -num
 	i = 0
 	
@@ -110,8 +124,8 @@ function env_sky_update()
 			// Shifted thick layers close gaps without replacing the user's cloud texture
 			for (var layer = 0; layer < cloudlayers; layer++)
 			{
-				env_sky_clouds_vbuffer_pos[i] = point3D(xx + xo + size * 0.27 * layer,
-					yy + yo + size * 0.41 * layer, env_sky_clouds_offset_z + max(32, env_sky_clouds_size_z) * layer * 1.5)
+				env_sky_clouds_vbuffer_pos[i] = point3D(xx + xo + offsets[layer][0],
+                    yy + yo + offsets[layer][1], env_sky_clouds_offset_z + max(32, env_sky_clouds_size_z) * layer * 1.5)
 				i++
 			}
 			yy += size

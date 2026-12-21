@@ -8,12 +8,15 @@ function tl_update_model_shape(clear = true)
 	model_skin_override_invalid = []
 	model_skin_pose = []
     // The existing buffer cleanup below owns any deformed mesh VBO.
+    if (is_cpp() && mesh_motion_is_live(model_mesh_motion_payload))
+        motionforge_mesh_live_reset(id)
     model_mesh_motion_active = false
     model_mesh_motion_buffer = null
     model_mesh_motion_source = null
     model_mesh_motion_cache = []
     model_mesh_motion_last = -1
     model_mesh_motion_invalid = false
+    model_mesh_motion_status = ""
 	model_skin_enabled = false
 	model_skin_bones = []
 	model_skin_root = null
