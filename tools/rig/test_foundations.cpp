@@ -67,6 +67,29 @@ int main(){
    double similarity=std::abs(expected.w*actual.w+expected.x*actual.x+expected.y*actual.y+expected.z*actual.z);
    assert(near(similarity,1));
   }
+  // Three to 32-joint straight chains used to stall on aligned targets.
+  for(int count:{4,5,8,16,32}){
+   std::vector<Rig::Bone> chain;std::vector<std::size_t> ids;
+   for(int i=0;i<count;++i){chain.push_back({std::to_string(i),i-1,{i?1.:0.,0,0},{}});ids.push_back(i);}
+   const double radius=(count-1)*.55;
+   const auto solvedChain=Rig::inverseRig(chain,ids,{radius,0,0},1,{0,1,3},true,128);
+   const auto evaluated=Rig::forward(solvedChain);
+   assert(Rig::norm(evaluated.positions.back()-Rig::Vec3{radius,0,0})<.02);
+   for(int i=1;i<count;++i)assert(near(Rig::norm(evaluated.positions[i]-evaluated.positions[i-1]),1));
+   const auto partial=Rig::inverseRig(chain,ids,{radius,0,0},0,{0,1,3},true,128);
+   assert(near(Rig::forward(partial).positions.back().x,count-1));
+  }
+  const auto unequal=Rig::inversePositions({{0,0,0},{5,0,0},{6,0,0},{7,0,0}},{.1,0,0},128);
+  assert(near(Rig::norm(unequal.back()),3));
+  for(int angle=0;angle<720;++angle){
+   const double a=angle*.031;
+   const auto q=Rig::normalized({std::cos(a),std::sin(a)*.5,std::sin(a)*.5,std::sin(a)*std::sqrt(.5)});
+   const auto basis=Rig::rotationBasis(q);
+   const auto actual=Rig::basisRotation(basis);
+   assert(near(std::abs(actual.w*q.w+actual.x*q.x+actual.y*q.y+actual.z*q.z),1));
+  }
+  rejects([&]{Rig::basisRotation({Rig::Vec3{2,0,0},Rig::Vec3{0,1,0},Rig::Vec3{0,0,1}});});
+  rejects([&]{Rig::basisRotation({Rig::Vec3{-1,0,0},Rig::Vec3{0,1,0},Rig::Vec3{0,0,1}});});
   rejects([&]{Rig::inverseRig(limb,{0,2},{1,1,0});});
   rejects([&]{Rig::inversePositions({{0,0,0},{0,0,0}},{2,0,0});});
  }

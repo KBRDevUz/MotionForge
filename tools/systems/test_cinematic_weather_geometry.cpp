@@ -13,6 +13,19 @@ int main(){
     auto ledge=[](double x,double)->double{return x>=.8?4:-1;};
     assert(SweptFootprint(0,0,1,30,ledge)==4);
     assert(SweptFootprint(0,0,.1,30,ledge)==-1);
+    // Diagonal-only collision escapes the historical cross footprint.
+    auto corner=[](double x,double y)->FlightContact{return x>.65&&y>.65?FlightContact{3,.6,0,.8}:FlightContact{};};
+    const auto contact=SweptContact(0,0,1,10,corner);
+    assert(contact.distance==3&&contact.normalZ==.8);
+    const auto earliest=SweptContact(0,0,1,10,[](double x,double y)->FlightContact{
+        if(x>.65&&y>.65)return {3,0,0,1};
+        if(x<-.9)return {2,-1,0,0};
+        return {8,0,0,1};
+    });
+    assert(earliest.distance==2&&earliest.normalX==-1);
+    assert(SweptContact(0,0,.01,10,corner).distance==-1);
+    assert(SweptContact(0,0,1,std::numeric_limits<double>::infinity(),corner).distance==-1);
+    assert(SweptContact(0,0,1,10,[](double,double){return FlightContact{2,0,0,std::numeric_limits<double>::quiet_NaN()};}).distance==-1);
     // Behind a roof no deeper surface can be selected by a downward query.
     for(int i=1;i<1000;++i){
         const double ground=20+i*.01,roofZ=ground+10;

@@ -80,7 +80,18 @@ inline QString bakeTrackJson(const QString& request)
             const auto box=value.toArray();Rig::check(box.size()==2,"Invalid static collider bounds");
             boxes.push_back({vector(box[0]),vector(box[1])});
         }
-        const auto samples=bakeTracks(positions,options,anchors,boxes);
+        BoxFrames movingBoxes;
+        if(boolean(config,"collision")&&root.contains("movingBoxes")){
+            const auto frames=root.value("movingBoxes").toArray();
+            Rig::check(root.value("movingBoxes").isArray()&&frames.size()==static_cast<int>(options.frames+1),"Invalid moving collider samples");
+            for(const auto frame:frames){
+                Rig::check(frame.isArray()&&frame.toArray().size()<=64,"Invalid moving collider frame");
+                std::vector<Box> samples;
+                for(const auto value:frame.toArray()){const auto box=value.toArray();Rig::check(value.isArray()&&box.size()==2,"Invalid moving collider");samples.push_back({vector(box[0]),vector(box[1])});}
+                movingBoxes.push_back(std::move(samples));
+            }
+        }
+        const auto samples=bakeTracks(positions,options,anchors,boxes,movingBoxes);
         QJsonArray tracks;
         for(const auto& track:samples){QJsonArray rows;for(auto p:track)rows.append(jsonVector(p));tracks.append(rows);}
         return result({{"ok",true},{"fixed",static_cast<int>(fixed)},{"tracks",tracks}});

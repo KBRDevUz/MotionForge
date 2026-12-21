@@ -28,6 +28,28 @@ int main(){
     Particle heavy{{0,0,1},{0,0,1},.25,false},light{{.2,0,1},{.2,0,1},1,false};
     assert(particleContact(heavy,light,1)&&near(heavy.position.x,-.16)&&near(light.position.x,.84));
     assert(!particleContact(heavy,light,1-1e-7));
+    // A moving obstacle sweeps past a stationary point between sampled frames.
+    Particle stationary{{0,0,0},{0,0,0},1,false};
+    const Box oldBox{{-4,-1,-1},{-2,1,1}},newBox{{2,-1,-1},{4,1,1}};
+    assert(movingBoxContact(stationary,oldBox,newBox,.05,.1));
+    assert(stationary.position.x>=4.05-1e-7);
+    Particle outsideMoving{{0,3,0},{0,3,0},1,false};
+    assert(!movingBoxContact(outsideMoving,oldBox,newBox,.05,.1)&&near(outsideMoving.previous.y,3));
+    // Nonadjacent strand segment and cloth triangle, even when endpoints
+    // are far from the penetrating particle.
+    Particle pa{{-2,0,0},{-2,0,0},0,true},pb{{2,0,0},{2,0,0},0,true};
+    Particle strand{{0,.05,0},{0,.05,0},1,false};
+    assert(segmentContact(strand,pa,pb,.2)&&near(strand.position.y,.2));
+    Particle fa{{0,0,0},{0,0,0},0,true},fb{{4,0,0},{4,0,0},0,true},fc{{0,4,0},{0,4,0},0,true};
+    Particle penetrating{{1,1,-.5},{1,1,.5},1,false};
+    assert(faceContact(penetrating,fa,fb,fc,.1)&&near(penetrating.position.z,.1));
+    Particle farFromFace{{5,5,-.5},{5,5,.5},1,false};
+    assert(!faceContact(farFromFace,fa,fb,fc,.1));
+    Scene moving;moving.settings.gravity={0,0,0};moving.settings.fps=1;moving.settings.stepsPerFrame=1;
+    moving.particles={{{0,0,0},{0,0,0},1,false}};
+    const auto swept=bakeAnchored(moving,1,{},{{oldBox},{newBox}});
+    assert(swept.back()[0].x>=4-1e-7);
+    reject([&]{bakeAnchored(moving,1,{},{{oldBox},{}});});
     Scene contacts;contacts.settings.gravity={0,0,0};contacts.settings.particleRadius=.5;contacts.settings.selfCollision=true;
     contacts.particles={{{0,0,1},{0,0,1},0,true},{{.25,0,1},{.25,0,1},1,false},{{0,0,1},{0,0,1},1,false}};
     contacts.links={{0,1,.25,1}};
@@ -89,7 +111,7 @@ int main(){
     for(std::size_t f=0;f<pins.size();++f)for(auto& p:pins[f])p.x+=std::sin(f*.01);
     const auto topology=trackScene(grid,options);
     assert(topology.particles.size()==12&&topology.links.size()==29);
-    assert(topology.bends.size()==10);
+    assert(topology.bends.size()==10&&topology.faces.size()==12);
     auto cloth=bakeTracks(grid,options,pins,{{{-2,-2,-.2},{4,3,0}}});
     assert(cloth.size()==9);
     for(const auto& track:cloth)for(auto p:track)assert(finite(p)&&p.z>=.02-1e-5);

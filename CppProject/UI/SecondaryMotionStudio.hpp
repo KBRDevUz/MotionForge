@@ -131,9 +131,9 @@ public:
         bend=decimal(form,"Bending stiffness",settingsPage,0,1,.12);
         damping=decimal(form,"Damping / substep",settingsPage,0,1,.025,.01);
         ground=new QCheckBox("Ground plane",settingsPage);ground->setChecked(sceneGround);form->addRow("Collisions",ground);
-        collision=new QCheckBox("Static scene bounds",settingsPage);collision->setChecked(true);form->addRow("",collision);
-        selfCollision=new QCheckBox("Between unlinked particles",settingsPage);selfCollision->setObjectName("secondarySelfCollision");
-        selfCollision->setToolTip("Separate unlinked particle spheres. Does not collide with cloth faces or linked neighbors. Increases bake cost.");form->addRow("",selfCollision);
+        collision=new QCheckBox("Static and animated scene bounds",settingsPage);collision->setChecked(true);form->addRow("",collision);
+        selfCollision=new QCheckBox("Strand / cloth self-contact",settingsPage);selfCollision->setObjectName("secondarySelfCollision");
+        selfCollision->setToolTip("Separate unlinked particles and test strand segments or cloth triangles. Adjacent topology is excluded; increases bake cost.");form->addRow("",selfCollision);
         thickness=decimal(form,"Particle radius (m)",settingsPage,0,4,.035,.01);thickness->setObjectName("secondaryRadius");
         friction=decimal(form,"Contact friction",settingsPage,0,1,.15);
         iterations=integral(form,"Constraint iterations",settingsPage,2,20,8);

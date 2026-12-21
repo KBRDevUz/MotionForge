@@ -1900,9 +1900,157 @@ function rig_workspace_json_vector(values)
     {
         if (i > 0) result += ","
         var val = values[i];
-        result += string(is_real(val) && abs(val) <= 16000000 ? val : 0)
+        result += string_format(is_real(val) && abs(val) <= 16000000 ? val : 0,0,9)
     }
     return result + "]"
+}
+
+// Rigid chains are intentionally separate from native bend-model IK. A pose
+// solve is written to normal rotation keys, never an invisible procedural rig.
+function rig_workspace_chain(tip)
+{
+    var chain = [], joint = tip;
+    while (joint != app && joint != null && instance_exists(joint) && joint.rig_bone)
+    {
+        if (array_length(chain) >= 32 || joint.lock || !joint.inherit_rotation || !joint.inherit_position || !joint.inherit_scale ||
+            !joint.value_type[e_value_type.TRANSFORM_ROT] || !joint.value_type[e_value_type.TRANSFORM_POS] || joint.part_of != null ||
+            joint.value[e_value.PATH_OBJ] != null || joint.value[e_value.POS_TARGET] != null ||
+            joint.value[e_value.ROT_TARGET] != null || joint.value[e_value.SCALE_TARGET] != null ||
+            joint.value[e_value.LOOK_AT_TARGET] != null || joint.value[e_value.MODIFIER_SHAKE] ||
+            abs(joint.value[e_value.SCA_X]-1) > .00001 || abs(joint.value[e_value.SCA_Y]-1) > .00001 ||
+            abs(joint.value[e_value.SCA_Z]-1) > .00001 || array_contains(chain,joint))
+            return []
+        array_push(chain,joint)
+        joint = joint.parent
+    }
+    return chain
+}
+
+function rig_workspace_basis(mat)
+{
+    return "["+physics_json_vec(vec3(mat[0],mat[1],mat[2]))+","+
+        physics_json_vec(vec3(mat[4],mat[5],mat[6]))+","+
+        physics_json_vec(vec3(mat[8],mat[9],mat[10]))+"]"
+}
+
+function rig_workspace_apply_chain(row)
+{
+    if (!rig_workspace_playhead_editable() || timeline_marker != round(timeline_marker))
+        return false
+    var tip = tl_edit, chain = rig_workspace_chain(tip), count = array_length(chain);
+    if (count < 2)
+        return false
+    var target = save_id_find(value_get_string(row[?"target"],""));
+    var poleid = value_get_string(row[?"pole"],""), pole = poleid = "" ? null : save_id_find(poleid);
+    var blend = value_get_real(row[?"blend"],-1), root = chain[count-1];
+    if (target = null || !instance_exists(target) || !rig_workspace_valid_target(root,target) ||
+        (poleid != "" && (pole = null || !instance_exists(pole) || !rig_workspace_valid_target(root,pole))) ||
+        target = pole || !(blend > 0 && blend <= 1))
+        return false
+    // Reject host transforms with scaling/shear/reflection. The solver works
+    // in the root-parent coordinate frame and uses unit local rigid transforms.
+    var host = root.matrix_parent, bx = vec3(host[0],host[1],host[2]), by = vec3(host[4],host[5],host[6]), bz = vec3(host[8],host[9],host[10]);
+    if (abs(vec3_length(bx)-1) > .00001 || abs(vec3_length(by)-1) > .00001 || abs(vec3_length(bz)-1) > .00001 ||
+        abs(vec3_dot(bx,by)) > .00001 || abs(vec3_dot(bx,bz)) > .00001 || abs(vec3_dot(by,bz)) > .00001 ||
+        vec3_dot(vec3_cross(bx,by),bz) < .99999)
+        return false
+    var inverse = matrix_inverse_ext(host), request = "{\"op\":\"ik_matrix_chain\",\"blend\":"+string(blend)+",\"target\":"+
+        physics_json_vec(point3D_mul_matrix(target.world_pos,inverse));
+    if (pole != null)
+        request += ",\"pole\":"+physics_json_vec(point3D_mul_matrix(pole.world_pos,inverse))
+    request += ",\"joints\":["
+    for (var i = count-1; i >= 0; i--)
+    {
+        var joint = chain[i];
+        var pos = vec3(joint.value[e_value.POS_X],joint.value[e_value.POS_Y],joint.value[e_value.POS_Z]);
+        var rot = vec3(joint.value[e_value.ROT_X],joint.value[e_value.ROT_Y],joint.value[e_value.ROT_Z]);
+        // Verify local transforms reproduce the actual evaluated scene basis.
+        var parentmat = (i = count-1) ? host : chain[i+1].matrix;
+        var world = matrix_multiply(matrix_create(pos,rot,vec3(1)),parentmat);
+        for (var entry = 0; entry < 16; entry++)
+            if (!(abs(world[entry]-joint.matrix[entry]) < .0001))
+                return false
+        if (i < count-1) request += ","
+        request += "{\"position\":"+physics_json_vec(pos)+",\"basis\":"+rig_workspace_basis(matrix_create(vec3(0),rot,vec3(1)))+"}"
+    }
+    var response = json_load_from_string(motionforge_rig_evaluate(request+"]}"),null);
+    if (!ds_map_valid(response))
+        return false
+    var matrices = response[?"bases"], pending = [], valid = value_get_real(response[?"ok"],false);
+    var marker = timeline_marker, frame = max(0,round(marker));
+    if (!ds_list_valid(matrices) || ds_list_size(matrices) != count) valid = false
+    for (var i = 0; i < count-1 && valid; i++)
+    {
+        var joint = chain[count-1-i], basis = matrices[|i], mat = matrix_copy(MAT_IDENTITY);
+        if (!ds_list_valid(basis) || ds_list_size(basis) != 3) { valid = false; break; }
+        for (var col = 0; col < 3 && valid; col++)
+        {
+            var column = basis[|col];
+            if (!ds_list_valid(column) || ds_list_size(column) != 3) { valid = false; break; }
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var val = column[|axis];
+                if (!is_real(val) || !(abs(val) <= 1.00001)) { valid = false; break; }
+                mat[col*4+axis] = val
+            }
+        }
+        if (!valid) break
+        var rot = matrix_rotation_global(mat), checkmat = matrix_create(vec3(0),rot,vec3(1));
+        // Euler convention/singular cases are validated against the actual
+        // native matrix constructor before touching any project data.
+        for (var col = 0; col < 3; col++)
+            for (var axis = 0; axis < 3; axis++)
+                if (!(abs(checkmat[col*4+axis]-mat[col*4+axis]) < .0001)) valid = false
+        if (!valid) break
+        with (joint)
+        {
+            var before = physics_keyframes_capture(), entries = [], inserted = false;
+            var values = array_copy_1d(before[1]);
+            for (var axis = 0; axis < 3; axis++)
+                values[e_value.ROT_X+axis] = rot[axis]
+            // Preserve every non-rotation channel and existing key outside
+            // the playhead. Unanimated bones remain unanimated.
+            for (var k = 0; k < array_length(before[2]); k++)
+            {
+                var old = before[2][k];
+                if (before[0] && !inserted && old[0] >= frame)
+                {
+                    if (old[0] = frame)
+                    {
+                        var updated = array_copy_1d(old[2]);
+                        for (var axis = 0; axis < 3; axis++) updated[e_value.ROT_X+axis] = rot[axis]
+                        array_push(entries,[frame,old[1],updated])
+                        inserted = true
+                        continue
+                    }
+                    array_push(entries,[frame,false,values])
+                    inserted = true
+                }
+                array_push(entries,old)
+            }
+            if (before[0] && !inserted) array_push(entries,[frame,false,values])
+            array_push(pending,[save_id,before,[before[0],values,entries]])
+        }
+    }
+    var error = value_get_real(response[?"tipError"],0);
+    ds_map_destroy(response)
+    if (!valid || array_length(pending) != count-1)
+        return false
+    var hobj = history_set(action_tl_physics_bake);
+    hobj.physics_bake_ids = []
+    hobj.physics_bake_before = []
+    hobj.physics_bake_after = []
+    for (var i = 0; i < array_length(pending); i++)
+    {
+        var edit = pending[i];
+        array_push(hobj.physics_bake_ids,edit[0])
+        array_push(hobj.physics_bake_before,edit[1])
+        array_push(hobj.physics_bake_after,edit[2])
+        with (save_id_find(edit[0])) physics_keyframes_apply(edit[2])
+    }
+    physics_bake_refresh(marker)
+    toast_new(e_toast.INFO,"Rigid chain pose applied; tip distance "+string_format(error,0,3)+". Undo is available.")
+    return true
 }
 
 function rig_workspace_snapshot(tl)
@@ -1913,6 +2061,7 @@ function rig_workspace_snapshot(tl)
     {
         var joint = joints[i];
         var bend = bend_timeline_supported(joint), ik = rig_workspace_ik_supported(joint);
+        var chain = rig_workspace_chain(joint), chainLength = array_length(chain);
         var pose = [], flags = "[", minval = [-180,-180,-180], maxval = [180,180,180];
         for (var c = 0; c < array_length(channels); c++)
         {
@@ -1936,7 +2085,7 @@ function rig_workspace_snapshot(tl)
             ",\"canDuplicate\":"+cinematic_json_bool(joint.rig_bone && rigid_bone_branch_copyable(joint))+
             ",\"pose\":"+rig_workspace_json_vector(pose)+",\"channels\":"+flags+
             ",\"bendMin\":"+rig_workspace_json_vector(minval)+",\"bendMax\":"+rig_workspace_json_vector(maxval)+
-            ",\"ik\":"+cinematic_json_bool(ik)+",\"ikTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET]) : "")+
+            ",\"chainLength\":"+string(chainLength)+",\"chainRoot\":"+cinematic_json_text(chainLength>0 ? rig_workspace_id(chain[chainLength-1]) : "")+",\"ik\":"+cinematic_json_bool(ik)+",\"ikTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET]) : "")+
             ",\"poleTarget\":"+cinematic_json_text(ik ? rig_workspace_id(joint.value[e_value.IK_TARGET_ANGLE]) : "")+
             ",\"ikBlend\":"+string(ik ? joint.value[e_value.IK_BLEND] : 0)+",\"poleOffset\":"+string(ik ? joint.value[e_value.IK_ANGLE_OFFSET] : 0)+"}"
     }
@@ -2045,6 +2194,7 @@ function action_rig_workspace()
             {
                 case "pose": valid = rig_workspace_apply_pose(row); break
                 case "ik": valid = rig_workspace_apply_ik(row); break
+                case "chain": valid = rig_workspace_apply_chain(row); break
                 case "rename":
                     var name = value_get_string(row[?"name"],"");
                     valid = string_length(name) > 0 && string_length(name) <= 128;
@@ -2385,6 +2535,36 @@ function secondary_motion_static_boxes(tracks)
     return boxes + "]"
 }
 
+// Collect explicit animated collider tracks once. The ID list is fixed for
+// the full bake, so frames cannot silently swap or drop moving obstacles.
+function secondary_motion_moving_colliders(tracks)
+{
+    var result = [];
+    for (var t = 0; t < ds_list_size(project_timeline_list); t++)
+    {
+        var track = project_timeline_list[|t];
+        if (track.physics_settings[0] = 2 && physics_timeline_eligible(track) && track.animated && !array_contains(tracks,track))
+            array_push(result,track)
+    }
+    return result
+}
+function secondary_motion_moving_bounds(colliders)
+{
+    var text = "[";
+    for (var i = 0; i < array_length(colliders); i++)
+    {
+        var track = colliders[i], bounds = null;
+        if (!instance_exists(track)) return ""
+        with (track) bounds = tl_get_bounds(true)
+        if (bounds = null) return ""
+        var lo = bounds[0], hi = bounds[1];
+        if (hi[X] <= lo[X] || hi[Y] <= lo[Y] || hi[Z] <= lo[Z]) return ""
+        if (i > 0) text += ","
+        text += "["+physics_json_vec(lo)+","+physics_json_vec(hi)+"]"
+    }
+    return text+"]"
+}
+
 function action_secondary_motion()
 {
     if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null)
@@ -2436,13 +2616,24 @@ function action_secondary_motion()
     var boxes = collision ? secondary_motion_static_boxes(tracks) : "[]";
     if (boxes = "")
         failed = "Too many static physics colliders; select fewer than 65 enabled static bounds."
-    var anchors = "[";
+    var colliders = collision ? secondary_motion_moving_colliders(tracks) : [];
+    if (array_length(colliders) > 64 || array_length(colliders)*(frames+1) > 4096)
+        failed = "Animated collider sample budget exceeded; reduce bake duration or collider count."
+    var anchors = "[", moving = "[";
     for (var f = 0; f <= frames && failed = ""; f++)
     {
         if (f > 0)
             anchors += ","
         anchors += "["
         timeline_marker = start+f
+        if (array_length(colliders) > 0)
+        {
+            physics_bake_refresh(start+f)
+            var bounds = secondary_motion_moving_bounds(colliders);
+            if (bounds = "") { failed = "An animated collider has invalid bounds."; break; }
+            if (f > 0) moving += ","
+            moving += bounds
+        }
         for (var a = 0; a < fixed; a++)
         {
             var anchor = secondary_motion_position(tracks[a]);
@@ -2458,6 +2649,7 @@ function action_secondary_motion()
         anchors += "]"
     }
     anchors += "]"
+    moving += "]"
     if (failed != "")
     {
         physics_bake_refresh(marker)
@@ -2466,7 +2658,8 @@ function action_secondary_motion()
     }
     var request = "{\"config\":" + config + ",\"fps\":" + string_format(project_tempo,0,9) +
         ",\"units\":" + string_format(block_size,0,9) + ",\"positions\":" + initial +
-        ",\"anchors\":" + anchors + ",\"boxes\":" + boxes + "}";
+        ",\"anchors\":" + anchors + ",\"boxes\":" + boxes +
+        (array_length(colliders)>0 ? ",\"movingBoxes\":" + moving : "") + "}";
     var decoded = json_load_from_string(motionforge_secondary_bake(request),null);
     if (!ds_map_valid(decoded))
     {

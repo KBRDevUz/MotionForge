@@ -19,6 +19,7 @@ inline Vec3 operator-(Vec3 a,Vec3 b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
 inline Vec3 operator*(Vec3 a,double k){return {a.x*k,a.y*k,a.z*k};}
 inline Vec3 operator/(Vec3 a,double k){return a*(1/k);}
 inline double dot(Vec3 a,Vec3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+inline Vec3 cross(Vec3 a,Vec3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 inline double norm(Vec3 a){return std::hypot(a.x,a.y,a.z);}
 inline bool finite(Vec3 a){return std::isfinite(a.x)&&std::isfinite(a.y)&&std::isfinite(a.z);}
 inline Vec3 normal(Vec3 a,Vec3 fallback={1,0,0}){double n=norm(a);return n>1e-12?a/n:fallback;}
@@ -43,6 +44,25 @@ inline Vec3 rotate(Quat q,Vec3 v){
  Vec3 cross{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
  Vec3 cross2{u.y*cross.z-u.z*cross.y,u.z*cross.x-u.x*cross.z,u.x*cross.y-u.y*cross.x};
  return v+cross*(2*q.w)+cross2*2;
+}
+// Column-major, right-handed, unit rotation basis. Reject scale/shear rather
+// than silently baking an incorrect local rotation for a rigid chain.
+using Basis=std::array<Vec3,3>;
+inline Basis rotationBasis(Quat q){
+ return {rotate(q,{1,0,0}),rotate(q,{0,1,0}),rotate(q,{0,0,1})};
+}
+inline Quat basisRotation(const Basis& b){
+ for(const auto v:b)check(finite(v)&&std::abs(norm(v)-1)<1e-5,"IK basis must have unit scale");
+ check(std::abs(dot(b[0],b[1]))<1e-5&&std::abs(dot(b[0],b[2]))<1e-5&&
+  std::abs(dot(b[1],b[2]))<1e-5&&dot(cross(b[0],b[1]),b[2])>.99999,"IK basis must be a proper rotation");
+ const double m00=b[0].x,m01=b[1].x,m02=b[2].x,m10=b[0].y,m11=b[1].y,m12=b[2].y,m20=b[0].z,m21=b[1].z,m22=b[2].z;
+ const double trace=m00+m11+m22;
+ Quat q;
+ if(trace>0){const double d=2*std::sqrt(trace+1);q={d*.25,(m21-m12)/d,(m02-m20)/d,(m10-m01)/d};}
+ else if(m00>m11&&m00>m22){const double d=2*std::sqrt(1+m00-m11-m22);q={(m21-m12)/d,d*.25,(m01+m10)/d,(m02+m20)/d};}
+ else if(m11>m22){const double d=2*std::sqrt(1+m11-m00-m22);q={(m02-m20)/d,(m01+m10)/d,d*.25,(m12+m21)/d};}
+ else{const double d=2*std::sqrt(1+m22-m00-m11);q={(m10-m01)/d,(m02+m20)/d,(m12+m21)/d,d*.25};}
+ return normalized(q);
 }
 struct Bone {
  std::string id;
@@ -103,10 +123,35 @@ inline std::vector<Vec3> inversePositions(std::vector<Vec3> joints,Vec3 target,
   joints[2]=root+axis*d;
   return joints;
  }
- if(norm(target-root)>=reach){
-  Vec3 direction=normal(target-root);
-  for(std::size_t i=1;i<joints.size();++i)joints[i]=joints[i-1]+direction*lengths[i-1];
+ const double distance=norm(target-root);
+ const Vec3 axis=normal(target-root,normal(joints[1]-root));
+ if(distance>=reach){
+  for(std::size_t i=1;i<joints.size();++i)joints[i]=joints[i-1]+axis*lengths[i-1];
   return joints;
+ }
+ // The inner reach constraint applies to arbitrary segment lengths as well.
+ const auto longest=std::max_element(lengths.begin(),lengths.end());
+ const double minimum=std::max(0.,2*(*longest)-reach);
+ if(minimum>0&&distance<=minimum){
+  for(std::size_t i=1;i<joints.size();++i)
+   joints[i]=joints[i-1]+axis*(lengths[i-1]*(i-1==static_cast<std::size_t>(longest-lengths.begin())?1.:-1.));
+  return joints;
+ }
+ // A straight chain and an interior collinear target otherwise lock FABRIK
+ // in a one-dimensional alternating solution. Seed a reproducible bend.
+ double offAxis=0;
+ for(std::size_t i=1;i+1<joints.size();++i){
+  const auto delta=joints[i]-root;
+  offAxis=std::max(offAxis,norm(delta-axis*dot(delta,axis)));
+ }
+ if(offAxis<1e-7*std::max(1.,reach)){
+  const Vec3 seed=std::abs(axis.x)<.8?Vec3{1,0,0}:Vec3{0,1,0};
+  const Vec3 bend=normal(seed-axis*dot(seed,axis));
+  const double height=std::min(reach*.3,std::sqrt(std::max(0.,reach*reach-distance*distance))*.35);
+  for(std::size_t i=1;i+1<joints.size();++i){
+   const double t=double(i)/double(joints.size()-1);
+   joints[i]=joints[i]+bend*(height*std::sin(3.14159265358979323846*t));
+  }
  }
  for(int step=0;step<iterations;++step){
   joints.back()=target;
@@ -212,7 +257,7 @@ inline Quat slerp(Quat qa,Quat qb,double t){
 // Reconstruct bone-local orientations from a positional IK solution.
 // Arbitrary chains are supported; each index must be the direct child of
 // the preceding index. Blend leaves the original FK pose unchanged at zero.
-// A pole target is supported for precisely two bone segments (three joints).
+// Pole alignment preserves the solved lengths and endpoint for any chain.
 inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
  const std::vector<std::size_t>& chain,Vec3 target,double blend=1,
  Vec3 pole={0,0,1},bool usePole=false,int iterations=32){
@@ -230,17 +275,18 @@ inline std::vector<Bone> inverseRig(const std::vector<Bone>& initial,
   joints.push_back(pose.positions[boneIndex]);
  }
  std::vector<Vec3> solved=inversePositions(joints,target,iterations);
- if(usePole){
-  check(chain.size()==3,"Pole target currently requires a three-joint chain");
-  Vec3 origin=solved[0],tip=solved[2],direction=tip-origin;
-  double d=norm(direction),a=norm(joints[1]-joints[0]),b=norm(joints[2]-joints[1]);
-  if(d>1e-8&&d<a+b-1e-6&&d>std::abs(a-b)+1e-6){
-   Vec3 axis=direction/d;
-   double along=(a*a-b*b+d*d)/(2*d);
-   double height=std::sqrt(std::max(0.0,a*a-along*along));
-   Vec3 poleDir=pole-origin-axis*dot(pole-origin,axis);
-   if(norm(poleDir)>1e-8)solved[1]=origin+axis*along+normal(poleDir)*height;
-  }
+ // Rotate interior joints about the axis through their two neighbors.
+ // This preserves both segment lengths and the solved endpoint, for arbitrary
+ // multi-joint chains as well as the original three-joint limb.
+ if(usePole)for(std::size_t i=1;i+1<solved.size();++i){
+  const auto origin=solved[i-1],end=solved[i+1];
+  const auto axisVector=end-origin;
+  if(norm(axisVector)<1e-8)continue;
+  const auto axis=normal(axisVector);
+  const auto center=origin+axis*dot(solved[i]-origin,axis);
+  const auto radius=norm(solved[i]-center);
+  const auto poleDirection=pole-center-axis*dot(pole-center,axis);
+  if(radius>1e-8&&norm(poleDirection)>1e-8)solved[i]=center+normal(poleDirection)*radius;
  }
  if(blend==0)return initial;
  auto output=initial;

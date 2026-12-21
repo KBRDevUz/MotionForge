@@ -647,6 +647,24 @@ namespace CppProject
         });
     }
 
+    ArrType motionforge_weather_contact(IntType view, RealType x, RealType y, RealType z,
+        RealType dx, RealType dy, RealType dz, RealType distance, RealType radius)
+    {
+        ArrType result;
+        if(!App->worldRaycast||distance<=0)return result;
+        const VecType direction(dx,dy,dz);
+        const auto hit=MotionForge::Cinematic::SweptContact(x,y,std::max(0.0,double(radius)),distance,[&](double px,double py){
+            const auto contact=App->worldRaycast->Cast(view,VecType(px,py,z),direction,distance,false,false,true);
+            return contact.found?MotionForge::Cinematic::FlightContact{double(contact.distance),double(contact.normal.x),double(contact.normal.y),double(contact.normal.z)}:
+                MotionForge::Cinematic::FlightContact{};
+        });
+        if(hit.distance>=0){
+            result.Append(RealType(hit.distance));result.Append(RealType(hit.normalX));
+            result.Append(RealType(hit.normalY));result.Append(RealType(hit.normalZ));
+        }
+        return result;
+    }
+
     RealType motionforge_weather_surface(IntType view,RealType x,RealType y,RealType z,RealType radius,RealType span)
     {
         if(!App->worldRaycast)return MotionForge::Cinematic::NoSurface;

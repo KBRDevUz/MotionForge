@@ -19,6 +19,8 @@ struct Link{std::size_t a=0,b=0;double rest=1;double stiffness=1;};
 struct Bend{std::size_t a=0,b=0;double rest=1;double stiffness=.25;};
 struct Sphere{Vec3 center;double radius=1;};
 struct Box{Vec3 minimum,maximum;};
+struct Face{std::size_t a,b,c;};
+using BoxFrames=std::vector<std::vector<Box>>;
 struct Settings{
  Vec3 gravity={0,0,-9.81};
  Vec3 wind={};
@@ -38,11 +40,12 @@ struct Scene{
  std::vector<Bend> bends;
  std::vector<Sphere> colliders;
  std::vector<Box> boxes;
+ std::vector<Face> faces;
  Settings settings;
 };
 inline void validate(const Scene& scene){
  Rig::check(!scene.particles.empty()&&scene.particles.size()<=4096,"Particle count invalid");
- Rig::check(scene.links.size()<=16384&&scene.bends.size()<=16384&&scene.colliders.size()+scene.boxes.size()<=256,"Secondary motion element limit exceeded");
+ Rig::check(scene.links.size()<=16384&&scene.bends.size()<=16384&&scene.colliders.size()+scene.boxes.size()<=256&&scene.faces.size()<=8192,"Secondary motion element limit exceeded");
  const auto& s=scene.settings;
  Rig::check(finite(s.gravity)&&finite(s.wind)&&norm(s.gravity)<1e5&&norm(s.wind)<1e5,"Invalid environmental forces");
  Rig::check(std::isfinite(s.fps)&&s.fps>=1&&s.fps<=240&&s.stepsPerFrame>=1&&s.stepsPerFrame<=64
@@ -61,6 +64,9 @@ inline void validate(const Scene& scene){
   Rig::check(l.a<scene.particles.size()&&l.b<scene.particles.size()&&l.a!=l.b
    &&std::isfinite(l.rest)&&l.rest>0&&l.rest<1e8
    &&std::isfinite(l.stiffness)&&l.stiffness>=0&&l.stiffness<=1,"Invalid secondary motion bending constraint");
+ for(const auto f:scene.faces)
+  Rig::check(f.a<scene.particles.size()&&f.b<scene.particles.size()&&f.c<scene.particles.size()&&
+    f.a!=f.b&&f.a!=f.c&&f.b!=f.c,"Invalid cloth face");
  for(auto c:scene.colliders)
   Rig::check(finite(c.center)&&std::isfinite(c.radius)&&c.radius>0&&c.radius<1e8,"Invalid secondary motion collider");
  for(auto box:scene.boxes)
@@ -134,6 +140,21 @@ inline bool boxContact(Particle& p,const Box& box,double thickness,double fricti
  }
  return false;
 }
+// Moving AABB contact in the collider's relative frame. The previous
+// particle is translated by collider motion so a fast obstacle cannot sweep
+// through a stationary particle unnoticed. Rotation/expansion are bounds
+// approximations, not deformable triangle mesh collision.
+inline Box interpolateBox(const Box& a,const Box& b,double t){
+ return {a.minimum*(1-t)+b.minimum*t,a.maximum*(1-t)+b.maximum*t};
+}
+inline bool movingBoxContact(Particle& p,const Box& previous,const Box& current,double thickness,double friction){
+ const Vec3 displacement=((current.minimum+current.maximum)-(previous.minimum+previous.maximum))*.5;
+ const Vec3 originalPrevious=p.previous;
+ p.previous=p.previous+displacement;
+ if(!boxContact(p,current,thickness,friction)){p.previous=originalPrevious;return false;}
+ p.previous=p.previous-displacement;
+ return true;
+}
 // Adjacent particles already share a stretch constraint. Their collision
 // spheres may deliberately overlap, especially in thick chains and cloth.
 using ContactPair=std::array<std::size_t,2>;
@@ -178,7 +199,95 @@ inline bool particleContact(Particle& a,Particle& b,double diameter){
  if(wb>0){b.position=b.position+n*(penetration*fractionB);b.previous=b.position-vb;}
  return true;
 }
-inline void tick(Scene& scene,double dt,const std::vector<ContactPair>& selfPairs={}){
+// Vertex-to-triangle and vertex-to-segment contacts cover gaps between
+// particle spheres. Barycentric inverse masses share each correction with
+// moving vertices, preserving pinned anchors and avoiding artificial kicks.
+struct SurfacePair{std::size_t particle,element;};
+struct SurfacePairs{std::vector<SurfacePair> segments,faces;};
+inline SurfacePairs surfacePairs(const Scene& scene){
+ SurfacePairs result;
+ if(!scene.settings.selfCollision)return result;
+ const auto n=scene.particles.size();
+ Rig::check(n<=128,"Surface self-contact is limited to 128 particles");
+ std::vector<bool> adjacent(n*n);
+ for(const auto l:scene.links){adjacent[l.a*n+l.b]=adjacent[l.b*n+l.a]=true;}
+ auto excluded=[&](std::size_t p,std::size_t q){return p==q||adjacent[p*n+q];};
+ for(std::size_t p=0;p<n;++p){
+  // Cloth uses its faces; hair and chain use actual structural segments.
+  if(scene.faces.empty())for(std::size_t l=0;l<scene.links.size();++l){
+   const auto edge=scene.links[l];
+   if(!excluded(p,edge.a)&&!excluded(p,edge.b))result.segments.push_back({p,l});
+  }
+  for(std::size_t f=0;f<scene.faces.size();++f){
+   const auto face=scene.faces[f];
+   if(!excluded(p,face.a)&&!excluded(p,face.b)&&!excluded(p,face.c))result.faces.push_back({p,f});
+  }
+ }
+ return result;
+}
+inline double mass(const Particle& p){return p.pinned?0:p.inverseMass;}
+inline void shiftContact(Particle& p,Vec3 delta){
+ if(mass(p)>0){p.position=p.position+delta;p.previous=p.previous+delta;}
+}
+inline bool segmentContact(Particle& p,Particle& a,Particle& b,double radius){
+ const auto ab=b.position-a.position;const auto length2=Rig::dot(ab,ab);
+ if(length2<1e-14)return false;
+ const double t=Rig::dot(p.position-a.position,ab)/length2;
+ if(t<=0||t>=1)return false; // endpoint sphere contacts already handle this
+ const auto closest=a.position+ab*t,delta=p.position-closest;
+ const double distance=norm(delta);
+ if(distance>=radius)return false;
+ const auto axis=normal(ab);
+ auto side=p.previous-(a.previous*(1-t)+b.previous*t);
+ side=side-axis*Rig::dot(side,axis);
+ const auto fallback=normal(Rig::cross(axis,std::abs(axis.z)<.8?Vec3{0,0,1}:Vec3{0,1,0}));
+ const auto n=distance>1e-10?delta/distance:normal(side,fallback);
+ const double wp=mass(p),wa=mass(a),wb=mass(b),u=1-t;
+ const double denom=wp+wa*u*u+wb*t*t;
+ if(denom<=0)return false;
+ const auto correction=n*((radius-distance)/denom);
+ shiftContact(p,correction*wp);shiftContact(a,correction*(-wa*u));shiftContact(b,correction*(-wb*t));
+ return true;
+}
+inline bool faceContact(Particle& p,Particle& a,Particle& b,Particle& c,double radius){
+ const auto ab=b.position-a.position,ac=c.position-a.position;
+ const auto normalVector=Rig::cross(ab,ac);
+ if(norm(normalVector)<1e-10)return false;
+ const auto n=normal(normalVector);
+ const auto delta=p.position-a.position;
+ const double signedDistance=Rig::dot(delta,n);
+ const auto projected=delta-n*signedDistance;
+ const double d00=Rig::dot(ab,ab),d01=Rig::dot(ab,ac),d11=Rig::dot(ac,ac);
+ const double denominator=d00*d11-d01*d01;
+ if(denominator<1e-18)return false;
+ const double v=(d11*Rig::dot(projected,ab)-d01*Rig::dot(projected,ac))/denominator;
+ const double w=(d00*Rig::dot(projected,ac)-d01*Rig::dot(projected,ab))/denominator,u=1-v-w;
+ if(u<0||v<0||w<0)return false;
+ const auto oldNormal=normal(Rig::cross(b.previous-a.previous,c.previous-a.previous),n);
+ const double oldDistance=Rig::dot(p.previous-(a.previous*u+b.previous*v+c.previous*w),oldNormal);
+ // Preserve the previous side when a particle crossed the face in this
+ // substep; use thickness on both sides of the current triangle.
+ const double sign=std::abs(oldDistance)>1e-9?(oldDistance>0?1.:-1.):(signedDistance>=0?1.:-1.);
+ if(signedDistance*sign<0&&std::abs(oldDistance)>1e-9){
+  const double t=std::clamp(oldDistance/(oldDistance-signedDistance),0.,1.);
+  const auto pa=a.previous*(1-t)+a.position*t,pb=b.previous*(1-t)+b.position*t,pc=c.previous*(1-t)+c.position*t;
+  const auto point=p.previous*(1-t)+p.position*t,edge1=pb-pa,edge2=pc-pa,q=point-pa;
+  const double aa=Rig::dot(edge1,edge1),ab2=Rig::dot(edge1,edge2),bb=Rig::dot(edge2,edge2),den=aa*bb-ab2*ab2;
+  if(den<=1e-18)return false;
+  const double vb=(bb*Rig::dot(q,edge1)-ab2*Rig::dot(q,edge2))/den;
+  const double wc=(aa*Rig::dot(q,edge2)-ab2*Rig::dot(q,edge1))/den;
+  if(vb<0||wc<0||vb+wc>1)return false;
+ }
+ const double penetration=radius-signedDistance*sign;
+ if(penetration<=0)return false;
+ const double wp=mass(p),wa=mass(a),wb=mass(b),wc=mass(c),total=wp+wa*u*u+wb*v*v+wc*w*w;
+ if(total<=0)return false;
+ const auto correction=n*(sign*penetration/total);
+ shiftContact(p,correction*wp);shiftContact(a,correction*(-wa*u));shiftContact(b,correction*(-wb*v));shiftContact(c,correction*(-wc*w));
+ return true;
+}
+inline void tick(Scene& scene,double dt,const std::vector<ContactPair>& selfPairs={},const SurfacePairs& surfaces={},
+ const std::vector<Box>& oldBoxes={},const std::vector<Box>& newBoxes={}){
  const auto& s=scene.settings;
  const Vec3 accel=s.gravity+s.wind;
  for(auto& p:scene.particles){
@@ -208,12 +317,27 @@ inline void tick(Scene& scene,double dt,const std::vector<ContactPair>& selfPair
   }
   for(const auto& pair:selfPairs)
    particleContact(scene.particles[pair[0]],scene.particles[pair[1]],s.particleRadius*2);
+  for(const auto pair:surfaces.segments){const auto edge=scene.links[pair.element];segmentContact(scene.particles[pair.particle],scene.particles[edge.a],scene.particles[edge.b],s.particleRadius*2);}
+  for(const auto pair:surfaces.faces){const auto face=scene.faces[pair.element];faceContact(scene.particles[pair.particle],scene.particles[face.a],scene.particles[face.b],scene.particles[face.c],s.particleRadius*2);}
   for(auto& p:scene.particles){
    if(p.pinned||p.inverseMass<=0)continue;
    if(s.floor&&p.position.z<s.floorZ+s.particleRadius)
     applyContact(p,{p.position.x,p.position.y,s.floorZ+s.particleRadius},{0,0,1},s.contactFriction);
    for(const auto& c:scene.colliders)sphereContact(p,c,s.particleRadius,s.contactFriction);
    for(const auto& box:scene.boxes)boxContact(p,box,s.particleRadius,s.contactFriction);
+   for(std::size_t b=0;b<newBoxes.size();++b){
+    if(iter==0)movingBoxContact(p,oldBoxes[b],newBoxes[b],s.particleRadius,s.contactFriction);
+    else{
+     // The swept pass already established obstacle-side contact and imparted
+     // collider velocity. Reusing that historical Verlet position against a
+     // static end box would incorrectly sweep back through the obstacle.
+     // Subsequent constraint iterations only resolve end-pose penetration.
+     Particle endPose=p;
+     endPose.previous=endPose.position;
+     if(boxContact(endPose,newBoxes[b],s.particleRadius,s.contactFriction))
+      applyContact(p,endPose.position,normal(endPose.position-p.position),s.contactFriction);
+    }
+   }
   }
  }
 }
@@ -221,7 +345,7 @@ inline void tick(Scene& scene,double dt,const std::vector<ContactPair>& selfPair
 // Only particles explicitly marked pinned consume their anchor samples.
 // This supports following animated scalp/helmet/cloth attachment transforms.
 inline std::vector<std::vector<Vec3>> bakeAnchored(
- Scene scene,unsigned frames,const std::vector<std::vector<Vec3>>& anchorFrames){
+ Scene scene,unsigned frames,const std::vector<std::vector<Vec3>>& anchorFrames,const BoxFrames& movingBoxes={}){
  validate(scene);
  Rig::check(frames<=1800&&static_cast<std::uint64_t>(frames+1)*scene.particles.size()<=200000,
     "Secondary motion bake would exceed sample budget");
@@ -232,10 +356,19 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
   for(std::size_t p=0;p<frame.size();++p)
    if(scene.particles[p].pinned)Rig::check(finite(frame[p]),"Nonfinite animated anchor");
  }
+ Rig::check(movingBoxes.empty()||movingBoxes.size()==static_cast<std::size_t>(frames+1),"Moving collider frame count mismatch");
+ const auto movingCount=movingBoxes.empty()?0:movingBoxes.front().size();
+ Rig::check(movingCount<=64&&(movingCount==0||movingCount+scene.boxes.size()<=64),"Too many collision proxies");
+ for(const auto& frame:movingBoxes){
+  Rig::check(frame.size()==movingCount,"Moving collider identities changed");
+  for(const auto box:frame)Rig::check(finite(box.minimum)&&finite(box.maximum)&&
+   box.minimum.x<box.maximum.x&&box.minimum.y<box.maximum.y&&box.minimum.z<box.maximum.z,"Invalid moving collider bounds");
+ }
+ const auto surfaces=surfacePairs(scene);
  std::vector<std::vector<Vec3>> result;
  result.reserve(frames+1);
  const auto selfPairs=selfContactPairs(scene);
- Rig::check(static_cast<std::uint64_t>(frames)*scene.settings.stepsPerFrame*scene.settings.iterations*selfPairs.size()<=24000000,
+ Rig::check(static_cast<std::uint64_t>(frames)*scene.settings.stepsPerFrame*scene.settings.iterations*(selfPairs.size()+surfaces.segments.size()+surfaces.faces.size()+movingCount*scene.particles.size())<=24000000,
     "Secondary self-collision workload exceeds budget; reduce track count, frames or iterations");
  const double dt=1.0/(scene.settings.fps*scene.settings.stepsPerFrame);
  for(unsigned frame=0;frame<=frames;++frame){
@@ -264,7 +397,12 @@ inline std::vector<std::vector<Vec3>> bakeAnchored(
      scene.particles[p].previous=target;
     }
    }
-   tick(scene,dt,selfPairs);
+   std::vector<Box> previous,current;
+   if(!movingBoxes.empty()){
+    const double a=double(i)/scene.settings.stepsPerFrame,b=double(i+1)/scene.settings.stepsPerFrame;
+    for(std::size_t c=0;c<movingCount;++c){previous.push_back(interpolateBox(movingBoxes[frame][c],movingBoxes[frame+1][c],a));current.push_back(interpolateBox(movingBoxes[frame][c],movingBoxes[frame+1][c],b));}
+   }
+   tick(scene,dt,selfPairs,surfaces,previous,current);
   }
  }
  return result;

@@ -403,6 +403,7 @@
         "motionforge_character_motion_plan": { "return": "string", "args": [ "string", "string", "string", "real", "real", "real" ] },
         "motionforge_missing_asset": { "return": "string", "args": [ "string" ] },
         "motionforge_weather_hit": { "return": "real", "args": [ "int", "real", "real", "real", "real", "real", "real", "real", "real" ] },
+        "motionforge_weather_contact": { "return": "array", "args": [ "int", "real", "real", "real", "real", "real", "real", "real", "real" ] },
         "motionforge_weather_surface": { "return": "real", "args": [ "int", "real", "real", "real", "real", "real" ] },
         "motionforge_command_palette": { "return": "string", "args": [ "bool", "bool", "bool", "bool", "bool", "bool", "bool" ] },
         "motionforge_animation_library": { "return": "string", "args": [ "string" ] },

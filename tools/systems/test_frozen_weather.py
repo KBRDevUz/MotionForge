@@ -140,7 +140,7 @@ def test_source():
         assert 'motionforge_snow_wind_'+name in script("project_load_environment")
         assert 'action_env_snow_wind_'+name in script("action_env_weather")
     wind=script("weather_state")
-    for token in ["app.env_snow_wind_mode == 1","app.env_snow_wind_mode == 2","lengthdir_x(1,heading)","min(maxdrift,windspeed*fall*drift*gust)","ceil(abs(ux)*reach/cell)","motionforge_weather_hit"]:
+    for token in ["app.env_snow_wind_mode == 1","app.env_snow_wind_mode == 2","lengthdir_x(1,heading)","min(maxdrift,windspeed*fall*drift*gust)","ceil(abs(ux)*reach/cell)","motionforge_weather_contact"]:
         assert token in wind,token
     assert 'ENV_SNOW_WIND_SPEED' in script("tl_value_spawn") and 'ENV_SNOW_WIND_SPEED' in script("tl_update_values_batch")
     assert "render_frozen_glass_prepare()" in script("render_start")
