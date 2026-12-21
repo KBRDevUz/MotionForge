@@ -98,4 +98,10 @@ assert "render_watermark_image()" not in script("render_fx_overlay")
 assert "surface_get_width(target)" in script("render_watermark_image")
 assert "setting_watermark_" not in script("render_watermark_image")
 print("PASS: RGBA branding assets, lower-left bounds, required completed-surface stamp before PNG/movie writes")
+native=(ROOT/"CppProject/Gml/FileFunc.cpp").read_text()
+assert "QMap<QString,QJsonObject> verifiedClips" in native and 'row.value("kind")=="clip"' in native
+assert 'QString("mf-preset:")+id' in native
+keyboard=script("app_update_keyboard")
+assert 'string_pos("mf-preset:",fn)' in keyboard and 'character_preset_import(preset,save_id_get(tl_edit))' in keyboard
+print("PASS: Animation Library and Character Studio share real verified preset clip IDs and strict native insertion")
 print("Scope: real archive data, math and source regression only. Windows render and UI acceptance NOT RUN.")
