@@ -21,6 +21,7 @@ on:
       - 'CppProject/UI/CharacterMotion*.hpp'
       - 'CppProject/UI/LumiProtocol.hpp'
       - 'tools/rig/test_character_motion.cpp'
+      - 'tools/rig/test_character_attachment.js'
       - 'tools/ui/test_lumi_native.cpp'
       - 'CppProject/UI/AIAssistant.hpp'
       - 'CppProject/Gml/FileFunc.cpp'
@@ -50,6 +51,7 @@ jobs:
           node tools/ui/test_lumi_agentic.js
           node tools/ui/test_editing_studio.js
           node tools/rig/test_alpha17_editor.js
+          node tools/rig/test_character_attachment.js
           node tools/rig/test_rigid_editor.js
       - name: Skin weight painting, deformation, persistence codec and performance
         run: |

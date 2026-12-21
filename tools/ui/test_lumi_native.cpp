@@ -263,7 +263,7 @@ int main(int argc,char** argv) {
     assert(last->findChild<QTextBrowser*>("lumiMessageBody")->toPlainText()=="Scene sharing is off.");
     submit("Unknown preset fixture");
     assert(panel.findChildren<QPushButton*>("lumiPresetApply").isEmpty()&&panel.takeResult().isEmpty());
-    assert(panel.findChild<QLabel*>("lumiRequestStatus")->text().contains("outside the request scope"));
+    assert(panel.findChild<QLabel*>("lumiRequestStatus")->text().contains("Invalid character preset action"));
     selector->setCurrentIndex(-1);assert(selectedModelId(selector).isEmpty());
     assert(panel.takeResult().isEmpty());
     panel.updateSnapshot(R"({"context":{"epoch":2,"project":"Other","frame":4,"tempo":30,"editable":true},"tracks":[]})");

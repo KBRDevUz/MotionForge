@@ -1381,12 +1381,11 @@ class ChatPanel : public QWidget {
     void parseUiProtocol() {
         const auto response=decodeLumiResponse(answer);
         transcript->renderUiBlocks(response);
-        if(response.warning.isEmpty()){
-            if(direct)proposals=response.edits;
-            pendingPreset=response.characterPreset;
-            pendingAttachTo=response.characterAttachTo;
-            pendingCharacterMotion=response.characterMotion;
-        }
+        if(!response.warning.isEmpty()){fail(response.warning);return;}
+        if(direct)proposals=response.edits;
+        pendingPreset=response.characterPreset;
+        pendingAttachTo=response.characterAttachTo;
+        pendingCharacterMotion=response.characterMotion;
     }
     void request() {
         if(reply) return;

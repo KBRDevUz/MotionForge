@@ -687,7 +687,7 @@ function character_copy_position(track,targetmat)
               basis[2]*(basis[4]*basis[9]-basis[5]*basis[8]);
     var current = matrix_position(track.matrix);
     if (!(abs(det) >= .00000001 && abs(det) <= 1000000000000))
-        return current
+        return [current[X],current[Y],current[Z]]
     var inverse = matrix_inverse_ext(basis);
     var local = point3D_mul_matrix(current,inverse);
     var target = point3D_mul_matrix(matrix_position(targetmat),inverse);
@@ -702,6 +702,6 @@ function character_copy_position(track,targetmat)
     var world = point3D_mul_matrix(local,basis);
     for (var axis = X; axis <= Z; axis++)
         if (!(abs(world[axis]) <= 16000000))
-            return current
-    return world
+            return [current[X],current[Y],current[Z]]
+    return [world[X],world[Y],world[Z]]
 }
