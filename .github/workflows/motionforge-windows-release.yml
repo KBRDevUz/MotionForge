@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.17.0 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.17.1 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.17.0
+      - release/motionforge-v0.1.0-alpha.17.1
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: Source and component contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.0' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.1' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -70,6 +70,7 @@ jobs:
           node tools/physics/test_editor_settings.js
           python3 tools/systems/test_cinematic_update.py
           python3 tools/systems/test_frozen_weather.py
+          python3 tools/systems/test_bundled_assets_brand_snow.py
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/systems/test_particle_simulation.cpp -o "$RUNNER_TEMP/particle-profile"
           "$RUNNER_TEMP/particle-profile"
           g++ -std=c++17 -O2 tools/systems/test_cinematic_terrain.cpp -lz -o "$RUNNER_TEMP/mf-terrain"
@@ -113,7 +114,7 @@ jobs:
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-archive" $(pkg-config --libs --cflags Qt5Gui Qt5Core libzip)
           "$RUNNER_TEMP/prisma-archive"
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_verified_asset_packs.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-asset-packs" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
-          "$RUNNER_TEMP/mf-asset-packs"
+          MF_BUNDLED_ASSET_PACKS="$PWD/GmProject/datafiles/Data/CharacterPresets" "$RUNNER_TEMP/mf-asset-packs"
       - name: Verify Minecraft asset-pack, Blockbench and rig JSON components
         shell: bash
         run: |
@@ -179,7 +180,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.0' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.1' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
