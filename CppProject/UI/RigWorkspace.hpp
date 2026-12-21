@@ -17,6 +17,8 @@
 #include <QMap>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QTabWidget>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QSplitter>
@@ -30,7 +32,9 @@ namespace MotionForge::Ui {
 class RigWorkspace final: public QDialog {
     QMap<QString,QJsonObject> joints,targets;
     QMap<QString,QTreeWidgetItem*> items;
-    QTreeWidget* hierarchy;
+    QTreeWidget* hierarchy=nullptr;
+    QSplitter* split=nullptr;
+    QTabWidget* editorTabs=nullptr;
     QLineEdit *search,*name;
     QLabel *state,*limits;
     QComboBox *target,*pole,*parent;
@@ -135,11 +139,11 @@ public:
         auto* title=new QLabel("Skeleton & pose",this);title->setObjectName("dialogHeading");layout->addWidget(title);
         auto* hint=new QLabel("Frame "+QString::number(snapshot.value("frame").toDouble(),'g',8)+" · Edits use native timeline history. Imported joint topology is preserved.",this);
         hint->setWordWrap(true);layout->addWidget(hint);
-        auto* split=new QSplitter(Qt::Horizontal,this);layout->addWidget(split,1);
-        auto* left=new QWidget(split);auto* leftLayout=new QVBoxLayout(left);leftLayout->setContentsMargins(0,0,0,0);
+        split=new QSplitter(Qt::Horizontal,this);split->setChildrenCollapsible(false);layout->addWidget(split,1);
+        auto* left=new QWidget(split);left->setMinimumWidth(126);auto* leftLayout=new QVBoxLayout(left);leftLayout->setContentsMargins(0,0,0,0);
         search=new QLineEdit(left);search->setPlaceholderText("Find a bone or model part…");leftLayout->addWidget(search);
         hierarchy=new QTreeWidget(left);hierarchy->setObjectName("rigHierarchy");hierarchy->setHeaderLabels({"Joint","Type"});hierarchy->setUniformRowHeights(true);
-        hierarchy->header()->setSectionResizeMode(0,QHeaderView::Stretch);hierarchy->header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);leftLayout->addWidget(hierarchy,1);
+        hierarchy->header()->setSectionResizeMode(0,QHeaderView::Stretch);hierarchy->header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);hierarchy->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);leftLayout->addWidget(hierarchy,1);
         for(auto it=joints.constBegin();it!=joints.constEnd();++it){
             auto* item=new QTreeWidgetItem(QStringList{it.value().value("name").toString(),it.value().value("kind").toString()});
             item->setData(0,Qt::UserRole,it.key());if(it.value().value("locked").toBool())item->setToolTip(0,"Locked");
@@ -151,41 +155,68 @@ public:
             else hierarchy->addTopLevelItem(it.value());
         }
         hierarchy->expandToDepth(1);
-        auto* scroll=new QScrollArea(split);scroll->setWidgetResizable(true);auto* right=new QWidget(scroll);
-        auto* rightLayout=new QVBoxLayout(right);scroll->setWidget(right);
-        split->addWidget(left);split->addWidget(scroll);split->setStretchFactor(0,2);split->setStretchFactor(1,3);split->setSizes({310,530});
-        state=new QLabel(right);state->setWordWrap(true);rightLayout->addWidget(state);
-        auto* form=new QFormLayout;form->setRowWrapPolicy(QFormLayout::WrapLongRows);rightLayout->addLayout(form);
-        auto* nameRow=new QHBoxLayout;name=new QLineEdit(right);name->setMaxLength(128);rename=new QPushButton("Rename",right);nameRow->addWidget(name,1);nameRow->addWidget(rename);form->addRow("Name",nameRow);
-        auto* transform=new QGridLayout;rightLayout->addLayout(transform);
-        for(int i=0;i<3;++i)transform->addWidget(new QLabel(QString("XYZ").mid(i,1),right),0,i+1);
+        auto* editor=new QWidget(split);editor->setMinimumWidth(285);
+        auto* editorLayout=new QVBoxLayout(editor);editorLayout->setContentsMargins(0,0,0,0);
+        state=new QLabel(editor);state->setWordWrap(true);state->setObjectName("dialogSubtitle");editorLayout->addWidget(state);
+        editorTabs=new QTabWidget(editor);editorTabs->setObjectName("rigEditorTabs");editorTabs->setDocumentMode(true);
+        editorLayout->addWidget(editorTabs,1);
+        split->addWidget(left);split->addWidget(editor);split->setStretchFactor(0,1);split->setStretchFactor(1,3);split->setSizes({210,650});
+        const auto page=[&](const QString& title){
+            auto* scroll=new QScrollArea(editorTabs);scroll->setWidgetResizable(true);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            auto* contents=new QWidget(scroll);contents->setObjectName("rigInspectorSurface");
+            auto* column=new QVBoxLayout(contents);column->setContentsMargins(8,8,8,8);column->setSpacing(8);
+            scroll->setWidget(contents);editorTabs->addTab(scroll,title);return contents;
+        };
+        auto* right=page("Pose");auto* rightLayout=static_cast<QVBoxLayout*>(right->layout());
+        auto* nameLabel=new QLabel("Joint name",right);rightLayout->addWidget(nameLabel);
+        auto* nameRow=new QHBoxLayout;name=new QLineEdit(right);name->setMaxLength(128);name->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);rename=new QPushButton("Rename",right);
+        nameRow->addWidget(name,1);nameRow->addWidget(rename);rightLayout->addLayout(nameRow);
+        const auto numberField=[](QDoubleSpinBox* field){
+            field->setObjectName("rigNumber");field->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+            field->setMinimumWidth(0);field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+            field->setAlignment(Qt::AlignLeft);field->setKeyboardTracking(false);
+        };
         const QStringList labels={"Position","Rotation","Scale","Bend"};
         for(int r=0;r<4;++r){
-            transform->addWidget(new QLabel(labels[r],right),r+1,0);
+            auto* groupTitle=new QLabel(labels[r],right);groupTitle->setObjectName("sectionTitle");rightLayout->addWidget(groupTitle);
+            auto* row=new QHBoxLayout;row->setSpacing(5);rightLayout->addLayout(row);
             for(int c=0;c<3;++c){
-                auto* v=new QDoubleSpinBox(right);v->setDecimals(3);v->setRange(-16000000,16000000);v->setSingleStep(r==2?.05:1.);
-                v->setKeyboardTracking(false);if(r==1||r==3)v->setSuffix("°");
-                v->setAccessibleName(labels[r]+" "+QString("XYZ").mid(c,1));pose[r*3+c]=v;transform->addWidget(v,r+1,c+1);
+                auto* field=new QWidget(right);field->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+                auto* column=new QVBoxLayout(field);column->setContentsMargins(0,0,0,0);column->setSpacing(3);
+                auto* axis=new QLabel(QString("XYZ").mid(c,1),field);axis->setObjectName("dialogSubtitle");column->addWidget(axis);
+                auto* v=new QDoubleSpinBox(field);v->setDecimals(3);v->setRange(-16000000,16000000);v->setSingleStep(r==2?.05:1.);
+                numberField(v);if(r==1||r==3)v->setSuffix("°");
+                v->setAccessibleName(labels[r]+" "+QString("XYZ").mid(c,1));pose[r*3+c]=v;column->addWidget(v);row->addWidget(field,1);
             }
         }
-        limits=new QLabel(right);limits->setWordWrap(true);rightLayout->addWidget(limits);
-        applyPose=new QPushButton("Apply pose at playhead",right);applyPose->setObjectName("primaryButton");rightLayout->addWidget(applyPose);
-        auto* ikTitle=new QLabel("IK / FK",right);ikTitle->setObjectName("dialogHeading");rightLayout->addWidget(ikTitle);
-        auto* ikForm=new QFormLayout;ikForm->setRowWrapPolicy(QFormLayout::WrapLongRows);rightLayout->addLayout(ikForm);
-        target=new QComboBox(right);pole=new QComboBox(right);target->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);pole->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        target->setMinimumContentsLength(10);pole->setMinimumContentsLength(10);ikForm->addRow("IK target",target);ikForm->addRow("Pole target",pole);
-        blend=new QDoubleSpinBox(right);blend->setRange(0,100);blend->setDecimals(1);blend->setSuffix("%");ikForm->addRow("IK weight",blend);
-        offset=new QDoubleSpinBox(right);offset->setRange(-36000,36000);offset->setDecimals(2);offset->setSuffix("°");ikForm->addRow("Pole offset",offset);
-        auto* ikMode=new QHBoxLayout;auto* fk=new QPushButton("FK · 0%",right);auto* fullIk=new QPushButton("IK · 100%",right);ikMode->addWidget(fk);ikMode->addWidget(fullIk);rightLayout->addLayout(ikMode);
-        applyIk=new QPushButton("Apply IK / FK",right);rightLayout->addWidget(applyIk);
-        auto* hierarchyTitle=new QLabel("Rigid hierarchy",right);hierarchyTitle->setObjectName("dialogHeading");rightLayout->addWidget(hierarchyTitle);
-        auto* actions=new QGridLayout;rightLayout->addLayout(actions);
-        wrap=new QPushButton("Create rig root",right);child=new QPushButton("Add child bone",right);
-        capture=new QPushButton("Capture rest pose",right);restore=new QPushButton("Restore rest pose",right);
-        mirror=new QPushButton("Mirror local X",right);duplicate=new QPushButton("Duplicate bone branch",right);remove=new QPushButton("Delete empty bone",right);
+        limits=new QLabel(right);limits->setWordWrap(true);limits->setObjectName("dialogSubtitle");rightLayout->addWidget(limits);
+        applyPose=new QPushButton("Apply pose at playhead",right);applyPose->setObjectName("primaryButton");rightLayout->addWidget(applyPose);rightLayout->addStretch();
+        auto* ikPage=page("IK / FK");auto* ikLayout=static_cast<QVBoxLayout*>(ikPage->layout());
+        auto* ikHint=new QLabel("Choose independent targets. Blend the existing authored pose with IK at the playhead.",ikPage);ikHint->setWordWrap(true);ikHint->setObjectName("dialogSubtitle");ikLayout->addWidget(ikHint);
+        target=new QComboBox(ikPage);pole=new QComboBox(ikPage);
+        for(auto* box:{target,pole}){box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);box->setMinimumContentsLength(0);box->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);}
+        ikLayout->addWidget(new QLabel("IK target",ikPage));ikLayout->addWidget(target);
+        ikLayout->addWidget(new QLabel("Pole target",ikPage));ikLayout->addWidget(pole);
+        blend=new QDoubleSpinBox(ikPage);numberField(blend);blend->setRange(0,100);blend->setDecimals(1);blend->setSuffix("%");
+        ikLayout->addWidget(new QLabel("IK weight",ikPage));ikLayout->addWidget(blend);
+        offset=new QDoubleSpinBox(ikPage);numberField(offset);offset->setRange(-36000,36000);offset->setDecimals(2);offset->setSuffix("°");
+        ikLayout->addWidget(new QLabel("Pole offset",ikPage));ikLayout->addWidget(offset);
+        auto* ikMode=new QHBoxLayout;auto* fk=new QPushButton("FK · 0%",ikPage);auto* fullIk=new QPushButton("IK · 100%",ikPage);ikMode->addWidget(fk);ikMode->addWidget(fullIk);ikLayout->addLayout(ikMode);
+        applyIk=new QPushButton("Apply IK / FK",ikPage);applyIk->setObjectName("primaryButton");ikLayout->addWidget(applyIk);ikLayout->addStretch();
+        auto* hierarchyPage=page("Hierarchy");auto* hierarchyLayout=static_cast<QVBoxLayout*>(hierarchyPage->layout());
+        auto* hierarchyTitle=new QLabel("Rigid hierarchy",hierarchyPage);hierarchyTitle->setObjectName("sectionTitle");hierarchyLayout->addWidget(hierarchyTitle);
+        auto* hierarchyHint=new QLabel("Editable rigid bones only. Original imported model topology is preserved.",hierarchyPage);hierarchyHint->setObjectName("dialogSubtitle");hierarchyHint->setWordWrap(true);hierarchyLayout->addWidget(hierarchyHint);
+        wrap=new QPushButton("Create rig root",hierarchyPage);child=new QPushButton("Add child bone",hierarchyPage);
+        capture=new QPushButton("Capture rest pose",hierarchyPage);restore=new QPushButton("Restore rest pose",hierarchyPage);
+        mirror=new QPushButton("Mirror local X",hierarchyPage);duplicate=new QPushButton("Duplicate bone branch",hierarchyPage);remove=new QPushButton("Delete empty bone",hierarchyPage);
+        remove->setObjectName("dangerButton");
         const QList<QPushButton*> editButtons={wrap,child,capture,restore,mirror,duplicate,remove};
-        for(int i=0;i<editButtons.size();++i)actions->addWidget(editButtons[i],i/2,i%2);
-        auto* parentRow=new QHBoxLayout;parent=new QComboBox(right);parent->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);parent->setMinimumContentsLength(10);reparent=new QPushButton("Reparent",right);parentRow->addWidget(parent,1);parentRow->addWidget(reparent);rightLayout->addLayout(parentRow);rightLayout->addStretch();
+        for(auto* button:editButtons)hierarchyLayout->addWidget(button);
+        parent=new QComboBox(hierarchyPage);parent->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);parent->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+        reparent=new QPushButton("Reparent",hierarchyPage);hierarchyLayout->addWidget(new QLabel("Parent bone",hierarchyPage));hierarchyLayout->addWidget(parent);hierarchyLayout->addWidget(reparent);hierarchyLayout->addStretch();
+        const auto adaptTree=[this]{hierarchy->setColumnHidden(1,hierarchy->viewport()->width()<210);};
+        connect(split,&QSplitter::splitterMoved,this,[adaptTree](int,int){adaptTree();});
         auto* footer=new QDialogButtonBox(QDialogButtonBox::Close,this);select=footer->addButton("Select in editor",QDialogButtonBox::ActionRole);layout->addWidget(footer);
         connect(footer,&QDialogButtonBox::rejected,this,&QDialog::reject);
         connect(search,&QLineEdit::textChanged,this,[this]{filter();});
@@ -212,6 +243,12 @@ public:
         else if(hierarchy->topLevelItemCount())hierarchy->setCurrentItem(hierarchy->topLevelItem(0));
         else setJoint(QString());
     }
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QDialog::resizeEvent(event);
+        if(hierarchy)hierarchy->setColumnHidden(1,width()<740||hierarchy->viewport()->width()<210);
+    }
+public:
     QString result() const {return command.isEmpty()?QString():QString::fromUtf8(QJsonDocument(command).toJson(QJsonDocument::Compact));}
 };
 }

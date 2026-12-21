@@ -75,7 +75,7 @@ namespace MotionForge::Ui
 		const QString hover = Blend(theme.panel, theme.accent, 0.14).name();
 		const QString pressed = Blend(theme.panel, theme.accent, 0.25).name();
 		return
-			"QDialog, QWidget#motionforgeDialogContent, QWidget#lumiWorkspace, QWidget#lumiSettingsSurface { background: " + bg + "; color: " + text + "; }"
+			"QDialog, QWidget#motionforgeDialogContent, QWidget#lumiWorkspace, QWidget#lumiSettingsSurface, QWidget#rigInspectorSurface { background: " + bg + "; color: " + text + "; }"
 			"QLabel, QCheckBox, QRadioButton, QGroupBox { color: " + text + "; }"
 			"QLabel#dialogTitle, QLabel#title { font-size: " + px(24) + "; font-weight: 600; }"
 			"QLabel#sectionTitle { font-size: " + px(16) + "; font-weight: 600; }"
@@ -102,10 +102,14 @@ namespace MotionForge::Ui
 			"QPushButton:hover { background: " + hover + "; border-color: " + accent + "; }"
 			"QPushButton:pressed { background: " + pressed + "; }"
 			"QPushButton:focus { border-color: " + accent + "; }"
-			"QPushButton#primaryButton:enabled, QPushButton#primary:enabled, QPushButton#lumiProposalApply:enabled { background: " + accent + "; color: " + accentText + "; border-color: " + accent + "; }"
+			"QPushButton#primaryButton:enabled, QPushButton#primary:enabled, QPushButton#lumiProposalApply:enabled, QPushButton#lumiPresetApply:enabled { background: " + accent + "; color: " + accentText + "; border-color: " + accent + "; }"
 			"QPushButton:disabled { color: " + muted + "; background: " + bg + "; border-color: " + border + "; }"
 			"QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: " + input + "; color: " + text + "; border: 1px solid " + border + "; border-radius: " + px(7) + "; padding: " + px(9) + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"
 			"QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: " + accent + "; }"
+            "QDialog#rigWorkspace QDoubleSpinBox#rigNumber { padding: " + px(6) + "; }"
+            "QDialog#rigWorkspace QLabel#sectionTitle { font-size: " + px(14) + "; }"
+            "QDialog#rigWorkspace QLabel#dialogHeading { font-size: " + px(20) + "; font-weight: 600; }"
+            "QDialog#rigWorkspace QTabBar::tab { padding: " + px(7) + " " + px(9) + "; }"
             "QComboBox#lumiUnifiedModel, QComboBox#lumiModelEffort, QComboBox#lumiSceneTarget, QComboBox#lumiSceneEffect { padding-right: " + px(25) + "; }"
             "QComboBox#lumiUnifiedModel::drop-down, QComboBox#lumiModelEffort::drop-down, QComboBox#lumiSceneTarget::drop-down, QComboBox#lumiSceneEffect::drop-down { border: none; width: " + px(24) + "; subcontrol-origin: border; subcontrol-position: top right; }"
 			"QComboBox QAbstractItemView { background: " + panel + "; color: " + text + "; selection-background-color: " + accent + "; selection-color: " + accentText + "; }"

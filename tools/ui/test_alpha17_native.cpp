@@ -41,10 +41,20 @@ int main(int argc,char** argv){
     bool actualTarget=false;for(auto* combo:dialog.findChildren<QComboBox*>())if(combo->currentData().toString()=="target")actualTarget=true;
     assert(actualTarget);
     const auto screenshot=qEnvironmentVariable("MF_RIG_SCREENSHOT");
-    if(!screenshot.isEmpty()){
-        assert(dialog.grab().save(screenshot));
-        dialog.resize(540,580);app.processEvents();assert(dialog.grab().save(screenshot+".compact.png"));
+    auto* tabs=dialog.findChild<QTabWidget*>("rigEditorTabs");assert(tabs&&tabs->count()==3);
+    for(const int width:{900,540}){
+        dialog.resize(width,580);app.processEvents();
+        for(int tab=0;tab<tabs->count();++tab){
+            tabs->setCurrentIndex(tab);app.processEvents();
+            auto* scroll=qobject_cast<QScrollArea*>(tabs->currentWidget());assert(scroll);
+            assert(scroll->widget()->width()<=scroll->viewport()->width());
+            assert(scroll->horizontalScrollBar()->maximum()==0);
+            const auto pageColor=scroll->widget()->grab().toImage().pixelColor(2,2);
+            assert(pageColor.lightness()<100); // native dark theme must cover the scroll content
+            if(!screenshot.isEmpty())assert(dialog.grab().save(screenshot+QString(".%1-%2.png").arg(width).arg(tab)));
+        }
     }
+    tabs->setCurrentIndex(1);app.processEvents();
     fk->click();apply->click();const auto edit=QJsonDocument::fromJson(dialog.result().toUtf8()).object();
     assert(edit.value("action")=="ik"&&edit.value("id")=="arm"&&edit.value("target")=="target"&&edit.value("blend").toDouble()==0);
     RigWorkspace rootDialog(QJsonObject{{"selected","root"},{"joints",QJsonArray{root,limb}},{"targets",nodes}});
