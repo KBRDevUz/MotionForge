@@ -22,6 +22,7 @@
 #include "../UI/MaterialStudio.hpp"
 #include "../UI/CinematicStudio.hpp"
 #include "../UI/CharacterPresets.hpp"
+#include "../UI/CharacterStudio.hpp"
 #include "../UI/RigWorkspace.hpp"
 #include "../Cinematic/Terrain.hpp"
 #include "../Cinematic/WeatherGeometry.hpp"
@@ -552,57 +553,38 @@ namespace CppProject
     {
         if(App->headless)return "";
         namespace Presets=MotionForge::CharacterPresets;
-        const auto& presets=Presets::entries();
-        int selected=0;
-        QString notice;
-        // A separate native file chooser runs only after the catalog closes.
-        // This avoids nested modal render pauses on Windows.
+        using Studio=MotionForge::Ui::CharacterStudio;
+        Studio::ViewState state;QString notice;
+        // Native file/directory pickers run after the studio closes. No nested
+        // modal pauses; the same search and selected preset are restored.
         for(;;){
-            QDialog dialog;dialog.setWindowTitle("Character Studio");dialog.resize(540,440);
-            auto* layout=new QVBoxLayout(&dialog);
-            auto* heading=new QLabel("Character rigs & accessories",&dialog);heading->setObjectName("dialogHeading");layout->addWidget(heading);
-            auto* intro=new QLabel("Install the original ZIPs once. Choose a rig below to add its editable hierarchy and textures to this project.",&dialog);
-            intro->setWordWrap(true);layout->addWidget(intro);
-            auto* list=new QListWidget(&dialog);list->setObjectName("characterPresetCatalog");layout->addWidget(list,1);
-            QStringList archives;
-            for(const auto& preset:presets){
-                const auto archive=Presets::availableArchive(preset);archives.append(archive);
-                auto* item=new QListWidgetItem(preset.label+" · "+(archive.isEmpty()?"Not installed":"Installed"),list);
-                item->setToolTip(preset.description+"\nCredit: "+preset.credit);
-            }
-            auto* details=new QLabel(&dialog);details->setWordWrap(true);details->setTextFormat(Qt::PlainText);layout->addWidget(details);
-            auto* feedback=new QLabel(notice,&dialog);feedback->setWordWrap(true);feedback->setTextFormat(Qt::PlainText);layout->addWidget(feedback);
-            auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,&dialog);
-            auto* install=buttons->addButton("Install original ZIPs…",QDialogButtonBox::ActionRole);
-            auto* add=buttons->addButton("Add to project",QDialogButtonBox::AcceptRole);add->setObjectName("primaryButton");
-            layout->addWidget(buttons);
-            bool installing=false;
-            const auto refresh=[&](int row){
-                if(row<0||row>=presets.size()){add->setEnabled(false);return;}
-                selected=row;const auto& p=presets[row];
-                details->setText(p.description+"\nCredit: "+p.credit+"\n"+(archives[row].isEmpty()?"Install "+p.file+" to use this rig.":"Ready to add at the current project."));
-                add->setEnabled(!archives[row].isEmpty());
-            };
-            QObject::connect(list,&QListWidget::currentRowChanged,&dialog,refresh);
-            QObject::connect(list,&QListWidget::itemActivated,&dialog,[&](QListWidgetItem*){if(add->isEnabled())dialog.accept();});
-            QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-            QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
-            QObject::connect(install,&QPushButton::clicked,&dialog,[&]{installing=true;dialog.accept();});
-            list->setCurrentRow(std::clamp(selected,0,int(presets.size())-1));refresh(list->currentRow());
+            Studio dialog(Presets::rootPath(),state,notice);
             if(!App->ExecDialog(&dialog))return "";
-            if(installing){
-                QFileDialog browser;browser.setWindowTitle("Install original character rig archives");
+            state=dialog.selection();
+            const auto action=dialog.action();
+            if(action==Studio::Action::InstallFiles||action==Studio::Action::InstallFolder){
+                QFileDialog browser;
                 browser.setDirectory(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
-                browser.setFileMode(QFileDialog::ExistingFiles);browser.setNameFilter("Character rig archives (*.zip)");
-                if(!App->ExecDialog(&browser))continue;
-                const auto result=Presets::install(browser.selectedFiles());
-                notice=result.installed.isEmpty()?QString():QString("Installed: ")+result.installed.join(", ");
+                if(action==Studio::Action::InstallFolder){
+                    browser.setWindowTitle("Find original character archives in folder");
+                    browser.setFileMode(QFileDialog::Directory);browser.setOption(QFileDialog::ShowDirsOnly,true);
+                }else{
+                    browser.setWindowTitle("Install original character rig archives");
+                    browser.setFileMode(QFileDialog::ExistingFiles);browser.setNameFilter("Character rig archives (*.zip)");
+                }
+                if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())continue;
+                const auto result=action==Studio::Action::InstallFolder?
+                    Presets::installFolder(browser.selectedFiles().first()):Presets::install(browser.selectedFiles());
+                notice=result.installed.isEmpty()?QString():QString("Verified and installed: ")+result.installed.join(", ");
                 if(!result.errors.isEmpty())notice+=(notice.isEmpty()?QString():QString("\n"))+result.errors.join("\n");
                 continue;
             }
-            const auto& preset=presets[selected];const auto archive=Presets::availableArchive(preset);
-            if(archive.isEmpty()){notice="The selected archive is no longer available. Reinstall it.";continue;}
-            return motionforge_character_preset_select(preset.id);
+            if(action!=Studio::Action::Add)return "";
+            const auto* preset=Presets::find(state.selectedId);
+            if(!preset||Presets::availableArchive(*preset).isEmpty()){
+                notice="The selected archive is no longer available. Reinstall and verify it.";continue;
+            }
+            return motionforge_character_preset_select(preset->id);
         }
     }
 

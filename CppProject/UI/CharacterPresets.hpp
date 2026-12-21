@@ -75,6 +75,20 @@ inline InstallResult install(const QStringList& paths,const QString& root=rootPa
     result.installed.removeDuplicates();
     return result;
 }
+// Only look in the folder explicitly selected by the user, without recursion
+// or symlink traversal. Other ZIPs are not inspected or uploaded.
+inline InstallResult installFolder(const QString& folder,const QString& root=rootPath()){
+    if(folder.isEmpty()||!QDir(folder).exists())return {{},{"The selected folder does not exist."}};
+    QDir dir(folder);
+    QStringList candidates,expected;
+    for(const auto& preset:entries())if(!expected.contains(preset.file,Qt::CaseInsensitive))expected.append(preset.file);
+    const auto files=dir.entryInfoList(expected,QDir::Files|QDir::NoSymLinks|QDir::NoDotAndDotDot,QDir::Name);
+    for(const auto& file:files)if(expected.contains(file.fileName(),Qt::CaseInsensitive))candidates.append(file.absoluteFilePath());
+    if(candidates.isEmpty())return {{},{"No original character ZIP filenames were found in this folder. Use Install ZIPs to select renamed archives."}};
+    if(candidates.size()>12)return {{},{"Too many matching filenames; select the exact archives using Install ZIPs."}};
+    auto result=install(candidates,root);
+    return result;
+}
 inline QJsonArray catalog(const QString& root=rootPath()){
     QJsonArray result;
     QMap<QString,bool> installed;

@@ -1,5 +1,6 @@
 #include "../../CppProject/UI/RigWorkspace.hpp"
 #include "../../CppProject/UI/CharacterPresets.hpp"
+#include "../../CppProject/UI/CharacterStudio.hpp"
 #include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
 #include <QTemporaryDir>
@@ -70,5 +71,58 @@ int main(int argc,char** argv){
     QFile incorrect(QDir(temp.path()).filePath("unrelated.zip"));assert(incorrect.open(QIODevice::WriteOnly));incorrect.write("not an archive");incorrect.close();
     const auto result=MotionForge::CharacterPresets::install({incorrect.fileName()},temp.path());
     assert(result.installed.isEmpty()&&result.errors.size()==1);
-    std::cout<<"PASS: native Bone Editor hierarchy and commands, independent target picker, character catalogue and wrong-archive rejection (Qt fixture)\n";
+    // Folder installation does not scan unrelated ZIPs or create fake rigs.
+    const auto noArchive=MotionForge::CharacterPresets::installFolder(temp.path(),temp.path());
+    assert(noArchive.installed.isEmpty()&&noArchive.errors.size()==1);
+    QFile spoof(QDir(temp.path()).filePath("Face Model.zip"));assert(spoof.open(QIODevice::WriteOnly));spoof.write("wrong SHA");spoof.close();
+    const auto invalidFolder=MotionForge::CharacterPresets::installFolder(temp.path(),temp.path());
+    assert(invalidFolder.installed.isEmpty()&&invalidFolder.errors.size()==1&&invalidFolder.errors[0].contains("verified"));
+    using Studio=MotionForge::Ui::CharacterStudio;
+    Studio::ViewState startup;startup.selectedId="face-feminine";
+    Studio studio(temp.path(),startup);
+    MotionForge::Ui::ApplyDialogTheme(&studio,MotionForge::Ui::DialogTheme{});
+    studio.setMaximumSize(1600,1000);studio.show();app.processEvents();
+    auto* search=studio.findChild<QLineEdit*>("characterSearch");
+    auto* filter=studio.findChild<QCheckBox*>("characterInstalledOnly");
+    auto* presets=studio.findChild<QListWidget*>("characterPresetCatalog");
+    auto* details=studio.findChild<QTextBrowser*>("characterPresetDetails");
+    auto* installFolder=studio.findChild<QPushButton*>("characterInstallFolder");
+    auto* installFiles=studio.findChild<QPushButton*>("characterInstallFiles");
+    auto* addPreset=studio.findChild<QPushButton*>("primaryButton");
+    assert(search&&filter&&presets&&details&&installFolder&&installFiles&&addPreset);
+    assert(presets->count()==4&&!addPreset->isEnabled()&&details->toPlainText().contains("EyesPupil"));
+    search->setText("Lapis masculine");assert(presets->count()==1&&presets->currentItem()==nullptr);
+    presets->setCurrentRow(0);assert(studio.selection().selectedId=="lapis-masculine"&&details->toPlainText().contains("Right Eye")&&!addPreset->isEnabled());
+    filter->setChecked(true);assert(presets->count()==0&&details->toPlainText().contains("No matching"));
+    filter->setChecked(false);assert(presets->count()==1&&presets->currentItem()!=nullptr&&studio.selection().selectedId=="lapis-masculine");
+    search->clear();assert(presets->count()==4&&studio.selection().selectedId=="lapis-masculine");
+    const auto characterShot=qEnvironmentVariable("MF_CHARACTER_SCREENSHOT");
+    for(int width:{720,520}){
+        studio.resize(width,580);app.processEvents();assert(studio.width()==width);
+        assert(addPreset->isVisible()&&installFiles->isVisible()&&presets->horizontalScrollBar()->maximum()==0);
+        if(!characterShot.isEmpty())assert(studio.grab().save(characterShot+QString(".%1.png").arg(width)));
+    }
+    installFolder->click();assert(studio.result()==QDialog::Accepted&&studio.action()==Studio::Action::InstallFolder);
+    Studio restored(temp.path(),studio.selection(),"Verified archive required.");
+    assert(restored.selection().selectedId=="lapis-masculine");
+    restored.findChild<QPushButton*>("characterInstallFiles")->click();
+    assert(restored.action()==Studio::Action::InstallFiles);
+    // Optional integration using exact owner-authorized originals in a local
+    // directory. Public Actions has no third-party archive bytes; it exercises
+    // missing/rejected states only.
+    const auto originals=qEnvironmentVariable("MF_ORIGINAL_CHARACTER_ARCHIVES");
+    if(!originals.isEmpty()){
+        QTemporaryDir installed;assert(installed.isValid());
+        const auto verified=MotionForge::CharacterPresets::installFolder(originals,installed.path());
+        assert(verified.installed.size()==3&&verified.errors.isEmpty());
+        const auto ready=MotionForge::CharacterPresets::catalog(installed.path());
+        assert(ready.size()==4);
+        for(const auto& value:ready)assert(value.toObject().value("installed").toBool());
+        Studio installedDialog(installed.path(),startup);
+        auto* button=installedDialog.findChild<QPushButton*>("primaryButton");assert(button&&button->isEnabled());
+        button->click();assert(installedDialog.action()==Studio::Action::Add&&installedDialog.selection().selectedId=="face-feminine");
+        std::cout<<"Verified local original character archives installed and available in the shared catalog\n";
+    }
+    std::cout<<"PASS: native Bone Editor hierarchy and commands, independent target picker, character catalogue search, filter, folder/file workflow and wrong-archive rejection (Qt fixture)\n";
 }
+
