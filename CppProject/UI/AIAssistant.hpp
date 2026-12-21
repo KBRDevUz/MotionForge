@@ -1153,7 +1153,9 @@ class ChatPanel : public QWidget {
         if(!presetPermitted||!sentInstalledPresets.contains(id))return false;
         const auto* preset=MotionForge::CharacterPresets::find(id);
         if(!preset||MotionForge::CharacterPresets::availableArchive(*preset).isEmpty())return false;
-        return pendingAttachTo.isEmpty()||scopedCharacterTrack(pendingAttachTo).value("characterAttach").toBool();
+        if(preset->kind=="clip")
+            return editsPermitted&&!pendingAttachTo.isEmpty()&&scopedCharacterTrack(pendingAttachTo).value("assetClipTarget").toBool();
+        return pendingAttachTo.isEmpty()||(preset->attachable&&scopedCharacterTrack(pendingAttachTo).value("characterAttach").toBool());
     }
     bool motionAllowed(const QJsonObject& motion)const{
         if(!presetPermitted||!editsPermitted)return false;
@@ -1186,17 +1188,19 @@ class ChatPanel : public QWidget {
     void addPresetReview(){
         const auto* preset=MotionForge::CharacterPresets::find(pendingPreset);
         if(!preset)return;
-        const bool attach=!pendingAttachTo.isEmpty();
-        auto* frame=transcript->card(attach?"Attach original character preset":"Add original character preset",
+        const bool attach=!pendingAttachTo.isEmpty(),clip=preset->kind=="clip";
+        auto* frame=transcript->card(clip?"Insert original animation":attach?"Attach original asset":"Add original asset",
             preset->label+"\n"+preset->description+"\nCredit: "+preset->credit+
-            (attach?"\nAttach all original roots to the head of "+trackName(pendingAttachTo)+".":"\nAdd a standalone editable rig group."));
+            (clip?"\nInsert at playhead on "+trackName(pendingAttachTo)+". Existing keys and compatible model parts are checked.":
+             attach?"\nAttach to the head of "+trackName(pendingAttachTo)+".":"\nAdd the original editable scene asset.")+
+            (preset->missing.isEmpty()?QString():"\nMissing source reference(s): "+preset->missing+". Relink originals; no replacement is generated."));
         if(!frame)return;
         frame->setObjectName("lumiProposalReview");
         auto* layout=static_cast<QVBoxLayout*>(frame->layout());
         reviewState=note("Not imported",frame);layout->addWidget(reviewState);
         auto* buttons=new QHBoxLayout;layout->addLayout(buttons);
         reject=new QPushButton("Reject",frame);reject->setObjectName("lumiProposalReject");buttons->addWidget(reject);
-        apply=new QPushButton(attach?"Attach preset":"Add preset",frame);apply->setAccessibleName("Import approved character preset");
+        apply=new QPushButton(clip?"Insert clip":attach?"Attach preset":"Add preset",frame);apply->setAccessibleName("Import approved character preset");
         apply->setObjectName("lumiPresetApply");buttons->addWidget(apply,1);
         connect(reject.data(),&QPushButton::clicked,this,[this]{output.clear();hideReview("Rejected. No changes made.");status->setText("Preset import rejected.");});
         connect(apply.data(),&QPushButton::clicked,this,[this]{approvePreset();});
@@ -1413,10 +1417,10 @@ class ChatPanel : public QWidget {
         QJsonObject requestContext;
         if(shareScene){
             requestContext=context;
-            const auto catalog=MotionForge::CharacterPresets::catalog();
+            const auto catalog=MotionForge::CharacterPresets::catalogForPrompt(msg);
             for(const auto& entry:catalog){const auto record=entry.toObject();if(record.value("installed").toBool())sentInstalledPresets.insert(record.value("id").toString());}
             requestContext.insert("characterPresets",catalog);
-            requestContext.insert("characterPresetProtocol","In a final explicit lumi-ui 1.0 envelope, use characterPreset with an installed ID and optional attachTo set to the exact selected track ID with characterAttach=true. Or use characterMotion with target, clip, frames (4–600), strength (0–1, exclusive zero), optional slot (0–15 only for mouth-slot). Target must be a selected track with characterPresetId; use its clip catalog. Only one operation, blocks required, no generic edits. Review required.");
+            requestContext.insert("characterPresetProtocol","In a final explicit lumi-ui 1.0 envelope, use characterPreset with an installed ID from the current prompt-relevant catalog. For an attachable accessory use optional attachTo with the exact selected track ID with characterAttach=true. For kind=clip require attachTo with exact selected model ID and assetClipTarget=true; the engine checks part names and an empty interval. Standalone furniture, environment, models and objects omit attachTo. If the catalog does not contain a requested asset, ask the user for a more specific name or category; never invent IDs or local paths. Or use characterMotion with target, clip, frames (4–600), strength (0–1, exclusive zero), optional slot (0–15 only for mouth-slot). Target must be a selected track with characterPresetId; use its clip catalog. Only one operation, blocks required, no generic edits. Review required.");
             QJsonObject motionClips;for(const auto& id:{"face-feminine","lapis-feminine","lapis-masculine","cat-ears"})motionClips.insert(id,CharacterMotion::catalog(id));
             requestContext.insert("characterMotionClips",motionClips);
             requestContext.insert("scope",target->currentData().toString().isEmpty()?QString("all selected"):target->currentData().toString());

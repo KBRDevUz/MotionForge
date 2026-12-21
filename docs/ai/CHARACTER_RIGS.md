@@ -52,3 +52,5 @@ character_preset_import("cat-ears",save_id_get(tl_edit));
 character_motion_apply(character_rig_for(tl_edit),"ear-twitch",12,.8);
 ```
 Each function returns an empty string on success or a specific diagnostic string. Check the first result before applying the second. The group, animation and original assets remain editable through ordinary project controls. Do not discard the session asset files or alter the original control names.
+
+The shared Character Studio also exposes 270 verified original scene/character assets and animation clips. See [Verified Asset Library](../../skills/mine-imator/references/verified-asset-library.md) for the Pharaoh, school furniture, holiday hat and FC5 source-accurate catalogue, native import, compatible animation targets, and compact reviewed instructions.

@@ -27,3 +27,5 @@ Haqiqiy Blockbench model/animation source'dan editable MotionForge rig va asset 
 - Stock moblarni modelga mos rig bilan ishlating. Rigid attachment va skinned deformation bir narsa emas; unsupported weighted mesh'da "Weight Painting ishladi" demang.
 - Blockbench preview final render emas, boshqa renderer ishlatmang. **Film faqat Windows MotionForge'da render qilinadi.**
 - SDK/plugin API, uchinchi tomon scriptlari, arbitrary .bbmodel encoding yoki fake textures ishlatmang.
+
+- User-supplied original Pharaoh, New Year hat, school desk/chair and FC5 262-entry assets/animation library: read [Verified Asset Library](../mine-imator/references/verified-asset-library.md) before recreating models or poses. Import only through verified native catalog, preserve references and credits, use actual compatible tracks and project tempo. Render only in Windows MotionForge.

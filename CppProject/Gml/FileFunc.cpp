@@ -545,12 +545,19 @@ namespace CppProject
         if(!preset)return "Unknown character preset.";
         const auto archive=Presets::availableArchive(*preset);
         if(archive.isEmpty())return "The selected character preset is not installed or failed verification.";
+        if(preset->kind!="rig")return MotionForge::Prisma::extractVerifiedAsset(archive,motionforge_prisma_workspace_root().QStr(),*preset);
         return MotionForge::Prisma::extractMineArchive(archive,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
             return choices.contains(preset->entry)?preset->entry:QString();
         });
     }
 
-    StringType motionforge_character_preset(StringType headLabel)
+    StringType motionforge_asset_preset_kind(StringType id)
+    {
+        const auto* preset=MotionForge::CharacterPresets::find(id.QStr());
+        return preset?preset->kind:QString();
+    }
+
+    StringType motionforge_character_preset(StringType headLabel,StringType modelLabel)
     {
         if(App->headless)return "";
         namespace Presets=MotionForge::CharacterPresets;
@@ -559,7 +566,7 @@ namespace CppProject
         // Native file/directory pickers run after the studio closes. No nested
         // modal pauses; the same search and selected preset are restored.
         for(;;){
-            Studio dialog(Presets::rootPath(),state,notice,nullptr,headLabel.QStr());
+            Studio dialog(Presets::rootPath(),state,notice,nullptr,headLabel.QStr(),modelLabel.QStr());
             if(!App->ExecDialog(&dialog))return "";
             state=dialog.selection();
             const auto action=dialog.action();
@@ -567,11 +574,11 @@ namespace CppProject
                 QFileDialog browser;
                 browser.setDirectory(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
                 if(action==Studio::Action::InstallFolder){
-                    browser.setWindowTitle("Find original character archives in folder");
+                    browser.setWindowTitle("Find original asset archives in folder");
                     browser.setFileMode(QFileDialog::Directory);browser.setOption(QFileDialog::ShowDirsOnly,true);
                 }else{
-                    browser.setWindowTitle("Install original character rig archives");
-                    browser.setFileMode(QFileDialog::ExistingFiles);browser.setNameFilter("Character rig archives (*.zip)");
+                    browser.setWindowTitle("Install original asset archives");
+                    browser.setFileMode(QFileDialog::ExistingFiles);browser.setNameFilter("Verified original asset archives (*.zip *.rar)");
                 }
                 if(!App->ExecDialog(&browser)||browser.selectedFiles().isEmpty())continue;
                 const auto result=action==Studio::Action::InstallFolder?
@@ -585,7 +592,7 @@ namespace CppProject
             if(!preset||Presets::availableArchive(*preset).isEmpty()){
                 notice="The selected archive is no longer available. Reinstall and verify it.";continue;
             }
-            return QString::fromUtf8(QJsonDocument(QJsonObject{{"preset",preset->id},{"attach",state.attachToHead&&!headLabel.QStr().isEmpty()}}).toJson(QJsonDocument::Compact));
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"preset",preset->id},{"attach",preset->kind=="clip"?!modelLabel.QStr().isEmpty():(preset->attachable&&state.attachToHead&&!headLabel.QStr().isEmpty())}}).toJson(QJsonDocument::Compact));
         }
     }
 

@@ -295,7 +295,7 @@ function action_cinematic_command_palette()
 
 // Keep normal integer snapping for interactive insertions. Check the
 // affected tracks before passing the original clip to the history action.
-function action_cinematic_insert_clip(fn)
+function action_cinematic_insert_clip(fn,strict = false)
 {
     if (tl_edit == null || !instance_exists(tl_edit) || tl_edit.lock)
         return 0
@@ -305,18 +305,32 @@ function action_cinematic_insert_clip(fn)
     var model = value_get_real(data[?"is_model"],false);
     var tempo = value_get_real(data[?"tempo"],project_tempo);
     var duration = max(0,value_get_real(data[?"length"],0));
-    var keys = data[?"keyframes"];
+    var keys = data[?"keyframes"], issue = "";
+    var root = model && tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+    if (strict && (!model || root != tl_edit || asset_clip_target_for(root) = null || !ds_list_valid(keys)))
+        issue = "Select the compatible player/model root before inserting the original clip."
     if (ds_list_valid(keys))
         for (var i = 0; i < ds_list_size(keys); i++)
         {
             var key = keys[|i];
-            if (ds_map_valid(key))
-                duration = max(duration,value_get_real(key[?"position"],0))
+            if (!ds_map_valid(key)) {if(strict) issue = "Invalid clip keyframe."; continue;}
+            var at = value_get_real(key[?"position"],0);
+            duration = max(duration,at)
+            if (strict)
+            {
+                var pname = value_get_string(key[?"part_name"],"");
+                var match = 0;
+                if (pname != "" && ds_list_valid(root.part_list))
+                    for (var n = 0; n < ds_list_size(root.part_list); n++)
+                        if (root.part_list[|n].model_part_name = pname && !root.part_list[|n].lock) match++
+                if (!(at >= 0 && at <= 10000000) || (pname != "" && match != 1))
+                    issue = "The original clip contains a missing, locked or ambiguous model part: "+pname
+            }
         }
     ds_map_destroy(data)
-    if (tempo <= 0)
-        return 0
-    var root = model && tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
+    if (issue != "") {show_message(issue); return false;}
+    if (!(tempo > 0 && tempo <= 1000) || !(duration >= 0 && duration <= 10000000))
+        return false
     var start = max(0,round(timeline_marker)), stop = start+ceil(duration*project_tempo/tempo);
     if (root.lock || ai_scene_has_keys(root,start,stop))
     {
@@ -342,6 +356,7 @@ function action_cinematic_insert_clip(fn)
     timeline_insert_pos = start
     action_tl_keyframes_load(fn)
     timeline_insert_pos = before
+    return true
 }
 
 // One-click in-place native locomotion clips, without requiring two root
@@ -1551,22 +1566,75 @@ function character_group_loaded(preset,head,groupid = "")
     return group
 }
 
+// FC5 clips use the original Minecraft player control names. Validate the
+// actual selected model (no fabricated joint mapping, no silent skipped parts).
+function asset_clip_target_for(track)
+{
+    if (!instance_exists(track) || track = app || track.object_index != obj_timeline || track.lock ||
+        (track.type != e_tl_type.MODEL && track.type != e_tl_type.CHARACTER) || !ds_list_valid(track.part_list))
+        return null
+    var required = ["body","head","left_arm","right_arm","left_leg","right_leg"];
+    for (var k = 0; k < array_length(required); k++)
+    {
+        var matches = 0;
+        for (var i = 0; i < ds_list_size(track.part_list); i++)
+        {
+            var part = track.part_list[|i];
+            if (part.model_part_name = required[k] && !part.lock)
+                matches++
+        }
+        if (matches != 1) return null
+    }
+    return track
+}
+
 function character_preset_import(preset,hostid = "")
 {
-    if (!character_preset_valid(preset))
-        return "Unknown character preset."
-    var head = null;
+    if (!is_string(preset)) return "Unknown asset preset.";
+    var kind = motionforge_asset_preset_kind(preset);
+    if (kind = "") return "Unknown asset preset.";
+    var target = null;
     if (hostid != "")
     {
-        head = character_head_for(save_id_find(hostid))
-        if (head = null)
-            return "Select an unlocked head or a model with exactly one Head part."
+        if (kind = "clip")
+        {
+            target = asset_clip_target_for(save_id_find(hostid))
+            if (target = null || tl_edit_amount != 1 || tl_edit != target)
+                return "Select exactly one compatible Minecraft player/model root."
+        }
+        else if (kind = "rig" || preset = "new-year-hat")
+        {
+            target = character_head_for(save_id_find(hostid))
+            if (target = null) return "Select an unlocked head or a model with exactly one Head part.";
+        }
+        else return "This preset is a standalone asset."
     }
+    else if (kind = "clip") return "Select a compatible player/model root before inserting this animation.";
+
     var path = motionforge_character_preset_select(preset);
     if (!file_exists_lib(path))
-        return path = "" ? "Character preset is unavailable." : path
-    if (!asset_load(path,preset,head = null ? "" : save_id_get(head)))
-        return "Character preset import did not complete."
+        return path = "" ? "Original asset is unavailable." : path
+
+    if (kind = "rig")
+    {
+        if (!character_preset_valid(preset) || !asset_load(path,preset,target = null ? "" : save_id_get(target)))
+            return "Character preset import did not complete."
+    }
+    else if (kind = "clip")
+    {
+        if (!project_recovery_checkpoint("before-import") || !action_cinematic_insert_clip(path,true))
+            return "Animation clip not inserted. Check the model and choose an empty timeline interval."
+    }
+    else if (kind = "model" && target != null)
+    {
+        if (!project_recovery_checkpoint("before-import") || !project_ensure_workspace() ||
+            !action_res_model_load(path,save_id_get(target)))
+            return "Head attachment import did not complete."
+    }
+    else if (!asset_load(path))
+        return "Original asset import did not complete."
+    if (motionforge_prisma_is_workspace(filename_dir(path)) && !array_contains(prisma_asset_sessions,filename_dir(path)))
+        array_add(prisma_asset_sessions,filename_dir(path))
     return ""
 }
 
@@ -1576,21 +1644,22 @@ function action_character_studio()
         return 0
     action_tl_play_break()
     var head = tl_edit_amount = 1 ? character_head_for(tl_edit) : null;
+    var model = tl_edit_amount = 1 ? asset_clip_target_for(tl_edit) : null;
     var headlabel = head = null ? "" : head.display_name;
     if (head != null && headlabel = "") headlabel = "Head";
-    var answer = motionforge_character_preset(headlabel);
+    var modellabel = model = null ? "" : model.display_name;
+    if (model != null && modellabel = "") modellabel = "Selected player model";
+    var answer = motionforge_character_preset(headlabel,modellabel);
     if (answer = "") return 0
     var row = json_load_from_string(answer,null);
     if (!ds_map_valid(row)) return 0
     var preset = value_get_string(row[?"preset"],""), attach = value_get_real(row[?"attach"],false);
     ds_map_destroy(row)
-    if (attach && head = null)
-        return 0
-    var issue = character_preset_import(preset,attach ? save_id_get(head) : "");
-    if (issue = "")
-        toast_new(e_toast.INFO, "Character preset ready. Open Character Motion to animate its controls.")
-    else
-        show_message(issue)
+    var target = motionforge_asset_preset_kind(preset) = "clip" ? model : head;
+    if (attach && target = null) return 0
+    var issue = character_preset_import(preset,attach ? save_id_get(target) : "");
+    if (issue = "") toast_new(e_toast.INFO,"Verified original asset ready. Editable through the normal timeline.")
+    else show_message(issue)
 }
 
 // Turn a compact, validated semantic clip into ordinary editable keys.

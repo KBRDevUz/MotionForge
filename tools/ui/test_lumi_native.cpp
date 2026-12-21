@@ -123,6 +123,12 @@ int main(int argc,char** argv) {
     assert(!decodeLumiResponse(QString(motion).replace("12","3")).warning.isEmpty());
     assert(!decodeLumiResponse(QString(motion).replace("ear-twitch","unknown-motion")).warning.isEmpty());
     assert(!decodeLumiResponse(QString(motion).replace("\"characterMotion\"","\"characterPreset\":\"cat-ears\",\"characterMotion\"")).warning.isEmpty());
+    const QString prop=QString("Ready\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[],"characterPreset":"school-desk"})"+"\n```";
+    assert(decodeLumiResponse(prop).characterPreset=="school-desk");
+    assert(!decodeLumiResponse(QString(attachment).replace("cat-ears","school-desk")).warning.isEmpty());
+    assert(!decodeLumiResponse(QString(prop).replace("school-desk","fc5-walking-confident")).warning.isEmpty());
+    assert(decodeLumiResponse(QString(attachment).replace("cat-ears","fc5-walking-confident")).characterPreset=="fc5-walking-confident");
+    assert(decodeLumiResponse(QString(attachment).replace("cat-ears","new-year-hat")).characterAttachTo=="head-1");
     const auto wrong=decodeLumiResponse(QString("```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"2.0","blocks":[]})"+"\n```");
     assert(!wrong.warning.isEmpty()&&wrong.edits.isEmpty());
     assert(!decodeLumiResponse("```lumi-ui\n{broken\n```").warning.isEmpty());

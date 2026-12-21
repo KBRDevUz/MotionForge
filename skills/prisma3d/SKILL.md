@@ -27,3 +27,5 @@ Prisma3D source hujjat yoki original archive'dan MotionForge ichida tahrirlanadi
 - Importer o'qiy oladigan animation curve, geometry, camera, light, audio va material kanalini actual report bilan tasdiqlang. Video assetlarni saqlash video-texture playback degani emas.
 - Original media yo'q bo'lsa exact missing reference saqlansin. Soxta original texture, fake render yoki foydalanuvchi tasdiqlamagan reenactment yaratilmang.
 - Render va release'ni chalkashtirmang. Windows app/asset mavjud bo'lmasa renderni NOT RUN deb belgilang.
+
+- User-supplied original Pharaoh, New Year hat, school desk/chair and FC5 262-entry assets/animation library: read [Verified Asset Library](../mine-imator/references/verified-asset-library.md) before recreating models or poses. Import only through verified native catalog, preserve references and credits, use actual compatible tracks and project tempo. Render only in Windows MotionForge.

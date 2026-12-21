@@ -16,6 +16,9 @@ on:
       - 'tools/rig/test_weight_paint.cpp'
       - 'tools/ui/test_weight_workspace.cpp'
       - 'CppProject/UI/CharacterPresets.hpp'
+      - 'CppProject/UI/AssetPackEntries.inc'
+      - 'CppProject/Prisma/PrismaArchive.*'
+      - 'tools/prisma/test_verified_asset_packs.cpp'
       - 'CppProject/UI/CharacterStudio.hpp'
       - 'CppProject/Rig/CharacterMotion.hpp'
       - 'CppProject/UI/CharacterMotion*.hpp'
@@ -84,6 +87,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends qtbase5-dev libzip-dev
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-archive" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
           "$RUNNER_TEMP/mf-archive"
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_verified_asset_packs.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-asset-packs" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
+          "$RUNNER_TEMP/mf-asset-packs"
       - name: Compile and exercise native Lumi and Bone Editor component UI
         run: |
           set -euo pipefail

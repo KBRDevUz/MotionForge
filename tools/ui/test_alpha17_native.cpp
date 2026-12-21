@@ -67,7 +67,7 @@ int main(int argc,char** argv){
     assert(QJsonDocument::fromJson(rootDialog.result().toUtf8()).object().value("action")=="child");
     QTemporaryDir temp;assert(temp.isValid());
     const auto catalog=MotionForge::CharacterPresets::catalog(temp.path());
-    assert(catalog.size()==4);
+    assert(catalog.size()==274);
     for(const auto& row:catalog){const auto item=row.toObject();assert(!item.value("id").toString().isEmpty()&&!item.contains("path"));}
     QFile incorrect(QDir(temp.path()).filePath("unrelated.zip"));assert(incorrect.open(QIODevice::WriteOnly));incorrect.write("not an archive");incorrect.close();
     const auto result=MotionForge::CharacterPresets::install({incorrect.fileName()},temp.path());
@@ -79,7 +79,7 @@ int main(int argc,char** argv){
     const auto invalidFolder=MotionForge::CharacterPresets::installFolder(temp.path(),temp.path());
     assert(invalidFolder.installed.isEmpty()&&invalidFolder.errors.size()==1&&invalidFolder.errors[0].contains("verified"));
     using Studio=MotionForge::Ui::CharacterStudio;
-    Studio::ViewState startup;startup.selectedId="face-feminine";
+    Studio::ViewState startup;startup.selectedId="face-feminine";startup.category="Character rigs";
     Studio studio(temp.path(),startup);
     MotionForge::Ui::ApplyDialogTheme(&studio,MotionForge::Ui::DialogTheme{});
     studio.setMaximumSize(1600,1000);studio.show();app.processEvents();
@@ -115,7 +115,14 @@ int main(int argc,char** argv){
     auto* attach=attachDialog.findChild<QCheckBox*>("characterAttachToHead");
     assert(attach&&attach->isChecked()&&attachDialog.selection().attachToHead);
     attach->setChecked(false);assert(!attachDialog.selection().attachToHead);
-    assert(!studio.findChild<QCheckBox*>("characterAttachToHead"));
+    assert(!studio.findChild<QCheckBox*>("characterAttachToHead")->isVisible());
+    Studio::ViewState allState;Studio library(temp.path(),allState);
+    auto* packList=library.findChild<QListWidget*>("characterPresetCatalog");
+    auto* packCategory=library.findChild<QComboBox*>("characterCategory");
+    assert(packList->count()==274&&packCategory->findData("Animation clips")>=0);
+    packCategory->setCurrentIndex(packCategory->findData("Animation clips"));assert(packList->count()==33);
+    library.findChild<QLineEdit*>("characterSearch")->setText("Walking confident");assert(packList->count()==1);
+    packList->setCurrentRow(0);assert(!library.findChild<QPushButton*>("primaryButton")->isEnabled());
     using Motion=MotionForge::Ui::CharacterMotionStudio;
     Motion motion("cat-ears","group-1","Cat Ears",30);
     MotionForge::Ui::ApplyDialogTheme(&motion,MotionForge::Ui::DialogTheme{});
@@ -149,10 +156,10 @@ int main(int argc,char** argv){
     if(!originals.isEmpty()){
         QTemporaryDir installed;assert(installed.isValid());
         const auto verified=MotionForge::CharacterPresets::installFolder(originals,installed.path());
-        assert(verified.installed.size()==3&&verified.errors.isEmpty());
+        assert(verified.installed.size()>=3&&verified.errors.isEmpty());
         const auto ready=MotionForge::CharacterPresets::catalog(installed.path());
-        assert(ready.size()==4);
-        for(const auto& value:ready)assert(value.toObject().value("installed").toBool());
+        assert(ready.size()==274);
+        for(const auto& value:ready)if(value.toObject().value("kind")=="rig")assert(value.toObject().value("installed").toBool());
         Studio installedDialog(installed.path(),startup,{},nullptr,"Player / Head");
         auto* button=installedDialog.findChild<QPushButton*>("primaryButton");assert(button&&button->isEnabled());
         button->click();assert(installedDialog.action()==Studio::Action::Add&&installedDialog.selection().selectedId=="face-feminine"&&installedDialog.selection().attachToHead);

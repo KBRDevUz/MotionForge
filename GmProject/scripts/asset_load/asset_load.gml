@@ -123,8 +123,7 @@ function asset_load(fn = "", preset = "", headid = "")
 			if (!project_ensure_workspace())
 				return false
 			log("Opening model", fn)
-			action_res_model_load(fn)
-			return true
+			return action_res_model_load(fn)
 		
 		case ".mp3":
 		case ".wav":

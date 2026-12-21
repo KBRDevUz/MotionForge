@@ -647,10 +647,11 @@ function ai_panel_tick()
         if (!is_string(label) || label = "") label = partname;
         if (label = "") label = identity;
         var characterattach = canedit && character_head_for(tl) != null;
+        var assetclip = canedit && tl_edit_amount = 1 && tl_edit = tl && asset_clip_target_for(tl) != null;
         var characterid = tl.type = e_tl_type.FOLDER && character_preset_valid(tl.character_preset_id) ? tl.character_preset_id : "";
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(label,1,128)) +
             "\",\"modelPartName\":\"" + json_string_encode(string_copy(partname,1,128)) +
-            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"characterAttach\":" + (characterattach ? "true" : "false") + ",\"characterPresetId\":\"" + json_string_encode(characterid) + "\",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"keyframeRange\":" + ai_scene_key_range(tl,marker) + ",\"properties\":{" + properties + "}}";
+            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"characterAttach\":" + (characterattach ? "true" : "false") + ",\"assetClipTarget\":" + (assetclip ? "true" : "false") + ",\"characterPresetId\":\"" + json_string_encode(characterid) + "\",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"keyframeRange\":" + ai_scene_key_range(tl,marker) + ",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
     var renderer = "quick";
@@ -679,14 +680,15 @@ function ai_panel_tick()
         if (ds_map_exists(command,"characterPreset") && !ds_map_exists(command,"characterMotion") && !ds_map_exists(command,"edits"))
         {
             var preset = command[?"characterPreset"], attachid = "";
-            var valid = character_preset_valid(preset);
+            var kind = is_string(preset) ? motionforge_asset_preset_kind(preset) : "";
+            var valid = kind != "";
             if (ds_map_exists(command,"attachTo"))
             {
                 attachid = command[?"attachTo"];
                 valid = valid && is_string(attachid) && attachid != "" && array_contains(selected,attachid) &&
-                    character_head_for(save_id_find(attachid)) != null
+                    (kind = "clip" ? asset_clip_target_for(save_id_find(attachid)) != null : character_head_for(save_id_find(attachid)) != null)
             }
-            if (valid)
+            if (valid && (kind != "clip" || attachid != ""))
                 issue = character_preset_import(preset,attachid)
         }
         else if (ds_map_exists(command,"characterMotion") && !ds_map_exists(command,"characterPreset") &&

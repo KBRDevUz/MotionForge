@@ -6,6 +6,7 @@
 #include <QString>
 #include <QRegularExpression>
 #include "CharacterMotionJson.hpp"
+#include "CharacterPresets.hpp"
 
 namespace MotionForge::AI {
 struct LumiResponse {
@@ -146,7 +147,8 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
         }
         if(preset){
             const auto id=object.value("characterPreset");
-            if(!id.isString()||!CharacterMotion::presetKnown(id.toString().toStdString())||
+            const auto* item=id.isString()?CharacterPresets::find(id.toString()):nullptr;
+            if(!item||(item->kind=="clip"&&!attach)||(attach&&(!item->attachable&&item->kind!="clip"))||
                (attach&&(!object.value("attachTo").isString()||!CharacterMotion::validTarget(object.value("attachTo").toString())))){
                 result.warning="Invalid character preset action. No scene changes accepted.";return result;
             }

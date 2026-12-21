@@ -30,3 +30,5 @@ Asl MotionForge editorida ochiladigan, tahrirlanadigan va xavfsiz qayta saqlanad
 - User taqdim etgan face/ear rigs uchun [Character Rig catalog](../../docs/ai/CHARACTER_RIGS.md) ni o'qing. Original ZIP, material, texture, hidden controllers va credits saqlansin.
 - Hech qanday SDK yoki plugin runtime talab qilmang. Native MotionForge boshqaruvlari va mavjud Lumi affordance'laridan foydalaning.
 - Hujjatdagi source/component dalillari Windows GPU, real provider yoki yakuniy vizual acceptance emas.
+
+- User-supplied original Pharaoh, New Year hat, school desk/chair and FC5 262-entry assets/animation library: read [Verified Asset Library](references/verified-asset-library.md) before recreating models or poses. Import only through verified native catalog, preserve references and credits, use actual compatible tracks and project tempo. Render only in Windows MotionForge.

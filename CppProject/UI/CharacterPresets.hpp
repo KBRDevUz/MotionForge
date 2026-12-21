@@ -13,17 +13,54 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QRegularExpression>
+#include <algorithm>
 
 namespace MotionForge::CharacterPresets {
 struct Preset {
     QString id, label, file, sha, entry, credit, description, controls;
+    QString kind="rig",category="Character rigs";
+    bool attachable=true;
+    QString missing;
+    QMap<QString,QString> aliases;
+    QString alternateFile,alternateSha;
+    bool legacyCp866=false;
 };
+inline Preset makePackPreset(const QString& pack,const QString& id,const QString& label,const QString& entry,
+        const QString& kind,const QString& category,const QString& controls,bool attachable,
+        const QString& missing,const QMap<QString,QString>& aliases){
+    Preset result;
+    result.id=id;result.label=label;result.entry=entry;result.kind=kind;result.category=category;
+    result.controls=controls;result.attachable=attachable;result.missing=missing;result.aliases=aliases;
+    if(pack=="pharaoh"){
+        result.file=QString::fromUtf8(u8"\u0431\u043e\u0433 \u0444\u0430\u0440\u0430\u043e\u043d tt oleg_wolf2017.zip");
+        result.sha="e3e657d853514e50b2f53b78e81ec4209ff4ed22d3320f5cd6bf636937ec9409";
+        result.credit="oleg_wolf2017 (source archive name)";result.legacyCp866=true;
+    }else if(pack=="school"){
+        result.file=QString::fromUtf8(u8"\u0440\u0438\u0433 \u043f\u0430\u0440\u0442\u044b \u0438 \u0441\u0442\u0443\u043b\u0430.rar");
+        result.sha="8918175415b9cc96d78f457f72c6e1c679b20e2511033d7e57488606cb84d12e";
+        result.alternateFile="MotionForge_School_Furniture.zip";
+        result.alternateSha="0299dbeadf7e724c2164d72a8bf69fc62d6ba670c635f74e6fff968045582969";
+        result.credit="Original supplied school furniture archive; author not specified";
+    }else if(pack=="holiday"){
+        result.file=QString::fromUtf8(u8"\u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u044f\u044f \u0448\u0430\u043f\u043a\u0430.mimodel.zip");
+        result.sha="4b682ea954d51044d039f2020776dcb28721185fe1467e3a4def107356a87186";
+        result.credit="Original supplied New Year hat archive; author not specified";
+    }else if(pack=="fc5"){
+        result.file="FC5 MI pack 2.zip";
+        result.sha="61f8317bf84428ca65aa149a1d94fd1a70306f8c5bb7e671afc6ee44003b0825";
+        result.credit="BorderCollie_ / Thecolliestalks (FC5 MI pack v2)";
+    }
+    result.description=(pack=="fc5"?QString("FC5 MI pack v2"):label)+" · "+category+" · "+kind;
+    return result;
+}
 inline const QList<Preset>& entries(){
     static const QList<Preset> values={
         {"face-feminine","Face Model · Feminine","Face Model.zip","bd035b084aa712d340b18e7efbd32fccb4a9f32726c397da6f817849eb19102d","Face Model/FaceModel V1.miobject","Original Face Model archive","Face controls, eyes, eyebrows, blush and mouth textures.","EyesCtrl, EyesPupil, HighLight, UpperEyelid, LowerEyelid, Mouths, Emotion. Preserve locked Base1/Base2 and the authored mouth item sheet."},
         {"lapis-feminine","LapisFR v2 · Feminine","LapisFR.v2.0.0.zip","c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd","LapisFR v2.0.0/FEMININE/!!! IMPORT !!!.miobject","Jossamations / realCUYT","Feminine facial rig with its original textures and controls.","Inspect model part names such as Right Eye, R T Lid, R B Lid, L B Lid, Alpha R; keep pivots, lashes and blush meshes."},
         {"lapis-masculine","LapisFR v2 · Masculine","LapisFR.v2.0.0.zip","c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd","LapisFR v2.0.0/MASCULINE/!!! IMPORT !!!.miobject","Jossamations / realCUYT","Masculine facial rig with its original textures and controls.","Inspect model part names such as Right Eye, R T Lid, R B Lid, L B Lid, Alpha R; confirm actual channels per joint and preserve internal helpers."},
-        {"cat-ears","Cat Ears","Cat ears.zip","a4a2efdc134aba1ca097c874676051a43786e6bd1ce39bd87a1e3b18aeb42f69","Cat ears/Cat Ears.miobject","Original Cat Ears archive","Separate head accessory with its authored hierarchy and textures.","LeftEars, RightEars, NoColor1, NoColor2; keep hidden Body, align to the host head and animate the original ear pivots."}
+        {"cat-ears","Cat Ears","Cat ears.zip","a4a2efdc134aba1ca097c874676051a43786e6bd1ce39bd87a1e3b18aeb42f69","Cat ears/Cat Ears.miobject","Original Cat Ears archive","Separate head accessory with its authored hierarchy and textures.","LeftEars, RightEars, NoColor1, NoColor2; keep hidden Body, align to the host head and animate the original ear pivots."},
+#include "AssetPackEntries.inc"
     };
     return values;
 }
@@ -42,13 +79,19 @@ inline QString digest(const QString& path){
     return hash.addData(&file)?QString::fromLatin1(hash.result().toHex()):QString();
 }
 inline QString availableArchive(const Preset& preset,const QString& root=rootPath()){
-    QStringList candidates;
-    if(!root.isEmpty())candidates.append(QDir(root).filePath(preset.file));
-    // Portable installations can put authorized originals in Data/CharacterPresets.
-    candidates.append(QDir(QCoreApplication::applicationDirPath()).filePath("Data/CharacterPresets/"+preset.file));
-    for(const auto& candidate:candidates)if(digest(candidate)==preset.sha)return candidate;
+    const auto portable=QDir(QCoreApplication::applicationDirPath()).filePath("Data/CharacterPresets");
+    // Prefer the lossless, verified ZIP fallback for older systems without RAR support.
+    for(const auto& pair:{qMakePair(preset.alternateFile,preset.alternateSha),qMakePair(preset.file,preset.sha)}){
+        if(pair.first.isEmpty()||pair.second.isEmpty())continue;
+        for(const auto& folder:{root,portable}){
+            if(folder.isEmpty())continue;
+            const auto candidate=QDir(folder).filePath(pair.first);
+            if(digest(candidate)==pair.second)return candidate;
+        }
+    }
     return {};
 }
+
 struct InstallResult{QStringList installed,errors;};
 inline InstallResult install(const QStringList& paths,const QString& root=rootPath()){
     InstallResult result;
@@ -56,21 +99,22 @@ inline InstallResult install(const QStringList& paths,const QString& root=rootPa
     for(const auto& path:paths){
         const auto sha=digest(path);
         const Preset* matched=nullptr;
-        for(const auto& preset:entries())if(preset.sha==sha){matched=&preset;break;}
+        for(const auto& preset:entries())if(preset.sha==sha||(!preset.alternateSha.isEmpty()&&preset.alternateSha==sha)){matched=&preset;break;}
         if(!matched){result.errors.append(QFileInfo(path).fileName()+": not one of the verified original archives.");continue;}
-        const auto destination=QDir(root).filePath(matched->file);
-        if(digest(destination)==matched->sha){result.installed.append(matched->file);continue;}
+        const auto filename=sha==matched->alternateSha?matched->alternateFile:matched->file;
+        const auto destination=QDir(root).filePath(filename);
+        if(digest(destination)==sha){result.installed.append(filename);continue;}
         QFile source(path);QSaveFile output(destination);
         if(!source.open(QIODevice::ReadOnly)||!output.open(QIODevice::WriteOnly)){
-            result.errors.append(matched->file+": cannot open source or destination.");continue;
+            result.errors.append(filename+": cannot open source or destination.");continue;
         }
         const auto bytes=source.read(16*1024*1024+1);
         // Verify the bytes again after reading, before committing atomically.
-        if(bytes.size()>16*1024*1024||QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())!=matched->sha||
+        if(bytes.size()>16*1024*1024||QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())!=sha||
             output.write(bytes)!=bytes.size()||!output.commit()){
-            result.errors.append(matched->file+": copy or integrity verification failed.");continue;
+            result.errors.append(filename+": copy or integrity verification failed.");continue;
         }
-        result.installed.append(matched->file);
+        result.installed.append(filename);
     }
     result.installed.removeDuplicates();
     return result;
@@ -81,11 +125,14 @@ inline InstallResult installFolder(const QString& folder,const QString& root=roo
     if(folder.isEmpty()||!QDir(folder).exists())return {{},{"The selected folder does not exist."}};
     QDir dir(folder);
     QStringList candidates,expected;
-    for(const auto& preset:entries())if(!expected.contains(preset.file,Qt::CaseInsensitive))expected.append(preset.file);
+    for(const auto& preset:entries()){
+        if(!expected.contains(preset.file,Qt::CaseInsensitive))expected.append(preset.file);
+        if(!preset.alternateFile.isEmpty()&&!expected.contains(preset.alternateFile,Qt::CaseInsensitive))expected.append(preset.alternateFile);
+    }
     const auto files=dir.entryInfoList(expected,QDir::Files|QDir::NoSymLinks|QDir::NoDotAndDotDot,QDir::Name);
     for(const auto& file:files)if(expected.contains(file.fileName(),Qt::CaseInsensitive))candidates.append(file.absoluteFilePath());
-    if(candidates.isEmpty())return {{},{"No original character ZIP filenames were found in this folder. Use Install ZIPs to select renamed archives."}};
-    if(candidates.size()>12)return {{},{"Too many matching filenames; select the exact archives using Install ZIPs."}};
+    if(candidates.isEmpty())return {{},{"No verified asset archive filenames were found. Use Install archives to select renamed originals."}};
+    if(candidates.size()>12)return {{},{"Too many matching filenames; select the exact archives using Install archives."}};
     auto result=install(candidates,root);
     return result;
 }
@@ -96,8 +143,39 @@ inline QJsonArray catalog(const QString& root=rootPath()){
         if(!installed.contains(preset.sha))installed.insert(preset.sha,!availableArchive(preset,root).isEmpty());
         // Never include local paths, raw assets or texture data in AI context.
         result.append(QJsonObject{{"id",preset.id},{"name",preset.label},{"installed",installed.value(preset.sha)},
-            {"description",preset.description},{"credit",preset.credit},{"controlHints",preset.controls}});
+            {"description",preset.description},{"credit",preset.credit},{"controlHints",preset.controls},
+            {"kind",preset.kind},{"category",preset.category},{"attachable",preset.attachable},{"missing",preset.missing}});
     }
+    return result;
+}
+// Provide a bounded, prompt-relevant catalogue; never send hundreds of assets
+// or local archive paths to a provider. The UI always has the complete list.
+inline QJsonArray catalogForPrompt(const QString& prompt,const QString& root=rootPath()){
+    const auto all=catalog(root);
+    QString query=prompt.toCaseFolded();
+    // Common Uzbek requests can find the same authored asset IDs.
+    const QList<QPair<QString,QString>> words={{"archa","pine tree snowy"},{"qor","snow"},{"shapka","new year hat"},{"shlyapa","hat"},
+        {"faraon","pharaoh"},{"parta","school desk"},{"stul","school chair"},{"uy","house"},{"daraxt","tree"},
+        {"yur","walking"},{"yugur","running"},{"otir","sit"},{"o‘tir","sit"},{"yotoq","bed"},{"stol","table"},{"mashina","car"}};
+    for(const auto& pair:words)if(query.contains(pair.first))query+=" "+pair.second;
+    const auto tokens=query.split(QRegularExpression("[^\\p{L}\\p{N}]+"),Qt::SkipEmptyParts);
+    struct Match{int score;QJsonObject row;};
+    QList<Match> matches;QJsonArray result;
+    for(const auto& value:all){
+        const auto row=value.toObject();const auto id=row.value("id").toString();
+        if(row.value("kind")=="rig"||id=="pharaoh-rig"||id=="new-year-hat"||id=="school-desk"||id=="school-chair"){
+            result.append(row);continue;
+        }
+        const auto label=row.value("name").toString().toCaseFolded(),category=row.value("category").toString().toCaseFolded();
+        int score=0;for(const auto& token:tokens){
+            if(token.size()<3)continue;
+            if(label.contains(token)||id.contains(token))score+=4;
+            else if(category.contains(token))score+=1;
+        }
+        if(score>0)matches.append({score+(row.value("installed").toBool()?1:0),row});
+    }
+    std::stable_sort(matches.begin(),matches.end(),[](const Match& a,const Match& b){return a.score>b.score;});
+    for(int i=0;i<qMin(32,matches.size());++i)result.append(matches[i].row);
     return result;
 }
 }
