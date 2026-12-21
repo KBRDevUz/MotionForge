@@ -100,6 +100,9 @@ int main(int argc,char** argv){
     for(int width:{720,520}){
         studio.resize(width,580);app.processEvents();assert(studio.width()==width);
         assert(addPreset->isVisible()&&installFiles->isVisible()&&presets->horizontalScrollBar()->maximum()==0);
+        auto* cancel=studio.findChild<QPushButton*>("characterCancel");assert(cancel);
+        for(auto* button:{installFiles,installFolder,cancel,addPreset})assert(button->width()>=button->sizeHint().width());
+        assert(addPreset->geometry().left()>cancel->geometry().right());
         if(!characterShot.isEmpty())assert(studio.grab().save(characterShot+QString(".%1.png").arg(width)));
     }
     installFolder->click();assert(studio.result()==QDialog::Accepted&&studio.action()==Studio::Action::InstallFolder);

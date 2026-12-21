@@ -4,7 +4,6 @@
 #include "LucideIcons.hpp"
 #include <QCheckBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -35,7 +34,7 @@ public:
         setMinimumSize(520,480);resize(720,580);
         auto* layout=new QVBoxLayout(this);
         auto* heading=new QLabel("Character Studio",this);
-        heading->setObjectName("sectionTitle");layout->addWidget(heading);
+        heading->setObjectName("dialogHeading");layout->addWidget(heading);
         auto* summary=new QLabel(this);summary->setObjectName("dialogSubtitle");
         int ready=0;for(const auto& row:rows)if(row.toObject().value("installed").toBool())++ready;
         summary->setText(QString("%1 of %2 presets ready  ·  Original rigs and accessories").arg(ready).arg(rows.size()));
@@ -60,15 +59,19 @@ public:
             feedback->setPlainText(notice);feedback->setMaximumHeight(85);layout->addWidget(feedback);
         }
 
-        auto* actions=new QDialogButtonBox(QDialogButtonBox::Cancel,this);
-        auto* files=actions->addButton("Install ZIPs…",QDialogButtonBox::ActionRole);
-        auto* folder=actions->addButton("Scan folder…",QDialogButtonBox::ActionRole);
+        auto* actions=new QHBoxLayout;layout->addLayout(actions);
+        auto* files=new QPushButton("Install ZIPs",this);
+        auto* folder=new QPushButton("Scan folder",this);
         files->setObjectName("characterInstallFiles");files->setProperty("mfIcon","file-archive");
         folder->setObjectName("characterInstallFolder");folder->setProperty("mfIcon","folder-open");
         files->setToolTip("Select the original ZIP archives. Each archive is checked against its source SHA-256.");
         folder->setToolTip("Find original archive filenames in one chosen folder; only verified archives are installed.");
-        add=actions->addButton("Add to project",QDialogButtonBox::AcceptRole);
-        add->setObjectName("primaryButton");add->setProperty("mfIcon","plus");layout->addWidget(actions);
+        actions->addWidget(files);actions->addWidget(folder);actions->addStretch();
+        auto* cancel=new QPushButton("Cancel",this);cancel->setProperty("mfIcon","x");
+        cancel->setObjectName("characterCancel");actions->addWidget(cancel);
+        add=new QPushButton("Add preset",this);add->setToolTip("Add the selected verified original rig to the current project.");
+        add->setObjectName("primaryButton");add->setProperty("mfIcon","plus");actions->addWidget(add);
+        for(auto* button:{files,folder,cancel,add})button->setAutoDefault(false);
         // A filter edit must not implicitly choose a new rig for an add action.
         // Rebuild restores the same matching preset ID or clears the selection.
         search->setText(view.query);installedOnly->setChecked(view.installedOnly);
@@ -80,8 +83,8 @@ public:
             updateDetails();
         });
         connect(catalog,&QListWidget::itemActivated,this,[this](QListWidgetItem*){choose(Action::Add);});
-        connect(actions,&QDialogButtonBox::accepted,this,[this]{choose(Action::Add);});
-        connect(actions,&QDialogButtonBox::rejected,this,&QDialog::reject);
+        connect(add,&QPushButton::clicked,this,[this]{choose(Action::Add);});
+        connect(cancel,&QPushButton::clicked,this,&QDialog::reject);
         connect(files,&QPushButton::clicked,this,[this]{choose(Action::InstallFiles);});
         connect(folder,&QPushButton::clicked,this,[this]{choose(Action::InstallFolder);});
         rebuild();
@@ -143,7 +146,7 @@ private:
         }
         // Catalog prose is fixed local text, not external HTML; escape values anyway.
         const auto escaped=[](const QString& text){return text.toHtmlEscaped();};
-        const QString status=row.value("installed").toBool()?"Verified original archive; ready to add.":"Install the original "+preset->file+" to enable Add to project.";
+        const QString status=row.value("installed").toBool()?"Verified original archive; ready to add.":"Install the original "+preset->file+" to enable Add preset.";
         details->setHtml("<b>"+escaped(preset->label)+"</b><p>"+escaped(preset->description)+
             "</p><p><b>Author / source</b> · "+escaped(preset->credit)+"</p><p><b>Rig controls</b><br>"+
             escaped(preset->controls)+"</p><p><b>Availability</b> · "+escaped(status)+"</p>");
