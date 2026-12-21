@@ -4,6 +4,7 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QSettings>
+#include <QScrollBar>
 #include <cassert>
 #include <iostream>
 using namespace MotionForge::SecondaryMotion;
@@ -14,10 +15,10 @@ int main(int argc,char** argv){
     QCoreApplication::setApplicationName("SecondaryMotion");
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,preferences.path());
-    QSettings().clear();
+    QSettings("MotionForge","Editor").clear();
     MotionForge::Ui::SecondaryMotionStudio dialog(QStringList{"Anchor A","Anchor B","Track C","Track D","Track E","Track F"},true);
     MotionForge::Ui::ApplyDialogTheme(&dialog,{});
-    dialog.show();app.processEvents();
+    dialog.setMaximumSize(1600,1000);dialog.show();app.processEvents();
     auto* topology=dialog.findChild<QComboBox*>("secondaryTopology");
     auto* tracks=dialog.findChild<QListWidget*>("secondaryTracks");
     auto* cols=dialog.findChild<QSpinBox*>("secondaryColumns");
@@ -33,7 +34,10 @@ int main(int argc,char** argv){
     const auto shot=qEnvironmentVariable("MF_SECONDARY_SCREENSHOT");
     for(int w:{790,580}){
         dialog.resize(w,610);app.processEvents();
-        assert(tracks->width()>80&&bake->isVisible()&&bake->isEnabled());
+        assert(dialog.width()==w&&tracks->width()>80&&bake->isVisible()&&bake->isEnabled());
+        auto* controls=dialog.findChild<QWidget*>("secondaryMotionControls");
+        assert(controls&&controls->grab().toImage().pixelColor(1,1).lightness()<100);
+        assert(tracks->horizontalScrollBar()->maximum()==0);
         if(!shot.isEmpty())assert(dialog.grab().save(shot+QString(".%1.png").arg(w)));
     }
     bake->click();assert(dialog.result()==QDialog::Accepted);

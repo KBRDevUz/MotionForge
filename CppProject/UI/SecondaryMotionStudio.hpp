@@ -54,13 +54,13 @@ class SecondaryMotionStudio final:public QDialog
     }
     QString preferenceKey()const{return "SecondaryMotion/"+topology->currentData().toString();}
     void rememberSettings(){
-        QSettings preferences;
+        QSettings preferences("MotionForge","Editor");
         preferences.setValue(preferenceKey(),QJsonDocument(settings()).toJson(QJsonDocument::Compact));
     }
     void loadSettings(bool reset=false){
         loading=true;
         const auto mode=topology->currentData().toString();
-        QSettings preferences;
+        QSettings preferences("MotionForge","Editor");
         if(reset)preferences.remove(preferenceKey());
         const auto stored=QJsonDocument::fromJson(preferences.value(preferenceKey()).toByteArray()).object();
         auto read=[&](const char* key,double fallback){const auto value=stored.value(key);return value.isDouble()&&std::isfinite(value.toDouble())?value.toDouble():fallback;};
@@ -92,6 +92,7 @@ class SecondaryMotionStudio final:public QDialog
             auto* item=tracks->item(i);
             item->setIcon(LineIcon(i<fixed?"check":"activity",palette().color(QPalette::Text),16));
             item->setText(item->data(Qt::UserRole).toString()+(i<fixed?" · Anchor":" · Simulated"));
+            item->setToolTip(item->text());
         }
         state->setText(valid?QString("%1 pinned, %2 simulated · %3 frames. Existing anchors unchanged.")
             .arg(fixed).arg(count-fixed).arg(frames->value()+1):"Choose a strand or column count that divides the selection into at least two rows.");
@@ -101,7 +102,7 @@ public:
     SecondaryMotionStudio(const QStringList& names,bool sceneGround,QWidget* parent=nullptr)
         :QDialog(parent),count(names.size()),defaultGround(sceneGround),frameLimit(std::max(1,std::min(900,4096/std::max(2,count)-1)))
     {
-        setWindowTitle("Secondary Motion · MotionForge");setMinimumSize(580,470);resize(790,630);
+        setObjectName("secondaryMotionWorkspace");setWindowTitle("Secondary Motion · MotionForge");setMinimumSize(580,470);resize(790,630);
         auto* root=new QVBoxLayout(this);
         auto* heading=new QLabel("Secondary Motion",this);heading->setObjectName("dialogHeading");root->addWidget(heading);
         auto* explanation=new QLabel("Bake a chain, independent hair strands or a cloth grid from selected root tracks. Timeline order is row-major; the first track or first row stays animated.",this);
@@ -110,11 +111,11 @@ public:
         auto* left=new QVBoxLayout;body->addLayout(left,1);
         topology=new QComboBox(this);topology->setObjectName("secondaryTopology");
         topology->addItem("Chain","chain");topology->addItem("Hair strands","hair");topology->addItem("Cloth grid","cloth");left->addWidget(topology);
-        tracks=new QListWidget(this);tracks->setObjectName("secondaryTracks");tracks->setAccessibleName("Ordered scene tracks");
+        tracks=new QListWidget(this);tracks->setObjectName("secondaryTracks");tracks->setAccessibleName("Ordered scene tracks");tracks->setTextElideMode(Qt::ElideRight);tracks->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         for(const auto& name:names){auto* item=new QListWidgetItem(name.left(256),tracks);item->setData(Qt::UserRole,name.left(256));}
         left->addWidget(tracks,1);
         auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);body->addWidget(scroll,2);
-        auto* settingsPage=new QWidget(scroll);auto* form=new QFormLayout(settingsPage);
+        auto* settingsPage=new QWidget(scroll);settingsPage->setObjectName("secondaryMotionControls");settingsPage->setAttribute(Qt::WA_StyledBackground,true);auto* form=new QFormLayout(settingsPage);
         form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);form->setRowWrapPolicy(QFormLayout::WrapLongRows);scroll->setWidget(settingsPage);
         columnLabel=new QLabel("Cloth columns",settingsPage);
         columns=new QSpinBox(settingsPage);columns->setRange(1,std::max(2,std::min(16,count/2)));form->addRow(columnLabel,columns);

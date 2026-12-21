@@ -49,6 +49,12 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_weight_paint.cpp -o "$RUNNER_TEMP/mf-weight"
           "$RUNNER_TEMP/mf-weight"
+      - name: Existing rigging and secondary foundation regressions
+        run: |
+          g++ -std=c++17 -O2 tools/rig/test_foundations.cpp -o "$RUNNER_TEMP/mf-foundations"
+          "$RUNNER_TEMP/mf-foundations"
+          g++ -std=c++17 -O2 tools/rig/test_audit_workload.cpp -o "$RUNNER_TEMP/mf-rig-workload"
+          "$RUNNER_TEMP/mf-rig-workload"
       - name: Secondary track simulation, collision and bake regression
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_secondary_track_bake.cpp -o "$RUNNER_TEMP/mf-secondary"

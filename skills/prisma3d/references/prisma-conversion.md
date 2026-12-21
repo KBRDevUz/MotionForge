@@ -66,3 +66,6 @@ Keep audio and video assets intact and relative, original timing and labels. Lin
 | Audio | Actual preview/movie sample with sync |
 | Save/Load | Extract elsewhere, reopen native editable project |
 | Final render | Windows MotionForge frame files and original-quality comparison; unavailable is NOT RUN |
+
+## Imported skin-weight repair in Alpha 17
+For a successfully imported genuine skinned mesh, use MotionForge's native Weight Painting workspace rather than editing the original Prisma archive. Verify the real model and its source bind data, then follow [rig-animation](../../mine-imator/references/rig-animation.md#alpha-17-weight-painting--actual-native-workspace). The per-instance override does not repair a missing source texture or invalid source geometry; relink original assets first. Do not fabricate a skin-weight payload or treat the independent imported skin preview as proof that the native Windows final render is correct.

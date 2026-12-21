@@ -33,3 +33,6 @@ Inspect `blockbench-import-report.json`, including destination FPS/last frame/ke
 - Relink missing asset from genuine source, maintain credits and original .bbmodel.
 - Use native MotionForge camera/light/scene, not a Blockbench camera preview. Camera, environment/weather, materials, world, effects and exported movie are authored per [native skill](../../mine-imator/SKILL.md).
 - Inspect actual geometry from all sides in Windows MotionForge; play full duration, verify UV/alpha, Save As and reopen. Render image/video **only with Windows MotionForge**. 
+
+## Alpha 17 finishing controls
+Keep Blockbench rigid parts rigid. Only an imported mesh with real joint bindings and exact source vertex weights is eligible for MotionForge's Weight Painting workspace. For track-based chain, independent hair strands or cloth-grid translation bake on compatible native root tracks, follow the [native rig and secondary motion workflow](../../mine-imator/references/rig-animation.md). Do not substitute a physical-looking procedural grid for actual skinned cloth or claim an unsupported Blockbench mesh deformation feature.

@@ -23,6 +23,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSettings>
 #include <QShortcut>
 #include <QSlider>
 #include <QSplitter>
@@ -335,7 +336,7 @@ public:
         auto* splitter=new QSplitter(Qt::Horizontal,this);splitter->setChildrenCollapsible(false);root->addWidget(splitter,1);
         auto* left=new QWidget(splitter);left->setMinimumWidth(120);
         auto* leftLayout=new QVBoxLayout(left);leftLayout->setContentsMargins(0,0,0,0);
-        auto* boneTitle=new QLabel("Bone influences",left);boneTitle->setObjectName("sectionTitle");leftLayout->addWidget(boneTitle);
+        auto* boneTitle=new QLabel("Bones",left);boneTitle->setObjectName("weightBoneHeading");boneTitle->setProperty("mfSectionTitle",true);leftLayout->addWidget(boneTitle);
         search=new QLineEdit(left);search->setObjectName("weightBoneSearch");search->setPlaceholderText("Find a joint…");leftLayout->addWidget(search);
         bones=new QListWidget(left);bones->setObjectName("weightBoneList");bones->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         for(int i=0;i<names.size();++i)
@@ -348,15 +349,15 @@ public:
         auto* view=new QComboBox(middle);view->setObjectName("weightView");view->addItems({"Orbit","Front","Side","Top"});
         viewBar->addWidget(view,1);
         auto* poseToggle=new QCheckBox("Posed",middle);poseToggle->setObjectName("weightPosed");poseToggle->setEnabled(hasPose);viewBar->addWidget(poseToggle);
-        auto* fitView=new QToolButton(middle);fitView->setIcon(LineIcon("focus",palette().color(QPalette::ButtonText),18));
+        auto* fitView=new QToolButton(middle);fitView->setProperty("mfIcon","focus");fitView->setIcon(LineIcon("focus",palette().color(QPalette::ButtonText),18));
         fitView->setToolTip("Fit preview (F)");fitView->setAccessibleName("Fit weight preview");viewBar->addWidget(fitView);
         midLayout->addLayout(viewBar);
         canvas=new WeightPaintCanvas(session,std::move(pose),middle);midLayout->addWidget(canvas,1);
         auto* help=new QLabel("Paint: left drag   ·   Orbit: right drag   ·   Pan: middle drag   ·   Zoom: wheel",middle);
         help->setWordWrap(true);help->setObjectName("dialogSubtitle");midLayout->addWidget(help);
         auto* scroll=new QScrollArea(splitter);scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        scroll->setMinimumWidth(188);auto* settings=new QWidget(scroll);settings->setObjectName("weightPaintControls");
-        auto* panel=new QVBoxLayout(settings);panel->setContentsMargins(7,4,7,4);panel->setSpacing(7);scroll->setWidget(settings);
+        scroll->setMinimumWidth(196);auto* settings=new QWidget(scroll);settings->setObjectName("weightPaintControls");
+        auto* panel=new QVBoxLayout(settings);panel->setContentsMargins(7,4,7,4);panel->setSpacing(7);scroll->setWidget(settings);settings->setAttribute(Qt::WA_StyledBackground,true);
         splitter->addWidget(left);splitter->addWidget(middle);splitter->addWidget(scroll);
         splitter->setStretchFactor(0,1);splitter->setStretchFactor(1,4);splitter->setStretchFactor(2,1);splitter->setSizes({200,620,230});
         auto* brushTitle=new QLabel("Brush",settings);brushTitle->setObjectName("sectionTitle");panel->addWidget(brushTitle);
@@ -367,6 +368,7 @@ public:
         auto* strengthText=new QLabel("Strength · 30%",settings);panel->addWidget(strengthText);
         strength=new QSlider(Qt::Horizontal,settings);strength->setObjectName("weightBrushStrength");strength->setRange(1,100);strength->setValue(30);panel->addWidget(strength);
         auto* xray=new QCheckBox("Paint through",settings);xray->setObjectName("weightPaintThrough");panel->addWidget(xray);
+        auto* resetBrush=button("Reset brush",settings,panel);
         auto* bulkTitle=new QLabel("Edit weights",settings);bulkTitle->setObjectName("sectionTitle");panel->addWidget(bulkTitle);
         auto* autoButton=button("Automatic weights",settings,panel);
         auto* normalizeButton=button("Normalize all",settings,panel);
@@ -383,8 +385,8 @@ public:
         state=new QLabel("Editable preview. Apply commits one reversible scene change.",this);
         state->setObjectName("weightPaintStatus");state->setWordWrap(true);root->addWidget(state);
         auto* footer=new QHBoxLayout;root->addLayout(footer);
-        undo=new QPushButton("Undo",this);undo->setIcon(LineIcon("undo-2",palette().color(QPalette::ButtonText),16));footer->addWidget(undo);
-        redo=new QPushButton("Redo",this);redo->setIcon(LineIcon("redo-2",palette().color(QPalette::ButtonText),16));footer->addWidget(redo);
+        undo=new QPushButton("Undo",this);undo->setProperty("mfIcon","undo-2");undo->setIcon(LineIcon("undo-2",palette().color(QPalette::ButtonText),16));footer->addWidget(undo);
+        redo=new QPushButton("Redo",this);redo->setProperty("mfIcon","redo-2");redo->setIcon(LineIcon("redo-2",palette().color(QPalette::ButtonText),16));footer->addWidget(redo);
         footer->addStretch();
         auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,this);
         auto* apply=buttons->addButton("Apply weights",QDialogButtonBox::AcceptRole);apply->setObjectName("primaryButton");footer->addWidget(buttons);
@@ -406,6 +408,30 @@ public:
         connect(view,qOverload<int>(&QComboBox::currentIndexChanged),canvas,&WeightPaintCanvas::setView);
         connect(poseToggle,&QCheckBox::toggled,canvas,&WeightPaintCanvas::setPosed);
         connect(fitView,&QToolButton::clicked,canvas,&WeightPaintCanvas::fit);
+        // Brush preferences are UI state, independent from the scene's
+        // per-instance weight overrides. Never restore a stale joint index.
+        QSettings preferences("MotionForge","Editor");
+        preferences.beginGroup("WeightPainting");
+        brushMode->setCurrentIndex(std::clamp(preferences.value("BrushMode",0).toInt(),0,3));
+        radius->setValue(std::clamp(preferences.value("Radius",48).toInt(),8,160));
+        strength->setValue(std::clamp(preferences.value("Strength",30).toInt(),1,100));
+        xray->setChecked(preferences.value("PaintThrough",false).toBool());
+        view->setCurrentIndex(std::clamp(preferences.value("View",0).toInt(),0,3));
+        preferences.endGroup();
+        connect(resetBrush,&QPushButton::clicked,this,[this,brushMode,xray]{
+            brushMode->setCurrentIndex(0);radius->setValue(48);strength->setValue(30);xray->setChecked(false);
+            message("Brush controls reset. Mesh weights unchanged.");
+        });
+        connect(this,&QDialog::finished,this,[this,brushMode,xray,view](int){
+            QSettings preferences("MotionForge","Editor");
+            preferences.beginGroup("WeightPainting");
+            preferences.setValue("BrushMode",brushMode->currentIndex());
+            preferences.setValue("Radius",radius->value());
+            preferences.setValue("Strength",strength->value());
+            preferences.setValue("PaintThrough",xray->isChecked());
+            preferences.setValue("View",view->currentIndex());
+            preferences.endGroup();
+        });
         connect(autoButton,&QPushButton::clicked,this,[this]{bulk("Automatic weights assigned from bind pivots.",[](WP::Mesh& mesh){mesh.autoAll();});});
         connect(normalizeButton,&QPushButton::clicked,this,[this]{bulk("All nonempty influences normalized.",[](WP::Mesh& mesh){mesh.normalizeAll();});});
         connect(importButton,&QPushButton::clicked,this,[this]{bulk("Imported weights restored in preview.",[this](WP::Mesh& mesh){mesh.rows=imported;});});

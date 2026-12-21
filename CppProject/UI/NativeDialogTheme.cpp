@@ -10,6 +10,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QPushButton>
+#include <QToolButton>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QPalette>
@@ -75,7 +76,7 @@ namespace MotionForge::Ui
 		const QString hover = Blend(theme.panel, theme.accent, 0.14).name();
 		const QString pressed = Blend(theme.panel, theme.accent, 0.25).name();
 		return
-			"QDialog, QWidget#motionforgeDialogContent, QWidget#lumiWorkspace, QWidget#lumiSettingsSurface, QWidget#rigInspectorSurface { background: " + bg + "; color: " + text + "; }"
+			"QDialog, QWidget#motionforgeDialogContent, QWidget#lumiWorkspace, QWidget#lumiSettingsSurface, QWidget#rigInspectorSurface, QWidget#weightPaintControls, QWidget#secondaryMotionControls { background: " + bg + "; color: " + text + "; }"
 			"QLabel, QCheckBox, QRadioButton, QGroupBox { color: " + text + "; }"
 			"QLabel#dialogTitle, QLabel#title { font-size: " + px(24) + "; font-weight: 600; }"
 			"QLabel#sectionTitle { font-size: " + px(16) + "; font-weight: 600; }"
@@ -108,7 +109,10 @@ namespace MotionForge::Ui
 			"QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: " + accent + "; }"
             "QDialog#rigWorkspace QDoubleSpinBox#rigNumber { padding: " + px(6) + "; }"
             "QDialog#rigWorkspace QLabel#sectionTitle { font-size: " + px(14) + "; }"
-            "QDialog#rigWorkspace QLabel#dialogHeading { font-size: " + px(20) + "; font-weight: 600; }"
+            "QDialog#rigWorkspace QLabel#dialogHeading, QDialog#weightPaintWorkspace QLabel#dialogHeading, QDialog#secondaryMotionWorkspace QLabel#dialogHeading { font-size: " + px(20) + "; font-weight: 600; }"
+            "QDialog#weightPaintWorkspace QLabel#sectionTitle, QDialog#weightPaintWorkspace QLabel#weightBoneHeading, QDialog#secondaryMotionWorkspace QLabel#sectionTitle { font-size: " + px(13) + "; font-weight: 600; }"
+            "QDialog#weightPaintWorkspace QPushButton, QDialog#secondaryMotionWorkspace QPushButton { padding: " + px(7) + " " + px(10) + "; }"
+            "QDialog#weightPaintWorkspace QComboBox, QDialog#secondaryMotionWorkspace QComboBox, QDialog#secondaryMotionWorkspace QDoubleSpinBox, QDialog#secondaryMotionWorkspace QSpinBox { padding: " + px(6) + "; }"
             "QDialog#rigWorkspace QTabBar::tab { padding: " + px(7) + " " + px(9) + "; }"
             "QDialog#rigWorkspace QTabWidget::pane { border: none; }"
             "QComboBox#rigTarget { padding-right: " + px(28) + "; }"
@@ -212,6 +216,11 @@ namespace MotionForge::Ui
 				if (!icon.isEmpty()) button->setIcon(LineIcon(icon,
 					button->objectName() == "primary" || button->objectName() == "primaryButton" ? theme.accentText : theme.text));
 			}
+            for (auto* button : dialog->findChildren<QToolButton*>())
+            {
+                const auto icon = button->property("mfIcon").toString();
+                if (!icon.isEmpty()) button->setIcon(LineIcon(icon, theme.text, 18));
+            }
 			if (auto* msg = qobject_cast<QMessageBox*>(dialog))
 			{
 				QString icon;
@@ -303,6 +312,7 @@ namespace MotionForge::Ui
 		dialog->move(available.center() - QPoint(dialog->width() / 2, dialog->height() / 2));
 	}
 }
+
 
 
 
