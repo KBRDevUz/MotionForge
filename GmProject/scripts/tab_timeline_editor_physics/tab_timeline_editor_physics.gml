@@ -1,5 +1,15 @@
 function tab_timeline_editor_physics()
 {
+    if (is_cpp() && tl_edit_amount >= 2)
+    {
+        tab_control(38)
+        if (draw_button_label("physics/secondary_motion",dx,dy,dw,icons.JOINT_SMALL,e_button.FILLED,null,e_anchor.LEFT,false,8,"Secondary Motion Studio"))
+        {
+            action_secondary_motion()
+            return 0
+        }
+        tab_next()
+    }
 	if (!physics_timeline_eligible(tl_edit) && tl_edit.physics_settings[0] = 0)
 		return 0
 

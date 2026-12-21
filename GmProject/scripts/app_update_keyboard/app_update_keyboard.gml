@@ -229,7 +229,7 @@ function action_cinematic_command_palette()
     var walkfile = cinematic_cycle_path("walk"), runfile = cinematic_cycle_path("run");
     var walking = walkfile != "", running = runfile != "";
     var camera = selected && tl_edit.type == e_tl_type.CAMERA;
-    var cmd = motionforge_command_palette(selected,walking,running,camera,selected && weight_paint_available(tl_edit,false));
+    var cmd = motionforge_command_palette(selected,walking,running,camera,selected && weight_paint_available(tl_edit,false),tl_edit_amount >= 2 && array_length(secondary_motion_targets()) >= 2);
     switch (cmd)
     {
         case "save": action_toolbar_save(); break
@@ -249,6 +249,7 @@ function action_cinematic_command_palette()
         case "character": action_character_studio(); break
         case "rigging": action_rig_workspace(); break
         case "weight-paint": action_weight_paint(false); break
+        case "secondary-motion": action_secondary_motion(); break
         case "studios": action_cinematic_studio("director"); break
         case "director": action_cinematic_studio("director"); break
         case "world": action_cinematic_studio("world"); break
@@ -1900,5 +1901,222 @@ function action_weight_paint_commit(sid = "",slot = 0,payload = "")
     }
     app_update_tl_edit()
     view_changed()
+    return true
+}
+
+// Secondary Motion works on existing, individually editable root tracks,
+// in timeline order. It does not make unbound particles or dummy meshes.
+function secondary_motion_targets()
+{
+    var tracks = [];
+    for (var t = 0; t < ds_list_size(project_timeline_list); t++)
+    {
+        var track = project_timeline_list[|t];
+        if (track.selected)
+        {
+            if (track.lock || !physics_timeline_eligible(track))
+                return []
+            array_push(tracks,track)
+            if (array_length(tracks) > 128)
+                return []
+        }
+    }
+    return tracks
+}
+
+function secondary_motion_position(track)
+{
+    var position = [];
+    with (track)
+    {
+        keyframe_value_cache_valid = false
+        tl_update_values()
+        if (physics_values_compatible())
+            position = [value[e_value.POS_X],value[e_value.POS_Y],value[e_value.POS_Z]]
+    }
+    return position
+}
+
+function secondary_motion_vector_text(position)
+{
+    return "[" + string_format(position[0],0,9) + "," + string_format(position[1],0,9) + "," + string_format(position[2],0,9) + "]"
+}
+
+function secondary_motion_static_boxes(tracks)
+{
+    var boxes = "[", count = 0;
+    for (var t = 0; t < ds_list_size(project_timeline_list); t++)
+    {
+        var track = project_timeline_list[|t];
+        if (track.physics_settings[0] != 2 || !physics_timeline_eligible(track) || track.animated || array_contains(tracks,track))
+            continue
+        var bounds = null;
+        with (track)
+            bounds = tl_get_bounds(true)
+        if (bounds = null)
+            continue
+        var lo = bounds[0], hi = bounds[1];
+        if (hi[X] <= lo[X] || hi[Y] <= lo[Y] || hi[Z] <= lo[Z])
+            continue
+        if (count >= 64)
+            return ""
+        if (count > 0)
+            boxes += ","
+        boxes += "[" + physics_json_vec(lo) + "," + physics_json_vec(hi) + "]"
+        count++
+    }
+    return boxes + "]"
+}
+
+function action_secondary_motion()
+{
+    if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null)
+        return false
+    var tracks = secondary_motion_targets(), count = array_length(tracks);
+    if (count < 2)
+    {
+        show_message("Select 2–128 unlocked root scene objects. The timeline order defines the particle links.")
+        return false
+    }
+    var names = "[";
+    for (var t = 0; t < count; t++)
+    {
+        if (t > 0)
+            names += ","
+        names += cinematic_json_text(tracks[t].display_name)
+    }
+    names += "]"
+    action_tl_play_break()
+    var config = motionforge_secondary_setup(names,env_ground_show);
+    if (config = "")
+        return false
+    var map = json_load_from_string(config,null);
+    if (!ds_map_valid(map))
+        return false
+    var frames = value_get_real(map[?"frames"],0), mode = value_get_string(map[?"mode"],"");
+    var fixed = mode = "cloth" ? value_get_real(map[?"columns"],0) : 1;
+    var collision = value_get_real(map[?"collision"],false);
+    ds_map_destroy(map)
+    if (frames < 1 || frames > 900 || floor(frames) != frames || count*(frames+1) > 4096 ||
+        fixed < 1 || fixed >= count || floor(fixed) != fixed || (mode = "cloth" && count mod fixed != 0))
+        return false
+    var marker = timeline_marker, start = max(0,round(marker));
+    physics_bake_refresh(start)
+    var initial = "[", failed = "";
+    for (var t = 0; t < count; t++)
+    {
+        var position = secondary_motion_position(tracks[t]);
+        if (array_length(position) != 3)
+        {
+            failed = "A selected track uses a path, position target or incompatible positional modifier."
+            break
+        }
+        if (t > 0)
+            initial += ","
+        initial += secondary_motion_vector_text(position)
+    }
+    initial += "]"
+    var boxes = collision ? secondary_motion_static_boxes(tracks) : "[]";
+    if (boxes = "")
+        failed = "Too many static physics colliders; select fewer than 65 enabled static bounds."
+    var anchors = "[";
+    for (var f = 0; f <= frames && failed = ""; f++)
+    {
+        if (f > 0)
+            anchors += ","
+        anchors += "["
+        timeline_marker = start+f
+        for (var a = 0; a < fixed; a++)
+        {
+            var anchor = secondary_motion_position(tracks[a]);
+            if (array_length(anchor) != 3)
+            {
+                failed = "A pinned track has an incompatible animated position driver."
+                break
+            }
+            if (a > 0)
+                anchors += ","
+            anchors += secondary_motion_vector_text(anchor)
+        }
+        anchors += "]"
+    }
+    anchors += "]"
+    if (failed != "")
+    {
+        physics_bake_refresh(marker)
+        show_message(failed)
+        return false
+    }
+    var request = "{\"config\":" + config + ",\"fps\":" + string_format(project_tempo,0,9) +
+        ",\"units\":" + string_format(block_size,0,9) + ",\"positions\":" + initial +
+        ",\"anchors\":" + anchors + ",\"boxes\":" + boxes + "}";
+    var decoded = json_load_from_string(motionforge_secondary_bake(request),null);
+    if (!ds_map_valid(decoded))
+    {
+        physics_bake_refresh(marker)
+        show_message("Secondary motion returned an invalid result.")
+        return false
+    }
+    if (!value_get_real(decoded[?"ok"],false))
+        failed = value_get_string(decoded[?"error"],"Secondary motion failed.")
+    var baked = decoded[?"tracks"], pending = [];
+    if (failed = "" && (!ds_list_valid(baked) || ds_list_size(baked) != count-fixed || value_get_real(decoded[?"fixed"],0) != fixed))
+        failed = "Secondary motion returned a mismatched track list."
+    for (var t = fixed; t < count && failed = ""; t++)
+    {
+        var positions = baked[|t-fixed], track = tracks[t];
+        if (!instance_exists(track) || track.lock || !ds_list_valid(positions) || ds_list_size(positions) != frames+1)
+        {
+            failed = "A baked track is unavailable or has invalid samples."
+            break
+        }
+        for (var f = 0; f <= frames; f++)
+        {
+            var sample = positions[|f];
+            if (!ds_list_valid(sample) || ds_list_size(sample) != 3)
+                failed = "A simulation sample is malformed."
+            else for (var axis = 0; axis < 3; axis++)
+                if (!is_real(sample[|axis]) || !(abs(sample[|axis]) <= 16000000))
+                    failed = "A simulation sample exceeds the safe scene extent."
+        }
+        if (failed != "")
+            break
+        with (track)
+        {
+            app.timeline_marker = start
+            keyframe_value_cache_valid = false
+            tl_update_values()
+            var before = physics_keyframes_capture();
+            var after = physics_keyframes_bake(before,positions,point3D(0),start,frames);
+            if (after = null)
+                failed = "An animated position driver would override the baked movement."
+            else
+                array_push(pending,[save_id,before,after])
+        }
+    }
+    ds_map_destroy(decoded)
+    physics_bake_refresh(marker)
+    if (failed != "")
+    {
+        show_message(failed)
+        return false
+    }
+    // Share the real physics history handler. Nothing is changed until every
+    // generated position, affected keyframe and stable ID has been validated.
+    var hobj = history_set(action_tl_physics_bake);
+    hobj.physics_bake_ids = []
+    hobj.physics_bake_before = []
+    hobj.physics_bake_after = []
+    for (var p = 0; p < array_length(pending); p++)
+    {
+        var edit = pending[p];
+        array_push(hobj.physics_bake_ids,edit[0])
+        array_push(hobj.physics_bake_before,edit[1])
+        array_push(hobj.physics_bake_after,edit[2])
+        with (save_id_find(edit[0]))
+            physics_keyframes_apply(edit[2])
+    }
+    physics_bake_refresh(marker)
+    toast_new(e_toast.INFO,"Secondary motion baked: " + string(array_length(pending)) + " tracks; Undo restores original keys.")
     return true
 }

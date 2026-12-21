@@ -8,6 +8,10 @@ on:
       - 'CppProject/UI/WeightPaintWorkspace.hpp'
       - 'CppProject/UI/LucideIcons.hpp'
       - 'CppProject/Rig/WeightPaint*.hpp'
+      - 'CppProject/SecondaryMotion/**'
+      - 'CppProject/UI/SecondaryMotionStudio.hpp'
+      - 'tools/rig/test_secondary_track_bake.cpp'
+      - 'tools/ui/test_secondary_motion_studio.cpp'
       - 'CppProject/Gml/RenderFunc.cpp'
       - 'tools/rig/test_weight_paint.cpp'
       - 'tools/ui/test_weight_workspace.cpp'
@@ -45,6 +49,10 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_weight_paint.cpp -o "$RUNNER_TEMP/mf-weight"
           "$RUNNER_TEMP/mf-weight"
+      - name: Secondary track simulation, collision and bake regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_secondary_track_bake.cpp -o "$RUNNER_TEMP/mf-secondary"
+          "$RUNNER_TEMP/mf-secondary"
       - name: Native terrain and weather geometry components
         run: |
           g++ -std=c++17 -O2 tools/systems/test_cinematic_terrain.cpp -lz -o "$RUNNER_TEMP/mf-terrain"
@@ -69,6 +77,10 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -fPIC tools/ui/test_weight_workspace.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/weight-workspace" $(pkg-config --cflags --libs Qt5Widgets)
           QT_QPA_PLATFORM=offscreen MF_WEIGHT_SCREENSHOT="$RUNNER_TEMP/weight-preview.png" "$RUNNER_TEMP/weight-workspace"
+      - name: Compile and exercise native Secondary Motion Studio
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_secondary_motion_studio.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/secondary-motion-studio" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_SECONDARY_SCREENSHOT="$RUNNER_TEMP/secondary-motion.png" "$RUNNER_TEMP/secondary-motion-studio"
       - name: Retain UI test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -78,6 +90,7 @@ jobs:
             ${{ runner.temp }}/rig-editor.png*
             ${{ runner.temp }}/lumi-preview.png*
             ${{ runner.temp }}/weight-preview.png*
+            ${{ runner.temp }}/secondary-motion.png*
           if-no-files-found: warn
           retention-days: 7
   translation:

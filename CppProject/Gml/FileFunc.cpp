@@ -56,6 +56,8 @@
 #define ZIP_STATIC
 #include <zip.h>
 
+#include "UI/SecondaryMotionStudio.hpp"
+
 namespace CppProject
 {
 	QDirIterator* fileFindIt = nullptr;
@@ -707,6 +709,23 @@ namespace CppProject
         }catch(const std::exception& e){return QString("ERROR: ")+QString::fromUtf8(e.what());}
     }
 
+    StringType motionforge_secondary_setup(StringType names,BoolType ground)
+    {
+        if(App->headless||names.QStr().size()>131072)return "";
+        const auto document=QJsonDocument::fromJson(names.QStr().toUtf8());
+        const auto values=document.array();
+        if(!document.isArray()||values.size()<2||values.size()>128)return "";
+        QStringList tracks;
+        for(const auto value:values){if(!value.isString())return "";tracks.append(value.toString().left(256));}
+        MotionForge::Ui::SecondaryMotionStudio dialog(tracks,ground);
+        return App->ExecDialog(&dialog)==QDialog::Accepted?dialog.config():QString();
+    }
+
+    StringType motionforge_secondary_bake(StringType request)
+    {
+        return MotionForge::SecondaryMotion::bakeTrackJson(request.QStr());
+    }
+
     IntType motionforge_weight_pick(StringType labels,BoolType reset)
     {
         if(App->headless||labels.QStr().size()>524288)return -1;
@@ -748,7 +767,7 @@ namespace CppProject
         return App->ExecDialog(&dialog)==QDialog::Accepted?result:-1;
     }
 
-    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera,BoolType weightPaint)
+    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera,BoolType weightPaint,BoolType secondaryMotion)
     {
         if(App->headless)return "";
         QDialog dialog;dialog.setWindowTitle("MotionForge Command Palette");
@@ -789,6 +808,7 @@ namespace CppProject
         };
         if(selected)commands.append({"rigging","Bone Editor — skeleton and IK/FK","rig bone joint skeleton ik fk constraints pose"});
         if(selected)commands.append({"animation","Animation Library — browse and insert clips","animation library miframes"});
+        if(secondaryMotion)commands.append({"secondary-motion","Secondary Motion — bake chain, hair or cloth tracks","physics gravity wind damping cloth chain hair simulation bake"});
         if(weightPaint)commands.append({"weight-paint","Weight Painting — skinned mesh","skin weights brush deformation skeleton automatic normalize mirror"});
         if(camera)commands.append({"camera","Cinematic Director — camera shot controls","dolly orbit crane lens path camera"});
         if(walk)commands.append({"walk","Insert walk cycle at playhead","animation auto walk"});
