@@ -24,6 +24,7 @@
 #include <QSet>
 #include <QSignalBlocker>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -231,12 +232,15 @@ public:
         reparent=new QPushButton("Reparent",hierarchyPage);hierarchyLayout->addWidget(new QLabel("Parent bone",hierarchyPage));hierarchyLayout->addWidget(parent);hierarchyLayout->addWidget(reparent);hierarchyLayout->addStretch();
         const auto adaptTree=[this]{hierarchy->setColumnHidden(1,hierarchy->viewport()->width()<210);};
         connect(split,&QSplitter::splitterMoved,this,[adaptTree](int,int){adaptTree();});
+        auto* footerRow=new QHBoxLayout;layout->addLayout(footerRow);
+        auto* actionStack=new QStackedWidget(this);actionStack->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+        actionStack->addWidget(applyPose);actionStack->addWidget(applyIk);actionStack->addWidget(new QWidget(actionStack));
+        connect(editorTabs,&QTabWidget::currentChanged,actionStack,&QStackedWidget::setCurrentIndex);
+        actionStack->setCurrentIndex(editorTabs->currentIndex());footerRow->addWidget(actionStack);
+        footerRow->addStretch();
         auto* footer=new QDialogButtonBox(QDialogButtonBox::Close,this);
         select=footer->addButton("Select in editor",QDialogButtonBox::ActionRole);
-        footer->addButton(applyPose,QDialogButtonBox::ActionRole);footer->addButton(applyIk,QDialogButtonBox::ActionRole);
-        const auto updateFooter=[this](int index){applyPose->setVisible(index==0);applyIk->setVisible(index==1);};
-        connect(editorTabs,&QTabWidget::currentChanged,this,updateFooter);updateFooter(editorTabs->currentIndex());
-        layout->addWidget(footer);
+        footerRow->addWidget(footer);
         connect(footer,&QDialogButtonBox::rejected,this,&QDialog::reject);
         connect(search,&QLineEdit::textChanged,this,[this]{filter();});
         connect(hierarchy,&QTreeWidget::currentItemChanged,this,[this,fk,fullIk](QTreeWidgetItem* row,QTreeWidgetItem*){
