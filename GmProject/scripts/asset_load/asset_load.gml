@@ -1,22 +1,30 @@
 /// @desc Adds a file to the project. A file browser appears if no filename is given.
 /// @arg [filename]
 
-function asset_load(fn = "")
+function asset_load(fn = "", preset = "", headid = "")
 {
 	if (history_undo)
 	{
 		with (history_data)
+		{
 			history_destroy_loaded()
+            if (asset_character_preset != "") history_restore_tl_select()
+		}
 		
 		tl_update_length()
 		tl_update_list()
+        app_update_tl_edit()
 		lib_preview.update = true
 		res_preview.update = true
 		
 		return false
 	}
 	else if (history_redo)
+    {
 		fn = history_data.filename
+        preset = history_data.asset_character_preset
+        headid = history_data.asset_character_head
+    }
 	else
 	{
 		if (fn = "")
@@ -25,6 +33,20 @@ function asset_load(fn = "")
 	
 	if (fn = "" || !file_exists_lib(fn))
 		return false
+    var head = null;
+    if (preset != "")
+    {
+        if (!character_preset_valid(preset) || string_lower(filename_ext(fn)) != ".miobject")
+            return false
+        if (headid != "")
+        {
+            head = character_head_for(save_id_find(headid))
+            if (head = null || save_id_get(head) != headid)
+                return false
+        }
+        if (history_redo && save_id_find(history_data.asset_character_group) != null)
+            return false
+    }
 	
 	if (!history_redo && !project_recovery_checkpoint("before-import"))
 		return false
@@ -161,7 +183,16 @@ function asset_load(fn = "")
 		return false
 	var hobj = null;
 	if (!history_redo)
+    {
 		hobj = history_set(asset_load)
+        hobj.asset_character_preset = preset
+        hobj.asset_character_head = headid
+        hobj.asset_character_group = ""
+        hobj.asset_character_ids = []
+        if (preset != "") with (hobj) history_save_tl_select()
+    }
+    else if (preset != "")
+        hobj = history_data
 	
 	project_reset_loaded()
 	project_update_counts()
@@ -178,6 +209,15 @@ function asset_load(fn = "")
 		case ".miobject":
 		{
 			project_load_objects(rootmap)
+            // Preset imports can repeat the same source IDs. Reuse the exact
+            // previous remapping on redo so dependent edit history still resolves.
+            if (preset != "" && history_redo)
+                for (var n = 0; n < array_length(hobj.asset_character_ids); n++)
+                {
+                    var pair = hobj.asset_character_ids[n];
+                    if (ds_map_exists(save_id_map,pair[0]) && save_id_find(pair[1]) = null)
+                        save_id_map[?pair[0]] = pair[1]
+                }
 			project_load_find_save_ids()
 			project_load_update()
 			break
@@ -268,6 +308,27 @@ function asset_load(fn = "")
 		}
 	}
 	
+    if (preset != "")
+    {
+        if (!history_redo)
+        {
+            // Record only the actual loaded objects, not reserved scene IDs
+            // or an existing project resource reused by the importer.
+            with (obj_template) if (loaded) array_add(hobj.asset_character_ids,[load_id,save_id])
+            with (obj_resource) if (loaded) array_add(hobj.asset_character_ids,[load_id,save_id])
+            with (obj_timeline) if (loaded) array_add(hobj.asset_character_ids,[load_id,save_id])
+        }
+        var group = character_group_loaded(preset,head,hobj.asset_character_group);
+        if (group = null)
+        {
+            // Verified presets always have authored roots. Preserve the
+            // ordinary import history if an incompatible loader drops them.
+            log("Character preset: no root tracks were available for wrapping")
+        }
+        else
+            hobj.asset_character_group = save_id_get(group)
+    }
+
 	// Mark for undo
 	with (hobj)
 	{
@@ -281,5 +342,5 @@ function asset_load(fn = "")
         array_add(prisma_asset_sessions, filename_dir(fn))
 	log("Asset loaded")
 	
-	return true
+	return preset = "" || hobj.asset_character_group != ""
 }

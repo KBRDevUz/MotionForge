@@ -25,9 +25,10 @@ public:
     struct ViewState {
         QString selectedId,query;
         bool installedOnly=false;
+        bool attachToHead=true;
     };
 
-    explicit CharacterStudio(const QString& root, const ViewState& initial, const QString& notice={}, QWidget* parent=nullptr)
+    explicit CharacterStudio(const QString& root, const ViewState& initial, const QString& notice={}, QWidget* parent=nullptr,const QString& headLabel={})
         :QDialog(parent),rows(CharacterPresets::catalog(root)),view(initial)
     {
         setObjectName("characterStudio");setWindowTitle("Character Studio · MotionForge");
@@ -52,6 +53,14 @@ public:
         details=new QTextBrowser(this);details->setObjectName("characterPresetDetails");
         details->setOpenLinks(false);details->setOpenExternalLinks(false);details->setMinimumHeight(145);
         details->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);layout->addWidget(details,1);
+
+        if(!headLabel.isEmpty()){
+            auto* attach=new QCheckBox("Attach to selected head",this);attach->setObjectName("characterAttachToHead");
+            attach->setChecked(view.attachToHead);layout->addWidget(attach);
+            auto* target=new QLabel("Target: "+headLabel.left(128),this);
+            target->setObjectName("dialogSubtitle");target->setWordWrap(true);layout->addWidget(target);
+            connect(attach,&QCheckBox::toggled,this,[this](bool on){view.attachToHead=on;});
+        }else view.attachToHead=false;
 
         if(!notice.isEmpty()){
             auto* feedback=new QTextBrowser(this);feedback->setObjectName("characterInstallResult");

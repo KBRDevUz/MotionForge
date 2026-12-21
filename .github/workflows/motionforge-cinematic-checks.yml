@@ -17,6 +17,11 @@ on:
       - 'tools/ui/test_weight_workspace.cpp'
       - 'CppProject/UI/CharacterPresets.hpp'
       - 'CppProject/UI/CharacterStudio.hpp'
+      - 'CppProject/Rig/CharacterMotion.hpp'
+      - 'CppProject/UI/CharacterMotion*.hpp'
+      - 'CppProject/UI/LumiProtocol.hpp'
+      - 'tools/rig/test_character_motion.cpp'
+      - 'tools/ui/test_lumi_native.cpp'
       - 'CppProject/UI/AIAssistant.hpp'
       - 'CppProject/Gml/FileFunc.cpp'
       - 'CppGen/gml.json'
@@ -50,6 +55,10 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_weight_paint.cpp -o "$RUNNER_TEMP/mf-weight"
           "$RUNNER_TEMP/mf-weight"
+      - name: Character motion clips and frame validation
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_character_motion.cpp -o "$RUNNER_TEMP/mf-character-motion"
+          "$RUNNER_TEMP/mf-character-motion"
       - name: Existing rigging and secondary foundation regressions
         run: |
           g++ -std=c++17 -O2 tools/rig/test_foundations.cpp -o "$RUNNER_TEMP/mf-foundations"
@@ -77,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           g++ -std=c++17 -O2 -fPIC tools/ui/test_alpha17_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/alpha17-native" $(pkg-config --cflags --libs Qt5Widgets)
-          QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" MF_CHARACTER_SCREENSHOT="$RUNNER_TEMP/character-studio.png" "$RUNNER_TEMP/alpha17-native"
+          QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" MF_CHARACTER_SCREENSHOT="$RUNNER_TEMP/character-studio.png" MF_CHARACTER_MOTION_SCREENSHOT="$RUNNER_TEMP/character-motion.png" "$RUNNER_TEMP/alpha17-native"
           g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
       - name: Compile and exercise native Weight Painting component UI
@@ -96,6 +105,7 @@ jobs:
           path: |
             ${{ runner.temp }}/rig-editor.png*
             ${{ runner.temp }}/character-studio.png*
+            ${{ runner.temp }}/character-motion.png*
             ${{ runner.temp }}/lumi-preview.png*
             ${{ runner.temp }}/weight-preview.png*
             ${{ runner.temp }}/secondary-motion.png*

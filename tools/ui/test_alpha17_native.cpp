@@ -1,6 +1,7 @@
 #include "../../CppProject/UI/RigWorkspace.hpp"
 #include "../../CppProject/UI/CharacterPresets.hpp"
 #include "../../CppProject/UI/CharacterStudio.hpp"
+#include "../../CppProject/UI/CharacterMotionStudio.hpp"
 #include "../../CppProject/UI/NativeDialogTheme.hpp"
 #include <QApplication>
 #include <QTemporaryDir>
@@ -110,6 +111,37 @@ int main(int argc,char** argv){
     assert(restored.selection().selectedId=="lapis-masculine");
     restored.findChild<QPushButton*>("characterInstallFiles")->click();
     assert(restored.action()==Studio::Action::InstallFiles);
+    Studio attachDialog(temp.path(),startup,{},nullptr,"KANROJIXON / Head");
+    auto* attach=attachDialog.findChild<QCheckBox*>("characterAttachToHead");
+    assert(attach&&attach->isChecked()&&attachDialog.selection().attachToHead);
+    attach->setChecked(false);assert(!attachDialog.selection().attachToHead);
+    assert(!studio.findChild<QCheckBox*>("characterAttachToHead"));
+    using Motion=MotionForge::Ui::CharacterMotionStudio;
+    Motion motion("cat-ears","group-1","Cat Ears",30);
+    MotionForge::Ui::ApplyDialogTheme(&motion,MotionForge::Ui::DialogTheme{});
+    motion.show();app.processEvents();
+    auto* motionClip=motion.findChild<QComboBox*>("characterMotionClip");
+    auto* motionFrames=motion.findChild<QSpinBox*>("characterMotionFrames");
+    auto* motionSlot=motion.findChild<QSpinBox*>("characterMotionMouthSlot");
+    auto* motionAdd=motion.findChild<QPushButton*>("primaryButton");
+    assert(motionClip&&motionFrames&&motionSlot&&motionAdd&&motionClip->count()==3&&!motionSlot->isVisible());
+    motionClip->setCurrentIndex(motionClip->findData("ear-listen"));assert(motionFrames->value()==24);
+    const auto motionShot=qEnvironmentVariable("MF_CHARACTER_MOTION_SCREENSHOT");
+    if(!motionShot.isEmpty())assert(motion.grab().save(motionShot+".ears.png"));
+    motionAdd->click();assert(motion.result()==QDialog::Accepted);
+    const auto command=motion.resultCommand();assert(command.value("target")=="group-1"&&command.value("clip")=="ear-listen");
+    assert(MotionForge::CharacterMotion::jsonPlan("cat-ears",command).value("controls").toArray().size()==2);
+    Motion face("face-feminine","group-2","Face",30);
+    MotionForge::Ui::ApplyDialogTheme(&face,MotionForge::Ui::DialogTheme{});
+    face.show();app.processEvents();
+    auto* faceClip=face.findChild<QComboBox*>("characterMotionClip");
+    faceClip->setCurrentIndex(faceClip->findData("mouth-slot"));app.processEvents();
+    auto* faceSlot=face.findChild<QSpinBox*>("characterMotionMouthSlot");assert(faceSlot->isVisible());faceSlot->setValue(15);
+    assert(!face.findChild<QDoubleSpinBox*>("characterMotionStrength")->isEnabled());
+    if(!motionShot.isEmpty())assert(face.grab().save(motionShot+".face.png"));
+    face.findChild<QPushButton*>("primaryButton")->click();
+    assert(face.resultCommand().value("slot").toInt()==15);
+    assert(!MotionForge::CharacterMotion::validRequest(face.resultCommand(),"cat-ears"));
     // Optional integration using exact owner-authorized originals in a local
     // directory. Public Actions has no third-party archive bytes; it exercises
     // missing/rejected states only.
@@ -121,9 +153,9 @@ int main(int argc,char** argv){
         const auto ready=MotionForge::CharacterPresets::catalog(installed.path());
         assert(ready.size()==4);
         for(const auto& value:ready)assert(value.toObject().value("installed").toBool());
-        Studio installedDialog(installed.path(),startup);
+        Studio installedDialog(installed.path(),startup,{},nullptr,"Player / Head");
         auto* button=installedDialog.findChild<QPushButton*>("primaryButton");assert(button&&button->isEnabled());
-        button->click();assert(installedDialog.action()==Studio::Action::Add&&installedDialog.selection().selectedId=="face-feminine");
+        button->click();assert(installedDialog.action()==Studio::Action::Add&&installedDialog.selection().selectedId=="face-feminine"&&installedDialog.selection().attachToHead);
         std::cout<<"Verified local original character archives installed and available in the shared catalog\n";
     }
     std::cout<<"PASS: native Bone Editor hierarchy and commands, independent target picker, character catalogue search, filter, folder/file workflow and wrong-archive rejection (Qt fixture)\n";

@@ -34,6 +34,7 @@ function tl_event_create()
 	name = ""
     rig_bone = false // Authored rigid bone: native transform timeline
     rig_rest_pose = []
+    character_preset_id = "" // Native wrapper for an installed original character rig
 	display_name = ""
 	temp = null
 	has_temp = false

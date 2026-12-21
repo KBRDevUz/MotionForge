@@ -646,9 +646,11 @@ function ai_panel_tick()
         var label = tl.display_name;
         if (!is_string(label) || label = "") label = partname;
         if (label = "") label = identity;
+        var characterattach = canedit && character_head_for(tl) != null;
+        var characterid = tl.type = e_tl_type.FOLDER && character_preset_valid(tl.character_preset_id) ? tl.character_preset_id : "";
         snapshot += "{\"id\":\"" + json_string_encode(identity) + "\",\"name\":\"" + json_string_encode(string_copy(label,1,128)) +
             "\",\"modelPartName\":\"" + json_string_encode(string_copy(partname,1,128)) +
-            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"keyframeRange\":" + ai_scene_key_range(tl,marker) + ",\"properties\":{" + properties + "}}";
+            "\",\"selected\":" + (canedit ? "true" : "false") + ",\"characterAttach\":" + (characterattach ? "true" : "false") + ",\"characterPresetId\":\"" + json_string_encode(characterid) + "\",\"modelRoot\":\"" + json_string_encode(modelroot) + "\",\"parentId\":\"" + json_string_encode(parentid) + "\",\"frame\":" + string(marker) + ",\"kind\":\"" + ai_scene_kind(tl) + "\",\"effect\":\"" + ai_scene_effect(tl) + "\",\"keyframeRange\":" + ai_scene_key_range(tl,marker) + ",\"properties\":{" + properties + "}}";
     }
     snapshot += "]";
     var renderer = "quick";
@@ -671,26 +673,41 @@ function ai_panel_tick()
     if (!ds_map_valid(command)) {toast_new(e_toast.WARNING,"AI returned an invalid batch."); return 0;}
     // A separately reviewed catalog action uses the same project import,
     // recovery checkpoint and Undo/Redo pipeline as Character Studio.
-    var preset = command[?"characterPreset"];
-    if (is_string(preset) && preset != "")
+    if (ds_map_exists(command,"characterPreset") || ds_map_exists(command,"characterMotion") || ds_map_exists(command,"attachTo"))
     {
-        var unexpected = ds_list_valid(command[?"edits"]);
+        var issue = "Invalid character action.";
+        if (ds_map_exists(command,"characterPreset") && !ds_map_exists(command,"characterMotion") && !ds_map_exists(command,"edits"))
+        {
+            var preset = command[?"characterPreset"], attachid = "";
+            var valid = character_preset_valid(preset);
+            if (ds_map_exists(command,"attachTo"))
+            {
+                attachid = command[?"attachTo"];
+                valid = valid && is_string(attachid) && attachid != "" && array_contains(selected,attachid) &&
+                    character_head_for(save_id_find(attachid)) != null
+            }
+            if (valid)
+                issue = character_preset_import(preset,attachid)
+        }
+        else if (ds_map_exists(command,"characterMotion") && !ds_map_exists(command,"characterPreset") &&
+            !ds_map_exists(command,"attachTo") && !ds_map_exists(command,"edits"))
+        {
+            var motion = command[?"characterMotion"];
+            if (ds_map_valid(motion))
+            {
+                var target = motion[?"target"];
+                if (is_string(target) && array_contains(selected,target))
+                {
+                    var group = save_id_find(target);
+                    if (group != null && character_rig_for(group) = group)
+                        issue = character_motion_apply(group,motion[?"clip"],motion[?"frames"],motion[?"strength"],
+                            value_get_real(motion[?"slot"],-1))
+                }
+            }
+        }
         ds_map_destroy(command)
-        if (unexpected || !array_contains(["face-feminine","lapis-feminine","lapis-masculine","cat-ears"],preset))
-        {
-            toast_new(e_toast.WARNING,"Invalid character preset action.")
-            return 0
-        }
-        var path = motionforge_character_preset_select(preset);
-        if (!file_exists_lib(path))
-        {
-            toast_new(e_toast.WARNING,path)
-            return 0
-        }
-        if (asset_load(path))
-            toast_new(e_toast.INFO,"Lumi added the selected original character preset. Undo is available.")
-        else
-            toast_new(e_toast.WARNING,"Character preset import did not complete.")
+        if (issue != "") toast_new(e_toast.WARNING,issue);
+        else toast_new(e_toast.INFO,"Character action applied. Undo is available.");
         return 0
     }
     var result = ai_scene_apply(command,selected);

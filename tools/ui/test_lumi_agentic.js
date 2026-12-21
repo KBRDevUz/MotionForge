@@ -92,5 +92,5 @@ assert(native.includes("QEvent::ShortcutOverride")&&native.includes("Qt::KeypadM
 assert(native.includes('requestContext.insert("characterPresets"')&&native.includes('requestContext.insert("mentions",bound)'));
 console.log("Inline mentions, Enter routing and local rig catalogue request metadata contracts passed.");
 assert(host.includes("lumiRestorePending")&&host.includes("lumiTryRestoreEditorFocus()")&&host.includes("inside(old)!=inside(now)"));
-assert(host.includes("motionforge_character_preset_select")&&gml.includes('command[?"characterPreset"]')&&gml.includes("asset_load(path)"));
+assert(host.includes("motionforge_character_preset_select")&&gml.includes('command[?"characterPreset"]')&&gml.includes("character_preset_import(preset,attachid)")&&gml.includes("character_motion_apply(group,")&&gml.includes("array_contains(selected,attachid)"));
 console.log("Deferred focus restoration and approved preset import source contracts passed.");

@@ -48,6 +48,15 @@ function tab_timeline_editor_info()
 	draw_textfield("timeline_editor/name", dx, dy, dw, 24, tab.info.tbx_name, action_tl_name, string_remove_newline(tl_edit.display_name), "top")
 	tab_next()
 	
+    // Quick motions are available on a preset wrapper and its controls.
+    if (is_cpp() && tl_edit_amount = 1 && character_rig_for(tl_edit) != null)
+    {
+        tab_control(36)
+        if (draw_button_label("character/motion",dx,dy,dw,icons.JOINT_SMALL,e_button.FILLED,null,e_anchor.LEFT,false,6,"Character Motion"))
+            action_character_motion()
+        tab_next()
+    }
+
 	// Animated
 	if (tl_edit.type != e_tl_type.AUDIO_TRACK)
 	{

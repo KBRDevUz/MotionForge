@@ -114,6 +114,15 @@ int main(int argc,char** argv) {
     QString mixed=presetWire;
     mixed.replace("\"characterPreset\"","\"edits\":[{}],\"characterPreset\"");
     assert(!decodeLumiResponse(mixed).warning.isEmpty());
+    const QString attachment=QString("Ready\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[],"characterPreset":"cat-ears","attachTo":"head-1"})"+"\n```";
+    assert(decodeLumiResponse(attachment).characterAttachTo=="head-1");
+    assert(!decodeLumiResponse(QString(attachment).replace("head-1","../test.zip")).warning.isEmpty());
+    const QString motion=QString("Ready\n```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"1.0","blocks":[],"characterMotion":{"target":"rig-1","clip":"ear-twitch","frames":12,"strength":0.8}})"+"\n```";
+    assert(decodeLumiResponse(motion).characterMotion.value("target")=="rig-1");
+    assert(decodeLumiResponse(QString(motion).replace("lumi-ui","json")).characterMotion.isEmpty());
+    assert(!decodeLumiResponse(QString(motion).replace("12","3")).warning.isEmpty());
+    assert(!decodeLumiResponse(QString(motion).replace("ear-twitch","unknown-motion")).warning.isEmpty());
+    assert(!decodeLumiResponse(QString(motion).replace("\"characterMotion\"","\"characterPreset\":\"cat-ears\",\"characterMotion\"")).warning.isEmpty());
     const auto wrong=decodeLumiResponse(QString("```lumi-ui\n")+R"({"protocol":"lumi.ui","version":"2.0","blocks":[]})"+"\n```");
     assert(!wrong.warning.isEmpty()&&wrong.edits.isEmpty());
     assert(!decodeLumiResponse("```lumi-ui\n{broken\n```").warning.isEmpty());

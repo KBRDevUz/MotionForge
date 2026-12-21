@@ -229,7 +229,7 @@ function action_cinematic_command_palette()
     var walkfile = cinematic_cycle_path("walk"), runfile = cinematic_cycle_path("run");
     var walking = walkfile != "", running = runfile != "";
     var camera = selected && tl_edit.type == e_tl_type.CAMERA;
-    var cmd = motionforge_command_palette(selected,walking,running,camera,selected && weight_paint_available(tl_edit,false),tl_edit_amount >= 2 && array_length(secondary_motion_targets()) >= 2);
+    var cmd = motionforge_command_palette(selected,walking,running,camera,selected && weight_paint_available(tl_edit,false),tl_edit_amount >= 2 && array_length(secondary_motion_targets()) >= 2, tl_edit_amount = 1 && character_rig_for(tl_edit) != null);
     switch (cmd)
     {
         case "save": action_toolbar_save(); break
@@ -247,6 +247,7 @@ function action_cinematic_command_palette()
         case "animation-workspace": action_cinematic_layout(false); break
         case "missing-assets": action_cinematic_missing_assets(); break
         case "character": action_character_studio(); break
+        case "character-motion": action_character_motion(); break
         case "rigging": action_rig_workspace(); break
         case "weight-paint": action_weight_paint(false); break
         case "secondary-motion": action_secondary_motion(); break
@@ -1397,21 +1398,359 @@ function action_cinematic_locomotion(row)
 }
 
 
+// A character preset wrapper is editable, serialized, and independent of
+// its display name. Never identify source controls by fuzzy matching.
+function character_preset_valid(preset)
+{
+    return is_string(preset) && array_contains(["face-feminine","lapis-feminine","lapis-masculine","cat-ears"],preset)
+}
+
+function character_preset_label(preset)
+{
+    switch (preset)
+    {
+        case "face-feminine": return "Face Model · Feminine";
+        case "lapis-feminine": return "LapisFR · Feminine";
+        case "lapis-masculine": return "LapisFR · Masculine";
+        case "cat-ears": return "Cat Ears";
+    }
+    return ""
+}
+
+function character_rig_for(track)
+{
+    for (var depth = 0; depth < 128; depth++)
+    {
+        if (!instance_exists(track) || track = app || track.object_index != obj_timeline)
+            return null
+        if (track.type = e_tl_type.FOLDER && character_preset_valid(track.character_preset_id))
+            return track
+        track = track.parent
+    }
+    return null
+}
+
+function character_head_for(track)
+{
+    if (!instance_exists(track) || track = app || track.object_index != obj_timeline || track.lock ||
+        character_rig_for(track) != null)
+        return null
+    if (track.type = e_tl_type.MODEL_PART && track.model_part != null)
+        return string_lower(track.model_part_name) = "head" ? track : null
+    if (track.type != e_tl_type.CHARACTER && track.type != e_tl_type.MODEL)
+        return null
+    if (track.part_list = null)
+        return null
+    var head = null;
+    for (var i = 0; i < ds_list_size(track.part_list); i++)
+    {
+        var part = track.part_list[|i];
+        if (!instance_exists(part) || part.part_of != track || part.type != e_tl_type.MODEL_PART ||
+            part.model_part = null || string_lower(part.model_part_name) != "head")
+            continue
+        if (head != null || part.lock)
+            return null
+        head = part
+    }
+    return head
+}
+
+function character_rig_control(group,label,modelpart)
+{
+    var match = null;
+    for (var i = 0; i < ds_list_size(project_timeline_list); i++)
+    {
+        var track = project_timeline_list[|i];
+        if (track = group || character_rig_for(track) != group)
+            continue
+        var same = modelpart ? (track.type = e_tl_type.MODEL_PART && track.model_part != null && track.model_part_name = label) : track.name = label;
+        if (!same)
+            continue
+        if (match != null || track.lock)
+            return null
+        // Reject locked intermediate parents too
+        var parent = track.parent;
+        for (var depth = 0; parent != group && depth < 128; depth++)
+        {
+            if (!instance_exists(parent) || parent = app || parent.lock)
+                return null
+            parent = parent.parent
+        }
+        if (parent != group)
+            return null
+        match = track
+    }
+    return match
+}
+
+// Called only inside the verified .miobject import transaction, before
+// history_save_loaded and project_reset_loaded. Imported authored roots keep
+// their exact local pose, individual keys, control and resource references.
+function character_group_loaded(preset,head,groupid = "")
+{
+    var roots = [];
+    with (obj_timeline)
+        if (loaded && parent = app && part_of = null)
+            array_add(roots,id)
+    if (array_length(roots) = 0)
+        return null
+
+    var group = new_tl(e_tl_type.FOLDER);
+    with (group)
+    {
+        if (groupid != "")
+            save_id = groupid
+        loaded = true
+        character_preset_id = preset
+        name = character_preset_label(preset)
+        tree_extend = true
+        // The assembly origin is the authored 8px player head pivot.
+        // A different custom head can be fitted with this folder's transform.
+        inherit_position = true
+        inherit_rotation = true
+        inherit_scale = true
+        inherit_alpha = false
+        inherit_color = false
+        inherit_texture = false
+        inherit_visibility = true
+        inherit_rot_point = false
+        inherit_pose = false
+        if (head != null)
+            tl_set_parent(head,-1,false,null,false)
+        tl_value_set_vec3(e_value.POS_X,vec3(0))
+        tl_value_set_vec3(e_value.POS_X,vec3(0),true)
+        tl_value_set_vec3(e_value.ROT_X,vec3(0))
+        tl_value_set_vec3(e_value.ROT_X,vec3(0),true)
+        tl_value_set_vec3(e_value.SCA_X,vec3(1))
+        tl_value_set_vec3(e_value.SCA_X,vec3(1),true)
+        tl_update_display_name()
+    }
+    for (var i = 0; i < array_length(roots); i++)
+        with (roots[i])
+            tl_set_parent(group,-1,false,null,false)
+    // Only the verified original helper geometry is hidden on attachment.
+    // No deletion, texture substitution or changing source control offsets.
+    if (head != null)
+    {
+        with (obj_timeline)
+            if (loaded && id != group && character_rig_for(id) = group &&
+                ((preset = "face-feminine" && type = e_tl_type.MODEL_PART && model_part_name = "Head (delete this if u work in modelbench)") ||
+                 ((preset = "lapis-feminine" || preset = "lapis-masculine") && parent = group && name = "DELETE THIS")))
+                hide = true
+        head.tree_extend = true
+    }
+    tl_update_list()
+    tl_update_length()
+    app.update_matrix = true
+    tl_update_matrix()
+    project_update_counts()
+    with (group)
+        tl_select_single()
+    app_update_tl_edit()
+    view_changed()
+    return group
+}
+
+function character_preset_import(preset,hostid = "")
+{
+    if (!character_preset_valid(preset))
+        return "Unknown character preset."
+    var head = null;
+    if (hostid != "")
+    {
+        head = character_head_for(save_id_find(hostid))
+        if (head = null)
+            return "Select an unlocked head or a model with exactly one Head part."
+    }
+    var path = motionforge_character_preset_select(preset);
+    if (!file_exists_lib(path))
+        return path = "" ? "Character preset is unavailable." : path
+    if (!asset_load(path,preset,head = null ? "" : save_id_get(head)))
+        return "Character preset import did not complete."
+    return ""
+}
+
 function action_character_studio()
 {
     if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null)
         return 0
     action_tl_play_break()
-    var rig = motionforge_character_preset();
-    if (rig = "" || rig = "Template archive import cancelled.")
+    var head = tl_edit_amount = 1 ? character_head_for(tl_edit) : null;
+    var headlabel = head = null ? "" : head.display_name;
+    if (head != null && headlabel = "") headlabel = "Head";
+    var answer = motionforge_character_preset(headlabel);
+    if (answer = "") return 0
+    var row = json_load_from_string(answer,null);
+    if (!ds_map_valid(row)) return 0
+    var preset = value_get_string(row[?"preset"],""), attach = value_get_real(row[?"attach"],false);
+    ds_map_destroy(row)
+    if (attach && head = null)
         return 0
-    if (file_exists_lib(rig))
-    {
-        if (asset_load(rig))
-            toast_new(e_toast.INFO, "Original character preset added. Select its parts in the timeline.")
-    }
+    var issue = character_preset_import(preset,attach ? save_id_get(head) : "");
+    if (issue = "")
+        toast_new(e_toast.INFO, "Character preset ready. Open Character Motion to animate its controls.")
     else
-        show_message(rig)
+        show_message(issue)
+}
+
+// Turn a compact, validated semantic clip into ordinary editable keys.
+// Only append to each control's existing animation; keep its exact start
+// key if already authored. No other timeline is mutated on partial failure.
+function character_motion_apply(group,clip,frames,strength,slot = -1)
+{
+    if (group = null || !instance_exists(group) || group.lock || character_rig_for(group) != group)
+        return "Select an unlocked Character Studio attachment group."
+    if (!is_string(clip) || !is_real(frames) || !(frames >= 4 && frames <= 600) || round(frames) != frames ||
+        !is_real(strength) || !(strength > 0 && strength <= 1))
+        return "Invalid character motion length or strength."
+    var ancestor = group.parent;
+    for (var depth = 0; ancestor != app && depth < 128; depth++)
+    {
+        if (!instance_exists(ancestor) || ancestor.lock)
+            return "Unlock the attachment hierarchy first."
+        ancestor = ancestor.parent
+    }
+    if (ancestor != app) return "Invalid attachment hierarchy."
+
+    var first = timeline_marker, last = first+frames;
+    if (!(first >= 0 && last <= 1000000) || round(first*10)/10 != first)
+        return "Choose a valid frame for the motion."
+    action_tl_play_break()
+    var plan = json_load_from_string(motionforge_character_motion_plan(group.character_preset_id, save_id_get(group), clip,frames,strength,slot),null);
+    if (!ds_map_valid(plan))
+        return "Invalid character motion plan."
+    var issue = value_get_string(plan[?"error"],""), controls = plan[?"controls"];
+    if (issue = "" && (!ds_list_valid(controls) || ds_list_size(controls) = 0 || ds_list_size(controls) > 4))
+        issue = "Missing character controls."
+    var ids = [], allpos = [], allrows = [], before = [], animated = [];
+    for (var c = 0; issue = "" && c < ds_list_size(controls); c++)
+    {
+        var row = controls[|c], label = value_get_string(row[?"name"],"");
+        var track = character_rig_control(group,label,value_get_real(row[?"modelPart"],false));
+        if (track = null)
+        {
+            issue = "Missing, locked or ambiguous control: "+label
+            break
+        }
+        var property = value_get_string(row[?"channel"],"");
+        var field = ai_scene_channel(track,"timeline/"+property,true);
+        var mouth = property = "item.slot";
+        if (mouth)
+        {
+            if (group.character_preset_id != "face-feminine" || track.type != e_tl_type.ITEM ||
+                !track.value[e_value.CUSTOM_ITEM_SLOT])
+            {
+                issue = "The original mouth item sheet or its custom slot mode is unavailable."
+                break
+            }
+            field = [e_value.ITEM_SLOT,0]
+        }
+        if (field = null || !is_real(track.value[field[0]]) || !array_contains([e_value.POS_X,e_value.POS_Z,e_value.BEND_ANGLE_X,e_value.BEND_ANGLE_Y,e_value.ITEM_SLOT],field[0]))
+        {
+            issue = "The original rig does not expose channel "+property+" on "+label
+            break
+        }
+        var channel = field[0], bend = channel = e_value.BEND_ANGLE_X || channel = e_value.BEND_ANGLE_Y;
+        if (bend && (!bend_timeline_supported(track) || !track.model_part.bend_axis[channel-e_value.BEND_ANGLE_X]))
+        {
+            issue = "The rig does not support that bend axis."
+            break
+        }
+        var hasstart = false;
+        for (var k = 0; k < ds_list_size(track.keyframe_list); k++)
+        {
+            var at = track.keyframe_list[|k].position;
+            if (at > first)
+            {
+                issue = "Append after the last existing key on "+label+" to preserve its animation."
+                break
+            }
+            if (at = first) hasstart = true
+        }
+        if (issue != "") break
+        var base = cinematic_gait_saved_values(track), initial = track.value[channel], poses = [], positions = [];
+        if (bend && (initial < track.model_part.bend_direction_min[channel-e_value.BEND_ANGLE_X] ||
+            initial > track.model_part.bend_direction_max[channel-e_value.BEND_ANGLE_X]))
+        {
+            issue = "Bring "+label+" within its authored bend limits before applying motion."
+            break
+        }
+        var samples = row[?"samples"];
+        if (!ds_list_valid(samples) || ds_list_size(samples) != 5)
+        {
+            issue = "Invalid clip samples."
+            break
+        }
+        for (var k = 0; k < ds_list_size(samples); k++)
+        {
+            var sample = samples[|k], offset = value_get_real(sample[?"frame"],-1), delta = value_get_real(sample[?"value"],0);
+            if (!(offset >= 0 && offset <= frames) || round(offset) != offset ||
+                !(abs(delta) <= 1000) || (k = 0 && offset != 0) || (k = 4 && offset != frames))
+            {
+                issue = "Clip sample exceeds its permitted range."
+                break
+            }
+            if (offset = 0 && hasstart) continue
+            // Absolute values are limited to the original mouth sheet slots.
+            var absolute = value_get_real(sample[?"absolute"],false);
+            if (absolute && (!mouth || delta < 0 || delta > 15 || floor(delta) != delta))
+            {
+                issue = "Invalid mouth sheet slot."
+                break
+            }
+            var value = absolute ? delta : initial+delta;
+            if (bend)
+                value = clamp(value,track.model_part.bend_direction_min[channel-e_value.BEND_ANGLE_X],track.model_part.bend_direction_max[channel-e_value.BEND_ANGLE_X])
+            if (!(abs(value) <= 100000) || (mouth && (value < 0 || value > 15 || round(value) != value)))
+            {
+                issue = "Invalid resulting control value."
+                break
+            }
+            var values = array_copy_1d(base);
+            values[channel] = value
+            values[e_value.TRANSITION] = mouth ? "instant" : "easeinoutquad"
+            array_add(positions,first+offset)
+            array_add(poses,values)
+        }
+        if (issue != "") break
+        array_add(ids,save_id_get(track))
+        array_add(allpos,positions)
+        array_add(allrows,poses)
+        array_add(before,base)
+        array_add(animated,track.animated)
+    }
+    ds_map_destroy(plan)
+    if (issue != "") return issue
+    if (array_length(ids) = 0) return "No motion controls were resolved."
+    action_cinematic_gait_commit(ids,allpos,allrows,before,animated)
+    return ""
+}
+
+function action_character_motion()
+{
+    if (!is_cpp() || window_state != "" || window_busy != "" || popup_current != null || tl_edit_amount != 1)
+    {
+        toast_new(e_toast.WARNING,"Select an imported Character Studio rig or one of its controls.")
+        return 0
+    }
+    var group = character_rig_for(tl_edit);
+    if (group = null || group.lock)
+    {
+        toast_new(e_toast.WARNING,"Select an unlocked Character Studio rig or one of its controls.")
+        return 0
+    }
+    action_tl_play_break()
+    var answer = motionforge_character_motion(group.character_preset_id,save_id_get(group),group.display_name,project_tempo);
+    if (answer = "") return 0
+    var row = json_load_from_string(answer,null);
+    if (!ds_map_valid(row)) return 0
+    var issue = character_motion_apply(group,value_get_string(row[?"clip"],""),value_get_real(row[?"frames"],0),
+        value_get_real(row[?"strength"],0),value_get_real(row[?"slot"],-1));
+    ds_map_destroy(row)
+    if (issue != "")
+        show_message(issue)
+    else
+        toast_new(e_toast.INFO,"Character motion keys added. Undo is available.")
 }
 
 // Native Bone Editor: the dialog exchanges stable timeline IDs and numeric

@@ -186,6 +186,14 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 						targetposmat = matrix_multiply(matrix_create(localoffset, vec3(0), vec3(1)), targetposmat)
 					}
 					
+                    var rigcopy = character_copy_position(id,targetposmat);
+                    if (is_array(rigcopy))
+                    {
+                        for (var axis = X; axis <= Z; axis++)
+                            matrix[MAT_X+axis] = rigcopy[axis]
+                    }
+                    else
+                    {
 					for (var axis = X; axis <= Z; axis++)
 						if (value[e_value.COPY_POS_X + axis])
 						{
@@ -194,6 +202,7 @@ function tl_update_matrix(usepaths = false, updateik = true, updatepose = false)
 								targetcoordinate += value[e_value.POS_X + axis] + value[e_value.COPY_POS_OFFSET_X + axis]
 							matrix[MAT_X + axis] = lerp(matrix[MAT_X + axis], targetcoordinate, value[e_value.COPY_POS_BLEND])
 						}
+                    }
 				}
 				
 				if (value[e_value.SCALE_TARGET] != null)
@@ -659,4 +668,40 @@ function rig_matrix_invertible(mat)
 {
     var det = mat[0]*(mat[5]*mat[10]-mat[9]*mat[6])-mat[4]*(mat[1]*mat[10]-mat[9]*mat[2])+mat[8]*(mat[1]*mat[6]-mat[5]*mat[2]);
     return abs(det) > .000000000001 && abs(det) < 1000000000000
+}
+
+
+// Internal Face Model copy-position constraints were authored in an assembly
+// at identity transform. Apply their original axis masks and offsets in the
+// wrapper's local space so moving, rotating or scaling its host head does not
+// reinterpret those offsets in world axes. External constraints stay unchanged.
+function character_copy_position(track,targetmat)
+{
+    var group = character_rig_for(track);
+    if (group = null || group.character_preset_id != "face-feminine" ||
+        character_rig_for(track.value[e_value.POS_TARGET]) != group)
+        return null
+    var basis = group.matrix;
+    var det = basis[0]*(basis[5]*basis[10]-basis[6]*basis[9]) -
+              basis[1]*(basis[4]*basis[10]-basis[6]*basis[8]) +
+              basis[2]*(basis[4]*basis[9]-basis[5]*basis[8]);
+    var current = matrix_position(track.matrix);
+    if (!(abs(det) >= .00000001 && abs(det) <= 1000000000000))
+        return current
+    var inverse = matrix_inverse_ext(basis);
+    var local = point3D_mul_matrix(current,inverse);
+    var target = point3D_mul_matrix(matrix_position(targetmat),inverse);
+    for (var axis = X; axis <= Z; axis++)
+        if (track.value[e_value.COPY_POS_X+axis])
+        {
+            var desired = target[axis];
+            if (!track.value[e_value.COPY_POS_CHILD])
+                desired += track.value[e_value.POS_X+axis]+track.value[e_value.COPY_POS_OFFSET_X+axis]
+            local[axis] = lerp(local[axis],desired,track.value[e_value.COPY_POS_BLEND])
+        }
+    var world = point3D_mul_matrix(local,basis);
+    for (var axis = X; axis <= Z; axis++)
+        if (!(abs(world[axis]) <= 16000000))
+            return current
+    return world
 }

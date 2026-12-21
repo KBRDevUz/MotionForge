@@ -23,6 +23,7 @@
 #include "../UI/CinematicStudio.hpp"
 #include "../UI/CharacterPresets.hpp"
 #include "../UI/CharacterStudio.hpp"
+#include "../UI/CharacterMotionStudio.hpp"
 #include "../UI/RigWorkspace.hpp"
 #include "../Cinematic/Terrain.hpp"
 #include "../Cinematic/WeatherGeometry.hpp"
@@ -549,7 +550,7 @@ namespace CppProject
         });
     }
 
-    StringType motionforge_character_preset()
+    StringType motionforge_character_preset(StringType headLabel)
     {
         if(App->headless)return "";
         namespace Presets=MotionForge::CharacterPresets;
@@ -558,7 +559,7 @@ namespace CppProject
         // Native file/directory pickers run after the studio closes. No nested
         // modal pauses; the same search and selected preset are restored.
         for(;;){
-            Studio dialog(Presets::rootPath(),state,notice);
+            Studio dialog(Presets::rootPath(),state,notice,nullptr,headLabel.QStr());
             if(!App->ExecDialog(&dialog))return "";
             state=dialog.selection();
             const auto action=dialog.action();
@@ -584,8 +585,24 @@ namespace CppProject
             if(!preset||Presets::availableArchive(*preset).isEmpty()){
                 notice="The selected archive is no longer available. Reinstall and verify it.";continue;
             }
-            return motionforge_character_preset_select(preset->id);
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"preset",preset->id},{"attach",state.attachToHead&&!headLabel.QStr().isEmpty()}}).toJson(QJsonDocument::Compact));
         }
+    }
+
+    StringType motionforge_character_motion(StringType preset,StringType target,StringType label,RealType tempo)
+    {
+        if(App->headless)return "";
+        MotionForge::Ui::CharacterMotionStudio dialog(preset.QStr(),target.QStr(),label.QStr(),tempo);
+        if(!App->ExecDialog(&dialog))return "";
+        const auto result=dialog.resultCommand();
+        return result.isEmpty()?QString():QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact));
+    }
+
+    StringType motionforge_character_motion_plan(StringType preset,StringType target,StringType clip,RealType frames,RealType strength,RealType slot)
+    {
+        QJsonObject command{{"target",target.QStr()},{"clip",clip.QStr()},{"frames",double(frames)},{"strength",double(strength)}};
+        if(slot!=-1)command.insert("slot",double(slot));
+        return QString::fromUtf8(QJsonDocument(MotionForge::CharacterMotion::jsonPlan(preset.QStr(),command)).toJson(QJsonDocument::Compact));
     }
 
     StringType motionforge_missing_asset(StringType json)
@@ -749,7 +766,7 @@ namespace CppProject
         return App->ExecDialog(&dialog)==QDialog::Accepted?result:-1;
     }
 
-    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera,BoolType weightPaint,BoolType secondaryMotion)
+    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera,BoolType weightPaint,BoolType secondaryMotion,BoolType characterMotion)
     {
         if(App->headless)return "";
         QDialog dialog;dialog.setWindowTitle("MotionForge Command Palette");
@@ -788,6 +805,7 @@ namespace CppProject
             {"audio-workspace","Audio workspace layout","audio timeline editing"},
             {"export-image","Export image","render studio png"},{"export-movie","Export movie","render studio audio video mp4"}
         };
+        if(characterMotion)commands.append({"character-motion","Character Motion — animate face and ears","blink eyes gaze mouth cat ears twitch expression"});
         if(selected)commands.append({"rigging","Bone Editor — skeleton and IK/FK","rig bone joint skeleton ik fk constraints pose"});
         if(selected)commands.append({"animation","Animation Library — browse and insert clips","animation library miframes"});
         if(secondaryMotion)commands.append({"secondary-motion","Secondary Motion — bake chain, hair or cloth tracks","physics gravity wind damping cloth chain hair simulation bake"});

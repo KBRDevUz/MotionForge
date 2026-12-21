@@ -9,6 +9,7 @@ function tl_copy(to)
 
 	to.type = type
 	to.name = name
+    to.character_preset_id = character_preset_id
     to.rig_bone = rig_bone
     to.rig_rest_pose = array_copy_1d(rig_rest_pose)
 	to.temp = temp

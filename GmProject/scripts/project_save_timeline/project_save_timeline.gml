@@ -16,6 +16,8 @@ function project_save_timeline()
             if (array_length(rig_rest_pose) = 9)
                 json_save_var("rig_rest_pose", rig_rest_pose)
         }
+        if (type = e_tl_type.FOLDER && character_preset_valid(character_preset_id))
+            json_save_var("character_preset", character_preset_id)
 		physics_timeline_save()
 		if (array_length(model_skin_overrides) > 0)
 			json_save_var("skin_weight_overrides", model_skin_overrides)

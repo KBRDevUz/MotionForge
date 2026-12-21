@@ -5,12 +5,14 @@
 #include <QSet>
 #include <QString>
 #include <QRegularExpression>
+#include "CharacterMotionJson.hpp"
 
 namespace MotionForge::AI {
 struct LumiResponse {
     QString markdown;
     QJsonArray blocks, edits;
-    QString warning, characterPreset;
+    QString warning, characterPreset, characterAttachTo;
+    QJsonObject characterMotion;
 };
 inline bool boundedUiValue(const QJsonValue& value,int depth,int& count) {
     if(depth>12||++count>2048)return false;
@@ -135,16 +137,29 @@ inline LumiResponse decodeLumiResponse(const QString& answer) {
             result.warning="Invalid component record. No UI actions were accepted.";return result;
         }
     }
-    // Import proposals are separate from keyframe batches, never raw paths.
-    // Legacy and ordinary JSON can display presentation but cannot import.
-    if(object.contains("characterPreset")&&wire.kind=="lumi-ui"){
-        const auto id=object.value("characterPreset");
-        static const QRegularExpression stableId(QStringLiteral("^[a-z][a-z0-9-]{1,63}$"));
-        if(!id.isString()||!stableId.match(id.toString()).hasMatch()||
-           !object.value("edits").toArray().isEmpty()){
-            result.warning="Invalid character preset action. No scene changes accepted.";return result;
+    // Character operations are exclusive reviewed commands. Ordinary JSON
+    // and legacy presentation never grant authority to attach or animate.
+    if(wire.kind=="lumi-ui"){
+        const bool preset=object.contains("characterPreset"),motion=object.contains("characterMotion"),attach=object.contains("attachTo");
+        if((preset&&motion)||(attach&&!preset)||((preset||motion)&&!object.value("edits").toArray().isEmpty())){
+            result.warning="Character actions cannot be mixed with other edits.";return result;
         }
-        result.characterPreset=id.toString();
+        if(preset){
+            const auto id=object.value("characterPreset");
+            if(!id.isString()||!CharacterMotion::presetKnown(id.toString().toStdString())||
+               (attach&&(!object.value("attachTo").isString()||!CharacterMotion::validTarget(object.value("attachTo").toString())))){
+                result.warning="Invalid character preset action. No scene changes accepted.";return result;
+            }
+            result.characterPreset=id.toString();
+            if(attach)result.characterAttachTo=object.value("attachTo").toString();
+        }
+        if(motion){
+            const auto command=object.value("characterMotion");
+            if(!command.isObject()||!CharacterMotion::validRequest(command.toObject())){
+                result.warning="Invalid character motion action. No scene changes accepted.";return result;
+            }
+            result.characterMotion=command.toObject();
+        }
     }
     result.blocks=object.value("blocks").toArray();
     if(wire.kind!="presentation")result.edits=object.value("edits").toArray();

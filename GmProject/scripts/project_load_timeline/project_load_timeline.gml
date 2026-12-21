@@ -33,6 +33,9 @@ function project_load_timeline(map)
                     rig_rest_pose = pose
             }
         }
+        var preset = value_get_string(map[?"character_preset"],"");
+        if (type = e_tl_type.FOLDER && character_preset_valid(preset))
+            character_preset_id = preset
 		physics_timeline_load(map)
 		model_skin_overrides = weight_paint_load_overrides(map[?"skin_weight_overrides"])
 		
