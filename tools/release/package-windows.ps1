@@ -59,6 +59,7 @@ foreach ($name in @('README.md', 'ABOUT.md', 'FEATURES.md', 'ARCHITECTURE.md', '
 Get-ChildItem -LiteralPath $repo -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)(\.|$)' } |
     Copy-Item -Destination $package -Force
 Copy-Item -LiteralPath (Join-Path $repo 'docs') -Destination $package -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $repo 'skills') -Destination $package -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSES') -Destination $package -Recurse -Force
 $licenseRoots = [ordered]@{
     Qt = 'Qt\5.15.19\qt5\qtbase'

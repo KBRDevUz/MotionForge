@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.16.2 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.17.0 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.16.2
+      - release/motionforge-v0.1.0-alpha.17.0
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: Source and component contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16.2' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.0' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -66,6 +66,7 @@ jobs:
           node tools/ui/test_lumi_agentic.js
           node tools/rig/test_rigid_editor.js
           node tools/rig/test_alpha17_editor.js
+          node tools/rig/test_character_attachment.js
           node tools/physics/test_editor_settings.js
           python3 tools/systems/test_cinematic_update.py
           python3 tools/systems/test_frozen_weather.py
@@ -80,6 +81,12 @@ jobs:
           "$RUNNER_TEMP/rig"
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tools/rig/test_audit_workload.cpp -o "$RUNNER_TEMP/rig-workload"
           "$RUNNER_TEMP/rig-workload"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_weight_paint.cpp -o "$RUNNER_TEMP/mf-weight"
+          "$RUNNER_TEMP/mf-weight"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_character_motion.cpp -o "$RUNNER_TEMP/mf-character-motion"
+          "$RUNNER_TEMP/mf-character-motion"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_secondary_track_bake.cpp -o "$RUNNER_TEMP/mf-secondary"
+          "$RUNNER_TEMP/mf-secondary"
 
       - name: Verify bounded OBJ and GLB parser
         shell: bash
@@ -105,6 +112,8 @@ jobs:
           "$RUNNER_TEMP/prisma-scene"
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_archive.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/prisma-archive" $(pkg-config --libs --cflags Qt5Gui Qt5Core libzip)
           "$RUNNER_TEMP/prisma-archive"
+          g++ -std=c++17 -O2 -fPIC tools/prisma/test_verified_asset_packs.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-asset-packs" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
+          "$RUNNER_TEMP/mf-asset-packs"
       - name: Verify Minecraft asset-pack, Blockbench and rig JSON components
         shell: bash
         run: |
@@ -145,13 +154,23 @@ jobs:
           g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
           g++ -std=c++17 -O2 -fPIC tools/ui/test_alpha17_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/alpha17-native" $(pkg-config --cflags --libs Qt5Widgets)
-          QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" "$RUNNER_TEMP/alpha17-native"
+          QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" MF_CHARACTER_SCREENSHOT="$RUNNER_TEMP/character-studio.png" MF_CHARACTER_MOTION_SCREENSHOT="$RUNNER_TEMP/character-motion.png" "$RUNNER_TEMP/alpha17-native"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_weight_workspace.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/weight-workspace" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_WEIGHT_SCREENSHOT="$RUNNER_TEMP/weight-preview.png" "$RUNNER_TEMP/weight-workspace"
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_secondary_motion_studio.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/secondary-motion-studio" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_SECONDARY_SCREENSHOT="$RUNNER_TEMP/secondary-motion.png" "$RUNNER_TEMP/secondary-motion-studio"
       - name: Retain native Lumi test screenshot
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MotionForge-Lumi-preview-${{ github.sha }}
-          path: ${{ runner.temp }}/lumi-preview*.png
+          path: |
+            ${{ runner.temp }}/lumi-preview*.png
+            ${{ runner.temp }}/rig-editor.png*
+            ${{ runner.temp }}/character-studio.png*
+            ${{ runner.temp }}/character-motion.png*
+            ${{ runner.temp }}/weight-preview.png*
+            ${{ runner.temp }}/secondary-motion.png*
           if-no-files-found: warn
           retention-days: 7
 
@@ -160,7 +179,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.16.2' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.17.0' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
