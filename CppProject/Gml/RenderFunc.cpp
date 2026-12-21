@@ -10,6 +10,10 @@
 #include "Render/GLWidget.hpp"
 #include "Render/GraphicsApiHandler.hpp"
 #include "Render/MeshSkin.hpp"
+#include "Rig/WeightPaintStorage.hpp"
+#include "UI/WeightPaintWorkspace.hpp"
+#include <QJsonDocument>
+#include <QJsonArray>
 #include "Render/PrimitiveRenderer.hpp"
 #include "Render/Raycast.hpp"
 #include "Render/VertexBufferRenderer.hpp"
@@ -582,6 +586,135 @@ namespace CppProject
 			delete vbuf;
 	}
 
+    namespace
+    {
+        namespace WP=MotionForge::WeightPaint;
+        WP::Mat4 readWeightMatrix(const VarType& value)
+        {
+            WP::Mat4 result{};
+            if(value.IsMatrix())
+                for(IntType i=0;i<16;++i)result[i]=value.Mat().matrix.m[i];
+            else if(value.IsArray()&&value.Arr().Size()==16)
+            {
+                for(IntType i=0;i<16;++i)
+                {
+                    MotionForge::Rig::check(value.Arr().ValueRef(i).IsAnyReal(),"Invalid matrix number");
+                    result[i]=value.Arr().RealValue(i);
+                }
+            }
+            else MotionForge::Rig::check(false,"Invalid skin matrix layout");
+            MotionForge::Rig::check(MotionForge::MeshSkin::validMatrix(result),"Invalid skin matrix");
+            return result;
+        }
+        WP::Source readWeightSource(IntType id,const StringType& boneNames,const VarType& bindRef,const VarType& weightsRef)
+        {
+            using MotionForge::Rig::check;
+            const auto* buffer=FindVertexBuffer(id);
+            check(buffer&&buffer->valid&&buffer->completed&&buffer->numIndices>=3&&
+                buffer->numIndices<=WP::CornerLimit&&buffer->numIndices%3==0&&
+                buffer->vertexData.Size()>=buffer->numVertices&&buffer->indexData.Size()>=buffer->numIndices,
+                "This mesh is not available for editable skin weights (maximum 120,000 triangle corners)");
+            check(boneNames.QStr().size()<=4*1024*1024&&bindRef.IsArray()&&weightsRef.IsArray(),"Invalid skin input");
+            const auto document=QJsonDocument::fromJson(boneNames.QStr().toUtf8());
+            const auto names=document.array();
+            const auto& binds=bindRef.Arr();
+            const auto& weights=weightsRef.Arr();
+            check(document.isArray()&&names.size()>=1&&names.size()<=WP::BoneLimit&&binds.Size()==names.size()&&
+                weights.Size()==buffer->numIndices,"Skin joints or source weights do not match the mesh");
+            WP::Source source;
+            for(int i=0;i<names.size();++i)
+            {
+                check(names[i].isString(),"Invalid skin joint name");
+                source.names.append(names[i].toString());
+                source.inverseBinds.push_back(readWeightMatrix(binds.ValueRef(i)));
+            }
+            source.positions.reserve(buffer->numIndices);source.uv.reserve(buffer->numIndices);source.imported.reserve(buffer->numIndices);
+            for(IntType i=0;i<buffer->numIndices;++i)
+            {
+                const auto index=buffer->indexData.Value(i);
+                check(index<buffer->numVertices,"Invalid skin triangle index");
+                const auto vertex=buffer->vertexData.Value(index);
+                source.positions.push_back({vertex.x,vertex.y,vertex.z});
+                source.uv.push_back({vertex.u,vertex.v});
+                const auto& value=weights.ValueRef(i);
+                check(value.IsArray()&&value.Arr().Size()<=8&&value.Arr().Size()%2==0,"Invalid source skin row");
+                const auto& row=value.Arr();
+                WP::Row result;
+                for(IntType j=0;j<row.Size();j+=2)
+                {
+                    check(row.ValueRef(j).IsAnyReal()&&row.ValueRef(j+1).IsAnyReal(),"Invalid source skin influence");
+                    const auto joint=row.RealValue(j),weight=row.RealValue(j+1);
+                    check(std::isfinite(joint)&&joint>=0&&std::floor(joint)==joint&&joint<names.size()&&
+                        std::isfinite(weight)&&weight>=0&&weight<=1.00001,"Invalid source joint or weight");
+                    result.push_back({static_cast<std::size_t>(joint),weight});
+                }
+                source.imported.push_back(std::move(result));
+            }
+            WP::prepareSource(source);
+            return source;
+        }
+        ArrType weightRowsToGml(const WP::Rows& rows)
+        {
+            ArrType output;
+            for(const auto& row:rows)
+            {
+                ArrType values;
+                for(const auto& influence:row)
+                {
+                    values.Append(static_cast<IntType>(influence.bone));
+                    values.Append(static_cast<RealType>(influence.weight));
+                }
+                output.Append(values);
+            }
+            return output;
+        }
+    }
+
+    // A scene instance owns an override; immutable library resources remain
+    // shared. Decode once when the timeline's skinned geometry is invalidated.
+    ArrType motionforge_weight_decode(IntType source,StringType names,VarType binds,VarType original,StringType data)
+    {
+        try
+        {
+            if(data.QStr().size()>2721000)return {};
+            const auto mesh=readWeightSource(source,names,binds,original);
+            return weightRowsToGml(WP::loadOverride(mesh,data.QStr()));
+        }
+        catch(const std::exception&){return {};}
+    }
+
+    StringType motionforge_weight_workspace(IntType source,StringType names,VarType binds,VarType original,
+                                           VarType pose,StringType data,StringType label)
+    {
+        if(App->headless)return "";
+        try
+        {
+            if(data.QStr().size()>2721000)return "ERROR: Weight override exceeds its size limit.";
+            const auto mesh=readWeightSource(source,names,binds,original);
+            WP::Rows initial=mesh.imported;
+            if(!data.QStr().isEmpty())
+            {
+                try{initial=WP::loadOverride(mesh,data.QStr());}
+                catch(const std::exception&){return "ERROR: Saved weights do not match this source mesh. Reset the affected shape override in the Inspector before repainting.";}
+            }
+            std::vector<WP::Mat4> matrices;
+            if(pose.IsArray()&&pose.Arr().Size()==mesh.names.size())
+            {
+                try{for(IntType i=0;i<pose.Arr().Size();++i)matrices.push_back(readWeightMatrix(pose.Arr().ValueRef(i)));}
+                catch(const std::exception&){matrices.clear();}
+            }
+            MotionForge::Ui::WeightPaintWorkspace dialog(WP::Mesh(mesh.positions,mesh.pivots,initial),
+                mesh.imported,mesh.names,std::move(matrices),label.QStr().left(256));
+            if(App->ExecDialog(&dialog)!=QDialog::Accepted||!dialog.acceptedWeights())return "";
+            const auto originalBytes=WP::encodeWeights(mesh.imported,mesh.inverseBinds.size());
+            const auto editedBytes=WP::encodeWeights(dialog.weights(),mesh.inverseBinds.size());
+            if(originalBytes==editedBytes)return data.QStr().isEmpty()?QString():QString("RESET");
+            if(WP::encodeWeights(initial,mesh.inverseBinds.size())==editedBytes)return "";
+            return WP::storeOverride(mesh,dialog.weights());
+        }
+        catch(const std::exception& e){return "ERROR: "+QString::fromUtf8(e.what()).left(512);}
+    }
+
 	IntType motionforge_mesh_skin(IntType buffer, IntType source, VarType weightsRef, VarType matricesRef)
 	{
 		using namespace MotionForge::MeshSkin;
@@ -813,3 +946,4 @@ namespace CppProject
 	}
 
 }
+

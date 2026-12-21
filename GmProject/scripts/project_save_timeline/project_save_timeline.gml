@@ -17,6 +17,8 @@ function project_save_timeline()
                 json_save_var("rig_rest_pose", rig_rest_pose)
         }
 		physics_timeline_save()
+		if (array_length(model_skin_overrides) > 0)
+			json_save_var("skin_weight_overrides", model_skin_overrides)
 		
 		json_save_var_save_id("temp", temp)
 		json_save_var_bool("has_temp", has_temp)
@@ -330,4 +332,5 @@ function project_save_timeline()
 		
 	json_save_object_done()
 }
+
 

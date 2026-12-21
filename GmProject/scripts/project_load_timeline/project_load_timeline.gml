@@ -34,6 +34,7 @@ function project_load_timeline(map)
             }
         }
 		physics_timeline_load(map)
+		model_skin_overrides = weight_paint_load_overrides(map[?"skin_weight_overrides"])
 		
 		temp = value_get_save_id(map[?"temp"], temp)
 		has_temp = value_get_real(map[?"has_temp"], type < e_temp_type.amount)
@@ -534,4 +535,5 @@ function project_load_timeline(map)
 		}
 	}
 }
+
 

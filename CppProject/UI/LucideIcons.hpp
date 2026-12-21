@@ -49,6 +49,18 @@ namespace MotionForge::Ui
 			p.drawArc(QRectF(4,4,16,16), 25*16, -310*16);
 			path({{3,4},{3,11},{10,11}});
 		}
+        else if (name == "undo-2" || name == "redo-2")
+        {
+            if(name == "redo-2"){p.translate(24,0);p.scale(-1,1);}
+            path({{9,4},{3,10},{9,16}});
+            QPainterPath stroke;stroke.moveTo(3,10);stroke.lineTo(14,10);stroke.cubicTo(23,10,23,21,14,21);p.drawPath(stroke);
+        }
+        else if (name == "focus")
+        {
+            path({{3,9},{3,3},{9,3}});path({{15,3},{21,3},{21,9}});
+            path({{21,15},{21,21},{15,21}});path({{9,21},{3,21},{3,15}});
+            p.drawEllipse(QRectF(8,8,8,8));
+        }
 		else if (name == "alert-triangle")
 		{
 			path({{12,3},{22,20},{2,20},{12,3}});
@@ -99,4 +111,5 @@ namespace MotionForge::Ui
 		return QIcon(image);
 	}
 }
+
 

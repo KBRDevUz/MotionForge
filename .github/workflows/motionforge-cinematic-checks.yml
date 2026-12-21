@@ -5,6 +5,12 @@ on:
     branches: [feature/cinematic-workspace-20261220]
     paths:
       - 'CppProject/UI/RigWorkspace.hpp'
+      - 'CppProject/UI/WeightPaintWorkspace.hpp'
+      - 'CppProject/UI/LucideIcons.hpp'
+      - 'CppProject/Rig/WeightPaint*.hpp'
+      - 'CppProject/Gml/RenderFunc.cpp'
+      - 'tools/rig/test_weight_paint.cpp'
+      - 'tools/ui/test_weight_workspace.cpp'
       - 'CppProject/UI/CharacterPresets.hpp'
       - 'CppProject/UI/AIAssistant.hpp'
       - 'CppProject/Gml/FileFunc.cpp'
@@ -35,6 +41,10 @@ jobs:
           node tools/ui/test_editing_studio.js
           node tools/rig/test_alpha17_editor.js
           node tools/rig/test_rigid_editor.js
+      - name: Skin weight painting, deformation, persistence codec and performance
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/rig/test_weight_paint.cpp -o "$RUNNER_TEMP/mf-weight"
+          "$RUNNER_TEMP/mf-weight"
       - name: Native terrain and weather geometry components
         run: |
           g++ -std=c++17 -O2 tools/systems/test_cinematic_terrain.cpp -lz -o "$RUNNER_TEMP/mf-terrain"
@@ -55,6 +65,10 @@ jobs:
           QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" "$RUNNER_TEMP/alpha17-native"
           g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
           QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
+      - name: Compile and exercise native Weight Painting component UI
+        run: |
+          g++ -std=c++17 -O2 -fPIC tools/ui/test_weight_workspace.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/weight-workspace" $(pkg-config --cflags --libs Qt5Widgets)
+          QT_QPA_PLATFORM=offscreen MF_WEIGHT_SCREENSHOT="$RUNNER_TEMP/weight-preview.png" "$RUNNER_TEMP/weight-workspace"
       - name: Retain UI test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -63,6 +77,7 @@ jobs:
           path: |
             ${{ runner.temp }}/rig-editor.png*
             ${{ runner.temp }}/lumi-preview.png*
+            ${{ runner.temp }}/weight-preview.png*
           if-no-files-found: warn
           retention-days: 7
   translation:
@@ -82,3 +97,4 @@ jobs:
         run: |
           "$RUNNER_TEMP/cppgen/CppGen" "$PWD" "$PWD/CppGen/gml.json" --clean
           test -d CppProject/Generated
+

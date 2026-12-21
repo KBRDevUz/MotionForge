@@ -81,6 +81,9 @@ function tl_event_create()
 	model_part_shape_data_update = true
 	model_part_shape_vbuffer = []
 	model_part_shape_hidden = []
+	model_skin_overrides = []
+	model_skin_override_cache = []
+	model_skin_override_invalid = []
 	model_skin_pose = []
 	model_skin_enabled = false
 	model_skin_bones = []
@@ -372,4 +375,5 @@ function tl_event_create()
 	
 	tl_update_path()
 }
+
 

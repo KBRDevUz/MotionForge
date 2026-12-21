@@ -133,6 +133,26 @@ function tab_timeline_editor_rigging()
         }
         tab_next()
     }
+    if (is_cpp() && !tl_edit.lock && weight_paint_available(tl_edit,false))
+    {
+        tab_control(38)
+        if (draw_button_label("rigging/weight_paint",dx,dy,dw,icons.JOINT_SMALL,e_button.FILLED,null,e_anchor.LEFT,false,8,"Weight Painting"))
+        {
+            action_weight_paint(false)
+            return 0
+        }
+        tab_next()
+    }
+    if (is_cpp() && !tl_edit.lock && weight_paint_available(tl_edit,true))
+    {
+        tab_control(36)
+        if (draw_button_label("rigging/weight_reset",dx,dy,dw,icons.RESET,e_button.NORMAL,null,e_anchor.LEFT,false,8,"Reset saved skin weights"))
+        {
+            action_weight_paint(true)
+            return 0
+        }
+        tab_next()
+    }
     var rig = tl_edit.part_of != null ? tl_edit.part_of : tl_edit;
     if (!instance_exists(rig))
         return 0
@@ -315,3 +335,4 @@ function rigid_bone_root(tl)
     }
     return result
 }
+

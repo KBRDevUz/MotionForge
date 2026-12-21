@@ -17,6 +17,8 @@ function tl_update_model_skin()
 	{
 		model_skin_bones = []
 		model_skin_pose = []
+		model_skin_override_cache = []
+		model_skin_override_invalid = []
 		model_skin_root = part_of
 		model_skin_part_count = partcount
 	}
@@ -97,7 +99,26 @@ function tl_update_model_skin()
 		if (!posechanged)
 			continue
 
-		var result = motionforge_mesh_skin(vbuf, shape.vbuffer_default, shape.mesh_skin_weights, pose);
+        // Source fingerprint is checked once per geometry/override invalidation.
+        // All render passes consume the same per-instance skinned buffer.
+        var activeweights = shape.mesh_skin_weights;
+        if (s >= array_length(model_skin_override_cache) || !is_array(model_skin_override_cache[s]))
+        {
+            model_skin_override_cache[s] = []
+            model_skin_override_invalid[s] = false
+            var payload = weight_paint_find_override(id,s);
+            if (payload != "")
+            {
+                var decoded = motionforge_weight_decode(shape.vbuffer_default,weight_paint_bone_names(shape),shape.mesh_skin_bind,shape.mesh_skin_weights,payload);
+                if (array_length(decoded) = array_length(shape.mesh_skin_weights))
+                    model_skin_override_cache[s] = decoded
+                else
+                    model_skin_override_invalid[s] = true
+            }
+        }
+        if (array_length(model_skin_override_cache[s]) > 0)
+            activeweights = model_skin_override_cache[s]
+        var result = motionforge_mesh_skin(vbuf, shape.vbuffer_default, activeweights, pose);
 		if (result < 0)
 			continue
 		model_shape_vbuffer_map[?shape] = result
@@ -110,3 +131,4 @@ function tl_update_model_skin()
 		tl_update_model_shape_render(true)
 	return changed
 }
+

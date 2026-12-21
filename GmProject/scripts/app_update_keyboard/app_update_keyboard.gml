@@ -229,7 +229,7 @@ function action_cinematic_command_palette()
     var walkfile = cinematic_cycle_path("walk"), runfile = cinematic_cycle_path("run");
     var walking = walkfile != "", running = runfile != "";
     var camera = selected && tl_edit.type == e_tl_type.CAMERA;
-    var cmd = motionforge_command_palette(selected,walking,running,camera);
+    var cmd = motionforge_command_palette(selected,walking,running,camera,selected && weight_paint_available(tl_edit,false));
     switch (cmd)
     {
         case "save": action_toolbar_save(); break
@@ -248,6 +248,7 @@ function action_cinematic_command_palette()
         case "missing-assets": action_cinematic_missing_assets(); break
         case "character": action_character_studio(); break
         case "rigging": action_rig_workspace(); break
+        case "weight-paint": action_weight_paint(false); break
         case "studios": action_cinematic_studio("director"); break
         case "director": action_cinematic_studio("director"); break
         case "world": action_cinematic_studio("world"); break
@@ -1678,4 +1679,226 @@ function action_rig_workspace()
         if (!rig_workspace_eligible(tl_edit) || window_state != "" || window_busy != "" || popup_current != null)
             return 0
     }
+}
+
+
+// Imported skinned geometry is edited per instance. Rigid model-part rigs keep
+// their authored attachment transforms, without fabricated vertex weights.
+function weight_paint_bone_names(shape)
+{
+    var names = "[";
+    for (var b = 0; b < array_length(shape.mesh_skin_bones); b++)
+    {
+        if (b > 0)
+            names += ","
+        names += cinematic_json_text(shape.mesh_skin_bones[b])
+    }
+    return names + "]"
+}
+
+function weight_paint_find_override(track,slot)
+{
+    for (var i = 0; i < array_length(track.model_skin_overrides); i++)
+    {
+        var entry = track.model_skin_overrides[i];
+        if (entry[0] = slot)
+            return entry[1]
+    }
+    return ""
+}
+
+function weight_paint_payload_valid(payload)
+{
+    return is_string(payload) && string_length(payload) >= 70 && string_length(payload) <= 2721000 && string_copy(payload,1,5) = "MFW1:"
+}
+
+function weight_paint_load_overrides(data)
+{
+    var entries = [], total = 0;
+    if (!ds_list_valid(data))
+        return entries
+    for (var i = 0; i < min(32,ds_list_size(data)); i++)
+    {
+        var record = data[|i];
+        if (!ds_list_valid(record) || ds_list_size(record) != 2)
+            continue
+        var slot = record[|0], payload = record[|1];
+        if (!is_real(slot) || slot < 0 || slot > 1023 || floor(slot) != slot || !weight_paint_payload_valid(payload))
+            continue
+        var found = false;
+        for (var j = 0; j < array_length(entries); j++)
+            if (entries[j][0] = slot)
+                found = true
+        if (found || total + string_length(payload) > 8000000)
+            continue
+        total += string_length(payload)
+        array_push(entries,[slot,payload])
+    }
+    return entries
+}
+
+function weight_paint_shape(track,slot)
+{
+    if (!instance_exists(track) || track.object_index != obj_timeline || track.lock || track.part_of = null || track.model_part = null ||
+        track.model_part.shape_list = null || slot < 0 || slot >= ds_list_size(track.model_part.shape_list) || slot > 1023)
+        return null
+    var shape = track.model_part.shape_list[|slot];
+    if (shape.type != "motionforge_mesh" || array_length(shape.mesh_skin_bones) = 0 ||
+        array_length(shape.mesh_skin_bones) > 4096 || array_length(shape.mesh_skin_weights) < 3 ||
+        array_length(shape.mesh_skin_weights) > 120000)
+        return null
+    return shape
+}
+
+function weight_paint_candidates(selected,reset,first = false)
+{
+    var entries = [];
+    if (!instance_exists(selected) || selected.lock)
+        return entries
+    var root = selected.part_of != null ? selected.part_of : selected;
+    if (!instance_exists(root) || root.lock)
+        return entries
+    var count = root.part_list = null ? 0 : min(4096,ds_list_size(root.part_list));
+    for (var t = -1; t < count; t++)
+    {
+        var track = t < 0 ? selected : root.part_list[|t];
+        if (!instance_exists(track) || track.lock || (t >= 0 && track = selected))
+            continue
+        if (reset)
+        {
+            // Reset also works if the original source slot has disappeared.
+            for (var q = 0; q < array_length(track.model_skin_overrides); q++)
+            {
+                array_push(entries,[track,track.model_skin_overrides[q][0]])
+                if (first || array_length(entries) >= 512)
+                    return entries
+            }
+        }
+        else if (track.model_part != null && track.model_part.shape_list != null)
+        {
+            for (var s = 0; s < min(1024,ds_list_size(track.model_part.shape_list)); s++)
+            {
+                if (weight_paint_shape(track,s) = null)
+                    continue
+                array_push(entries,[track,s])
+                if (first || array_length(entries) >= 512)
+                    return entries
+            }
+        }
+    }
+    return entries
+}
+
+function weight_paint_available(selected,reset)
+{
+    return array_length(weight_paint_candidates(selected,reset,true)) > 0
+}
+
+function action_weight_paint(reset = false)
+{
+    if (!is_cpp() || tl_edit_amount != 1 || window_busy != "" || window_state != "" || popup_current != null)
+        return false
+    var entries = weight_paint_candidates(tl_edit,reset);
+    if (array_length(entries) = 0)
+        return false
+    action_tl_play_break()
+    var labels = "[";
+    for (var i = 0; i < array_length(entries); i++)
+    {
+        var entry = entries[i], track = entry[0], slot = entry[1];
+        var shape = weight_paint_shape(track,slot);
+        var label = track.display_name + " / Mesh " + string(slot+1);
+        if (shape != null)
+            label += " (" + string(array_length(shape.mesh_skin_weights)) + " corners)"
+        else
+            label += " (source unavailable)"
+        if (slot < array_length(track.model_skin_override_invalid) && track.model_skin_override_invalid[slot])
+            label += " — source changed"
+        if (i > 0)
+            labels += ","
+        labels += cinematic_json_text(label)
+    }
+    labels += "]"
+    var chosen = 0;
+    if (reset || array_length(entries) > 1)
+        chosen = motionforge_weight_pick(labels,reset)
+    if (chosen < 0 || chosen >= array_length(entries))
+        return false
+    var entry = entries[chosen], track = entry[0], slot = entry[1];
+    if (!instance_exists(track) || track.lock)
+        return false
+    if (reset)
+        return action_weight_paint_commit(track.save_id,slot,"")
+    var shape = weight_paint_shape(track,slot);
+    if (shape = null)
+        return false
+    var pose = [];
+    if (slot < array_length(track.model_skin_pose))
+        pose = track.model_skin_pose[slot]
+    var result = motionforge_weight_workspace(shape.vbuffer_default,weight_paint_bone_names(shape),
+        shape.mesh_skin_bind,shape.mesh_skin_weights,pose,weight_paint_find_override(track,slot),track.display_name);
+    if (result = "")
+        return false
+    if (string_copy(result,1,6) = "ERROR:")
+    {
+        show_message(result)
+        return false
+    }
+    if (result = "RESET")
+        result = ""
+    return action_weight_paint_commit(track.save_id,slot,result)
+}
+
+function action_weight_paint_commit(sid = "",slot = 0,payload = "")
+{
+    var track, entries;
+    if (history_undo || history_redo)
+    {
+        track = save_id_find(history_data.weight_track_sid)
+        entries = history_undo ? history_data.weight_before : history_data.weight_after
+    }
+    else
+    {
+        track = save_id_find(sid)
+        if (!instance_exists(track) || track.object_index != obj_timeline || track.lock || slot < 0 || slot > 1023 ||
+            (payload != "" && (!weight_paint_payload_valid(payload) || weight_paint_shape(track,slot) = null)))
+            return false
+        if (weight_paint_find_override(track,slot) = payload)
+            return false
+        entries = []
+        var total = string_length(payload);
+        for (var i = 0; i < array_length(track.model_skin_overrides); i++)
+        {
+            var record = track.model_skin_overrides[i];
+            if (record[0] != slot)
+            {
+                array_push(entries,record)
+                total += string_length(record[1])
+            }
+        }
+        if (payload != "")
+            array_push(entries,[slot,payload])
+        if (total > 8000000 || array_length(entries) > 32)
+        {
+            show_message("The saved skin weight budget for this model part is exceeded. Reset an unused override first.")
+            return false
+        }
+        var hist = history_set(action_weight_paint_commit);
+        hist.weight_track_sid = sid
+        hist.weight_before = track.model_skin_overrides
+        hist.weight_after = entries
+    }
+    if (!instance_exists(track) || track.object_index != obj_timeline)
+        return false
+    with (track)
+    {
+        model_skin_overrides = entries
+        model_skin_override_cache = []
+        model_skin_override_invalid = []
+        model_skin_pose = []
+        tl_update_model_skin()
+    }
+    app_update_tl_edit()
+    view_changed()
+    return true
 }

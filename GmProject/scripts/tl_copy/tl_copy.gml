@@ -33,6 +33,10 @@ function tl_copy(to)
 	
 	to.model_part = model_part
 	to.model_part_name = model_part_name
+	to.model_skin_overrides = array_copy_1d(model_skin_overrides)
+	to.model_skin_override_cache = []
+	to.model_skin_override_invalid = []
+	to.model_skin_pose = []
 	to.part_of = part_of
 	to.part_root = part_root
 	
@@ -161,4 +165,5 @@ function tl_copy(to)
 		to.text_aa = text_aa
 	}
 }
+
 

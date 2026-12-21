@@ -707,7 +707,48 @@ namespace CppProject
         }catch(const std::exception& e){return QString("ERROR: ")+QString::fromUtf8(e.what());}
     }
 
-    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera)
+    IntType motionforge_weight_pick(StringType labels,BoolType reset)
+    {
+        if(App->headless||labels.QStr().size()>524288)return -1;
+        const auto doc=QJsonDocument::fromJson(labels.QStr().toUtf8());
+        if(!doc.isArray()||doc.array().isEmpty()||doc.array().size()>512)return -1;
+        const auto source=doc.array();
+        QDialog dialog;dialog.setWindowTitle(reset?"Reset saved skin weights":"Choose a skinned mesh");
+        dialog.resize(540,380);
+        auto* layout=new QVBoxLayout(&dialog);
+        auto* caption=new QLabel(reset?"Discard the selected override and restore the original imported weights. This can be undone.":"Select a mesh instance to edit its vertex weights.",&dialog);
+        caption->setWordWrap(true);layout->addWidget(caption);
+        auto* query=new QLineEdit(&dialog);query->setPlaceholderText("Search meshes…");query->setAccessibleName("Search meshes");layout->addWidget(query);
+        auto* list=new QListWidget(&dialog);list->setAccessibleName("Skinned meshes");layout->addWidget(list,1);
+        auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,&dialog);
+        auto* ok=buttons->addButton(reset?"Reset selected mesh":"Open workspace",QDialogButtonBox::AcceptRole);
+        layout->addWidget(buttons);
+        int result=-1;
+        const auto refresh=[&]{
+            list->clear();
+            for(int i=0;i<source.size();++i)
+            {
+                const auto name=source[i].toString().left(512);
+                if(name.isEmpty()||!name.contains(query->text(),Qt::CaseInsensitive))continue;
+                auto* item=new QListWidgetItem(name,list);item->setData(Qt::UserRole,i);
+            }
+            if(list->count()>0)list->setCurrentRow(0);
+            ok->setEnabled(list->currentItem()!=nullptr);
+        };
+        const auto choose=[&]{
+            if(const auto* item=list->currentItem()){result=item->data(Qt::UserRole).toInt();dialog.accept();}
+        };
+        QObject::connect(query,&QLineEdit::textChanged,&dialog,[&](const QString&){refresh();});
+        QObject::connect(list,&QListWidget::currentRowChanged,&dialog,[&](int row){ok->setEnabled(row>=0);});
+        QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,choose);
+        QObject::connect(list,&QListWidget::itemActivated,&dialog,[&](QListWidgetItem*){if(!reset)choose();});
+        QObject::connect(query,&QLineEdit::returnPressed,&dialog,[&]{if(!reset)choose();});
+        refresh();query->setFocus();
+        return App->ExecDialog(&dialog)==QDialog::Accepted?result:-1;
+    }
+
+    StringType motionforge_command_palette(BoolType selected,BoolType walk,BoolType run,BoolType camera,BoolType weightPaint)
     {
         if(App->headless)return "";
         QDialog dialog;dialog.setWindowTitle("MotionForge Command Palette");
@@ -748,6 +789,7 @@ namespace CppProject
         };
         if(selected)commands.append({"rigging","Bone Editor — skeleton and IK/FK","rig bone joint skeleton ik fk constraints pose"});
         if(selected)commands.append({"animation","Animation Library — browse and insert clips","animation library miframes"});
+        if(weightPaint)commands.append({"weight-paint","Weight Painting — skinned mesh","skin weights brush deformation skeleton automatic normalize mirror"});
         if(camera)commands.append({"camera","Cinematic Director — camera shot controls","dolly orbit crane lens path camera"});
         if(walk)commands.append({"walk","Insert walk cycle at playhead","animation auto walk"});
         if(run)commands.append({"run","Insert run cycle at playhead","animation auto run"});
@@ -1373,5 +1415,6 @@ namespace CppProject
 		return json_load_from_string(json);
 	}
 }
+
 
 
