@@ -4,16 +4,14 @@ MotionForge is a Minecraft-focused desktop scene creation and animation project 
 
 **Project creator and integration lead:** Khamroqulov Doniyor (**kbrdev**), as identified by the project owner and the repository's attribution. **Repository owner and current maintainer account:** [KBRDevUz](https://github.com/KBRDevUz). These roles describe MotionForge's direction and stewardship; they do not imply authorship or ownership of every inherited component. See [About](ABOUT.md) and [Attribution](ATTRIBUTION.md).
 
-## Experimental rig and shader APIs (Alpha.2)
+## Current development — Alpha 17 follow-up
 
-The Alpha.2 source also contains an **experimental native tool API** for future rigging, shaders, mesh weights and secondary motion. It is **not** a finished editor feature:
+See [VERSION](VERSION) and [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for the exact published version. Source-only changes on a development branch are not included in an already published installer until built, tested and released.
 
-- C++ FK skeleton evaluation, IK/FK blending with position targets and an optional two-segment pole, and topology-independent initial skin weights.
-- CPU 4-influence weight painting primitives and skin-vertex transforms.
-- Procedural pinned hair/chain strands and cloth grids, deterministic position-based motion, gravity/wind and primitive collisions.
-- Basic shader material presets (vanilla/smooth/stylized) and validated material parameters.
-
-The native `motionforge_rig_evaluate(string)` entrypoint accepts bounded JSON requests, but there are no integrated visual paint brushes, live rigging handles, skin animation editors, production hair/cloth render meshes or new GPU shader packs in this release. These are infrastructure **for later features**, not a promise of full mob compatibility. See [the rig and shader technical guide](docs/rig-shader-secondary-motion.md).
+- Character Studio: 274 verified built-in presets, including four original face/ear rig variants, 208 models, 29 reusable objects and 33 native animation clips. The owner authorized redistribution; required asset payloads ship under Data/CharacterPresets. No manual install needed for complete builds; missing textures remain visibly diagnosed.
+- Snow: one camera-facing square per airborne flake, not intersecting paper cards. Wind, seed and collision remain native. Final GPU appearance requires Windows QA.
+- Exports: required visible bottom-left By MotionForge branding (variants with KBRDev and KBRAnimations) is composited on completed still/movie frames, independent of project settings.
+- Human and AI production: [skills](skills/README.md) includes native format guides, [original-app-only guides](skills/no-mf/README.md), camera, world, rigging, weather, light, effects, materials and reference-matching workflows.
 
 ## MotionForge 1.0 preparation
 
@@ -23,9 +21,7 @@ See [development scope and release gates](docs/v1-platform.md). The [MotionForge
 
 MotionForge is an **early integration project**. The current source version is read from [VERSION](VERSION). See [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for published builds. Native Windows x64 packaging and interactive Windows GPU acceptance are separate gates.
 
-This documentation audits default-branch commit [`a7a51232`](https://github.com/KBRDevUz/MotionForge/commit/a7a51232f4ccf96685bc4919ec0d2d3f5c622585) on **15 December 2026**, including the GitHub updater merged through [PR #5](https://github.com/KBRDevUz/MotionForge/pull/5). Automated importer/system/updater tests and GML translation have passed for the audited source tree. Four narrowly scoped compilation/exit repairs were subsequently integrated, and Windows [run 49449597114](https://github.com/KBRDevUz/MotionForge/actions/runs/49449597114) successfully compiled, linked, installed and packaged commit `894de2ff`, including clean `--version` exit, Windows x64, embedded-icon and ZIP checks. Full desktop interaction, graphics-backend parity and real-project compatibility require separate validation. Exact build evidence and its limits are recorded in [Architecture](ARCHITECTURE.md#validation-and-platform-status).
-
-See the [Alpha.3 release notes](docs/releases/0.1.0-alpha.3.md) for Prisma import, media-path, texture-resource, camera and weather changes, the [Alpha.2 notes](docs/releases/0.1.0-alpha.2.md) for the preceding update, and [GitHub Releases](https://github.com/KBRDevUz/MotionForge/releases) for actual Windows downloads. A source branch or green unit test does not by itself establish that a new binary release has been published. Repository access remains subject to its existing visibility and permissions.
+Development follows native Windows x64 build, component tests, actual Windows GPU verification and owner-approved release gates. Historical build evidence and limitations remain documented in [Architecture](ARCHITECTURE.md#validation-and-platform-status). A source branch or green unit test does not establish a new binary release. Actual Windows render and end-to-end QA are separate.
 
 The repository was private and had no published MotionForge tags or releases when this audit began. A successful compilation or private CI artifact does not establish permission to distribute the application. **Public distribution is not cleared by this audit:** inherited-code permissions and dependency/asset compliance have unresolved findings in [LICENSE_AUDIT.md](LICENSE_AUDIT.md).
 
@@ -83,7 +79,7 @@ Setup enforces Windows 10+ x64 and checks installed physical RAM (3.5 GiB usable
 
 Use [BUILD.md](BUILD.md) for the inherited/native build process and dependency setup. `CppProject/` is the native CMake project; `CppProject/Generated/` is translator output, not the authoritative place to edit application logic. [AGENTS.md](AGENTS.md) records repository development conventions.
 
-Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. The Alpha.6 historical release added project-name preservation, bounded resource relinking, climate-driven mesh snow coating and source-matched DX11 shader caching. Current 1.0 preparation retires Dynamic Weather; The custom Particle Studio runtime and presets are removed; original particles remain. See [follow-up QA](docs/qa/prisma-resource-snow-regression.md) for the validation boundary. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
+Focused suites cover importer conversion, weather/camera math, physics and serialization contracts. The Alpha.6 historical release added project-name preservation, bounded resource relinking, climate-driven mesh snow coating and source-matched DX11 shader caching. Dynamic Weather uses native editor environment settings; original particles remain distinct from weather geometry. See [follow-up QA](docs/qa/prisma-resource-snow-regression.md) for the validation boundary. See [Issue #14 regression review](docs/qa/issue-14-regression.md) for the Alpha.6 draft source checks, private reference parser results and remaining Windows QA. Clean CppGen translation checks GML parsing and resolution. A complete native build is another gate; neither of those gates alone verifies interactive editing, GPU output, authentication, every external codec or arbitrary third-party projects. No hardware-independent speed claims or invented benchmarks are made.
 
 ## Documentation
 
@@ -96,6 +92,8 @@ Focused suites cover importer conversion, weather/camera math, physics and seria
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Preserved existing notices and additional component attribution |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Creator, upstream authors, contributors and AI-assisted development |
 | [ROADMAP.md](ROADMAP.md) | Proposed future work with prerequisites and acceptance criteria |
+| [skills/](skills/README.md) | Human and AI authoring; native and original-app file contracts |
+| [Character Studio](skills/mine-imator/references/verified-asset-library.md) | Model/rig/clip catalogue, verified payload and workflow |
 
 ## Licensing and attribution
 

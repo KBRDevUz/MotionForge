@@ -636,10 +636,8 @@ function view_draw(view)
 		if (view.transparent_background)
 			gpu_set_blendmode(bm_normal)
 		
-		// Preview watermark
-		if ((settings.show && settings.program.show && setting_watermark_custom && collapse_map[?"settings/watermark"]) ||
-			(popup_current && popup_current.name = "export_movie" && popup_exportmovie.watermark) ||
-			(popup_current && popup_current.name = "export_image" && popup_exportimage.watermark))
+		// Preview the same immutable export branding without creating a scene object.
+		if (popup_current && (popup_current.name = "export_movie" || popup_current.name = "export_image"))
 		{
 			render_watermark_image(content_x, content_y, content_width, content_height)
 		}

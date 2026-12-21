@@ -492,7 +492,9 @@ namespace MotionForge::Prisma
             require(source.open(QIODevice::ReadOnly)&&source.size()>0&&source.size()<=16*1024*1024,"Invalid verified archive size");
             const auto bytes=source.read(16*1024*1024+1);
             const auto sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
-            require(sha==preset.sha||(!preset.alternateSha.isEmpty()&&sha==preset.alternateSha),"Original archive integrity check failed");
+            const auto bundle=CharacterPresets::bundledArchive(preset);
+            require(sha==preset.sha||(!preset.alternateSha.isEmpty()&&sha==preset.alternateSha)||
+                (!bundle.second.isEmpty()&&sha==bundle.second),"Original or bundled archive integrity check failed");
             // Read once and use a private snapshot so the verified bytes are
             // the same bytes passed to the decoder.
             QTemporaryFile snapshot;

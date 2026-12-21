@@ -147,9 +147,9 @@ function popup_export_draw()
 	draw_checkbox(prefix + "include_hidden", dx, dy, popup_current.include_hidden, action_toolbar_export_include_hidden)
 	tab_next()
 
-	// Watermark
-	tab_control_checkbox()
-	draw_checkbox(prefix + "watermark", dx, dy, popup_current.watermark, action_toolbar_export_watermark)
+	// Visible, mandatory export branding (not an editable control).
+	tab_control(40)
+	draw_label_value(dx, dy, dw, 40, "Export branding", "By MotionForge (required)", true)
 	tab_next()
 
 	dy += 4

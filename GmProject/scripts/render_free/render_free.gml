@@ -9,6 +9,10 @@ function render_free()
 		sprite_delete(render_frost_sprite)
 	render_frost_sprite = null
 	render_frost_warned = false
+	if (render_brand_sprite != null && sprite_exists(render_brand_sprite))
+		sprite_delete(render_brand_sprite)
+	render_brand_sprite = null
+	render_brand_index = -1
 
 	render_surface_pool_save()
 

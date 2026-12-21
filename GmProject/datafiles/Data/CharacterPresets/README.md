@@ -1,0 +1,7 @@
+# Bundled, owner-authorized assets
+
+The owner confirmed permission to distribute supplied models and animations. These ZIPs preserve the original native model/rig/clip JSON and required textures; source archive and bundle SHA-256 are in manifest.json. Face Model, LapisFR v2 (Jossamations / realCUYT), Cat Ears, Pharaoh (oleg_wolf2017), holiday hat, school desk/chair and FC5 MI pack v2 (BorderCollie_ / Thecolliestalks) are credited via the original catalogue/credit files. No redistribution rights outside the stated grant are implied.
+
+Non-production backups/metadata, unrelated video and School files not referenced by the two models are excluded. School assets use the previously verified ZIP conversion of the native RAR; only the two .mimodel and their respective 1.png are retained. Pharaoh member names were normalized from CP866 to Unicode without changing payload bytes. Original hat model texture repair is performed by the existing importer on the extracted working copy, never on the packaged source. Ten documented unresolved source references remain explicit; no fabricated replacements. The 33 .miframes are actual original clips, not placeholder animations.
+
+CMake installs this directory under Data/CharacterPresets next to the executable; backups are not required for a fresh installation. The native catalogue validates hashes before reporting Ready. A damaged bundle can be repaired with the authorized original archive or by reinstalling. Do not replace an asset with an identically named unverified download.

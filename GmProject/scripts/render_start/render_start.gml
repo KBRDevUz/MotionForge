@@ -219,7 +219,11 @@ function render_start(target, camera, owner, wid = null, hei = null)
 	render_ratio = render_width / render_height
 	if (render_camera_frost)
 		render_camera_frost = render_frozen_glass_prepare()
-	render_overlay = (render_camera_colors || render_camera_frost || render_watermark)
+	// Brand artwork is prepared before rendering / preview; the actual brand
+	// is applied once, to completed output, not to intermediate HDR samples.
+	if (render_watermark || (popup_current && (popup_current.name = "export_movie" || popup_current.name = "export_image")))
+		render_watermark_prepare()
+	render_overlay = (render_camera_colors || render_camera_frost)
 	
 	// Effects must be in the order they're done in rendering
 	render_fx_refresh()

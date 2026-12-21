@@ -545,10 +545,7 @@ namespace CppProject
         if(!preset)return "Unknown character preset.";
         const auto archive=Presets::availableArchive(*preset);
         if(archive.isEmpty())return "The selected character preset is not installed or failed verification.";
-        if(preset->kind!="rig")return MotionForge::Prisma::extractVerifiedAsset(archive,motionforge_prisma_workspace_root().QStr(),*preset);
-        return MotionForge::Prisma::extractMineArchive(archive,motionforge_prisma_workspace_root().QStr(),[&](const QStringList& choices){
-            return choices.contains(preset->entry)?preset->entry:QString();
-        });
+        return MotionForge::Prisma::extractVerifiedAsset(archive,motionforge_prisma_workspace_root().QStr(),*preset);
     }
 
     StringType motionforge_asset_preset_kind(StringType id)

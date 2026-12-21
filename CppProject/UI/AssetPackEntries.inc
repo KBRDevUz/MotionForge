@@ -1,4 +1,4 @@
-// Generated from metadata of exact user-supplied archives. No model/texture/animation bytes.
+// Catalogue indexes the exact model/texture/animation members of the bundled packs.
 // Include only inside CharacterPresets::entries() after the original rig presets.
 makePackPreset("pharaoh","pharaoh-eye-model",QString::fromUtf8(u8"Pharaoh \u00b7 eye model"),QString::fromUtf8(u8"\u0444\u0430\u0440\u0430\u043e\u043d/model.mimodel"),"model","Characters & accessories","Use original editable hierarchy and materials; model parts remain selectable.",false,"",QMap<QString,QString>{}),
 makePackPreset("pharaoh","pharaoh-rig",QString::fromUtf8(u8"Pharaoh \u00b7 complete character rig"),QString::fromUtf8(u8"\u0444\u0430\u0440\u0430\u043e\u043d/\u0424\u0410\u0420\u0410\u041e\u041d.miobject"),"object","Characters & accessories","32 timeline records; separate wing segments, tail surfaces, eyes, feathers and player limbs. Duplicate wing names: use stable track IDs and correct parent, not a guessed name.",false,"",QMap<QString,QString>{}),

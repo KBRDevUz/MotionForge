@@ -1,6 +1,6 @@
 #pragma once
-// The catalogue identifies the exact owner-supplied archives. The original
-// assets are installed locally, not reconstructed or redistributed by this code.
+// Verified owner-authorized bundles are shipped with the app. The source
+// archives remain accepted for repair; selected original asset bytes are unchanged.
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -78,8 +78,26 @@ inline QString digest(const QString& path){
     QCryptographicHash hash(QCryptographicHash::Sha256);
     return hash.addData(&file)?QString::fromLatin1(hash.result().toHex()):QString();
 }
-inline QString availableArchive(const Preset& preset,const QString& root=rootPath()){
-    const auto portable=QDir(QCoreApplication::applicationDirPath()).filePath("Data/CharacterPresets");
+// Immutable bundle manifest: source archive SHA -> audited redistribution ZIP.
+inline QPair<QString,QString> bundledArchive(const Preset& preset){
+    if(preset.sha=="bd035b084aa712d340b18e7efbd32fccb4a9f32726c397da6f817849eb19102d")return qMakePair(QString("MF_face.zip"),QString("64ed2929dd4a3bae2c5f90b1c97236052e2d674daf6c76c4bd170d76c1e60b40"));
+    if(preset.sha=="c9c3b95caf1bac45943f61ec636d4a46d4371a9994145be4be63a7aa65ce88cd")return qMakePair(QString("MF_lapis.zip"),QString("e3555df2f8bf96b8593a5cd5fc21fd18fa1bdc9884a4607fa166a9589913496c"));
+    if(preset.sha=="a4a2efdc134aba1ca097c874676051a43786e6bd1ce39bd87a1e3b18aeb42f69")return qMakePair(QString("MF_ears.zip"),QString("f311db04a9c16d0d5883292351037f1b344800c2720e6ce101b6da1588138d2b"));
+    if(preset.sha=="e3e657d853514e50b2f53b78e81ec4209ff4ed22d3320f5cd6bf636937ec9409")return qMakePair(QString("MF_pharaoh.zip"),QString("7f0d29a036d865df215eeb17e85d964c80cf0704031d7d6025a7507871991d9c"));
+    if(preset.sha=="4b682ea954d51044d039f2020776dcb28721185fe1467e3a4def107356a87186")return qMakePair(QString("MF_holiday.zip"),QString("0a3ee7a2215ada89a899c043782deaf6844460ac73404d20c6334138cce355f0"));
+    if(preset.sha=="61f8317bf84428ca65aa149a1d94fd1a70306f8c5bb7e671afc6ee44003b0825")return qMakePair(QString("MF_fc5.zip"),QString("624f9a1ff245eb03e6eace80e9f087f9bab6687032f9ab4ef0d90a0de20d5559"));
+    if(preset.sha=="8918175415b9cc96d78f457f72c6e1c679b20e2511033d7e57488606cb84d12e")return qMakePair(QString("MF_school.zip"),QString("da0f244a79fd71289e01fbc2cfa2b428e31877232ad3bd8b3e1a7d41e554e03d"));
+    return {};
+}
+inline QString bundledRoot(){
+    return QDir(QCoreApplication::applicationDirPath()).filePath("Data/CharacterPresets");
+}
+inline QString availableArchive(const Preset& preset,const QString& root=rootPath(),const QString& portable=bundledRoot()){
+    const auto bundle=bundledArchive(preset);
+    if(!bundle.first.isEmpty()&&!portable.isEmpty()){
+        const auto candidate=QDir(portable).filePath(bundle.first);
+        if(digest(candidate)==bundle.second)return candidate;
+    }
     // Prefer the lossless, verified ZIP fallback for older systems without RAR support.
     for(const auto& pair:{qMakePair(preset.alternateFile,preset.alternateSha),qMakePair(preset.file,preset.sha)}){
         if(pair.first.isEmpty()||pair.second.isEmpty())continue;
@@ -136,11 +154,11 @@ inline InstallResult installFolder(const QString& folder,const QString& root=roo
     auto result=install(candidates,root);
     return result;
 }
-inline QJsonArray catalog(const QString& root=rootPath()){
+inline QJsonArray catalog(const QString& root=rootPath(),const QString& portable=bundledRoot()){
     QJsonArray result;
     QMap<QString,bool> installed;
     for(const auto& preset:entries()){
-        if(!installed.contains(preset.sha))installed.insert(preset.sha,!availableArchive(preset,root).isEmpty());
+        if(!installed.contains(preset.sha))installed.insert(preset.sha,!availableArchive(preset,root,portable).isEmpty());
         // Never include local paths, raw assets or texture data in AI context.
         result.append(QJsonObject{{"id",preset.id},{"name",preset.label},{"installed",installed.value(preset.sha)},
             {"description",preset.description},{"credit",preset.credit},{"controlHints",preset.controls},

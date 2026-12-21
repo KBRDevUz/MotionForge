@@ -163,6 +163,38 @@ function weather_flake_quad(px, py, pz, radius, height, angle)
     vbuffer_add_triangle_real(px-dx,py-dy,pz, px+dx,py+dy,pz+height, px-dx,py-dy,pz+height, 0,0,1,1,0,1)
 }
 
+// Exactly one two-triangle square per airborne snowflake. The basis faces
+// the current render camera and stays orthonormal near vertical views.
+// Settled flakes lie on the ground plane instead of standing like paper cards.
+function weather_snow_quad(pos, radius, settled, angle)
+{
+    var right, up;
+    if (settled)
+    {
+        right = vec3(cos(angle),sin(angle),0)
+        up = vec3(-sin(angle),cos(angle),0)
+        pos = vec3_add(pos,vec3(0,0,0.04))
+    }
+    else
+    {
+        var facing = vec3_sub(cam_from,pos);
+        if (vec3_length(facing) < 0.0001)
+            facing = vec3(0,1,0)
+        facing = vec3_normalize(facing)
+        right = vec3_cross(vec3(0,0,1),facing)
+        if (vec3_length(right) < 0.0001)
+            right = vec3_cross(vec3(0,1,0),facing)
+        right = vec3_normalize(right)
+        up = vec3_cross(facing,right)
+    }
+    right = vec3_mul(right,radius)
+    up = vec3_mul(up,radius)
+    var a = vec3_sub(vec3_sub(pos,right),up), b = vec3_sub(vec3_add(pos,right),up);
+    var c = vec3_add(vec3_add(pos,right),up), d = vec3_add(vec3_sub(pos,right),up);
+    vbuffer_add_triangle_real(a[X],a[Y],a[Z],b[X],b[Y],b[Z],c[X],c[Y],c[Z],0,0,1,0,1,1)
+    vbuffer_add_triangle_real(a[X],a[Y],a[Z],c[X],c[Y],c[Z],d[X],d[Y],d[Z],0,0,1,1,0,1)
+}
+
 // Fixed world cells instead of a camera-attached repeated grid. Each flake
 // has an independent birth phase and randomized origin on each cycle.
 // The full wind-slanted fall is intersected against the scene mesh before
@@ -263,11 +295,15 @@ function weather_render_prepare()
                 pos[Y] > (baseY+1)*cell+edge || pos[Y] < baseY*cell-edge)
                 continue
             var height = family == 0 ? radius*12 : radius*2;
-            if (travel >= contact-0.081 && family == 1)
-                height = radius*0.4
             var angle = 2*pi*weather_cell_random(seed,cx,cy,index,cycle,8);
-            weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,angle)
-            weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,angle+pi/2)
+            if (family == 1)
+                weather_snow_quad(pos,radius,travel >= contact-0.081,angle)
+            else
+            {
+                // A single upright card aligned toward the camera for rain/hail too.
+                var headingToView = point_direction(pos[X],pos[Y],cam_from[X],cam_from[Y]);
+                weather_flake_quad(pos[X],pos[Y],pos[Z],radius,height,degtorad(90-headingToView))
+            }
             emitted++
         }
     }

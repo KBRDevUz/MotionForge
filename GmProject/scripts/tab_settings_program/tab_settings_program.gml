@@ -91,77 +91,11 @@ function tab_settings_program()
     }
     }
     if (section = -1 || section = 6) {
-	// Custom watermark
-	tab_control_switch()
-	draw_button_collapse("settings/watermark", collapse_map[?"settings/watermark"], action_setting_watermark_custom, setting_watermark_custom, "settings/watermark")
+	// Export branding is applied by the export compositor.
+	tab_control(44)
+	draw_label_value(dx, dy, dw, 40, "Export branding", "By MotionForge (required)", true)
 	tab_next()
-	
-	if (setting_watermark_custom && collapse_map[?"settings/watermark"])
-	{
-		tab_collapse_start()
-		
-		// Image location
-		var dir = "../" + directory_name(setting_watermark_fn) + filename_name(setting_watermark_fn);
-		
-		if (setting_watermark_fn = "")
-			dir = text_get("settings/watermark/none")
-		
-		tab_control(40)
-		draw_label_value(dx, dy, dw - 56, 40, text_get("settings/watermark/image_location"), dir, true)
-		if (draw_button_icon("settings/watermark/import", dx + dw - (24 + 4 + 24), dy + 8, 24, 24, false, icons.ASSET_IMPORT, null, false, "tooltip/import_watermark_image"))
-			action_setting_watermark_import()
-		if (draw_button_icon("settings/watermark/reset", dx + dw - 24, dy + 8, 24, 24, false, icons.RESET, null, setting_watermark_fn = "", "tooltip/reset_watermark_image"))
-			action_setting_watermark_reset()
-		tab_next()
-		
-		// Alignment
-		dy += label_height + 6
-		draw_label(text_get("settings/watermark/alignment"), dx, dy, fa_left, fa_bottom, c_text_tertiary, a_text_tertiary, font_label)
-		dy += 8
-		
-		var dwold, dxold;
-		dwold = dw
-		dxold = dx
-		
-		dw = floor(dw/2 - 4)
-		
-		// Horizontal
-		tab_control_togglebutton()
-		togglebutton_add("settings/watermark/left", icons.ALIGN_LEFT, "left", setting_watermark_halign = "left", action_setting_watermark_halign)
-		togglebutton_add("settings/watermark/center", icons.ALIGN_CENTER, "center", setting_watermark_halign = "center", action_setting_watermark_halign)
-		togglebutton_add("settings/watermark/right", icons.ALIGN_RIGHT, "right", setting_watermark_halign = "right", action_setting_watermark_halign)
-		draw_togglebutton("settings/watermark/halign", dx, dy, false)
-		
-		dx += (dw + 8)
-		
-		// Vertical
-		togglebutton_add("settings/watermark/top", icons.ALIGN_TOP, "top", setting_watermark_valign = "top", action_setting_watermark_valign)
-		togglebutton_add("settings/watermark/center", icons.ALIGN_MIDDLE, "center", setting_watermark_valign = "center", action_setting_watermark_valign)
-		togglebutton_add("settings/watermark/bottom", icons.ALIGN_BOTTOM, "bottom", setting_watermark_valign = "bottom", action_setting_watermark_valign)
-		draw_togglebutton("settings/watermark/valign", dx, dy, false)
-		tab_next()
-		
-		dx = dxold
-		dw = dwold
-		
-		// Padding
-		tab_control_meter()
-		draw_meter("settings/watermark/padding", dx, dy, dw, round(setting_watermark_padding * 100), 0, 100, 0, 1, tab.program.tbx_watermark_padding, action_setting_watermark_padding)
-		tab_next()
-		
-		// Scale
-		tab_control_meter()
-		draw_meter("settings/watermark/scale", dx, dy, dw, round(setting_watermark_scale * 100), 0, 100, 33, 1, tab.program.tbx_watermark_scale, action_setting_watermark_scale)
-		tab_next()
-		
-		// Opacity
-		tab_control_meter()
-		draw_meter("settings/watermark/opacity", dx, dy, dw, round(setting_watermark_opacity * 100), 0, 100, 100, 1, tab.program.tbx_watermark_opacity, action_setting_watermark_opacity)
-		tab_next()
-		
-		tab_collapse_end()
-	}
-	
+
     }
     if (section = -1 || section = 0) {
 	// Spawn cameras

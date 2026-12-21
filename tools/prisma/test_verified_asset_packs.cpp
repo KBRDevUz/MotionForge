@@ -66,7 +66,27 @@ int main(int argc,char** argv){
     assert(json(fixed).value("texture")==tex&&json(fixed).value("texture_size").toArray()[0].toInt()==64);
     assert(json(fixed).value("parts").toArray()[0].toObject().value("texture")==tex);
     assert(read(QFileInfo(fixed).dir().filePath(tex))==texture);
-    // Actual owner archives are optional and never copied into public CI.
+    // Test the exact installer payload, not fixtures, when the bundle root is supplied.
+    const auto bundles=qEnvironmentVariable("MF_BUNDLED_ASSET_PACKS");
+    if(!bundles.isEmpty()){
+        const auto actual=CharacterPresets::catalog(work.path(),bundles);
+        assert(actual.size()==274);
+        int verified=0;int clips=0;
+        for(const auto& row:CharacterPresets::entries()){
+            const auto path=CharacterPresets::availableArchive(row,work.path(),bundles);
+            assert(!path.isEmpty()&&CharacterPresets::digest(path)==CharacterPresets::bundledArchive(row).second);
+            const auto result=Prisma::extractVerifiedAsset(path,work.path(),row);
+            if(!QFileInfo::exists(result)){std::cerr<<row.id.toStdString()<<": "<<result.toStdString()<<'\n';return 1;}
+            if(row.kind=="clip") { assert(json(result).value("keyframes").toArray().size()>0);++clips; }
+            ++verified;
+            // The extraction test does not need to retain 274 workspaces.
+            assert(QFileInfo(result).dir().removeRecursively());
+        }
+        for(const auto& row:actual)assert(row.toObject().value("installed").toBool());
+        assert(verified==274&&clips==33);
+        std::cout<<"Verified installer archive extraction: "<<verified<<" entries, "<<clips<<" native animation clips\n";
+    }
+    // Optional verification against the unfiltered owner archives.
     const auto originals=qEnvironmentVariable("MF_ORIGINAL_ASSET_PACKS");
     if(!originals.isEmpty()){
         QTemporaryDir local;assert(local.isValid());

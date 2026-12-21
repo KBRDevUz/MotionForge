@@ -2,9 +2,9 @@
 
 Use the original assets that are already provided and installed. Do not build a replacement face, accessory, chair, tree, house prop or walking cycle from scratch when an appropriate original is available. This is the native MotionForge catalogue, not an SDK or a plugin marketplace.
 
-## Install once
+## Use the built-in library (no manual installation on a complete build)
 
-Open **Character Studio** from Project Properties → Library, the toolbar, or Command Palette (Ctrl+Shift+P). Click **Install archives** and select the supplied originals, or **Scan folder** to recognize exact original filenames in one user-selected folder. The app verifies SHA-256 and retains the original archive in its persistent local library. A renamed original can be selected manually. A source that has been edited or repacked will not silently replace the verified catalogue entry. These third-party archives are not bundled or republished in public Git without redistribution permission.
+Open **Character Studio** from Project Properties → Library, the toolbar, or Command Palette (Ctrl+Shift+P). A complete installation includes seven verified redistribution ZIPs under Data/CharacterPresets; the owner confirmed redistribution permission. All 274 preset catalogue entries should show Ready after hash validation. If a bundle is genuinely damaged/missing, choose **Repair from archives** to install a verified original or **Scan folder** to locate exact source filenames. No arbitrary archive is trusted. Use an actual compatible track/model for clips.
 
 The existing four face/ear presets and the new 270 entries share this library. Search by the original model name or category; filter **Installed only**. Select any item, read source credit, type and any missing references, and use Add preset or Insert clip.
 
@@ -28,7 +28,7 @@ FC5 credit: BorderCollie_ / Thecolliestalks; preserve the pack's Helpful note!.t
 - Select the actual Head or model with exactly one unlocked Head. Choose New Year hat and leave Attach to selected head checked. Fit its original local transform to the specific head, then animate the host's head and verify attachment, clipping and silhouette from all sides. Do not animate a duplicate player head. The original texture filename was encoded incorrectly in the JSON; only the prepared copy relinks the exact supplied 64×64 texture and corrects the unused root placeholder size. Source remains unchanged.
 - Desk and chair are separate original furniture models, not a single flattened mesh. Place independently, scale against the native player, and establish seat and hand contact poses. Use the authored parts for adjustment; test the chair/desk intersection, floor contact, material and shadows.
 - For winter films, search Plants → pine tree snowy 3d; use the authored texture and geometry. Position distinct trees with deliberate distance, size variation and foreground/background composition. Use native Weather rather than duplicating snow geometry in every scene. For interiors and transport, choose the matching category and exact asset. A named asset in the archive does not imply automatic collision, sound, physics or locomotion.
-- The school RAR can use the OS RAR-capable tar decoder only through a bounded verified stdout path; where unavailable, use the supplied lossless, SHA-verified `MotionForge_School_Furniture.zip` alternative. It contains only the eight original files unchanged.
+- The built-in school ZIP contains only the two original models and their exact referenced textures. The verified local RAR and earlier ZIP conversion remain accepted as repair sources. Unrelated media is not distributed.
 
 ## Lumi compact reviewed commands
 
@@ -64,7 +64,7 @@ Check the returned diagnostic (empty on successful operation) before continuing.
 
 ## Texture repair and limitations
 
-Pharaoh filenames are decoded as CP866 only after its exact original SHA-256 matches; this preserves the Cyrillic filename references. The hat's source-derived reference repair uses its original supplied atlas. For FC5, four missing `default.png` references have unambiguous byte-identical copies elsewhere in the pack; these original bytes are recovered into their prepared workspace. Ten items still have missing or ambiguous references; the UI and AI catalogue show those exact names. Do not substitute fake textures; select another complete asset or use Missing Assets Manager to relink the genuine file.
+Pharaoh filenames in the built-in ZIP are normalized Unicode, preserving original payload bytes; raw original archive names are decoded as CP866 only on exact source SHA-256 match. The hat's source-derived reference repair uses its original supplied atlas. For FC5, four missing `default.png` references have unambiguous byte-identical copies elsewhere in the pack; these original bytes are recovered into their prepared workspace. Ten items still have missing or ambiguous references; the UI and AI catalogue show those exact names. Do not substitute fake textures; select another complete asset or use Missing Assets Manager to relink the genuine file.
 
 ## Real acceptance
 

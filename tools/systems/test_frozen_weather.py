@@ -145,7 +145,9 @@ def test_source():
     assert 'ENV_SNOW_WIND_SPEED' in script("tl_value_spawn") and 'ENV_SNOW_WIND_SPEED' in script("tl_update_values_batch")
     assert "render_frozen_glass_prepare()" in script("render_start")
     overlay=script("render_fx_overlay")
-    assert overlay.index("render_frozen_glass()")<overlay.index("render_watermark_image()")
+    assert "render_frozen_glass()" in overlay and "render_watermark_image()" not in overlay
+    export=script("export_update")
+    assert export.index("render_watermark_export(export_surface)") < export.index("surface_save_lib(export_surface")
     assert "bm_src_alpha,bm_inv_src_alpha,bm_one,bm_inv_src_alpha" in overlay
     assert "sprite_delete(render_frost_sprite)" in script("render_free")
     assert "FrozenGlass.png" in script("tab_frame_editor_material")

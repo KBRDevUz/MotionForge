@@ -227,7 +227,7 @@ function app_startup_interface_popups()
 		include_audio = app.setting_export_movie_include_audio
 		remove_background = app.setting_export_movie_remove_background
 		include_hidden = app.setting_export_movie_include_hidden
-		watermark = app.setting_export_movie_watermark
+		watermark = true
 		
 		tbx_size_custom_width = new_textbox_integer()
 		tbx_size_custom_height = new_textbox_integer()
@@ -247,7 +247,7 @@ function app_startup_interface_popups()
 		
 		remove_background = app.setting_export_image_remove_background
 		include_hidden = app.setting_export_image_include_hidden
-		watermark = app.setting_export_image_watermark
+		watermark = true
 		
 		tbx_size_custom_width = new_textbox_integer()
 		tbx_size_custom_height = new_textbox_integer()
