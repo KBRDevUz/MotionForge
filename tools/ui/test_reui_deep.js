@@ -110,7 +110,8 @@ for(let count=3;count<=6;count++){
  }
 }
 assert(toolbar.indexOf('draw_button_label("home/title"')<toolbar.indexOf("toolbar_draw_button(menus[i]"));
-assert(toolbar.includes("if (rightedge - dx >= aiwid + 8)"));
+assert(!toolbar.includes("aiwid") && !toolbar.includes("action_motionforge_ai_chat"));
+assert(toolbar.includes("editor && is_cpp() && rightedge - dx >= 34"));
 assert(wheelSource.includes("angle_difference_fix"));
 const sky=read("draw_wheel_sky");
 for(const token of ["icons.SUN","icons.MOON","icons.ROTATE","rotation_get_time","time_get_rotation","draw_radial_track"])assert(sky.includes(token));
@@ -123,4 +124,5 @@ assert(read("view_draw").includes("if (view = view_second)\n\t\tview_second.titl
 assert(read("menu_snap_settings").includes('draw_environment_number("view/snap/rotate", icons.ROTATE'));
 assert(read("popup_about_draw").includes("upstream_created_by"));
 console.log(`${rings} degree dial geometry cases; ${compactCases} compact header layouts; semantic UI integration checks passed.`);
+
 
