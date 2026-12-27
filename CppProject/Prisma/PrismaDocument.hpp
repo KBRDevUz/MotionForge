@@ -2,6 +2,7 @@
 
 // Native Prisma3D MessagePack document reader
 #include <cstdint>
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -231,6 +232,10 @@ namespace MotionForge::Prisma
         explicit Reader(const Bytes& b):bytes(b)
         {
             if (b.size()<5 || b.size()>128u*1024u*1024u) throw std::runtime_error("Invalid document size");
+            // Geometry decoding revisits nested MessagePack tables. Scale the
+            // aggregate token budget with real input size without removing the
+            // absolute work, depth, byte and per-table limits.
+            budget=std::min<std::uint64_t>(256000000,32000000+4ull*b.size());
         }
         Token next() { return scan(0); }
         bool done() const { return pos==bytes.size(); }
@@ -320,12 +325,12 @@ namespace MotionForge::Prisma
             return json(t);
         }
     };
-    // 2026 Prisma exports use B5/B6 headers; 8218 is an older modern variant.
+    // 2026 Prisma exports use B5/B6 headers; 8218 and 821B are observed modern variants.
     // Match observed version signatures explicitly instead of accepting arbitrary data.
     inline bool isModernPrismaDocument(const Bytes& bytes)
     {
         return bytes.size()>=4 && bytes[0]==0x14 && bytes[1]==0xd3 &&
-            ((bytes[2]==0x82 && bytes[3]==0x18) ||
+            ((bytes[2]==0x82 && (bytes[3]==0x18 || bytes[3]==0x1b)) ||
              (bytes[2]==0x81 && (bytes[3]==0xb5 || bytes[3]==0xb6)));
     }
     // Legacy inline-mesh projects have a versioned little-endian signature.
@@ -407,3 +412,4 @@ namespace MotionForge::Prisma
         return doc;
     }
 }
+

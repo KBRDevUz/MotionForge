@@ -392,9 +392,6 @@
         "external_define": { "return": "int", "varArgs": true },
         "file_delete": { "return": "bool", "args": [ "string" ] },
         "file_exists": { "return": "bool", "args": [ "string" ] },
-        "motionforge_ai_settings": { "return": "void", "args": [] },
-        "motionforge_ai_settings_page": { "return": "void", "args": [ "int" ] },
-        "motionforge_ai_chat": { "return": "string", "args": [ "string" ] },
         "motionforge_rig_workspace": { "return": "string", "args": [ "string" ] },
         "motionforge_character_preset": { "return": "string", "args": [ "string", "string" ] },
         "motionforge_asset_preset_kind": { "return": "string", "args": [ "string" ] },
@@ -411,8 +408,6 @@
         "motionforge_studio_panel": { "return": "string", "args": [ "string", "string" ] },
         "motionforge_studio_layout": { "return": "string", "args": [ "string" ] },
         "motionforge_generate_terrain": { "return": "string", "args": [ "int", "int", "int", "int", "int" ] },
-        "motionforge_ai_panel_active": { "return": "bool", "args": [ "bool" ] },
-        "motionforge_ai_panel_poll": { "return": "string", "args": [ "string" ] },
         "motionforge_vexel_validate": { "return": "string", "args": [ "string" ] },
         "motionforge_mine_archive": { "return": "string", "args": [ "string" ] },
         "motionforge_resource_pack_prepare": { "return": "string", "args": [ "string", "string" ] },
@@ -696,6 +691,7 @@
         "window_set_size": { "return": "void", "args": [ "int", "int" ] }
     }
 }
+
 
 
 

@@ -25,11 +25,8 @@ on:
       - 'CppProject/UI/CharacterStudio.hpp'
       - 'CppProject/Rig/CharacterMotion.hpp'
       - 'CppProject/UI/CharacterMotion*.hpp'
-      - 'CppProject/UI/LumiProtocol.hpp'
       - 'tools/rig/test_character_motion.cpp'
       - 'tools/rig/test_character_attachment.js'
-      - 'tools/ui/test_lumi_native.cpp'
-      - 'CppProject/UI/AIAssistant.hpp'
       - 'CppProject/Gml/FileFunc.cpp'
       - 'CppGen/gml.json'
       - 'GmProject/scripts/**'
@@ -55,7 +52,8 @@ jobs:
           python3 tools/systems/test_cinematic_update.py
           python3 tools/systems/test_frozen_weather.py
           python3 tools/systems/test_bundled_assets_brand_snow.py
-          node tools/ui/test_lumi_agentic.js
+          python3 skills/shared/scripts/test_validate_native_project.py
+          python3 tools/ui/test_startup_without_lumi.py
           node tools/ui/test_editing_studio.js
           node tools/rig/test_alpha17_editor.js
           node tools/rig/test_character_attachment.js
@@ -93,13 +91,11 @@ jobs:
           "$RUNNER_TEMP/mf-archive"
           g++ -std=c++17 -O2 -fPIC tools/prisma/test_verified_asset_packs.cpp CppProject/Prisma/PrismaArchive.cpp CppProject/Prisma/PrismaModel.cpp -o "$RUNNER_TEMP/mf-asset-packs" $(pkg-config --cflags --libs Qt5Core Qt5Gui libzip)
           MF_BUNDLED_ASSET_PACKS="$PWD/GmProject/datafiles/Data/CharacterPresets" "$RUNNER_TEMP/mf-asset-packs"
-      - name: Compile and exercise native Lumi and Bone Editor component UI
+      - name: Compile and exercise native Bone Editor component UI
         run: |
           set -euo pipefail
           g++ -std=c++17 -O2 -fPIC tools/ui/test_alpha17_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/alpha17-native" $(pkg-config --cflags --libs Qt5Widgets)
           QT_QPA_PLATFORM=offscreen MF_RIG_SCREENSHOT="$RUNNER_TEMP/rig-editor.png" MF_CHARACTER_SCREENSHOT="$RUNNER_TEMP/character-studio.png" MF_CHARACTER_MOTION_SCREENSHOT="$RUNNER_TEMP/character-motion.png" "$RUNNER_TEMP/alpha17-native"
-          g++ -std=c++17 -O2 -fPIC tools/ui/test_lumi_native.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/lumi-native" $(pkg-config --cflags --libs Qt5Widgets Qt5Network Qt5Gui Qt5Core)
-          QT_QPA_PLATFORM=offscreen MF_LUMI_SCREENSHOT="$RUNNER_TEMP/lumi-preview.png" "$RUNNER_TEMP/lumi-native"
       - name: Compile and exercise native Weight Painting component UI
         run: |
           g++ -std=c++17 -O2 -fPIC tools/ui/test_weight_workspace.cpp CppProject/UI/NativeDialogTheme.cpp -o "$RUNNER_TEMP/weight-workspace" $(pkg-config --cflags --libs Qt5Widgets)
@@ -117,7 +113,6 @@ jobs:
             ${{ runner.temp }}/rig-editor.png*
             ${{ runner.temp }}/character-studio.png*
             ${{ runner.temp }}/character-motion.png*
-            ${{ runner.temp }}/lumi-preview.png*
             ${{ runner.temp }}/weight-preview.png*
             ${{ runner.temp }}/secondary-motion.png*
           if-no-files-found: warn
@@ -139,4 +134,5 @@ jobs:
         run: |
           "$RUNNER_TEMP/cppgen/CppGen" "$PWD" "$PWD/CppGen/gml.json" --clean
           test -d CppProject/Generated
+
 

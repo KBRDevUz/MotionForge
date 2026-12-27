@@ -30,8 +30,9 @@ function minecraft_assets_startup()
 		window_state = "new_assets"
 		new_assets_stage = ""
 		new_assets_download_progress = 0
-		window_set_size(540, 480)
-		window_set_caption("Mine-imator")
+		if (!is_cpp())
+			window_set_size(540, 480)
+		window_set_caption("MotionForge")
 		alarm[0] = 1
 	}
 	
@@ -44,3 +45,4 @@ function minecraft_assets_startup()
 	
 	return true
 }
+

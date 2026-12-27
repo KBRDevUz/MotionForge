@@ -1,7 +1,6 @@
 function project_reset(preserve_workspace = "")
 {
 	log("Resetting project")
-    lumi_project_epoch++
     var previous_prisma_workspace = project_folder;
 	
 	if (place_build || place_selection)
@@ -174,3 +173,4 @@ function project_reset(preserve_workspace = "")
 	
 	log("Project resetted")
 }
+

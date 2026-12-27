@@ -51,6 +51,14 @@ int main(int argc,char** argv)
     Bytes modern={0x14,0xd3,0x82,0x18,0x95,0x90,0x91,0x94,0xa1,'a',0xa1,'N',0x90,0xc0,0x90,0x90,0xc0};
     auto d=readDocument(modern,Kind::Project);
     assert(d.modern && d.objects.size()==1 && d.objects[0].id=="a" && d.objects[0].name=="N");
+    auto hamburger=modern; hamburger[3]=0x1b;
+    assert(readDocument(hamburger,Kind::Project).objects.size()==1);
+    auto unsupported=hamburger; unsupported[3]=0x1c;
+    rejects([&]{readDocument(unsupported,Kind::Project);});
+    const auto object821b=array({text("id"),array({}),array({})});
+    Bytes newObject{0x14,0xd3,0x82,0x1b};
+    newObject.insert(newObject.end(),object821b.begin(),object821b.end());
+    assert(readDocument(newObject,Kind::Object).modern);
     // Regression: a real 2026 .prisma uses 14d381b5 / 14d381b6,
     // with a four-field .pobject root containing an asset reference table.
     for(const std::uint8_t revision:{std::uint8_t(0xb5),std::uint8_t(0xb6)})
@@ -149,3 +157,4 @@ int main(int argc,char** argv)
     assert(binary.raw(values[0])==Bytes({0xc4,3,0,0xff,0x7f}));
     std::cout<<"Prisma document tests passed (typed scalars, maps, integer IDs, metadata preservation and malformed input)\n";
 }
+

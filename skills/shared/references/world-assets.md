@@ -1,5 +1,11 @@
 # World building, asset management and authentic Minecraft geometry
 
+## BLOCKING authoring policy — native assets first
+- **Never** construct a Minecraft terrain, entire map, village, house, wall, floor, road, roof, tree, water or lava volume, or fire out of Shapes (even if textured like blocks), handmade placeholder geometry or fake block-ID meshes. Use actual catalog Block/Scenery/Item/Model entries and imported native schematic/world chunks. Plan large static surfaces with a compressed schematic / World Studio or native block repeat where supported; reserve separate tracks for pieces that actually animate. Do not spawn thousands of individual cubes.
+- Use the installed Minecraft catalog's real fluid states/models (water, lava), fire/soul-fire and other appropriate block states; retain native animated texture frames, UVs, material alpha, fluid level and lighting where supported. Verify the IDs and states through the actual version catalog; don't invent names, shader substitutes, or fall back to colored primitives. Use legitimate native particles for supplemental sparks/smoke, not a cubic fake flame.
+- Shapes are allowed only for genuinely non-Minecraft decorative details, visual overlays or special effects without a native equivalent. Maximum **32 standalone primitive Shape tracks** per newly generated scene (all stages combined); no primitive Shapes for environment geometry, regardless of count. A name change or a folder is not an exception. Do not evade the cap using a homemade cube-model pack. If an asset is missing, report it and obtain a legitimate resource or use the actual world/scenery loader.
+- Mandatory evidence: list installed catalog version, block/model/state or schematic IDs, and any legitimate minor Shape exceptions. Run `python3 skills/shared/scripts/validate_native_project.py project.miproject --portable --authoring-policy`; failure blocks delivery. The automated gate checks the shape ceiling and recognizable world/media role labels, including ancestor folders. It cannot infer visual intent or verify the installed catalog; manually inspect every Shape and asset source. Existing imported/user scenes retain their geometry unless the user explicitly requests a replacement.
+
 ## World workflow
 1. Establish world scale: 16 MotionForge units/block, X/Y floor, Z vertical. Minecraft schematic/block registries may have Y up; let native importer map axes once.
 2. Choose authentic block/model states from installed resource catalog. Use native Block and Scenery objects; stairs/log/door/leaf orientation from actual state picker, not guessed ID or mirrored texture. Use user-owned/supplied material assets within permissions. Preserve block UVs and per-face alpha.
@@ -25,3 +31,4 @@ Use project-relative paths and separate folders, not user Downloads or machine-a
 
 ## Acceptance
 Real native scene world, correct palette/orientation, no invisible walls/trees, alpha texture check, no missing/duplicated IDs, indoor/outdoor snow collision, contact and camera sightline, native Save/Load and Windows-rendered frames. A schematic file and preview statistics do not establish a visually correct film.
+

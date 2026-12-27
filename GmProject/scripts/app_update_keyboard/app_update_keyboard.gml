@@ -271,7 +271,6 @@ function action_cinematic_command_palette()
             }
             break
         case "timeline": tab_show(timeline,true); break
-        case "lumi": action_motionforge_ai_chat(); break
         case "export-image": action_toolbar_export_image(); break
         case "export-movie": action_toolbar_export_movie(); break
         case "animation":
@@ -3286,3 +3285,4 @@ function action_secondary_motion()
     toast_new(e_toast.INFO,"Secondary motion baked: " + string(array_length(pending)) + " tracks; Undo restores original keys.")
     return true
 }
+

@@ -25,7 +25,7 @@ Name editable tracks logically: SET/house, SET/terrain, ACTOR/name, RIG/part, PR
 ## 3. Animate timing and native controls
 `position = seconds × project.tempo`. Output FPS is sampling rate. At project tempo 24, t=2.25s is 54 positions; at tempo 30 it is 67.5. Never use fps interchangeably as an integer frame label. Verify first (0 where appropriate), last key and end duration, especially imported Prisma/Blockbench source curves.
 - Use anticipation, action, reaction, settle. Keep animation state continuity across cuts. Establish neutral and end poses in all necessary channels including visibility and material. Use easing intended for action: linear constant progression, ease-in-out for gentle approach, instant only for deliberate cut/toggle, no overshoot through floors.
-- Use fractional key positions only where actual target supports it. For Lumi, read live snapshot/context and supported channels; select actual unlocked tracks/attach needed tracks/model using live context. Explicit approved absolute edits, at most 64 per request, 0..1,000,000 position, 0.1 increments. Do not send raw guessed object IDs, arbitrary API calls or unused parameters; attachments can be read-only, not permission to edit. Review edits, test Undo/Redo, preserve ID and selection.
+- Use fractional key positions only where the actual target supports them. Review absolute edits, test Undo/Redo, preserve IDs and selection.
 - For animation library: Ctrl+Shift+P → animation library, register valid native .miframes via file picker if needed, select compatible model/track and empty interval. No overwriting existing animation. Use walk/run clips only with matching rig, preserve root motion; verify feet don't slide.
 
 ## 4. Audio and markers
@@ -36,3 +36,4 @@ Use actual dialogue, original/licensed music, footsteps and ambience. Never fabr
 
 ## 5. Deliverables
 Portable project folder + source-format project/assets + editable native project + manifest (IDs/paths, credits, settings/tempo/FPS, shot intervals, conversion reports, missing items). Include replaceable slots identified by track/asset names. Keep source and output separate. If Windows render environment exists and user requests movie, deliver actual movie plus short sample/stills and verification evidence; otherwise return editable project and explicit NOT RUN render.
+

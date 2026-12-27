@@ -12,7 +12,7 @@ Use a real camera timeline, explicit active camera at each cut, native camera ef
 Use weather only when wanted: native weather is opt-in, independent seeded particles are sampled at absolute time, and weather settings are saved. Set density/intensity, fall speed, particle size, brightness, wind/gust, seed, temperature and accumulation. Test indoor roof collision and render parity; avoid layering redundant hand-authored flakes over an active weather field.
 
 ## Timing and editable keyframes
-Timeline positions are project-tempo units; seconds × project tempo. FPS is the output sampling rate, not a substitute for project tempo. The normal editor uses its existing snap settings. Lumi may request 0.1-frame increments (including 0.1..0.9 between whole frames); use them for micro-timing and high-rate outputs, not to imply 30 FPS video shows 300 discrete frames per second.
+Timeline positions are project-tempo units; seconds × project tempo. FPS is the output sampling rate, not a substitute for project tempo. The normal editor uses its existing snap settings. Use fractional key positions only when the native serializer supports them.
 For native edits, enumerate available track IDs and properties from the editor snapshot. Only selected, unlocked tracks are editable, and only a reviewed batch may be applied. Bounds: 0–1,000,000 frames, at most 64 channel edits per batch. Avoid duplicate target/frame/property and existing intervals. Preserve stable IDs, parent links and source assets.
 
 ## Verification checklist
@@ -91,17 +91,9 @@ overlay applies the same image to a textured surface. Place that surface
 just in front of a separate glass pane and align its UVs. The preset resets
 packed/normal maps to defaults and uses scalar roughness.
 
-Lumi may edit eligible selected Environment channels
-`environment/snow.wind.mode`, `environment/snow.wind.direction`,
-`environment/snow.wind.speed`, and selected Frozen Glass camera-effect
-channels `camera-effect/frost.opacity` and `camera-effect/frost.opening`.
-Mode is 0/1/2; direction is 0 to less than 360, speed 0–64, opacity 0–1,
-opening 1–2. The normal permission/review gate remains in effect. Never
-promise a visually accepted render until the actual native editor and movie
-output have been inspected.
-
 Quick access: Ctrl+Shift+P → Create Frozen Glass camera effect opens the native effect creation panel with the effect selected (and a selected camera bound). Cinematic Workspace → Atmosphere also displays snow wind mode, angle and speed, and opens Frozen Glass. Applying wind respects Environment track locks and uses the normal editor mutation/history actions.
 
 ## Mandatory extended production gates
 
 Load [skills](../../skills/README.md), [formats](../../skills/shared/references/format-matrix.md), [workbench](../../skills/shared/references/production-workbench.md) and [reference acceptance](../../skills/shared/references/reference-matching.md). Use built-in verified models/rigs/clips, check actual project and target branch. Native Windows MotionForge final output has mandatory visible bottom-left By MotionForge branding (variant KBRDev/KBRAnimations). Disclose it; it is a completed-surface export effect, not editable project text. If original app-only files are requested, follow [no-mf](../../skills/no-mf/README.md). Never claim an original app has MotionForge's compositor.
+

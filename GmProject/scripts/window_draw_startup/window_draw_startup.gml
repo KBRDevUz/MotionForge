@@ -166,8 +166,9 @@ function action_home_settings_search(query)
 function home_draw_settings()
 {
     draw_clear_alpha(c_level_middle, 1)
-    var names = ["General", "Appearance", "Workspace", "Editor", "Viewport", "Timeline", "Rendering", "Audio", "Import / Export", "Keyboard shortcuts", "Lumi Agentic", "Recovery", "Updates", "Performance", "Storage", "Advanced", "Animation", "Rigging", "Physics", "Materials", "Providers", "Privacy", "Diagnostics"];
-    var keys = ["mode spawn camera", "theme accent language scale fullscreen", "home layout shortcut guides", "place tools axis", "camera fov overlays grid mouse", "frame marker ghost snap", "watermark render preview", "audio scrub", "minecraft assets scenery", "keys shortcuts controls", "provider model reasoning privacy diagnostics", "backup restore autosave", "version channel", "shading antialias motion", "project folder", "unlimited program mode", "frame snap select keyframe", "skeleton bone joint overlay", "simulation bake frames defaults", "material preview shading lighting", "connect models provider API", "sharing permissions AI credentials", "provider discovery connection build"];
+    if (home_settings_index = 10 || home_settings_index >= 20) home_settings_index = 0
+    var names = ["General", "Appearance", "Workspace", "Editor", "Viewport", "Timeline", "Rendering", "Audio", "Import / Export", "Keyboard shortcuts", "", "Recovery", "Updates", "Performance", "Storage", "Advanced", "Animation", "Rigging", "Physics", "Materials", "", "", ""];
+    var keys = ["mode spawn camera", "theme accent language scale fullscreen", "home layout shortcut guides", "place tools axis", "camera fov overlays grid mouse", "frame marker ghost snap", "watermark render preview", "audio scrub", "minecraft assets scenery", "keys shortcuts controls", "", "backup restore autosave", "version channel", "shading antialias motion", "project folder", "unlimited program mode", "frame snap select keyframe", "skeleton bone joint overlay", "simulation bake frames defaults", "material preview shading lighting", "", "", ""];
     var glyphs = [icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.VIEW_GRID, icons.WAND, icons.VIEW_LIST, icons.KEYBOARD_SMALL, icons.BRUSH_SMALL, icons.SETTINGS_SMALL, icons.ASSET_IMPORT, icons.KEYBOARD_SMALL, icons.WAND, icons.FOLDER_RECENTS, icons.REFRESH, icons.SETTINGS_SMALL, icons.FOLDER, icons.SHIELD, icons.KEYBOARD_SMALL, icons.JOINT_SMALL, icons.SETTINGS_SMALL, icons.BRUSH_SMALL, icons.WAND, icons.SHIELD, icons.INFO];
     var wide = window_width >= 700;
     var side = wide ? 226 : window_width;
@@ -199,7 +200,7 @@ function home_draw_settings()
         draw_box(side - 1, 60, 1, content_height, false, c_border, a_border)
         draw_textfield("settings/search", 12, 74, side - 24, 30, home_settings_searchbox, action_home_settings_search, "Search settings", "none")
         var matches = [];
-        var order = [0, 1, 2, 3, 4, 5, 16, 17, 18, 19, 6, 7, 8, 9, 10, 20, 13, 14, 11, 12, 21, 15, 22];
+        var order = [0, 1, 2, 3, 4, 5, 16, 17, 18, 19, 6, 7, 8, 9, 13, 14, 11, 12, 15];
         for (var i = 0; i < array_length(order); i++)
         {
             var entry = order[i];
@@ -256,13 +257,6 @@ function home_settings_content()
         tab_settings_program()
     else if (section = 9)
         tab_settings_controls()
-    else if (section = 10 || section = 20 || section = 21 || section = 22)
-    {
-        tab_control(38)
-        if (is_cpp() && draw_button_label("settings/ai/open", dx, dy, dw, icons.WAND, e_button.FILLED, null, e_anchor.LEFT, false, 8, "Open " + (section = 10 ? "Lumi request settings" : (section = 20 ? "provider connections" : (section = 21 ? "privacy settings" : "provider diagnostics")))))
-            motionforge_ai_settings_page(section = 10 ? 1 : (section = 20 ? 0 : (section = 21 ? 2 : 3)))
-        tab_next()
-    }
     else if (section = 16)
     {
         tab_control_switch()
@@ -339,3 +333,4 @@ function home_settings_content()
     else
         tab_settings_interface()
 }
+

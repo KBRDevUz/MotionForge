@@ -120,15 +120,16 @@ namespace CppProject
 
 	void AppWindow::Maximize()
 	{
-		if (IS_OPENGL)
-		{
-			glWidget->hide(); // Mac OS fix
-
-			QMainWindow::showMaximized();
-			glWidget->show();
-		}
-		else
-			QMainWindow::showMaximized();
+#if OS_MAC
+        if (IS_OPENGL)
+        {
+            glWidget->hide(); // Mac OS fix
+            QMainWindow::showMaximized();
+            glWidget->show();
+            return;
+        }
+#endif
+        QMainWindow::showMaximized();
 	}
 
 	void AppWindow::SetFullscreen(BoolType enabled)
@@ -180,11 +181,10 @@ namespace CppProject
 
 		QMainWindow::setGeometry(QStyle::alignedRect(Qt::LeftToRight, Qt::AlignCenter, newSize, qApp->primaryScreen()->geometry()));
 		
-		QTimer::singleShot(0, this, [&]()
-		{
-			QMainWindow::showNormal();
-			QMainWindow::activateWindow();
-		});
+        // Resizing an already visible window must not restore/minimize or
+        // schedule a second native show after the editor has maximized.
+        if (!isVisible() || isMinimized())
+            ShowNormal();
 
 		if (IS_OPENGL)
 			glWidget->widgetRender = true;
@@ -442,7 +442,7 @@ namespace CppProject
 	void KeyChecker::focusOutEvent(QFocusEvent* e)
 	{
 		QLineEdit::focusOutEvent(e);
-		// Native dialogs and the chat own focus until the canvas is activated.
+		// Native dialogs own focus until the canvas is activated.
 		for (IntType key : App->keyStateMap.keys()) App->keyStateMap[key] = {};
 		for (IntType key : App->keyWinStateMap.keys()) App->keyWinStateMap[key] = {};
 	}
@@ -538,4 +538,5 @@ namespace CppProject
 			mouseWheel = 0;
 	}
 }
+
 

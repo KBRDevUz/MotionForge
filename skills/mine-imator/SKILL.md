@@ -25,11 +25,11 @@ Asl MotionForge editorida ochiladigan, tahrirlanadigan va xavfsiz qayta saqlanad
 8. Yangi papkaga Save As, qayta ochish, real viewport playback, birinchi/o'rta/oxirgi va har cut'dagi Windows render, qisqa audio/video test, so'ng butun film. Har bir testni dalil bilan belgilang; bajarilmagan testni PASS demang.
 
 ## Agent uchun qat'iy cheklovlar
-- Native timeline tempo bo'yicha vaqtni aylantiring, output FPS bo'yicha emas. Lumi uchun 0.1 kadrli kalitlar faqat mavjud capability va review bilan; oddiy editor snap o'zgarmaydi.
+- Native timeline tempo bo'yicha vaqtni aylantiring, output FPS bo'yicha emas. 0.1 kadrli kalitlar faqat haqiqiy serializer qo‘llasa; oddiy editor snap o‘zgarmaydi.
 - Mutatsiyada stable ID va lock'larni hurmat qiling; undo yoki alohida Save As nusxasi bilan qaytarish mumkin bo'lsin. Noma'lum JSON maydonlari, transition, model nomlari va API/tool nomlarini uydirmang.
 - User taqdim etgan face/ear rigs uchun [Character Rig catalog](../../docs/ai/CHARACTER_RIGS.md) ni o'qing. Original ZIP, material, texture, hidden controllers va credits saqlansin.
-- Hech qanday SDK yoki plugin runtime talab qilmang. Native MotionForge boshqaruvlari va mavjud Lumi affordance'laridan foydalaning.
-- Hujjatdagi source/component dalillari Windows GPU, real provider yoki yakuniy vizual acceptance emas.
+- Hech qanday SDK yoki plugin runtime talab qilmang. Native MotionForge boshqaruvlaridan foydalaning.
+- Hujjatdagi source/component dalillari Windows GPU yoki yakuniy vizual acceptance emas.
 
 - User-supplied original Pharaoh, New Year hat, school desk/chair and FC5 262-entry assets/animation library: read [Verified Asset Library](references/verified-asset-library.md) before recreating models or poses. Import only through verified native catalog, preserve references and credits, use actual compatible tracks and project tempo. Render only in Windows MotionForge.
 
@@ -41,3 +41,8 @@ Asl MotionForge editorida ochiladigan, tahrirlanadigan va xavfsiz qayta saqlanad
 - [Original mine-imator application, if MotionForge is not requested](../no-mf/mine-imator/SKILL.md)
 
 Use the 274 verified bundled Character Studio entries when a relevant asset exists (including original facial rigs, Cat Ears and 33 actual native animation clips). Mandatory final export branding is applied by Windows MotionForge after rendering: visible bottom-left By MotionForge, sometimes with KBRDev or KBRAnimations. It is not an editable scene object or selectable export option. Disclose branding before delivery. Actual Windows acceptance is required; do not claim a successful render without one.
+
+## Mandatory Minecraft native-asset rule (BLOCKING)
+Read the shared world-asset policy before authoring any Minecraft world. Terrain, ground, houses, roads, trees, furniture available in the catalog, fluids, fire, vegetation and other Minecraft environment elements **must** use the actual installed native block/state, item/model, or scenery/schematic assets. Never build a world with repeated primitive Shapes, cubes, planes, or a homemade mesh that stands in for a native block. Use native water/lava and native fire (including animated textures and states); do not replace them with blue/orange Shapes. Where the target does not expose the required asset, stop and report the missing ID or unsupported importer rather than faking it. The rule applies to generated scenes, not destructive changes to an existing user-supplied scene. See the policy and run the native authoring gate before delivery.
+
+Required for a newly authored native project: `python3 skills/shared/scripts/validate_native_project.py <project> --portable --authoring-policy`. Any violation blocks authoring delivery.

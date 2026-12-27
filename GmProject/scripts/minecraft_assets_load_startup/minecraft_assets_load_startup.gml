@@ -24,8 +24,13 @@ function minecraft_assets_load_startup()
 	load_assets_block_index = 0
 	load_assets_block_preview_buffer = array_create(e_block_sheet.static_amount, null)
 	
-	window_set_min_height(load_assets_height)
-	window_set_size(load_assets_width, load_assets_height)
+    // Keep the native main window at its existing geometry while loading.
+    // GameMaker still needs the original window initialization.
+    if (!is_cpp())
+    {
+        window_set_min_height(load_assets_height)
+        window_set_size(load_assets_width, load_assets_height)
+    }
 	alarm[0] = 1
 	
 	pattern_update = []
@@ -65,3 +70,4 @@ function minecraft_assets_load_startup()
 	
 	return true
 }
+

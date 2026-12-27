@@ -4,7 +4,6 @@ function app_startup()
 	recovery_startup_pending = false
 	startup_open_pending = ""
     prisma_asset_sessions = []
-    lumi_project_epoch = 0
 	
 	if (!lib_startup())
 		return false
@@ -56,4 +55,5 @@ function app_startup()
 	
 	return true
 }
+
 

@@ -537,6 +537,7 @@
   },
   "name":"Mine-imator",
   "resources":[
+    {"id":{"name":"scene_key_edit","path":"scripts/scene_key_edit/scene_key_edit.yy",},},
     {"id":{"name":"window_fullscreen_get","path":"scripts/window_fullscreen_get/window_fullscreen_get.yy",},},
     {"id":{"name":"window_fullscreen_set","path":"scripts/window_fullscreen_set/window_fullscreen_set.yy",},},
     {"id":{"name":"action_setting_fullscreen","path":"scripts/action_setting_fullscreen/action_setting_fullscreen.yy",},},
@@ -553,7 +554,6 @@
     {"id":{"name":"action_tl_physics_value","path":"scripts/action_tl_physics_value/action_tl_physics_value.yy",},},
     {"id":{"name":"camera_cinematic_math","path":"scripts/camera_cinematic_math/camera_cinematic_math.yy",},},
     {"id":{"name":"camera_cinematic_preset","path":"scripts/camera_cinematic_preset/camera_cinematic_preset.yy",},},
-    {"id":{"name":"lumi_agentic","path":"scripts/lumi_agentic/lumi_agentic.yy",},},
     {"id":{"name":"physics_bake_record","path":"scripts/physics_bake_record/physics_bake_record.yy",},},
     {"id":{"name":"physics_bake_refresh","path":"scripts/physics_bake_refresh/physics_bake_refresh.yy",},},
     {"id":{"name":"physics_bake_request","path":"scripts/physics_bake_request/physics_bake_request.yy",},},
@@ -3518,3 +3518,4 @@
     {"$GMTextureGroup":"","%Name":"Cropped","autocrop":true,"border":2,"compressFormat":"bz2","customOptions":"","directory":"","groupParent":null,"isScaled":false,"loadType":"default","mipsToGenerate":0,"name":"Cropped","resourceType":"GMTextureGroup","resourceVersion":"2.0","targets":9223372036854775807,},
   ],
 }
+

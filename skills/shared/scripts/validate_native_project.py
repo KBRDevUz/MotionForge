@@ -82,7 +82,39 @@ def is_sentinel(value, sentinels):
     return isinstance(value, int) and not isinstance(value, bool) and value < 0
 
 
-def validate(path, portable=False):
+MAX_AUTHORED_SHAPES = 32
+WORLD_ROLES = re.compile(
+    r"\b(terrain|ground|floor|road|path|pathway|map|tile|brick|block|soil|mountain|stone|dirt|sand|wood|furniture|house|building|wall|roof|village|"
+    r"tree|forest|leaves|foliage|grass|fence|water|river|lake|ocean|lava|fire|"
+    r"flame|campfire|landscape|scenery|world|themap|yer|uy|devor|tom|daraxt|suv|olov|qishloq)\b",
+    re.IGNORECASE,
+)
+
+def authored_world_errors(tracks, templates, parents):
+    """Fail closed for recognizable primitive environment objects; require manual intent review."""
+    issues = []
+    shape_keys = []
+    for key, row in tracks.items():
+        template = templates.get(id_key(row.get("temp")), {})
+        if row.get("type") != "shape" and template.get("type") != "shape":
+            continue
+        shape_keys.append(key)
+        names, seen, current = [], set(), key
+        while current in tracks and current not in seen:
+            seen.add(current)
+            term = str(tracks[current].get("name", ""))
+            # Names like OakTree and World_01 must be recognizable too.
+            names.append(re.sub(r"([a-z])([A-Z])", r"\1 \2", term).replace("_", " ").replace("-", " "))
+            current = parents.get(current)
+        names.append(re.sub(r"([a-z])([A-Z])", r"\1 \2", str(template.get("name", ""))).replace("_", " ").replace("-", " "))
+        if any(WORLD_ROLES.search(n) for n in names):
+            issues.append(f"Authoring policy: primitive Shape {row.get('id')!r} in Minecraft world/environment role ({' / '.join(names)}); use a native Block/Scenery/model.")
+    if len(shape_keys) > MAX_AUTHORED_SHAPES:
+        issues.append(f"Authoring policy: {len(shape_keys)} standalone primitive Shapes exceed the {MAX_AUTHORED_SHAPES} scene limit; use native scenery, block repeat or existing catalog models.")
+    return issues, len(shape_keys)
+
+
+def validate(path, portable=False, authoring_policy=False):
     errors, warnings = [], []
     counts = {table: 0 for table in TABLES}
     counts["keyframes"] = 0
@@ -314,6 +346,10 @@ def validate(path, portable=False):
                 issue(f"{label}: empty resource {name!r}")
         except (OSError, RuntimeError, ValueError) as exc:
             issue(f"{label}: cannot resolve {name!r}: {exc}")
+    if authoring_policy:
+        issues, count = authored_world_errors(tracks, templates, parent_map)
+        counts["authored_shapes"] = count
+        errors.extend(issues)
     return errors, warnings, counts
 
 
@@ -321,8 +357,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("--portable", action="store_true", help="Require local safe nonempty resource files")
+    parser.add_argument("--authoring-policy", action="store_true", help="Enforce strict native Minecraft world policy for newly authored scenes")
     args = parser.parse_args()
-    errors, warnings, counts = validate(args.project, args.portable)
+    errors, warnings, counts = validate(args.project, args.portable, args.authoring_policy)
     for message in warnings:
         print(f"WARN: {message}")
     for message in errors:
@@ -335,3 +372,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

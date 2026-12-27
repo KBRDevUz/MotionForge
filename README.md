@@ -20,7 +20,7 @@ See [VERSION](VERSION) and [GitHub Releases](https://github.com/KBRDevUz/MotionF
 
 ## MotionForge 1.0 preparation
 
-See [development scope and release gates](docs/v1-platform.md). The [MotionForge portal](https://github.com/KBRDevUz/MotionForgee) provides releases and Lumi Agentic services.
+See [development scope and release gates](docs/v1-platform.md). The [MotionForge portal](https://github.com/KBRDevUz/MotionForgee) provides releases. The desktop application no longer includes an AI chat or provider runtime.
 
 ## Development status
 
@@ -109,4 +109,5 @@ Original Mine-imator is credited to **David Andrei and its contributors**; the S
 ### Native editor UI refresh
 
 See [ReUI-inspired editor surfaces and responsive timeline](docs/reui-editor.md) for the native component updates and source test command. Interactive Windows validation is pending.
+
 

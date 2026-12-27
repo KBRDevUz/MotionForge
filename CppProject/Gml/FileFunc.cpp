@@ -6,17 +6,11 @@
 #include "AppHandler.hpp"
 #include "AppWindow.hpp"
 #include "../UI/NativeDialogTheme.hpp"
-#include <QDockWidget>
-#include <QShortcut>
-#include <QStyleFactory>
-#include <QPointer>
-#include <QTimer>
 #include "../Prisma/PrismaArchive.hpp"
 #include "../Resource/ProjectResourcePath.hpp"
 #include "../Blockbench/BlockbenchModel.hpp"
 #include "../MeshImport/MeshImport.hpp"
 #include "../UI/EditingDialogs.hpp"
-#include "../UI/AIAssistant.hpp"
 #include "../Import/VexelCompatibility.hpp"
 #include "../Import/MinecraftPack.hpp"
 #include "../UI/MaterialStudio.hpp"
@@ -73,167 +67,6 @@ namespace CppProject
         }catch(const std::exception& e){return QString("Resource pack import failed: ")+QString::fromUtf8(e.what());}
     }
 
-
-    void motionforge_ai_settings()
-    {
-        if (App->headless) return;
-        MotionForge::AI::SettingsDialog dialog;
-        App->ExecDialog(&dialog);
-    }
-
-    void motionforge_ai_settings_page(IntType page)
-    {
-        if (App->headless) return;
-        MotionForge::AI::SettingsDialog dialog{int(page)};
-        App->ExecDialog(&dialog);
-    }
-
-    static QPointer<QDockWidget> lumiDock;
-    static QPointer<MotionForge::AI::ChatPanel> lumiPanel;
-    static QPointer<QShortcut> lumiShortcut;
-    static bool lumiRequested=false, lumiEditor=false, lumiRestorePending=false;
-    static void lumiReleaseKeys()
-    {
-        for(IntType key:App->keyStateMap.keys())App->keyStateMap[key]={};
-        for(IntType key:App->keyWinStateMap.keys())App->keyWinStateMap[key]={};
-    }
-
-    static void lumiTryRestoreEditorFocus()
-    {
-        if(!lumiRestorePending||!lumiEditor||!App->mainWindow||lumiRequested||
-           (lumiDock&&lumiDock->isVisible())||!App->mainWindow->isActiveWindow()||
-           QApplication::activeModalWidget())return;
-        lumiRestorePending=false;
-        App->mainWindow->RestoreEditorFocus();
-    }
-
-    static MotionForge::Ui::DialogTheme lumiTheme()
-    {
-        MotionForge::Ui::DialogTheme theme;
-        theme.scale=App->scale;
-        if(global::_app&&!global::_app->startup_error) {
-            theme.background=GFX->IntToQColor(global::c_level_middle);
-            theme.panel=GFX->IntToQColor(global::c_level_top);
-            theme.input=GFX->IntToQColor(global::c_input_background);
-            theme.text=MotionForge::Ui::Blend(theme.background,GFX->IntToQColor(global::c_text_main),global::a_text_main);
-            theme.secondary=MotionForge::Ui::Blend(theme.background,GFX->IntToQColor(global::c_text_secondary),global::a_text_secondary);
-            theme.border=MotionForge::Ui::Blend(theme.background,GFX->IntToQColor(global::c_border),global::a_border);
-            theme.accent=GFX->IntToQColor(global::c_accent);
-            theme.accentText=GFX->IntToQColor(global::c_button_text);
-        }
-        return theme;
-    }
-
-    static void lumiApplyTheme()
-    {
-        if(!lumiDock)return;
-        const auto theme=lumiTheme();
-        const auto css=MotionForge::Ui::DialogStyleSheet(theme);
-        if(lumiDock->styleSheet()==css)return;
-        QPalette palette=lumiDock->palette();
-        palette.setColor(QPalette::Window,theme.background);
-        palette.setColor(QPalette::WindowText,theme.text);
-        palette.setColor(QPalette::Base,theme.input);
-        palette.setColor(QPalette::Text,theme.text);
-        palette.setColor(QPalette::Button,theme.panel);
-        palette.setColor(QPalette::ButtonText,theme.text);
-        palette.setColor(QPalette::Highlight,theme.accent);
-        palette.setColor(QPalette::HighlightedText,theme.accentText);
-        lumiDock->setPalette(palette);
-        QFont font=QApplication::font();
-        font.setPixelSize(std::max(10,int(std::round(13*theme.scale))));
-        lumiDock->setFont(font);lumiDock->setStyleSheet(css);
-    }
-
-    static void lumiToggle()
-    {
-        if(!lumiEditor || !App->mainWindow || QApplication::activeModalWidget())return;
-        if(lumiRequested || (lumiDock&&lumiDock->isVisible())) {
-            lumiRequested=false;
-            if(lumiDock)QTimer::singleShot(0,lumiDock.data(),[]{if(lumiDock)lumiDock->hide();});
-        } else {
-            lumiRestorePending=false;
-            lumiRequested=true;
-        }
-    }
-
-    BoolType motionforge_ai_panel_active(BoolType editor)
-    {
-        if(App->headless||!App->mainWindow)return false;
-        lumiEditor=editor;
-        if(!lumiShortcut) {
-            lumiShortcut=new QShortcut(QKeySequence(Qt::CTRL|Qt::Key_L),App->mainWindow);
-            QObject::connect(lumiShortcut.data(),&QShortcut::activated,App->mainWindow,[]{lumiToggle();});
-        }
-        if(!editor) {
-            lumiRequested=false;lumiRestorePending=false;
-            if(lumiDock&&lumiDock->isVisible()) {
-                if(lumiPanel)lumiPanel->invalidate();
-                QTimer::singleShot(0,lumiDock.data(),[]{if(lumiDock)lumiDock->hide();});
-            }
-            return false;
-        }
-        // A floating chat or modal can briefly deactivate the main window.
-        // Retry on the ordinary editor tick instead of losing the restoration.
-        lumiTryRestoreEditorFocus();
-        return lumiRequested||(lumiDock&&lumiDock->isVisible());
-    }
-
-    // Existing editor menu opens/toggles the native dock. No nested render event loop.
-    StringType motionforge_ai_chat(StringType)
-    {
-        lumiEditor=true;
-        lumiToggle();
-        return "";
-    }
-
-    StringType motionforge_ai_panel_poll(StringType scene)
-    {
-        if(App->headless||!App->mainWindow||!lumiEditor)return "";
-        if(lumiRequested) {
-            lumiRequested=false;
-            if(!lumiDock) {
-                auto* dock=new QDockWidget("Lumi Agentic",App->mainWindow);
-                dock->setObjectName("motionforgeLumiDock");
-                dock->setAllowedAreas(Qt::LeftDockWidgetArea|Qt::RightDockWidgetArea);
-                dock->setFeatures(QDockWidget::DockWidgetClosable|QDockWidget::DockWidgetMovable|QDockWidget::DockWidgetFloatable);
-                if(auto* style=QStyleFactory::create("Fusion")) {style->setParent(dock);dock->setStyle(style);}
-                lumiPanel=new MotionForge::AI::ChatPanel(scene.QStr(),dock);
-                dock->setWidget(lumiPanel.data());lumiDock=dock;
-                QObject::connect(qApp,&QApplication::focusChanged,dock,[dock](QWidget* old,QWidget* now){
-                    const auto inside=[dock](QWidget* widget){return widget&&(widget==dock||dock->isAncestorOf(widget));};
-                    if(inside(old)!=inside(now))lumiReleaseKeys();
-                });
-                QObject::connect(dock,&QDockWidget::visibilityChanged,dock,[](bool visible){
-                    if(visible){lumiRestorePending=false;return;}
-                    lumiReleaseKeys();lumiRestorePending=lumiEditor;
-                    if(lumiDock)QTimer::singleShot(0,lumiDock.data(),[]{lumiTryRestoreEditorFocus();});
-                });
-                // Qt panel is laid out beside the renderer, not over the swapchain.
-                lumiPanel->openSettings=[] {
-                    if(!lumiDock||!lumiPanel)return;
-                    auto* dialog=new MotionForge::AI::SettingsDialog;
-                    dialog->setParent(lumiDock.data(),dialog->windowFlags());
-                    dialog->setAttribute(Qt::WA_DeleteOnClose);
-                    MotionForge::Ui::ApplyDialogTheme(dialog,lumiTheme());
-                    QObject::connect(dialog,&QDialog::finished,lumiPanel.data(),[](int){if(lumiPanel)lumiPanel->reloadProvider();});
-                    dialog->open();
-                };
-                QTimer::singleShot(0,dock,[dock]{
-                    if(!lumiEditor)return;
-                    App->mainWindow->addDockWidget(Qt::RightDockWidgetArea,dock);
-                    App->mainWindow->resizeDocks({dock},{std::max(270,int(340*App->scale))},Qt::Horizontal);
-                    dock->show();lumiApplyTheme();if(lumiPanel)lumiPanel->focusComposer();
-                });
-            } else {
-                QTimer::singleShot(0,lumiDock.data(),[]{if(lumiEditor&&lumiDock){lumiDock->show();if(lumiPanel)lumiPanel->focusComposer();}});
-            }
-        }
-        if(!lumiPanel)return "";
-        lumiPanel->updateSnapshot(scene.QStr());
-        QTimer::singleShot(0,lumiDock.data(),[]{lumiApplyTheme();});
-        return lumiPanel->takeResult();
-    }
 
 	RealType motionforge_confirm_dialog(StringType title, StringType message, StringType save, StringType discard, StringType cancel)
 	{
@@ -842,7 +675,7 @@ namespace CppProject
             {"lighting-workspace","Lighting workspace layout","render atmosphere layout"},
             {"missing-assets","Missing Assets Manager","relink texture model audio file asset"},
             {"character","Character Studio — facial rigs and ears","face model lapis masculine feminine cat ear character"},
-            {"timeline","Show timeline","animation workspace"},{"lumi","Open Lumi Agentic","ai chat"},
+            {"timeline","Show timeline","animation workspace"},
             {"world","World Studio — generate and import terrain","world scenery terrain structures forest snow"},
             {"audio","Audio Studio — scene mixer","audio sound music track trim pitch volume"},
             {"render","Render Studio — output and range","render lighting shadows resolution quality"},
@@ -1515,6 +1348,7 @@ namespace CppProject
 		return json_load_from_string(json);
 	}
 }
+
 
 
 

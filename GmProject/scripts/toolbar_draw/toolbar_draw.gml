@@ -92,18 +92,6 @@ function toolbar_draw()
         dx += 32 + padding
     }
 
-	// Lumi remains accessible through Ctrl+L in compact mode.
-	if (editor && is_cpp())
-	{
-        var aiwid = 136;
-        if (rightedge - dx >= aiwid + 8)
-        {
-            if (draw_button_label("editor/ai_chat", dx, dy, aiwid, icons.WAND, e_button.TOOLBAR, null, e_anchor.LEFT, false, 4, "Lumi Agentic"))
-                action_motionforge_ai_chat()
-            dx += aiwid + padding
-        }
-	}
-
 	dx += 8
 	draw_set_font(font_value)
 	if (rightedge - dx >= string_width(text_get("toolbar/backup")))
@@ -133,3 +121,4 @@ function toolbar_compact_width(available, count, gap)
 {
 	return max(1, min(34, floor((available - gap * count) / max(1, count))))
 }
+

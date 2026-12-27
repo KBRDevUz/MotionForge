@@ -1,13 +1,6 @@
 function tab_settings_program()
 {
     var section = window_state = "home_settings" ? home_settings_index : -1;
-    if (section = -1) {
-    tab_control_button_label()
-    if (is_cpp() && draw_button_label("settings/ai/open_program", dx, dy, dw, icons.WAND, e_button.NORMAL, null, e_anchor.LEFT, false, 8, "Lumi Agentic settings"))
-        motionforge_ai_settings()
-    tab_next()
-    }
-
     if (section = -1 || section = 0 || section = 15) {
 	// Program mode
 	tab_control_togglebutton()
@@ -150,3 +143,4 @@ function tab_settings_program()
 	}
     }
 }
+

@@ -40,6 +40,37 @@ class NativePreflightTest(unittest.TestCase):
         errors, _, _ = self.check(doc)
         self.assertTrue(any(fragment in msg for msg in errors), errors)
 
+    def authored(self, tracks, templates=None):
+        self.doc["timelines"].extend(tracks)
+        if templates:
+            self.doc["templates"].extend(templates)
+        self.path.write_text(json.dumps(self.doc), encoding="utf-8")
+        return validate(self.path, True, True)
+
+    def test_policy_blocks_world_shape_and_allows_native_blocks(self):
+        world = {"id": "world", "type": "folder", "name": "Minecraft World", "parent": "root", "keyframes": {"0": {}}}
+        shape = {"id": "cube", "type": "shape", "name": "Cube 1", "parent": "world", "keyframes": {"0": {}}}
+        errors, _, counts = self.authored([world, shape])
+        self.assertTrue(any("Minecraft world/environment role" in x for x in errors))
+        self.assertEqual(counts["authored_shapes"], 1)
+        shape.update(type="block", name="Water")
+        self.doc["timelines"] = self.doc["timelines"][:2]
+        self.assertEqual(self.authored([world, shape])[0], [])
+
+    def test_policy_blocks_shape_template_and_cap(self):
+        template = {"id": "shape-template", "type": "shape", "name": "Primitive"}
+        tracks = [{"id": f"decor{i}", "type": "model", "temp": "shape-template",
+                   "parent": "root", "keyframes": {"0": {}}} for i in range(33)]
+        errors, _, counts = self.authored(tracks, [template])
+        self.assertEqual(counts["authored_shapes"], 33)
+        self.assertTrue(any("exceed the 32" in x for x in errors))
+        # Legacy/imported user projects are not restricted unless this gate is requested.
+        self.assertEqual(validate(self.path, True)[0], [])
+
+    def test_policy_rejects_single_fluid_shape(self):
+        shape = {"id": "fake-water", "type": "shape", "name": "BlueWater", "parent": "root", "keyframes": {"0": {}}}
+        self.assertTrue(any("Authoring policy" in x for x in self.authored([shape])[0]))
+
     def test_valid_fractional_and_portable(self):
         errors, warnings, counts = self.check()
         self.assertEqual(errors + warnings, [])
@@ -111,3 +142,4 @@ class NativePreflightTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

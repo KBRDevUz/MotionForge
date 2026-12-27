@@ -63,7 +63,7 @@ int main(int argc,char** argv)
     int error=0;
     zip_t* z=zip_open(path.toUtf8().constData(),ZIP_CREATE|ZIP_TRUNCATE,&error);
     assert(z);
-    const unsigned char document[]={0x14,0xd3,0x82,0x18,0x95,0x90,0x90,0x90,0x90,0xc0};
+    const unsigned char document[]={0x14,0xd3,0x82,0x1b,0x95,0x90,0x90,0x90,0x90,0xc0};
     const char video[]="embedded test video bytes";
     assert(zip_file_add(z,"project.proj",zip_source_buffer(z,document,sizeof(document),0),0)>=0);
     assert(zip_file_add(z,"video/example.mp4",zip_source_buffer(z,video,sizeof(video),0),0)>=0);
@@ -258,5 +258,6 @@ int main(int argc,char** argv)
     assert(QFileInfo(rigFolder.filePath("CREDITS.txt")).isFile());
     std::cout<<"Prisma archive safety, rollback and conversion tests passed\n";
 }
+
 
 
