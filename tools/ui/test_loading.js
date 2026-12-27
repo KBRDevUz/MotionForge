@@ -38,7 +38,7 @@ function setup() {
     c_level_bottom: 'bottom', c_level_middle: 'middle', c_level_top: 'panel', c_accent: 'accent', c_text_main: 'text',
     c_text_secondary: 'secondary', c_border: 'border', c_input_background: 'input', c_black: 'black',
     a_text_main: 0.9, a_text_secondary: 0.6, a_border: 0.15,
-    font_value: 'value', font_label: 'label', font_heading_big: 'heading', font_digits: 'digits', font_caption: 'caption',
+    font_value: 'value', font_label: 'label', font_heading: 'heading-small', font_heading_big: 'heading', font_digits: 'digits', font_caption: 'caption',
     fa_left: 0, fa_center: 1, fa_right: 2, fa_top: 0,
     window_width: 960, window_height: 540, load_assets_width: 560, load_assets_height: 200,
     load_assets_stage: 'textures', load_assets_progress: 0.4, current_step: 0,
@@ -49,7 +49,7 @@ function setup() {
   };
   for (const name of ['draw_clear', 'draw_box', 'draw_control_surface', 'draw_button_surface', 'draw_label', 'draw_outline', 'draw_dropshadow',
     'draw_set_font', 'clip_begin', 'clip_end', 'window_taskbar_progress_state_set', 'window_taskbar_progress_value_set',
-    'window_flash', 'app_startup_interface', 'window_set_min_height', 'instance_deactivate_object', 'error', 'game_end'])
+    'window_flash', 'log', 'app_startup_interface', 'window_set_min_height', 'instance_deactivate_object', 'error', 'game_end'])
     c[name] = (...args) => calls.push({name, args});
   c.app = c;
   const context = vm.createContext(c);
@@ -75,7 +75,7 @@ for (const [progress, expected] of [[-0.5, 0], [0, 0], [0.333, 31.968], [1, 96],
   assert.ok(clips[1].args[0] + clips[1].args[2] <= 330, 'stage stays inside the bar');
   scenarios++;
 }
-for (const [width, height] of [[960, 540], [1280, 720], [2560, 1440]]) {
+for (const [width, height] of [[320, 180], [450, 260], [960, 540], [1280, 720], [2560, 1440]]) {
   const {c, calls} = setup(); c.window_width = width; c.window_height = height;
   c.window_draw_load_assets();
   const panel = calls.find(call => call.name === 'draw_control_surface' && call.args[4] === 'panel');
@@ -83,6 +83,12 @@ for (const [width, height] of [[960, 540], [1280, 720], [2560, 1440]]) {
   assert.ok(panel.args[0] + panel.args[2] <= width && panel.args[1] + panel.args[3] <= height);
   const phase = calls.find(call => call.name === 'draw_label' && call.args[0] === 'load_assets/textures');
   assert.ok(phase, 'the actual loader stage is displayed');
+  const track = calls.filter(call => call.name === 'draw_control_surface').at(-1);
+  assert.ok(track.args[0] >= panel.args[0] && track.args[1] >= panel.args[1]);
+  assert.ok(track.args[0] + track.args[2] <= panel.args[0] + panel.args[2]);
+  assert.ok(track.args[1] + track.args[3] <= panel.args[1] + panel.args[3]);
+  const percent = calls.find(call => call.name === 'draw_label' && call.args[0].startsWith('loading/percent'));
+  assert.ok(percent.args[1] <= panel.args[0] + panel.args[2]);
   assert.equal(c.load_assets_stage, 'textures'); assert.equal(c.current_step, 1);
   assert.equal(calls.filter(call => call.name === 'app_startup_interface').length, 0);
   scenarios++;
@@ -115,4 +121,5 @@ for (const homeScreen of [false, true]) {
   scenarios++;
 }
 console.log(`PASS: ${scenarios} production loading/state/fullscreen-action scenarios; native/GPU appearance is outside this harness`);
+
 

@@ -29,7 +29,7 @@ function window_draw_startup()
         draw_button_surface(12, 14, side - 24, 56, c_level_middle, 1, 8)
         draw_label("MotionForge", 20, 30, fa_left, fa_middle, c_text_main, 1, font_heading)
         draw_label(version_get(), 20, 57, fa_left, fa_middle, c_text_secondary, 1, font_value)
-        draw_button_label("home/title", 12, 89, side - 24, icons.ARROW_LEFT, e_button.FILLED)
+        draw_label(text_get("home/title"), 20, 105, fa_left, fa_middle, c_text_main, 1, font_heading)
         if (draw_button_label("toolbar/edit/preferences", 12, 131, side - 24, icons.SETTINGS, e_button.NO_FILL)) window_state = "home_settings";
         var bottom = max(180, window_height - 138);
         if (draw_button_label("settings/updates", 12, bottom, side - 24, icons.REFRESH, e_button.NO_FILL)) motionforge_updates_open(!project_changed);

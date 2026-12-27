@@ -1,11 +1,11 @@
 name: MotionForge Windows x64 release
 
-# Explicit owner-approved Alpha.18.0 release only. No build on main or draft PRs.
+# Explicit owner-approved Alpha.18.1 release only. No build on main or draft PRs.
 # Publication still requires the exact verified branch commit and artifact gate.
 on:
   push:
     branches:
-      - release/motionforge-v0.1.0-alpha.18.0
+      - release/motionforge-v0.1.0-alpha.18.1
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +25,7 @@ jobs:
     name: Source and component contract gate
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.18.0' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.18.1' &&
       (github.event_name == 'push' || inputs.publish == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -60,6 +60,7 @@ jobs:
           set -euo pipefail
           node --version
           node tools/ui/test_reui_deep.js
+          node tools/ui/test_loading.js
           python3 skills/shared/scripts/test_validate_native_project.py
           python3 tools/ui/test_startup_without_lumi.py
           node tools/ui/test_editing_studio.js
@@ -186,7 +187,7 @@ jobs:
     # Restrict expensive build and publishing to the owner-approved release branch.
     if: >-
       github.repository == 'KBRDevUz/MotionForge' &&
-      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.18.0' &&
+      github.ref == 'refs/heads/release/motionforge-v0.1.0-alpha.18.1' &&
       (github.event_name == 'push' || inputs.publish == true)
     name: Build and verify Windows x64
     runs-on: windows-2022
@@ -330,6 +331,19 @@ jobs:
             build-installer/*verification.json
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Verify a single native startup window and normal shutdown
+        shell: pwsh
+        run: .\tools\release\test-windows-startup-smoke.ps1
+
+      - name: Retain startup window evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MotionForge-startup-window-${{ github.sha }}
+          path: startup-smoke/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Compile the optimized internal Windows render test executable
         shell: pwsh
