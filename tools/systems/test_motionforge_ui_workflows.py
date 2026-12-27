@@ -132,7 +132,7 @@ print("PASS: updater public asset fallback wiring")
 import re
 home = read("GmProject/scripts/window_draw_startup/window_draw_startup.gml")
 names = re.search(r'var names = \[(.*?)\];', home).group(1)
-assert len(re.findall(r'"[^"]+"', names)) == 23
+assert len(re.findall(r'"[^"]+"', names)) == 19
 order = re.search(r'var order = \[(.*?)\];', home).group(1)
 assert sorted(map(int,order.split(","))) == [n for n in range(20) if n != 10]
 assert 'motionforge_ai_settings_page' not in home and 'motionforge_ai_settings_page(IntType page)' not in filefunc
@@ -141,5 +141,5 @@ for label in ('settings/animation_reset','settings/rig_reset','settings/physics_
 assert 'setting_physics_bake_frames = clamp' in read("GmProject/scripts/settings_load/settings_load.gml")
 assert 'json_save_var("physics_bake_frames", setting_physics_bake_frames)' in read("GmProject/scripts/settings_save/settings_save.gml")
 assert 'physics_timeline_init(false)' in read("GmProject/scripts/physics_timeline_load/physics_timeline_load.gml")
-print("PASS: 23 visible settings destinations, native page routing and physics preference persistence wiring")
+print("PASS: 19 visible settings destinations, native page routing and physics preference persistence wiring")
 

@@ -125,7 +125,6 @@ function scenario(options = {}) {
     log: () => {}, debug_timer_start: () => {}, debug_timer_stop: () => {},
     show_message_ext: () => { record('confirm'); return answers.length ? answers.shift() : 1; },
     motionforge_confirm_changes: () => { record('confirm'); return answers.length ? answers.shift() : 1; },
-    motionforge_ai_panel_active: () => false,
     motionforge_forwarded_file: () => '',
     question: message => { record('question', message); return confirmations.length ? confirmations.shift() : true; },
     file_dialog_open_project: () => { record('project-browser'); return options.browserFile || ''; },
@@ -494,4 +493,5 @@ for (const {name, run} of cases) {
 }
 console.log(`${cases.length - failures}/${cases.length} production GML project-flow scenarios passed`);
 process.exitCode = failures ? 1 : 0;
+
 

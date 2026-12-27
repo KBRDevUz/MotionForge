@@ -53,11 +53,9 @@ def weather_checks():
     print(f"Weather: {len(ids)} deterministic numerical samples; source integration checks passed")
 
 def fractional_checks():
-    assert "round(frame * 10) / 10" in script("lumi_agentic")
     assert "other.keyframe_array[position]" not in script("project_load_timeline")
     assert "ds_list_insert(other.keyframe_list, left, id)" in script("project_load_timeline")
     assert "existing > pos" in script("tl_keyframe_add")
-    assert "std::round(edit.value(\"frame\").toDouble()*10)" in source("CppProject/UI/AIAssistant.hpp")
     assert "round(10 * temposcale" in script("action_tl_keyframes_load_file")
     frames = {f"{i/10:.1f}":{"POS_X":i} for i in range(11)}
     wire = json.loads(json.dumps(frames))
@@ -95,8 +93,6 @@ def editor_checks():
     assert audio.index("with (obj_timeline)") < audio.index("movie_audio_file_add(snd.temp_file)")
     assert "Audio encoder rejected source" in audio and "Audio export blocked: source unavailable" in audio
     assert audio.index("cinematic_export_audio_issue(plannedend") < audio.index("file_dialog_save_movie_mp4")
-    lumi=script("lumi_agentic")
-    assert "ai_scene_key_range(tl,marker)" in lumi and "ai_scene_director_range(marker)" in lumi
     commands=script("app_update_keyboard")
     for action in ("action_cinematic_command_palette","action_cinematic_layout","action_cinematic_cycle","action_cinematic_missing_assets","action_res_replace(fn)"):
         assert action in commands,action
@@ -109,6 +105,7 @@ def editor_checks():
     for token in ("action_cinematic_insert_clip","action_cinematic_workspace","action_toolbar_build_mode","bench_tab_select(e_bench_tab.SOUND)","tab_show(renderer_settings,true)"):
         assert token in commands
     assert "ai_scene_has_keys(root,start,stop)" in commands
+    assert "function ai_scene_has_keys(" in script("scene_key_edit")
     for key in ("motionforge_studio_panel","motionforge_studio_layout","motionforge_generate_terrain","motionforge_weather_surface"):
         assert key in bridge and key in files
     ui=source("CppProject/UI/CinematicStudio.hpp")
@@ -134,4 +131,5 @@ if __name__=="__main__":
     weather_checks();fractional_checks();editor_checks()
     if args.rig_dir: rig_checks(args.rig_dir)
     print("Scope: numerical / source and optional supplied-archive integrity only; native build and render not exercised.")
+
 

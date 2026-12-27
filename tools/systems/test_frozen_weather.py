@@ -157,8 +157,8 @@ def test_source():
     assert 'render_frost_sprite,0' in script('bench_draw_settings')
     assert 'case "snow-wind"' in script('app_update_keyboard')
     assert 'cinematic_open_frozen_glass' in script('app_update_keyboard')
-    assert 'environment/snow.wind.direction' in script('lumi_agentic')
-    assert 'camera-effect/frost.opacity' in script('lumi_agentic')
+    assert 'environment/snow.wind.direction' in script('scene_key_edit')
+    assert 'camera-effect/frost.opacity' in script('scene_key_edit')
     print("Frozen Glass and snow wind: source, keyframe, cleanup and material wiring checked")
 
 if __name__=="__main__":
@@ -166,3 +166,4 @@ if __name__=="__main__":
     test_wind()
     test_source()
     print("Scope: asset/numerical/source checks only; no native GPU execution.")
+

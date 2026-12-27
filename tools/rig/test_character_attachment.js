@@ -42,10 +42,12 @@ const group={character_preset_id:'face-feminine',matrix:base(0,0,1,1,[10,20,30])
 assert.deepEqual(cp(group,p,target,[1,1,1],1),mul(p,group.matrix));
 assert.equal(env.character_copy_position({group:{character_preset_id:'cat-ears'}},at(target)),null);
 assert(matrix.includes('if (is_array(rigcopy))')&&matrix.includes('return [world[X],world[Y],world[Z]]'));
-const editor=read('app_update_keyboard'),asset=read('asset_load'),lumi=read('lumi_agentic');
+const editor=read('app_update_keyboard'),asset=read('asset_load');
 assert(editor.includes('tl_set_parent(group,-1,false,null,false)')&&editor.includes('character_preset_id = preset'));
 assert(editor.includes('action_cinematic_gait_commit(ids,allpos,allrows,before,animated)')&&editor.includes('if (at > first)'));
 assert(asset.indexOf('character_group_loaded(')<asset.indexOf('history_save_loaded()',asset.indexOf('character_group_loaded(')));
 assert(read('project_save_timeline').includes('character_preset_id')&&read('project_load_timeline').includes('character_preset_id'));
-assert(lumi.includes('array_contains(selected,attachid)')&&lumi.includes('array_contains(selected,target)'));
+assert(editor.includes('if (attach && target = null) return 0'));
+assert(editor.includes('character_preset_import(preset,attach ? save_id_get(target) : ""'));
 console.log('PASS: '+count+' transformed face constraint cases, singular/foreign rig guards, history/persistence and selected-target source contracts.');
+
